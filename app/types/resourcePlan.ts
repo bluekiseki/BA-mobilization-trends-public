@@ -53,6 +53,37 @@ export const resourcePlanEventSchema = z.object({
 
 export type ResourcePlanEvent = z.infer<typeof resourcePlanEventSchema>;
 
+const dungeonModeSchema = z.enum(['off', 'even', 'shortage']);
+
+/**
+ * Trial settings of the event income estimate (the lighter part; per-event and per-week overrides stay in memory).
+ * Every field is optional, and a missing one reads as its default. A change that breaks this shape gets a new
+ * `tempAutoEventIncomeV2` field instead of changing this one.
+ */
+export const tempAutoEventIncomeV1Schema = z.looseObject({
+  mode: z.enum(['off', 'unplanned', 'all']).optional(),
+  highAreaFirst: z.boolean().optional(),
+  defaultLeftover: z.enum(['auto', 'none', 'normal', 'hard', 'credit', 'report']).optional(),
+  bounty: dungeonModeSchema.optional(),
+  scrimmage: dungeonModeSchema.optional(),
+  ap: z
+    .looseObject({
+      cafeRank: z.number(),
+      gemRefills: z.number(),
+      pvpRefills: z.number(),
+      hardStages: z.number(),
+      miscDailySpend: z.number(),
+      apPackage: z.boolean(),
+    })
+    .partial()
+    .optional(),
+  /** Events the user chose to estimate / to leave out; an event in neither follows the mode. */
+  includedOn: z.array(z.number()).optional(),
+  includedOff: z.array(z.number()).optional(),
+});
+
+export type TempAutoEventIncomeV1 = z.infer<typeof tempAutoEventIncomeV1Schema>;
+
 export const resourcePlanDataSchema = z.object({
   gachaEligmaPercentile: z.number(),
   gachaEligmaUseMean: z.boolean(),
@@ -80,6 +111,12 @@ export const resourcePlanDataSchema = z.object({
   /** `planner`: saved event plans; `all`: every shop good and mission reward, regardless of plans. */
   eventIncomeMode: z.enum(['planner', 'all']).optional(),
   assumeAllIncome: z.record(z.string(), z.boolean()).optional(),
+  /** Bounty and scrimmage settings: the passes owned and the difficulty run. */
+  monthlyPass: z.boolean().optional(),
+  halfPass: z.boolean().optional(),
+  bountyDifficulty: z.number().optional(),
+  scrimmageDifficulty: z.number().optional(),
+  tempAutoEventIncomeV1: tempAutoEventIncomeV1Schema.optional(),
 });
 
 export type ResourcePlanData = z.infer<typeof resourcePlanDataSchema>;

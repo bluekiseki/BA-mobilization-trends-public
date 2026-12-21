@@ -410,26 +410,23 @@ export const scanStableFrames = async (
   return scanStableFramesRealtime(file, onProgress, messages, signal);
 };
 
-// A small grayscale fingerprint of the nameplate area (name/star/badge icons), used to tell two
-// candidates apart without comparing full frames. Exported so the caller can decode each raw
-// candidate exactly once and reuse that same ImageData for both the dedup decision and (when
-// kept) student extraction, instead of prepareVideoCandidates and extractStudent each decoding
-// the blob separately.
-export const computeCandidateSignature = (image: ImageData, anchors: Anchors): Uint8Array => {
-  const anchorBox = unionBoxes([
-    anchors.damageBadge,
-    anchors.armorBadge,
-    ...anchors.moodCircles.map((circle) => ({ x: circle.x - circle.radius, y: circle.y - circle.radius, width: circle.radius * 2, height: circle.radius * 2 })),
-  ]);
-  const box = unionBoxes([anchorBox, fractionBox(anchorBox, NAMEPLATE.studentName), fractionBox(anchorBox, NAMEPLATE.starGrade)]);
+// Grayscale fingerprints of a candidate: the whole nameplate area (name/star/badge icons) and the
+// name line alone. Exported so the caller can decode each raw candidate exactly once and reuse
+// that same ImageData for both the dedup decision and (when kept) student extraction.
+export interface CandidateSignature {
+  plate: Uint8Array;
+  name: Uint8Array;
+}
+
+const grayThumbnail = (image: ImageData, box: Parameters<typeof crop>[1], width: number, height: number): Uint8Array => {
   const source = imageDataToCanvas(crop(image, box));
   const target = document.createElement('canvas');
-  target.width = 160;
-  target.height = 100;
+  target.width = width;
+  target.height = height;
   const context = get2dContext(target, { willReadFrequently: true });
-  context.drawImage(source, 0, 0, 160, 100);
-  const pixels = context.getImageData(0, 0, 160, 100).data;
-  const gray = new Uint8Array(160 * 100);
+  context.drawImage(source, 0, 0, width, height);
+  const pixels = context.getImageData(0, 0, width, height).data;
+  const gray = new Uint8Array(width * height);
   for (let p = 0; p < gray.length; p += 1) {
     const i = p * 4;
     gray[p] = Math.round(pixels[i] * 0.299 + pixels[i + 1] * 0.587 + pixels[i + 2] * 0.114);
@@ -437,12 +434,32 @@ export const computeCandidateSignature = (image: ImageData, anchors: Anchors): U
   return gray;
 };
 
-// True if two candidate signatures are close enough to be the same held student card.
-export const isDuplicateSignature = (a: Uint8Array | null, b: Uint8Array | null): boolean => {
-  if (!a || !b) return false;
+export const computeCandidateSignature = (image: ImageData, anchors: Anchors): CandidateSignature => {
+  const anchorBox = unionBoxes([
+    anchors.damageBadge,
+    anchors.armorBadge,
+    ...anchors.moodCircles.map((circle) => ({ x: circle.x - circle.radius, y: circle.y - circle.radius, width: circle.radius * 2, height: circle.radius * 2 })),
+  ]);
+  const nameBox = fractionBox(anchorBox, NAMEPLATE.studentName);
+  const box = unionBoxes([anchorBox, nameBox, fractionBox(anchorBox, NAMEPLATE.starGrade)]);
+  return { plate: grayThumbnail(image, box, 160, 100), name: grayThumbnail(image, nameBox, 160, 32) };
+};
+
+const meanAbsDiff = (a: Uint8Array, b: Uint8Array): number => {
   let total = 0;
   for (let p = 0; p < a.length; p += 1) total += Math.abs(a[p] - b[p]);
-  return total / a.length < 8;
+  return total / a.length;
+};
+
+// Thresholds on the mean absolute gray difference. Two students whose plates differ only in the
+// name text average out under the plate threshold, so the name line gets its own, tighter one.
+const PLATE_DUPLICATE_MAX_DIFF = 8;
+const NAME_DUPLICATE_MAX_DIFF = 3;
+
+// True if two candidates are close enough to be the same held student card.
+export const isDuplicateSignature = (a: CandidateSignature | null, b: CandidateSignature | null): boolean => {
+  if (!a || !b) return false;
+  return meanAbsDiff(a.plate, b.plate) < PLATE_DUPLICATE_MAX_DIFF && meanAbsDiff(a.name, b.name) < NAME_DUPLICATE_MAX_DIFF;
 };
 
 // Votes a single fixed anchor/panel layout from ~10 sample frames across the video, so per-frame

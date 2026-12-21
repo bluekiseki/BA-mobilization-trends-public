@@ -1,8 +1,10 @@
 // app/components/gacha/SimulationResultViewV3.tsx
+import { useScheduleMonthDay } from '~/utils/displayTime';
 import { useState } from 'react';
+import { ClearableInput } from '~/components/common/ClearableInput';
 import { useTranslation } from 'react-i18next';
 import { BarChart, Bar, ComposedChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
-import { FaSearch, FaTimes, FaChevronDown } from 'react-icons/fa';
+import { FaSearch, FaChevronDown } from 'react-icons/fa';
 import { meanFromDist, ticketCreditedDist, type GlobalAggregatedResult } from '~/utils/gachaEngine';
 import type { BannerStrategy } from '~/types/gacha';
 import type { BannerPeriod } from '~/utils/gachaData';
@@ -55,6 +57,7 @@ export default function SimulationResultViewV3({
   allStudents,
   ownedStudentCount,
 }: Props) {
+  const monthDay = useScheduleMonthDay();
   const { t, i18n } = useTranslation('planner', { keyPrefix: 'gacha.result_view' });
 
   const { t: t_ui } = useTranslation('ui');
@@ -88,7 +91,7 @@ export default function SimulationResultViewV3({
   const isPyroxeneTab = tab === 'net' || tab === 'gross';
 
   const selectableBanners = banners.filter((b) => strategies[b.id]?.isActive && result.cost.count(b.id) > 0).sort((a, b) => a.startTime.localeCompare(b.startTime));
-  const bannerLabel = (b: BannerPeriod) => `${b.startTime.slice(5, 10)} ${b.pickupStudents.map((s) => s.name).join('/')}`;
+  const bannerLabel = (b: BannerPeriod) => `${monthDay(b.startTime)} ${b.customName ?? b.pickupStudents.map((s) => s.name).join('/')}`;
   const effectiveBannerId = selectedBannerId && selectableBanners.some((b) => b.id === selectedBannerId) ? selectedBannerId : 'inf';
   const effectiveDistMode = effectiveBannerId === 'inf' ? 'cumulative' : distMode;
   const advancedCustomized = tab === 'gross' || tab === 'eligma' || effectiveBannerId !== 'inf' || effectiveDistMode !== 'cumulative';
@@ -407,18 +410,14 @@ export default function SimulationResultViewV3({
             <div className="space-y-4">
               <div className="flex items-center gap-2 border-b border-neutral-300 dark:border-neutral-600">
                 <FaSearch aria-hidden="true" />
-                <input
+                <ClearableInput
+                  wrapperClassName="relative min-w-0 flex-1"
                   aria-label={t('search_placeholder')}
                   placeholder={t('search_placeholder')}
-                  className="min-w-0 flex-1 bg-transparent"
+                  className="w-full bg-transparent pr-8"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onValueChange={setSearchQuery}
                 />
-                {searchQuery && (
-                  <button aria-label={tp('gacha.v3.result.clear_search')} onClick={() => setSearchQuery('')}>
-                    <FaTimes />
-                  </button>
-                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 {filters.map((filter) => (

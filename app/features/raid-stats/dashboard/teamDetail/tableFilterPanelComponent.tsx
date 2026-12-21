@@ -226,7 +226,7 @@ const FilterConditionBuilder: React.FC<{
       isOpen={isDropdownOpen}
       onOpenChange={setDropdownOpen}
       placeholder={placeholderText}
-      inputClassName="w-full rounded-md border border-neutral-300 bg-white p-2 text-neutral-900 placeholder:text-neutral-400 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white dark:placeholder:text-neutral-400"
+      inputClassName="w-full rounded-md border border-neutral-300 bg-white p-2 pr-8 text-neutral-900 placeholder:text-neutral-400 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white dark:placeholder:text-neutral-400"
       itemCount={visibleOptions.length}
       onSelectIndex={(i) => handleToggleExpand(Number(visibleOptions[i][0]))}
     >
@@ -361,6 +361,9 @@ export const TableFilterPanelComponent: React.FC<{
     updateFilters({
       includable: [],
       excludable: [],
+      usePartyCount: false,
+      minParty: undefined,
+      maxParty: undefined,
     });
   };
 

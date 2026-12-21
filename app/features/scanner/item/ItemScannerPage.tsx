@@ -212,6 +212,8 @@ export function ItemScannerPage() {
       dispatch({ type: 'MODELS_READY' });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
+      // Also to the console, so the page smoke test (scripts/smoke-pages.mjs) sees a failure shown only on screen.
+      console.error(err);
       dispatch({ type: 'MODELS_ERROR', msg });
       log(msg, 'error');
     }
@@ -233,6 +235,7 @@ export function ItemScannerPage() {
           compatPlaybackLabel: t('compatPlaybackMode'),
           onCompatPlayback: () => dispatch({ type: 'SCAN_NOTICE', message: `${files[i].name}: ${t('compatPlaybackWarning')}` }),
           webCodecsLabel: t('fastDecodeMode'),
+          wasmDecodeLabel: t('wasmDecodeMode'),
           onLog: log,
           onProgress: (step, innerPercent) =>
             dispatch({

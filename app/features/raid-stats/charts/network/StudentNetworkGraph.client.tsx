@@ -424,15 +424,16 @@ export function StudentNetworkGraph({
       return;
     }
 
-    const totalW = graph.nodeTotalWeights.get(focusId) ?? 1;
+    const simNode = simNodesRef.current.find((n) => n.id === focusId);
+    // Edge and node counts are both per party, so this is the share of the focus student's parties that included the partner
+    const appearances = Math.max(simNode?.totalAppearances ?? 0, 1);
     const partners = (edgeMapRef.current.get(focusId) ?? []).map((p) => ({
       id: p.id,
       name: nodeByIdRef.current.get(p.id)?.name ?? `ID:${p.id}`,
       weight: p.weight,
-      pct: Math.round((p.weight / totalW) * 100),
+      pct: Math.round((p.weight / appearances) * 100),
     }));
 
-    const simNode = simNodesRef.current.find((n) => n.id === focusId);
     if (simNode) {
       setSelectedNode({
         id: simNode.id,
@@ -578,7 +579,7 @@ export function StudentNetworkGraph({
 
               {sidebarTab === 'rankings' && (
                 <RankingPanel
-                  graph={graph ?? { nodes: [], edges: [], nodeTotalWeights: new Map() }}
+                  graph={graph ?? { nodes: [], edges: [] }}
                   focusId={focusId}
                   onFocus={(id) => {
                     setFocusId((prev) => (prev === id ? null : id));
@@ -653,7 +654,7 @@ export function StudentNetworkGraph({
 
         {tooltip && (
           <div
-            className="absolute z-20 pointer-events-none bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded px-2.5 py-1.5 text-sm"
+            className="absolute z-20 pointer-events-none bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded px-2 py-1 text-xs sm:px-2.5 sm:py-1.5 sm:text-sm"
             style={{
               left: Math.min(tooltip.x + 12, (svgRef.current?.clientWidth ?? 800) - 130),
               top: tooltip.y - 8,

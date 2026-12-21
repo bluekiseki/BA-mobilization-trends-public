@@ -24,15 +24,17 @@ export const getItemSortPriority = (key: string, eventData: EventData): number =
   type IconMap = Record<string, Record<string, { Rarity?: number }>>;
   const iconMap = eventData.icons as unknown as IconMap | undefined;
   const rarity = iconMap?.[type]?.[id]?.Rarity;
+  // Within the same rarity, equipment (e.g. general blueprints) goes after items such as Ooparts
+  const equipmentOffset = type == 'Equipment' ? 0.5 : 0;
   switch (rarity) {
     case 3:
-      return 30;
+      return 30 + equipmentOffset;
     case 2:
-      return 31;
+      return 31 + equipmentOffset;
     case 1:
-      return 32;
+      return 32 + equipmentOffset;
     case 0:
-      return 33;
+      return 33 + equipmentOffset;
   }
 
   // etc

@@ -6,7 +6,15 @@ import type { GrowthPlan } from '~/store/planner/useGlobalStore';
 import type { StudentTargetGoal } from '~/types/resourcePlan';
 import type { PurchasePanelEntry } from '~/features/inventory/types';
 import { normalizeBluprintToEquipment } from '~/utils/blueprintUtils';
-import { EXPERT_PERMIT_SHOP_EXCLUDED_IDS, EXPERT_PERMIT_ELEPH_COST, COIN_SHOP_BY_COIN_KEY, COIN_SHOP_DEFS, GAIN_ITEM_TO_COIN_KEY, type ExpertPermitStudentType } from '~/data/elephSources';
+import {
+  EXPERT_PERMIT_SHOP_EXCLUDED_IDS,
+  EXPERT_PERMIT_ELEPH_COST,
+  COIN_SHOP_BY_COIN_KEY,
+  COIN_SHOP_DEFS,
+  GAIN_ITEM_TO_COIN_KEY,
+  SECRET_TECH_SHEET_KEY,
+  type ExpertPermitStudentType,
+} from '~/data/elephSources';
 import { buildExpertPermitEntries, isElephGoalReached, expertPermitShopAvailableYearMonth } from '~/features/inventory/logic/inventoryPageLogic';
 
 type Server = 'kr' | 'jp';
@@ -60,10 +68,17 @@ export interface PanelEntryListInput {
   targetGoals: Record<number, StudentTargetGoal[]>;
   materialInventory: Record<string, number>;
   trackingItems: { key: string }[];
+  server: Server;
+}
+
+/** Offers without a `serverStart` are sold everywhere; otherwise the server must have a key. */
+function isSoldOnServer(item: { serverStart?: Partial<Record<Server, string>> }, server: Server): boolean {
+  return item.serverStart === undefined || server in item.serverStart;
 }
 
 /** Purchase-panel rows (coin shop and expert-permit shop entries) for the item being edited. */
 export function buildPanelEntryList({
+  server,
   editingKey,
   studentsById,
   growthPlans,
@@ -85,6 +100,7 @@ export function buildPanelEntryList({
       entries.push(...buildExpertPermitEntries(studentsById, growthPlans, iconInfos, locale, targetGoals, materialInventory));
     } else {
       for (const item of shopDef.items) {
+        if (!isSoldOnServer(item, server)) continue;
         const sid = item.gainItemKey.startsWith('Item_') ? Number(item.gainItemKey.slice(5)) : NaN;
         const plan = sid >= 10000 ? growthPlans.find((p) => p.studentId === sid) : undefined;
         const isAtMax = plan != null && isElephGoalReached(plan, sid, targetGoals, materialInventory);
@@ -93,6 +109,7 @@ export function buildPanelEntryList({
           label: getItemName(item.gainItemKey, iconInfos, locale),
           shopItem: item,
           coinKey: shopDef.coinKey,
+          availableFrom: item.serverStart?.[server] ?? undefined,
           isAtMax,
         });
       }
@@ -104,6 +121,13 @@ export function buildPanelEntryList({
     });
   }
 
+  if (editingKey === SECRET_TECH_SHEET_KEY) {
+    const label = getItemName(editingKey, iconInfos, locale);
+    return COIN_SHOP_DEFS.flatMap(({ coinKey, items }) =>
+      items.filter((item) => item.gainItemKey === editingKey).map((shopItem) => ({ gainItemKey: editingKey, label, shopItem, coinKey, isAtMax: false })),
+    );
+  }
+
   if (editingKey.startsWith('Item_')) {
     const studentId = Number(editingKey.slice(5));
     if (!isNaN(studentId) && studentId >= 10000) {
@@ -111,13 +135,14 @@ export function buildPanelEntryList({
       const plan = growthPlans.find((p) => p.studentId === studentId);
       const isAtMax = plan != null && isElephGoalReached(plan, studentId, targetGoals, materialInventory);
       for (const def of COIN_SHOP_DEFS) {
-        const item = def.items.find((i) => i.gainItemKey === editingKey);
+        const item = def.items.find((i) => i.gainItemKey === editingKey && isSoldOnServer(i, server));
         if (!item) continue;
         entries.push({
           gainItemKey: editingKey,
           label: getItemName(editingKey, iconInfos, locale),
           shopItem: item,
           coinKey: def.coinKey,
+          availableFrom: item.serverStart?.[server] ?? undefined,
           isAtMax,
         });
       }

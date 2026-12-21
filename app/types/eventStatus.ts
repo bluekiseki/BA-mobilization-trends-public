@@ -6,4 +6,5 @@ export interface StatusEvent {
   status: EventStatus;
   dateIso: string; // end date if active, start date if upcoming
   planable?: boolean;
+  pickupStudentIds?: number[]; // students whose pickup banners open during the event
 }

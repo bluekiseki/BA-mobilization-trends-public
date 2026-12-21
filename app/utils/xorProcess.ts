@@ -1,10 +1,15 @@
-const MAGIC_NUMBER = [36, 238, 163, 129, 131, 217]; // ^0xd9 XORed
-export const KEY_SIZE = 16;
+const KEY_SIZE = 16;
 const KEY_SIZE_1 = 15;
 
-/** When `xzMagic` is true (default), the 6 xz magic bytes are prepended (legacy xz files). Use false for gzip files. */
-export function processStream(sourceStream: ReadableStream<Uint8Array>, xzMagic = true): ReadableStream<Uint8Array> {
+/**
+ * Strips the 16-byte key from a `[key][XOR-ed data]` stream and XORs the rest back.
+ * The gzip magic bytes (1f 8b) are kept inside the XOR-ed data, so nothing is re-prepended here (the legacy xz
+ * format stripped its 6 magic bytes and the reader added them back). Stripping them would need the data encoder
+ * and every /w/v2/ file to change together, and hides nothing the XOR does not already hide.
+ */
+function xorStream(sourceStream: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
   let key: Uint8Array | null = null;
+  let head = new Uint8Array(0); // bytes received before the full key arrived
   let size: number = 0;
   const reader = sourceStream.getReader();
 
@@ -31,37 +36,30 @@ export function processStream(sourceStream: ReadableStream<Uint8Array>, xzMagic 
           const { done, value } = await reader.read();
 
           if (done) {
+            if (isFirstChunk) {
+              controller.error(new Error('Stream ended before the 16-byte key.'));
+              return;
+            }
             controller.close();
             return;
           }
 
           if (isFirstChunk) {
-            // First 16 bytes are the key. The rest are XORed.
-            if (value.length < KEY_SIZE) {
-              controller.error(new Error('First chunk is too small to contain the 16-byte key.'));
-              return;
+            // First 16 bytes are the key. The rest are XORed. The key may arrive split across small chunks.
+            const merged = new Uint8Array(head.length + value.length);
+            merged.set(head);
+            merged.set(value, head.length);
+            if (merged.length < KEY_SIZE) {
+              head = merged;
+              continue;
             }
 
             // Store the key
-            key = value.slice(0, KEY_SIZE);
-            const remainingData = value.slice(KEY_SIZE);
+            key = merged.slice(0, KEY_SIZE);
+            const remainingData = merged.slice(KEY_SIZE);
 
             // XOR the remaining data with the key
-            const xoredData = xorWithKey(remainingData);
-
-            // Create a new chunk with the magic number and the processed data
-            const magicLength = xzMagic ? MAGIC_NUMBER.length : 0;
-            const newChunk = new Uint8Array(magicLength + xoredData.length);
-            if (xzMagic) {
-              newChunk.set(
-                MAGIC_NUMBER.map((v) => v ^ 0xd9),
-                0,
-              );
-            }
-            newChunk.set(xoredData, magicLength);
-
-            // Enqueue the new, processed chunk
-            controller.enqueue(newChunk);
+            controller.enqueue(xorWithKey(remainingData));
             isFirstChunk = false;
           } else {
             // All subsequent chunks are simply XORed with the key
@@ -82,7 +80,7 @@ export function processStream(sourceStream: ReadableStream<Uint8Array>, xzMagic 
 
 /** Decodes a `[16-byte XOR key][XOR-ed gzip]` response body into a byte stream. With doXor false the body is plain gzip. */
 export function gzipDecodeStream(body: ReadableStream<Uint8Array>, doXor = true): ReadableStream<Uint8Array> {
-  const source = doXor ? processStream(body, false) : body;
+  const source = doXor ? xorStream(body) : body;
   return source.pipeThrough(new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>);
 }
 

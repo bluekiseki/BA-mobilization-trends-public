@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isSessionStaleCode } from '~/features/account/logic/authErrors';
 import { startRegistration, WebAuthnError, type PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/browser';
@@ -8,10 +8,12 @@ interface PasskeyRegisterButtonProps {
   onSuccess?: () => void;
   onError?: (error: string) => void;
   showNameInput?: boolean;
+  embedded?: boolean;
 }
 
-export function PasskeyRegisterButton({ onSuccess, onError, showNameInput = true }: PasskeyRegisterButtonProps) {
+export function PasskeyRegisterButton({ onSuccess, onError, showNameInput = true, embedded = false }: PasskeyRegisterButtonProps) {
   const { t } = useTranslation('auth');
+  const nameId = useId();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<{ message: string; detail?: string } | null>(null);
   const [success, setSuccess] = useState(false);
@@ -85,6 +87,14 @@ export function PasskeyRegisterButton({ onSuccess, onError, showNameInput = true
   };
 
   if (success) {
+    if (embedded) {
+      return (
+        <div role="status" className="text-sm text-green-800 dark:text-green-300">
+          <p className="font-medium">{t('passkey.register.successTitle')}</p>
+          <p>{t('passkey.register.successNote')}</p>
+        </div>
+      );
+    }
     return (
       <div className="space-y-3">
         <div className="p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg flex items-center gap-3">
@@ -99,17 +109,20 @@ export function PasskeyRegisterButton({ onSuccess, onError, showNameInput = true
   }
 
   return (
-    <div className="space-y-3">
+    <div className={embedded ? 'grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]' : 'space-y-3'}>
       {showNameInput && (
         <div>
-          <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">{t('passkey.register.nameLabel')}</label>
+          <label htmlFor={nameId} className="mb-1 block text-sm font-medium text-neutral-700 dark:text-neutral-300">
+            {t('passkey.register.nameLabel')}
+          </label>
           <input
+            id={nameId}
             type="text"
             value={passkeyName}
             onChange={(e) => setPasskeyName(e.target.value)}
             maxLength={50}
             disabled={isLoading}
-            className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-600 rounded-md bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+            className={`w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-neutral-900 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 dark:border-neutral-600 dark:bg-neutral-800 dark:text-white ${embedded ? 'min-h-10 text-sm' : ''}`}
             placeholder={t('passkey.register.namePlaceholder')}
           />
         </div>
@@ -119,15 +132,19 @@ export function PasskeyRegisterButton({ onSuccess, onError, showNameInput = true
         type="button"
         onClick={() => void handleRegister()}
         disabled={isLoading}
-        className="w-full flex items-center justify-center gap-2 py-2 border border-neutral-300 dark:border-neutral-600 rounded-md bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white hover:bg-neutral-50 dark:hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed transition font-medium"
+        className={
+          embedded
+            ? 'min-h-10 justify-self-start rounded-md border border-neutral-200 px-3 text-sm font-medium hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800'
+            : 'flex w-full items-center justify-center gap-2 rounded-md border border-neutral-300 bg-white py-2 font-medium text-neutral-900 transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-600 dark:bg-neutral-800 dark:text-white dark:hover:bg-neutral-700'
+        }
       >
-        <LuFingerprint size={18} />
+        {!embedded && <LuFingerprint size={18} />}
         {isLoading ? t('passkey.register.registering') : t('passkey.register.button')}
       </button>
 
       {error && (
-        <div className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700 rounded-md flex items-start gap-2">
-          <LuX className="text-red-600 dark:text-red-400 mt-0.5 shrink-0" size={16} />
+        <div role="alert" className={embedded ? 'sm:col-span-2' : 'flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 dark:border-red-700 dark:bg-red-900/20'}>
+          {!embedded && <LuX className="mt-0.5 shrink-0 text-red-600 dark:text-red-400" size={16} />}
           <div>
             <p className="text-sm text-red-700 dark:text-red-300">{error.message}</p>
             {error.detail && <p className="text-xs text-red-500 dark:text-red-400 mt-1 font-mono break-all">{error.detail}</p>}

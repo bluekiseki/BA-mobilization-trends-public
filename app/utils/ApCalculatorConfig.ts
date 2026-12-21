@@ -12,7 +12,7 @@ export const getDefaultApConfig = (startTime: string, endTime: string): ApCalcul
   exchangeRuns: 0,
   exchangeCost: 15,
   miscDailySpend: 0,
-  attendanceStartDate: new Date().toISOString().slice(0, 10),
+  attendanceStartDate: new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10),
   attendanceStartDay: 1,
   bonusAp: 0,
   apPackageDates: [],

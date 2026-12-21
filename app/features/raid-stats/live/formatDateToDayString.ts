@@ -7,7 +7,7 @@ export const formatDateToDayString = (dateInput: Date | string, raidInfo: RaidIn
   const initialDate = new Date(dateInput);
 
   // 2. Extract each time element of the entered date as a number based on the GMT+9 time zone.
-  const kstParts = new Intl.DateTimeFormat('en-CA', {
+  const gmt9Parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Seoul',
     year: 'numeric',
     month: '2-digit',
@@ -25,16 +25,16 @@ export const formatDateToDayString = (dateInput: Date | string, raidInfo: RaidIn
     }, {});
 
   // 3. Round the minutes in 10-minute increments.
-  const roundedMinutes = Math.floor(kstParts.minute / 10) * 10;
+  const roundedMinutes = Math.floor(gmt9Parts.minute / 10) * 10;
 
   // 4. Create a new Date object by applying the rounded minutes.
   //    When 55 minutes is rounded to 60 minutes, the time automatically moves on to the next time.
   const finalDate = new Date(
     Date.UTC(
-      kstParts.year,
-      kstParts.month - 1, // month starts from 0
-      kstParts.day,
-      kstParts.hour,
+      gmt9Parts.year,
+      gmt9Parts.month - 1, // month starts from 0
+      gmt9Parts.day,
+      gmt9Parts.hour,
       roundedMinutes,
     ),
   );

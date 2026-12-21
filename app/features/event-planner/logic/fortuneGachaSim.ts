@@ -1,7 +1,7 @@
 import type { EventData } from '~/types/plannerData';
 
 // --- Simulation Engine ---
-export const runSimulation = (gachaData: EventData['fortune_gacha'], simRuns: number): { avgCost: number; avgRewards: Record<string, number> } => {
+export const runSimulation = (gachaData: EventData['fortune_gacha'], simRuns: number, rng: () => number = Math.random): { avgCost: number; avgRewards: Record<string, number> } => {
   if (!gachaData || simRuns <= 0) return { avgCost: 0, avgRewards: {} };
 
   const totalRewards: Record<string, number> = {};
@@ -32,7 +32,7 @@ export const runSimulation = (gachaData: EventData['fortune_gacha'], simRuns: nu
     const normalizedProbs = currentProbs.map((p) => (p * totalBaseProb) / currentTotalProb);
 
     // 3. Execute draw
-    const rand = Math.random() * totalBaseProb;
+    const rand = rng() * totalBaseProb;
     let cumulativeProb = 0;
     let selectedItemIndex = -1;
 

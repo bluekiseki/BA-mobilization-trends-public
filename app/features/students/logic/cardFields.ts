@@ -1,4 +1,4 @@
-export const CARD_FIELDS = ['stars', 'school', 'unrecruited', 'dimUnrecruited', 'level', 'affection', 'skills', 'equipment'] as const;
+export const CARD_FIELDS = ['stars', 'school', 'unrecruited', 'level', 'affection', 'skills', 'equipment'] as const;
 export type CardField = (typeof CARD_FIELDS)[number];
 
 export const DEFAULT_CARD_FIELDS: readonly CardField[] = ['stars'];

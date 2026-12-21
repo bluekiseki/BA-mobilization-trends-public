@@ -73,6 +73,8 @@ function NumInputComponent({ plan, section, field, value, min, max, disabled, up
           // console.log(`[NumInput.onBlur] ${section}.${field}: displayValue=${displayValue}, parsed=${val}, min=${min}, max=${max}`);
           if (!isNaN(val)) {
             const clampedVal = Math.max(min, Math.min(max, val));
+            // Leaving a cell without a change writes nothing: a write saves, syncs and redraws every row
+            if (clampedVal === value) return setDisplayValue(String(value));
             // console.log(`[NumInput.onBlur] Calling updatePlan with clampedVal=${clampedVal}`);
             updatePlan(plan.uuid, `${section}.${field}`, clampedVal);
           } else {
@@ -154,6 +156,7 @@ function EquipmentInputComponent({ plan, section, index, value, handleEquip, equ
           const val = parseInt(displayValue, 10);
           if (!isNaN(val)) {
             const clampedVal = Math.max(0, Math.min(10, val));
+            if (clampedVal === value) return setDisplayValue(String(value));
             // console.log('onBlur',plan, clampedVal)
             handleEquip(plan.uuid, section, index, clampedVal, equip);
           } else {
@@ -244,6 +247,7 @@ function GearInputComponent({ plan, section, value, updatePlan, td, inp, cellId,
           const val = parseInt(displayValue, 10);
           if (!isNaN(val)) {
             const clampedVal = Math.max(0, Math.min(2, val));
+            if (clampedVal === value) return setDisplayValue(String(value));
             updatePlan(plan.uuid, `${section}.gear`, clampedVal);
           } else {
             setDisplayValue(String(value));

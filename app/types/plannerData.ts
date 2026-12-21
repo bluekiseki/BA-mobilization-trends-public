@@ -89,6 +89,7 @@ export interface EventData {
       TitleLocalize: string;
       TreasureBgimagePath: string;
       UsePrefabName: string;
+      IsCertainOpen?: boolean; // guaranteed-open gauge enabled (JP, from event 865)
     }[];
     round: TreasureRound[];
     reward: Record<string, TreasureReward>;
@@ -284,7 +285,10 @@ export interface IconInfo {
   TagsStr: string[];
   Rarity: number;
   UsingResultParcelTypeStr?: 'None' | 'GachaGroup';
+  UsingResultId?: number; // the GachaGroup a lottery box item opens into
+  UsingResultAmount?: number; // draws of that GachaGroup one box gives (0 in the data means 1)
   ShopCategory?: number[]; // ShopCategoryType enum values this item can appear under
+  ExpirationDateTime?: string; // 'YYYY-MM-DD HH:mm:ss' (KST) after which the item is removed from the game, e.g. event tickets
 }
 
 export interface GachaElement {
@@ -352,6 +356,9 @@ export interface TreasureRound {
   RewardId: number[]; // List of treasure IDs included in this round
   RewardAmount: number[]; // the number of treasures each
   CellCheckGoods: GoodsInfo;
+  CertainOpenChargeCount?: number; // empty cells needed for one guaranteed open
+  CertainOpenGoodsId?: number;
+  CertainOpenGoods?: GoodsInfo; // cost of a guaranteed open (same as CellCheckGoods so far)
 }
 
 export interface TreasureReward {
@@ -957,7 +964,7 @@ export type CampaignData = Record<string, CampaignStage>;
 
 export interface ContentItem {
   id: string;
-  type: 'raid' | 'eraid' | 'multifloor';
+  type: 'raid' | 'eraid' | 'multifloor' | 'jfd';
   prefix: string;
   season: number;
   typeLabel: string;

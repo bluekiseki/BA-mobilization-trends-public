@@ -9,6 +9,7 @@ import { useDraftUndoRedoStore } from '~/features/students/useDraftUndoRedoStore
 import { useTranslation } from 'react-i18next';
 import { SpreadsheetHeader } from './SpreadsheetHeader';
 import { SpreadsheetTableRow } from './SpreadsheetTableRow';
+import { ColumnGroupTable } from './ColumnGroupTable';
 import { compareRows, type Row } from './spreadsheetSort';
 import { MdKeyboard, MdExpandMore, MdChevronRight, MdWarning, MdSave, MdClose } from 'react-icons/md';
 import { getCombatStylePlanGroupId, getCombatStyleRepresentativeId, isCombatStyleFormOne } from '~/utils/combatStyle';
@@ -224,6 +225,7 @@ export function StudentSpreadsheetView({ allStudents, searchTerm, showOnlySelect
       });
     }
   }, [allStudents, planByStudentId, searchTerm, showOnlySelected, sortStack, baseOrder, t_club, hasPendingChanges, matchesStudent]);
+  const unrecruitedCount = rows.filter((r) => r.plan !== null && isUnrecruited(r.plan)).length;
 
   const handleAdd = useCallback(
     (studentId: number) => {
@@ -272,7 +274,8 @@ export function StudentSpreadsheetView({ allStudents, searchTerm, showOnlySelect
   const td = 'border-r border-b border-neutral-100 dark:border-neutral-800 text-center p-0';
   const inp =
     'w-12 text-xs text-center bg-transparent border-0 focus:ring-1 focus:ring-blue-400 focus:outline-none rounded py-0.5 dark:text-neutral-200 disabled:text-neutral-300 dark:disabled:text-neutral-600';
-  const sel = 'text-xs bg-transparent border-0 focus:ring-1 focus:ring-blue-400 rounded dark:text-neutral-200 cursor-pointer py-0.5 w-[80px]';
+  // The rank cells only draw the star icon and a chevron
+  const sel = 'text-xs bg-transparent border-0 focus:ring-1 focus:ring-blue-400 rounded dark:text-neutral-200 cursor-pointer py-0.5 w-[44px]';
 
   const L = { add: 0, sel: 40, icon: 80, name: 112, school: 232 };
   const hClass = { td, inp, sel, L };
@@ -401,11 +404,17 @@ export function StudentSpreadsheetView({ allStudents, searchTerm, showOnlySelect
 
       <div className="text-sm text-neutral-600 dark:text-neutral-400 px-3 py-2">
         {t('messages.recruitedStudents')}: <span className="font-semibold text-neutral-900 dark:text-neutral-100">{rows.filter((r) => r.plan !== null && !isUnrecruited(r.plan)).length}</span>
+        {unrecruitedCount > 0 && (
+          <>
+            {' · '}
+            {t_planner('growthCard.unrecruited')}: <span className="font-semibold text-neutral-900 dark:text-neutral-100">{unrecruitedCount}</span>
+          </>
+        )}
       </div>
 
       <div className="-mx-4 w-[calc(100%+2rem)] overflow-hidden border-y border-neutral-200 dark:border-neutral-700 sm:mx-0 sm:w-full sm:rounded-lg sm:border">
         <div ref={scrollContainerRef} className="overflow-x-auto overflow-y-auto" style={{ maxHeight: 'calc(100vh - 250px)', overscrollBehaviorX: 'contain', transform: 'translateZ(0)' }}>
-          <table className="border-collapse text-xs" style={{ minWidth: 'min-content' }}>
+          <ColumnGroupTable>
             <SpreadsheetHeader hGroup={hGroup} hField={hField} L={L} handleSort={handleSort} getSortIcon={getSortIcon} screenWidth={screenWidth} />
 
             <tbody>
@@ -427,7 +436,7 @@ export function StudentSpreadsheetView({ allStudents, searchTerm, showOnlySelect
                 />
               ))}
             </tbody>
-          </table>
+          </ColumnGroupTable>
         </div>
       </div>
     </div>

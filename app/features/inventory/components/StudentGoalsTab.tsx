@@ -2,11 +2,13 @@
 import { SheetIcon } from '~/components/common/SheetIcon';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RAID_GOAL_PREFIX } from '~/utils/raidPlanGoals';
 import { StarRating } from '~/components/student/StarRating';
 import StudentElephCard from '~/features/inventory/components/StudentElephCard';
 import ContentGroupedStudentView from '~/components/student/ContentGroupedStudentView';
 import type { GrowthPlan } from '~/store/planner/useGlobalStore';
 import type { StudentTargetGoal } from '~/types/resourcePlan';
+import type { PlanTargetGoal } from '~/utils/raidPlanGoals';
 import type { Student } from '~/types/data';
 import type { ContentItem } from '~/types/plannerData';
 import type { GlobalAggregatedResult } from '~/utils/gachaEngine';
@@ -26,6 +28,8 @@ interface StudentGoalsTabProps {
   allGrowthPlans: GrowthPlan[];
   studentsRecord: Record<number, Student>;
   targetGoals: Record<number, StudentTargetGoal[]>;
+  /** The goals of the party plans, keyed by student */
+  planGoals: Record<number, PlanTargetGoal[]>;
   contentItems: ContentItem[];
   gachaStudentStats: StudentStats | undefined;
   onSelectItem: (key: string) => void;
@@ -47,6 +51,7 @@ export function StudentGoalsTab({
   allGrowthPlans,
   studentsRecord,
   targetGoals,
+  planGoals,
   contentItems,
   gachaStudentStats,
   onSelectItem,
@@ -138,6 +143,7 @@ export function StudentGoalsTab({
               simStat={gachaStudentStats?.[selectedStudentId]}
               minStar={selectedStudentMeta?.StarGrade ?? 1}
               goals={targetGoals[selectedStudentId] ?? []}
+              planGoals={(planGoals[selectedStudentId] ?? []).filter((goal) => goal.id.startsWith(RAID_GOAL_PREFIX))}
               onAddGoal={(goal) => onAddGoal(selectedStudentId, goal)}
               onUpdateGoal={(id, patch) => onUpdateGoal(selectedStudentId, id, patch)}
               onRemoveGoal={(id) => onRemoveGoal(selectedStudentId, id)}

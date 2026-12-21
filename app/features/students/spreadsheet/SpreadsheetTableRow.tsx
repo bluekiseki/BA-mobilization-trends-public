@@ -1,4 +1,4 @@
-import { memo, useCallback } from 'react';
+import { memo, useCallback, type ReactNode } from 'react';
 import type { GrowthPlan } from '~/store/planner/useGlobalStore';
 import { CustomNumberInput } from '~/components/common/CustomInput';
 import { affectionExpToNextLevel } from '~/data/growthData';
@@ -7,6 +7,11 @@ import type { Row } from './spreadsheetSort';
 import { useTranslation } from 'react-i18next';
 import { CombatStylePortrait } from '~/components/student/CombatStylePortrait';
 import { isUnrecruited } from '~/utils/student/recruitState';
+import { useCurrentLockStore } from '~/store/planner/useCurrentLockStore';
+import { StarRating } from '~/components/student/StarRating';
+import { HiChevronDown } from 'react-icons/hi2';
+import { columnGroupCellClasses, shownColumnSpan } from './columnGroups';
+import { useTableColumnsStore } from './useTableColumnsStore';
 
 const SKILLS = ['ex', 'normal', 'passive', 'sub'] as const;
 const SKILL_MAX: Record<(typeof SKILLS)[number], number> = { ex: 5, normal: 10, passive: 10, sub: 10 };
@@ -23,6 +28,47 @@ interface SpreadsheetTableRowProps {
   handleEquip: (uuid: string, section: 'current' | 'target', idx: number, val: number, equip: [number, number, number]) => void;
   screenWidth: number;
   hClass: { td: string; inp: string; sel: string; L: { add: number; sel: number; icon: number; name: number; school: number } };
+}
+
+type StarUwOption = SpreadsheetTableRowProps['starUwOptions'][number];
+
+// The rank as the game draws it; a transparent native select on top keeps the keyboard, the picker and the cell focus
+function StarUwSelect({
+  value,
+  options,
+  isDisabled,
+  onChange,
+  className,
+  disabled = false,
+}: {
+  value: number;
+  options: readonly StarUwOption[];
+  isDisabled: (option: StarUwOption) => boolean;
+  onChange: (index: number) => void;
+  className: string;
+  disabled?: boolean;
+}) {
+  const chosen = options[value];
+  return (
+    <span className={`relative flex items-center justify-center gap-0.5 focus-within:outline-2 focus-within:outline-ba-btn-blue ${className}`}>
+      {chosen && <StarRating n={chosen.uw > 0 ? 6 + chosen.uw : chosen.star} size={18} />}
+      {!disabled && <HiChevronDown className="h-3 w-3 shrink-0 text-neutral-400" aria-hidden />}
+      <select
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(+e.target.value)}
+        aria-label={chosen?.label}
+        title={chosen?.label}
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
+      >
+        {options.map((opt, i) => (
+          <option key={i} value={i} disabled={isDisabled(opt)}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
 }
 
 function SpreadsheetTableRowComponent({
@@ -46,12 +92,16 @@ function SpreadsheetTableRowComponent({
   const { t: tPlanner } = useTranslation('planner');
   // Unrecruited plans keep `current` at the recruit baseline, except the acquired star
   const locked = plan !== null && isUnrecruited(plan);
-  const dash = (cellName: string, key?: string) => (
-    <td key={key} className={td} data-cell-id={cellId(cellName)}>
+  // The device-wide lock keeps the current values visible but read-only
+  const readOnly = useCurrentLockStore((state) => state.locked);
+  const dash = (className: string, cellName: string, key?: string) => (
+    <td key={key} className={className} data-cell-id={cellId(cellName)}>
       <span className="text-neutral-300 dark:text-neutral-600">-</span>
     </td>
   );
   const showIdentityColumns = screenWidth > 600;
+  // Each cell carries its column group, so hiding a group is a class on the table instead of a redraw of every row
+  const groupTd = columnGroupCellClasses(td);
 
   function starUwToIndex(star: number, uw: number): number {
     return uw > 0 ? 4 + uw : Math.max(0, star - 1);
@@ -109,22 +159,45 @@ function SpreadsheetTableRowComponent({
 
       {plan ? (
         <>
-          {locked ? (
-            dash('level')
-          ) : (
-            <NumInput plan={plan} section="current" field="level" value={plan.current.level} min={1} max={90} updatePlan={updatePlan} td={td} inp={inp} cellId={cellId('level')} />
-          )}
-          <td className={td}>
-            <select value={starUwToIndex(plan.current.star, plan.current.uw)} onChange={(e) => handleStarUw(plan.uuid, 'current', +e.target.value)} className={sel}>
-              {starUwOptions.map((opt, i) => (
-                <option key={i} value={i} disabled={(opt.uw === 0 && opt.star < row.minStar) || (locked && opt.uw > 0)}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+          {/* basicCurrent */}
+          <td className={groupTd.basicCurrent}>
+            <input
+              type="checkbox"
+              checked={!locked}
+              aria-label={tPlanner('growthCard.recruited')}
+              onChange={() => updatePlan(plan.uuid, 'recruited', locked ? undefined : false)}
+              className="w-3.5 h-3.5 rounded text-blue-600 cursor-pointer"
+            />
           </td>
           {locked ? (
-            dash('uwLevel')
+            dash(groupTd.basicCurrent, 'level')
+          ) : (
+            <NumInput
+              plan={plan}
+              section="current"
+              disabled={readOnly}
+              field="level"
+              value={plan.current.level}
+              min={1}
+              max={90}
+              updatePlan={updatePlan}
+              td={groupTd.basicCurrent}
+              inp={inp}
+              cellId={cellId('level')}
+            />
+          )}
+          <td className={groupTd.basicCurrent}>
+            <StarUwSelect
+              value={starUwToIndex(plan.current.star, plan.current.uw)}
+              options={starUwOptions}
+              isDisabled={(opt) => (opt.uw === 0 && opt.star < row.minStar) || (locked && opt.uw > 0)}
+              onChange={(index) => handleStarUw(plan.uuid, 'current', index)}
+              className={sel}
+              disabled={readOnly}
+            />
+          </td>
+          {locked ? (
+            dash(groupTd.basicCurrent, 'uwLevel')
           ) : (
             <NumInput
               plan={plan}
@@ -133,44 +206,57 @@ function SpreadsheetTableRowComponent({
               value={plan.current.uwLevel}
               min={1}
               max={60}
-              disabled={plan.current.uw === 0}
+              disabled={readOnly || plan.current.uw === 0}
               updatePlan={updatePlan}
-              td={td}
+              td={groupTd.basicCurrent}
               inp={inp}
               cellId={cellId('uwLevel')}
             />
           )}
           {locked ? (
-            dash('affection')
-          ) : (
-            <NumInput plan={plan} section="current" field="affection" value={plan.current.affection} min={1} max={100} updatePlan={updatePlan} td={td} inp={inp} cellId={cellId('affection')} />
-          )}
-          {locked ? (
-            dash('affectionExp')
+            dash(groupTd.basicCurrent, 'affection')
           ) : (
             <NumInput
               plan={plan}
               section="current"
+              disabled={readOnly}
+              field="affection"
+              value={plan.current.affection}
+              min={1}
+              max={100}
+              updatePlan={updatePlan}
+              td={groupTd.basicCurrent}
+              inp={inp}
+              cellId={cellId('affection')}
+            />
+          )}
+          {locked ? (
+            dash(groupTd.basicCurrent, 'affectionExp')
+          ) : (
+            <NumInput
+              plan={plan}
+              section="current"
+              disabled={readOnly}
               field="affectionExp"
               value={plan.current.affectionExp}
               min={0}
               max={affectionExpToNextLevel[plan.current.affection] || 1}
               updatePlan={updatePlan}
-              td={td}
+              td={groupTd.basicCurrent}
               inp={inp}
               cellId={cellId('affectionExp')}
             />
           )}
-
-          <NumInput plan={plan} section="target" field="level" value={plan.target.level} min={1} max={90} updatePlan={updatePlan} td={td} inp={inp} cellId={cellId('targetLevel')} />
-          <td className={td}>
-            <select value={starUwToIndex(plan.target.star, plan.target.uw)} onChange={(e) => handleStarUw(plan.uuid, 'target', +e.target.value)} className={sel}>
-              {starUwOptions.map((opt, i) => (
-                <option key={i} value={i} disabled={opt.uw === 0 && opt.star < row.minStar}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+          {/* basicTarget */}
+          <NumInput plan={plan} section="target" field="level" value={plan.target.level} min={1} max={90} updatePlan={updatePlan} td={groupTd.basicTarget} inp={inp} cellId={cellId('targetLevel')} />
+          <td className={groupTd.basicTarget}>
+            <StarUwSelect
+              value={starUwToIndex(plan.target.star, plan.target.uw)}
+              options={starUwOptions}
+              isDisabled={(opt) => opt.uw === 0 && opt.star < row.minStar}
+              onChange={(index) => handleStarUw(plan.uuid, 'target', index)}
+              className={sel}
+            />
           </td>
           <NumInput
             plan={plan}
@@ -181,15 +267,26 @@ function SpreadsheetTableRowComponent({
             max={60}
             disabled={plan.target.uw === 0}
             updatePlan={updatePlan}
-            td={td}
+            td={groupTd.basicTarget}
             inp={inp}
             cellId={cellId('targetUwLevel')}
           />
-          <NumInput plan={plan} section="target" field="affection" value={plan.target.affection} min={1} max={100} updatePlan={updatePlan} td={td} inp={inp} cellId={cellId('targetAffection')} />
-
+          <NumInput
+            plan={plan}
+            section="target"
+            field="affection"
+            value={plan.target.affection}
+            min={1}
+            max={100}
+            updatePlan={updatePlan}
+            td={groupTd.basicTarget}
+            inp={inp}
+            cellId={cellId('targetAffection')}
+          />
+          {/* skillsCurrent */}
           {SKILLS.map((s) =>
             locked ? (
-              dash(`current-${s}`, `c-${s}`)
+              dash(groupTd.skillsCurrent, `current-${s}`, `c-${s}`)
             ) : (
               <NumInput
                 key={`c-${s}`}
@@ -199,15 +296,15 @@ function SpreadsheetTableRowComponent({
                 value={plan.current[s]}
                 min={1}
                 max={SKILL_MAX[s]}
-                disabled={locked}
+                disabled={readOnly}
                 updatePlan={updatePlan}
-                td={td}
+                td={groupTd.skillsCurrent}
                 inp={inp}
                 cellId={cellId(`current-${s}`)}
               />
             ),
           )}
-
+          {/* skillsTarget */}
           {SKILLS.map((s) => (
             <NumInput
               key={`t-${s}`}
@@ -218,38 +315,39 @@ function SpreadsheetTableRowComponent({
               min={1}
               max={SKILL_MAX[s]}
               updatePlan={updatePlan}
-              td={td}
+              td={groupTd.skillsTarget}
               inp={inp}
               cellId={cellId(`target-${s}`)}
             />
           ))}
-
+          {/* equipmentCurrent */}
           {([0, 1, 2] as const).map((i) =>
             locked ? (
-              dash(`currentEquipment${i}`, `ceq-${i}`)
+              dash(groupTd.equipmentCurrent, `currentEquipment${i}`, `ceq-${i}`)
             ) : (
               <EquipmentInput
                 key={`ceq-${i}`}
                 plan={plan}
                 section="current"
+                disabled={readOnly}
                 index={i}
                 value={plan.current.equipment[i]}
                 handleEquip={handleEquip}
                 equip={plan.current.equipment}
-                td={td}
+                td={groupTd.equipmentCurrent}
                 inp={inp}
                 cellId={cellId(`currentEquipment${i}`)}
               />
             ),
           )}
           {row.hasGear && !locked ? (
-            <GearInput plan={plan} section="current" value={plan.current.gear} updatePlan={updatePlan} td={td} inp={inp} cellId={cellId('currentGear')} />
+            <GearInput plan={plan} section="current" disabled={readOnly} value={plan.current.gear} updatePlan={updatePlan} td={groupTd.equipmentCurrent} inp={inp} cellId={cellId('currentGear')} />
           ) : (
-            <td className={td} data-cell-id={cellId('currentGear')}>
+            <td className={groupTd.equipmentCurrent} data-cell-id={cellId('currentGear')}>
               <span className="text-neutral-300 dark:text-neutral-600">-</span>
             </td>
           )}
-
+          {/* equipmentTarget */}
           {([0, 1, 2] as const).map((i) => (
             <EquipmentInput
               key={`teq-${i}`}
@@ -259,30 +357,21 @@ function SpreadsheetTableRowComponent({
               value={plan.target.equipment[i]}
               handleEquip={handleEquip}
               equip={plan.target.equipment}
-              td={td}
+              td={groupTd.equipmentTarget}
               inp={inp}
               cellId={cellId(`targetEquipment${i}`)}
             />
           ))}
           {row.hasGear ? (
-            <GearInput plan={plan} section="target" value={plan.target.gear} updatePlan={updatePlan} td={td} inp={inp} cellId={cellId('targetGear')} />
+            <GearInput plan={plan} section="target" value={plan.target.gear} updatePlan={updatePlan} td={groupTd.equipmentTarget} inp={inp} cellId={cellId('targetGear')} />
           ) : (
-            <td className={td} data-cell-id={cellId('targetGear')}>
+            <td className={groupTd.equipmentTarget} data-cell-id={cellId('targetGear')}>
               <span className="text-neutral-300 dark:text-neutral-600">-</span>
             </td>
           )}
+          {/* etc */}
 
-          <td className={td}>
-            <input
-              type="checkbox"
-              checked={!locked}
-              aria-label={tPlanner('growthCard.recruited')}
-              onChange={() => updatePlan(plan.uuid, 'recruited', locked ? undefined : false)}
-              className="w-3.5 h-3.5 rounded text-blue-600 cursor-pointer"
-            />
-          </td>
-
-          <td className={td}>
+          <td className={groupTd.etc}>
             <input
               type="text"
               value={plan.acquiredDate || ''}
@@ -293,7 +382,7 @@ function SpreadsheetTableRowComponent({
             />
           </td>
 
-          <td className={td}>
+          <td className={groupTd.etc}>
             <input
               type="checkbox"
               checked={plan.useEligmaForStar}
@@ -302,7 +391,7 @@ function SpreadsheetTableRowComponent({
             />
           </td>
 
-          <td className={td}>
+          <td className={groupTd.etc}>
             {plan.useEligmaForStar && (
               <CustomNumberInput
                 value={plan.eligmaInfo?.price ?? null}
@@ -316,7 +405,7 @@ function SpreadsheetTableRowComponent({
             )}
           </td>
 
-          <td className={td}>
+          <td className={groupTd.etc}>
             {plan.useEligmaForStar && (
               <CustomNumberInput
                 value={plan.eligmaInfo?.stock ?? null}
@@ -330,14 +419,22 @@ function SpreadsheetTableRowComponent({
             )}
           </td>
 
-          <td className={td}></td>
+          <td className={groupTd.etc}></td>
         </>
       ) : (
-        <td colSpan={31} className="border-b border-neutral-100 dark:border-neutral-800 text-center text-neutral-300 dark:text-neutral-700 italic py-1">
-          {t('messages.addPlanHint')}
-        </td>
+        <NoPlanCell>{t('messages.addPlanHint')}</NoPlanCell>
       )}
     </tr>
+  );
+}
+
+// Spans the shown columns. It reads the hidden groups itself, so changing the columns redraws only these cells.
+function NoPlanCell({ children }: { children: ReactNode }) {
+  const hidden = useTableColumnsStore((state) => state.hidden);
+  return (
+    <td colSpan={shownColumnSpan(hidden)} className="border-b border-neutral-100 dark:border-neutral-800 text-center text-neutral-300 dark:text-neutral-700 italic py-1">
+      {children}
+    </td>
   );
 }
 

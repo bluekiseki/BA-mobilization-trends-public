@@ -16,12 +16,20 @@ const requestHandler = createRequestHandler(() => import('virtual:react-router/s
 // so the plain route config can be cast to RouteObject[].
 const routableRoutes = routeConfig.filter((route) => route.path !== '*') as unknown as RouteObject[];
 
+// Single-fetch data URLs back to the page path, mirroring react-router's getNormalizedPath:
+// a trailing-slash page (/, /ko/) is fetched as /_.data, /ko/_.data; any other page as /ko/notices.data.
+function stripDataSuffix(pathname: string): string {
+  if (pathname.endsWith('/_.data')) return pathname.slice(0, -'_.data'.length);
+  if (pathname.endsWith('.data')) return pathname.slice(0, -'.data'.length);
+  return pathname;
+}
+
 // Matching alone is not enough: `:locale?` captures any single segment (`/wp-login.php`, `/.env`), so the locale
 // is checked here too, instead of running the loaders only for layout.tsx to 404 it.
 function isKnownRoute(pathname: string): boolean {
-  // Framework-internal requests: the route-discovery manifest, and single-fetch's ".data" suffix (root uses /_.data).
+  // Framework-internal requests: the route-discovery manifest, and single-fetch's ".data" suffix.
   if (pathname === '/__manifest') return true;
-  const matchablePath = pathname === '/_.data' ? '/' : pathname.endsWith('.data') ? pathname.slice(0, -'.data'.length) : pathname;
+  const matchablePath = stripDataSuffix(pathname);
 
   const matches = matchRoutes(routableRoutes, matchablePath);
   if (matches === null) return false;
@@ -113,8 +121,7 @@ export default {
 
     // /live data updates irregularly, so its cache key includes the R2 etags: unchanged data keeps hitting the cache,
     // an update busts it. app/routes/live/index.tsx's headers() is the fallback if the lookup fails.
-    const liveMatchablePath = pathname.endsWith('.data') ? pathname.slice(0, -'.data'.length) : pathname;
-    if (LIVE_PATH_RE.test(liveMatchablePath)) {
+    if (LIVE_PATH_RE.test(stripDataSuffix(pathname))) {
       const dataVersion = await getLiveDataVersion(env);
       if (dataVersion) cacheUrl.searchParams.set('_dv', dataVersion);
     }

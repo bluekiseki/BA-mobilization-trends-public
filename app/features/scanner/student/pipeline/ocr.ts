@@ -27,6 +27,9 @@ const getCharacters = () => {
   return charactersPromise;
 };
 
+// Padding floor in px for one OCR batch (was 320; 192 keeps parsed values equal while cutting inference time).
+const MIN_BATCH_WIDTH = 192;
+
 const resize = (image: ImageData, width: number, height = 48): ImageData => {
   const source = imageDataToCanvas(image);
   const target = document.createElement('canvas');
@@ -48,7 +51,9 @@ export const recognizeBatch = async (images: ImageData[]): Promise<string[]> => 
   // demand a multi-thousand-px batch tensor that blows up allocation (WASM bad_alloc /
   // WebGPU 'size out of range'). Cap the ratio so the tensor width stays bounded; such a crop
   // just resolves to noise → an empty field.
-  const maxRatio = Math.min(10, Math.max(320 / 48, ...ratios));
+  // The batch is padded to its widest crop with a floor of MIN_BATCH_WIDTH; a lower floor means
+  // far less padding for the model to chew on, and the model accepts any input width.
+  const maxRatio = Math.min(10, Math.max(MIN_BATCH_WIDTH / 48, ...ratios));
   const targetWidth = Math.ceil(48 * maxRatio);
   const input = new Float32Array(images.length * 3 * 48 * targetWidth);
   images.forEach((image, batch) => {

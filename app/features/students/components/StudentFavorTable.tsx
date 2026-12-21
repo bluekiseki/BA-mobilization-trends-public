@@ -4,14 +4,23 @@ import { getFavorStatAt } from '~/utils/student/favorStats';
 const STAT_KEYS = { AttackPower: 'Buff_ATK', MaxHP: 'Buff_MAXHP', DefensePower: 'Buff_DEF', HealPower: 'Buff_HealPower' } as const;
 type Outfit = { Id: number; Name: string; FavorStatType: string[]; FavorStatValue: number[][] };
 
-/** Which stats each outfit raises with bond rank, at the chosen rank. */
+/** Which stats each outfit raises with bond rank, at the chosen rank, with the gain from the previous rank. */
 export function StudentFavorTable({ rank, currentId, outfits }: { rank: number; currentId: number; outfits: Outfit[] }) {
   const { t } = useTranslation('students');
   const { t: stat } = useTranslation('stat');
   const types = (Object.keys(STAT_KEYS) as (keyof typeof STAT_KEYS)[]).filter((type) => outfits.some((outfit) => outfit.FavorStatType.includes(type)));
   const rows = outfits.map((outfit) => {
     const bonuses = getFavorStatAt(outfit.FavorStatValue, rank);
-    return { outfit, values: types.map((type) => bonuses[outfit.FavorStatType.indexOf(type)] ?? null) };
+    const previous = getFavorStatAt(outfit.FavorStatValue, rank - 1);
+    return {
+      outfit,
+      values: types.map((type) => {
+        const index = outfit.FavorStatType.indexOf(type);
+        const value = bonuses[index] ?? null;
+        // Gain from the previous rank; 0 past rank 50 where nothing is added
+        return { value, delta: value === null ? 0 : value - (previous[index] ?? 0) };
+      }),
+    };
   });
   return (
     <div className="overflow-x-auto">
@@ -38,9 +47,10 @@ export function StudentFavorTable({ rank, currentId, outfits }: { rank: number; 
               <th scope="row" className="py-1 pl-2 pr-3 text-left font-[inherit]">
                 {outfit.Name}
               </th>
-              {values.map((value, i) => (
+              {values.map(({ value, delta }, i) => (
                 <td key={types[i]} className={`px-3 py-1 ${value === null ? 'text-neutral-400 dark:text-neutral-600' : ''}`}>
                   {value === null ? '-' : `+${value}`}
+                  {delta > 0 && <span className="ml-1 text-xs font-normal text-green-600 dark:text-green-400">(+{delta})</span>}
                 </td>
               ))}
             </tr>

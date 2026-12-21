@@ -6,7 +6,7 @@ export interface PersistenceContext {
   external: boolean;
   edits?: Record<string, string>;
 }
-const plannerStorageKeys = new Set(['global-growth-plans-v2', 'equipment-plan-storage', 'resource-plan-v2', 'event-plans-v2', 'raid-history-v1', 'gacha-history-v1']);
+const plannerStorageKeys = new Set(['global-growth-plans-v2', 'equipment-plan-storage', 'resource-plan-v2', 'event-plans-v2', 'raid-history-v1', 'gacha-history-v1', 'raid-plans-v1']);
 let readContext: (() => PersistenceContext) | undefined;
 export function setPersistenceContextReader(reader: () => PersistenceContext) {
   readContext = reader;

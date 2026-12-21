@@ -3,6 +3,7 @@ import { getEquipmentPlanSyncValue } from './planner/useEquipmentPlanStore';
 import { getResourcePlanData, useResourcePlanStore } from './planner/useResourcePlanStore';
 import { useEventPlanStore } from './planner/useEventPlanStore';
 import { getRaidHistorySyncValue } from './planner/useRaidHistoryStore';
+import { getRaidPlanSyncValue } from './planner/useRaidPlanStore';
 import { getGachaHistorySyncValue } from './planner/useGachaHistoryStore';
 import type { ProfileDataKey } from '~/schemas/profileDataValidation';
 
@@ -19,6 +20,7 @@ function createSnapshot(): AnonymousPlannerSnapshot | null {
   const equipment = getEquipmentPlanSyncValue();
   const events = useEventPlanStore.getState();
   const raids = getRaidHistorySyncValue();
+  const raidPlans = getRaidPlanSyncValue();
   const gacha = getGachaHistorySyncValue();
   const hasMeaningfulData =
     growth.growthPlans.length > 0 ||
@@ -27,6 +29,7 @@ function createSnapshot(): AnonymousPlannerSnapshot | null {
     Object.keys(equipment.runCounts).length > 0 ||
     Object.keys(events.plans).length > 0 ||
     raids.entries.length > 0 ||
+    raidPlans.plans.length > 0 ||
     gacha.entries.length > 0;
   if (!hasMeaningfulData) return null;
 
@@ -37,6 +40,7 @@ function createSnapshot(): AnonymousPlannerSnapshot | null {
       resourcePlan: getResourcePlanData(useResourcePlanStore.getState()),
       ...Object.fromEntries(Object.entries(events.plans).map(([eventId, value]) => [`eventPlans:${eventId}`, value])),
       raidHistory: raids,
+      raidPlans,
       gachaHistory: gacha,
     },
   };

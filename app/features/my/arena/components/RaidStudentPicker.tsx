@@ -54,7 +54,7 @@ export function RaidStudentPicker({ students, locale, onSelect }: RaidStudentPic
         isOpen={isOpen}
         onOpenChange={setIsOpen}
         placeholder={t_ui('searchStudents')}
-        inputClassName="w-full rounded border border-neutral-300 bg-white px-3 py-2.5 text-base text-neutral-900 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-200 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:focus:ring-blue-900"
+        inputClassName="w-full rounded border border-neutral-300 bg-white py-2.5 pl-3 pr-8 text-base text-neutral-900 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-200 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:focus:ring-blue-900"
         className="relative"
         itemCount={filteredStudents.length}
         onSelectIndex={(index) => {

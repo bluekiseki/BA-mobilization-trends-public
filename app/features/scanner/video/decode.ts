@@ -75,7 +75,7 @@ export async function scanVideoFile(file: Blob, scanner: InventoryVideoScanner, 
         frame.release();
       }
       if (index % PROGRESS_EVERY_FRAMES === 0) {
-        notify.progress(Math.min(98, (frame.timestamp / duration) * 98), `${frame.timestamp.toFixed(1)} / ${duration.toFixed(1)}s · ${scanner.cellCount} cells`);
+        notify.progress(Math.min(98, (frame.timestamp / duration) * 98), `${frame.timestamp.toFixed(1)} / ${duration.toFixed(1)}s · ${scanner.cellCount} cells`, wasm ? 'wasm' : 'webcodecs');
       }
       waitStarted = performance.now();
     }

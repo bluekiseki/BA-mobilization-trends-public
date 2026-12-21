@@ -16,6 +16,7 @@ const STORAGE_PROFILE_KEYS: Record<string, string> = {
   'equipment-plan-storage': 'equipmentPlan',
   'resource-plan-v2': 'resourcePlan',
   'raid-history-v1': 'raidHistory',
+  'raid-plans-v1': 'raidPlans',
   'gacha-history-v1': 'gachaHistory',
   gacha_strategies_v3: 'gacha_strategies',
   gacha_strategies_v2: 'gacha_strategies',

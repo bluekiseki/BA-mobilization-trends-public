@@ -1,6 +1,6 @@
 import type { GameServer } from '~/types/data';
 
-export type MarkerTz = 'utc' | 'local';
+export type MarkerTz = 'utc' | 'local' | 'gmt9';
 
 export interface MarkerWeekly {
   left: number;
@@ -41,6 +41,34 @@ const UTC_OPS: DateOps = {
   monthStart: (d) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)),
 };
 
+const GMT9_MS = 9 * 3600_000;
+// Calendar fields read and written in UTC+9: shift into a UTC date, edit it, and shift back
+const shifted = (d: Date) => new Date(d.getTime() + GMT9_MS);
+const GMT9_OPS: DateOps = {
+  setHour4: (d) => {
+    const s = shifted(d);
+    s.setUTCHours(4, 0, 0, 0);
+    d.setTime(s.getTime() - GMT9_MS);
+  },
+  getDay: (d) => shifted(d).getUTCDay(),
+  getDate: (d) => shifted(d).getUTCDate(),
+  setDate: (d, n) => {
+    const s = shifted(d);
+    s.setUTCDate(n);
+    d.setTime(s.getTime() - GMT9_MS);
+  },
+  getMonth: (d) => shifted(d).getUTCMonth(),
+  setMonth: (d, n) => {
+    const s = shifted(d);
+    s.setUTCMonth(n);
+    d.setTime(s.getTime() - GMT9_MS);
+  },
+  monthStart: (d) => {
+    const s = shifted(d);
+    return new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth(), 1) - GMT9_MS);
+  },
+};
+
 const LOCAL_OPS: DateOps = {
   setHour4: (d) => d.setHours(4, 0, 0, 0),
   getDay: (d) => d.getDay(),
@@ -68,8 +96,8 @@ export function buildMarkers({ min, max, tz, locale, server, calculateLeftPx }: 
   const monthly: MarkerMonthly[] = [];
   if (!min) return { daily, weekly, monthly };
 
-  const ops = tz === 'utc' ? UTC_OPS : LOCAL_OPS;
-  const labelZone = tz === 'utc' ? { timeZone: 'UTC' } : {};
+  const ops = tz === 'utc' ? UTC_OPS : tz === 'gmt9' ? GMT9_OPS : LOCAL_OPS;
+  const labelZone = tz === 'utc' ? { timeZone: 'UTC' } : tz === 'gmt9' ? { timeZone: 'Asia/Tokyo' } : {};
   const start = new Date(min);
   const end = new Date(max);
 

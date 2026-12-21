@@ -1,11 +1,14 @@
 import type { RaidInfo } from '~/types/data';
 import { difficultyInfo } from '~/components/raid/Difficulty';
+import { isTotalAssault } from '~/utils/raid/report';
 import { getCombatStyleDisplayId } from '~/utils/combatStyle';
 import { matchesBossType, type BossTypeSelect } from '../bossType';
+import { GRAND_ASSAULT_WEIGHT, groupSameBossTerrain, matchesRaidKind, type RaidKindSelect, type SameBossTerrainGroup } from '../raidKind';
 import type { RankStudent, RatingData, RawRatingData, RecruitTypeFilter, TacticRoleFilter } from './types';
 
 export interface ProcessRankingInput {
   rawRatingData: RawRatingData;
+  rankLimit?: number;
   allStudents: Record<string, RankStudent>;
   selectedRaidIds: number[];
   displayMode: 'total' | 'average';
@@ -14,6 +17,11 @@ export interface ProcessRankingInput {
   selectedRecruitTypes: Set<RecruitTypeFilter>;
   selectedDifficulties: Set<string>;
   selectedBossTypes: Set<BossTypeSelect>;
+  selectedRaidKind: Set<RaidKindSelect>;
+  /** Counts grand assault entries at one third, since its three bosses make each participant field up to three teams */
+  weightGrandAssault: boolean;
+  /** Counts a boss fought on the same terrain only for its most recent season */
+  latestOnly: boolean;
   raidInfo: RaidInfo[];
   selectedStudentType: string;
   studentMap: Record<number, RankStudent>;
@@ -24,6 +32,7 @@ export interface ProcessRankingInput {
 /** Aggregates the raw play-rate bins into ranked, stacked-bar rows for the ranking chart. */
 export function processRankingData({
   rawRatingData,
+  rankLimit,
   allStudents,
   selectedRaidIds,
   displayMode,
@@ -32,6 +41,9 @@ export function processRankingData({
   selectedRecruitTypes,
   selectedDifficulties,
   selectedBossTypes,
+  selectedRaidKind,
+  weightGrandAssault,
+  latestOnly,
   raidInfo,
   selectedStudentType,
   studentMap,
@@ -63,6 +75,11 @@ export function processRankingData({
   // Determine which difficulties to include
   const difficultiesToInclude = selectedDifficulties.has('All') ? new Set(difficultyInfo.filter((d) => d.name !== 'Extreme').map((d) => d.name)) : selectedDifficulties;
 
+  const denominatorByRaid = new Map<number, number>();
+
+  // The seasons that count: those in range passing the raid filters, thinned to the latest per boss and terrain
+  const keptRaids = latestOnly ? new Set(latestOnlyRaids({ raidInfo, selectedRaidIds, difficultiesToInclude, selectedBossTypes, selectedRaidKind }).kept) : null;
+
   for (const key in rawRatingData) {
     const [raidStr, studentStr, rankStr, difficultyIndex] = key.split('|');
     const student = parseInt(studentStr, 10);
@@ -71,20 +88,30 @@ export function processRankingData({
     const raidIdNum = parseInt(raidStr, 10);
     const difficulty = difficultyInfo[parseInt(difficultyIndex)].name;
 
+    if (raidIdNum < startId || raidIdNum > endId) continue;
     // Filter by difficulty before calculating the per-difficulty average.
     if (!difficultiesToInclude.has(difficulty)) continue;
     if (!matchesBossType(raidInfo[raidIdNum], selectedBossTypes)) continue;
+    if (!matchesRaidKind(raidInfo[raidIdNum], selectedRaidKind)) continue;
+    if (keptRaids && !keptRaids.has(raidIdNum)) continue;
 
     if (displayValue) {
-      const participantCount = raidInfo[raidIdNum].Cnt[difficulty];
-      count /= participantCount || raidInfo[raidIdNum].Cnt.All;
+      // Divide by the participants of ALL included difficulties together. Dividing each difficulty's
+      // count by its own participants and then summing them double-counts a season that has several
+      // difficulties (e.g. Lunatic + Torment would give ~2.0 instead of ~1.0).
+      let denominator = denominatorByRaid.get(raidIdNum);
+      if (denominator === undefined) {
+        const { Cnt } = raidInfo[raidIdNum];
+        denominator = rankLimit === undefined ? includedParticipants(Cnt, difficultiesToInclude) : rankLimitedParticipants(Cnt, difficultiesToInclude, rankLimit);
+        denominatorByRaid.set(raidIdNum, denominator);
+      }
+      if (!denominator) continue;
+      count /= denominator;
     }
-
-    // Filter by raid ID range
-    const raidIdMatch = raidIdNum >= startId && raidIdNum <= endId;
+    if (weightGrandAssault && !isTotalAssault(raidInfo[raidIdNum])) count *= GRAND_ASSAULT_WEIGHT;
 
     // Only process data for students that match the filter
-    if (filteredStudentIds.includes(student) && raidIdMatch) {
+    if (filteredStudentIds.includes(student)) {
       const studentTypeMatch = selectedStudentType === 'All' || (selectedStudentType === 'Normal' && rank >= 0) || (selectedStudentType === 'Helper' && rank < 0);
       if (!studentTypeMatch) {
         continue;
@@ -151,4 +178,63 @@ export function processRankingData({
       });
     return { ...item, processedRatings };
   });
+}
+
+/** The raids in range that pass the raid filters, split into those kept and those replaced by a later season of the same boss and terrain. */
+export function latestOnlyRaids({
+  raidInfo,
+  selectedRaidIds: [startId, endId],
+  difficultiesToInclude,
+  selectedBossTypes,
+  selectedRaidKind,
+}: {
+  raidInfo: readonly RaidInfo[];
+  selectedRaidIds: number[];
+  difficultiesToInclude: ReadonlySet<string>;
+  selectedBossTypes: Set<BossTypeSelect>;
+  selectedRaidKind: Set<RaidKindSelect>;
+}): { groups: SameBossTerrainGroup[]; kept: number[]; dropped: number[] } {
+  const inRange: number[] = [];
+  for (let index = Math.max(0, startId); index <= endId && index < raidInfo.length; index++) {
+    const raid = raidInfo[index];
+    if (matchesBossType(raid, selectedBossTypes) && matchesRaidKind(raid, selectedRaidKind) && [...difficultiesToInclude].some((name) => name in raid.Cnt)) inRange.push(index);
+  }
+  const groups = groupSameBossTerrain(raidInfo, inRange);
+  const kept = groups.map((group) => group.indexes[group.indexes.length - 1]);
+  return { groups, kept, dropped: inRange.filter((index) => !kept.includes(index)) };
+}
+
+type ParticipantCounts = RaidInfo['Cnt'];
+
+/** Intersects ranked clears with the selected difficulties, whose rank bands run hardest first. */
+export function rankLimitedParticipants(cnt: ParticipantCounts, included: ReadonlySet<string>, rankLimit: number): number {
+  let remaining = Math.min(rankLimit, cnt.All);
+  let total = 0;
+  for (const { name } of difficultyInfo) {
+    const count = Math.min(remaining, cnt[name] ?? 0);
+    if (included.has(name)) total += count;
+    remaining -= count;
+    if (!remaining) break;
+  }
+  return total;
+}
+
+/**
+ * Participants of the included difficulties. Cnt lists only some difficulties; when an included one is missing, its
+ * participants are taken as everyone minus the listed difficulties that are not included, so the denominator still
+ * covers every fielding the numerator counts.
+ */
+export function includedParticipants(cnt: ParticipantCounts, included: ReadonlySet<string>): number {
+  const counts = cnt as Partial<Record<string, number>>;
+  let sum = 0;
+  let missing = false;
+  for (const name of included) {
+    const n = counts[name];
+    if (n === undefined) missing = true;
+    else sum += n;
+  }
+  if (!missing) return sum || cnt.All;
+  let excluded = 0;
+  for (const [name, n] of Object.entries(counts)) if (name !== 'All' && !included.has(name) && n !== undefined) excluded += n;
+  return Math.max(sum, cnt.All - excluded) || cnt.All;
 }

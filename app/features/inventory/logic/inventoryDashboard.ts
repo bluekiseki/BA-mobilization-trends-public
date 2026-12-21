@@ -3,9 +3,9 @@ import { calcUwRequiredXp, equipmentBlueprintId, equipmentId } from '~/data/grow
 import type { GrowthPlan } from '~/types/growthPlan';
 import type { IconInfos, Student, StudentData } from '~/types/plannerData';
 import { getBdNoteSchoolKey } from '~/features/inventory/logic/bdNoteSchool';
-import { applyUniversalBlueprints } from '~/utils/blueprintUtils';
+import { calcFungiblePoolData } from '~/features/inventory/logic/inventoryView';
 import { calculatedGrowthNeeds } from '~/utils/calculatedGrowthNeeds';
-import { compactPoolNet, computeSubPoolXp, FUNGIBLE_POOLS, UW_GROWTH_KEYS } from '~/utils/groupMaterialNeeds';
+import { computeSubPoolXp, FUNGIBLE_POOLS } from '~/utils/groupMaterialNeeds';
 import type { Locale } from '~/utils/i18n/config';
 import { getShopItemType, type ItemType } from '~/utils/itemType';
 import { seriesForWeaponType, type UwGroup } from '~/utils/uwMaterialXp';
@@ -38,6 +38,9 @@ export interface ResourceEntry {
   itemType: ItemType;
   rarity: number;
   owned: number;
+  // Expected future income counted toward `needed` (0 unless the "include expected income" toggle is on).
+  // Only diff/deficit numbers, the deficit sort and the status dot use it; `owned` stays the real count.
+  incoming: number;
   needed: number;
   name: string; // resolved once here (same source as getItemName) so search doesn't re-derive it per keystroke
   // Extended fields, resolved once here rather than re-derived per filter call. null = not
@@ -62,7 +65,14 @@ function resolveSchoolAndStudentFields(key: string, itemType: ItemType, id: stri
 }
 
 /* Enumerate all catalog resources (owned + unowned for input entry); use type filter to narrow */
-export function buildResourceEntries(iconInfos: IconInfos, materialInventory: Record<string, number>, needed: Record<string, number>, students: StudentData, locale: Locale): ResourceEntry[] {
+export function buildResourceEntries(
+  iconInfos: IconInfos,
+  materialInventory: Record<string, number>,
+  needed: Record<string, number>,
+  students: StudentData,
+  locale: Locale,
+  incoming: Record<string, number> = {},
+): ResourceEntry[] {
   const entries: ResourceEntry[] = [];
 
   for (const category of CATALOG_CATEGORIES) {
@@ -70,6 +80,8 @@ export function buildResourceEntries(iconInfos: IconInfos, materialInventory: Re
     if (!group) continue;
     for (const [id, info] of Object.entries(group)) {
       if (category === 'Equipment' && BLUEPRINT_ONLY_IDS.has(Number(id))) continue;
+      // Time-limited items (e.g. event dice tickets) disappear from the game inventory, so they are not tracked here.
+      if (info.ExpirationDateTime) continue;
       const key = `${category}_${id}`;
       const itemType = getShopItemType(category, Number(id), info);
       if (!itemType) continue;
@@ -80,6 +92,7 @@ export function buildResourceEntries(iconInfos: IconInfos, materialInventory: Re
         itemType,
         rarity: info.Rarity ?? 0,
         owned: materialInventory[key] ?? 0,
+        incoming: incoming[key] ?? 0,
         needed: needed[key] ?? 0,
         name: getLocalizeEtcName(info.LocalizeEtc, locale) || key,
         ...resolveSchoolAndStudentFields(key, itemType, id, students),
@@ -108,7 +121,7 @@ export function sortResourceEntries(entries: ResourceEntry[], sortBy: SortKey, f
   // Fungible-pool keys use the pool-corrected deficit (see ~/utils/groupMaterialNeeds
   // compactPoolDeficit) when available, so the deficit sort agrees with what the grid itself shows —
   // otherwise a fully-covered top-tier item would still sort as if badly short.
-  const deficitOf = (e: ResourceEntry) => (fungibleDeficitByKey && e.key in fungibleDeficitByKey ? fungibleDeficitByKey[e.key] : Math.max(e.needed - e.owned, 0));
+  const deficitOf = (e: ResourceEntry) => (fungibleDeficitByKey && e.key in fungibleDeficitByKey ? fungibleDeficitByKey[e.key] : Math.max(e.needed - e.owned - e.incoming, 0));
   switch (sortBy) {
     case 'type':
       sorted.sort((a, b) => (CATEGORY_ORDER_INDEX[a.category] ?? 99) - (CATEGORY_ORDER_INDEX[b.category] ?? 99) || Number(a.id) - Number(b.id));
@@ -133,16 +146,17 @@ export function sortResourceEntries(entries: ResourceEntry[], sortBy: SortKey, f
 // actually edits (always `owned`).
 export type DisplayMode = 'owned' | 'needed' | 'diff' | 'deficit';
 
-export function getDisplayAmount(owned: number, needed: number, mode: DisplayMode): number {
+// `incoming` (expected future income) counts toward the comparison modes only; 'owned' stays the real count.
+export function getDisplayAmount(owned: number, needed: number, mode: DisplayMode, incoming = 0): number {
   switch (mode) {
     case 'owned':
       return owned;
     case 'needed':
       return needed;
     case 'diff':
-      return owned - needed;
+      return owned + incoming - needed;
     case 'deficit':
-      return Math.max(needed - owned, 0);
+      return Math.max(needed - owned - incoming, 0);
   }
 }
 
@@ -150,8 +164,7 @@ export interface StudentResourceGroup {
   studentId: number;
   name: string;
   entries: ResourceEntry[];
-  // Unique weapon growth XP demand, shown as a compact line instead of repeating the shared
-  // spring/hammer/barrel/firing-pin icons (whose `owned` count is the same for every student).
+  // Unique weapon growth XP demand, the student's total over the material series it lists.
   uwDemand: { requiredXp: number; series: UwGroup } | null;
   // Pool-corrected deficit/diff for this student's reports/equipment-stone needs against the
   // SHARED inventory — same shape and purpose as Inventory.tsx's page-level maps.
@@ -173,33 +186,26 @@ export function buildStudentResourceGroups(plans: GrowthPlan[], students: Studen
   for (const [studentId, studentPlans] of plansByStudent) {
     const studentNeeds = calculatedGrowthNeeds(studentPlans, students);
 
+    // The same pool accounting as the page's own (reports, enhancement stones, unique weapon materials, universal
+    // blueprints), with this student's needs against the shared inventory.
+    const { fungibleDeficitByKey, fungibleDiffByKey } = calcFungiblePoolData({
+      showTarget: true,
+      displayInventory: sharedInventory,
+      needed: studentNeeds,
+      growthPlans: studentPlans,
+      students,
+    });
+
     // A pool with any demand for this student keeps all its tiers, even ones with needed=0 —
     // otherwise the specific tier that would actually cover the shortfall (e.g. a cheap tier
     // fully covering an expensive one) never gets an icon to attach the deficit to.
     const poolDemandKeys = new Set<string>();
-    const fungibleDeficitByKey: Record<string, number> = {};
-    const fungibleDiffByKey: Record<string, number> = {};
-    for (const pools of [FUNGIBLE_POOLS.xpReports, FUNGIBLE_POOLS.equipEnh]) {
-      for (const pool of pools) {
-        if (computeSubPoolXp(pool, studentNeeds) <= 0) continue;
-        for (const k of pool.keys) poolDemandKeys.add(k);
-        for (const k of pool.keys) {
-          fungibleDeficitByKey[k] = 0;
-          fungibleDiffByKey[k] = 0;
-        }
-        const net = compactPoolNet(pool, sharedInventory, studentNeeds);
-        if (net) {
-          for (const { key, amount } of net.breakdown) {
-            if (net.sign < 0) fungibleDeficitByKey[key] = amount;
-            fungibleDiffByKey[key] = net.sign < 0 ? -amount : amount;
-          }
-        }
-      }
+    for (const pool of [...FUNGIBLE_POOLS.xpReports, ...FUNGIBLE_POOLS.equipEnh]) {
+      if (computeSubPoolXp(pool, studentNeeds) > 0) for (const k of pool.keys) poolDemandKeys.add(k);
     }
 
-    applyUniversalBlueprints(sharedInventory, studentNeeds, fungibleDeficitByKey, fungibleDiffByKey);
-
-    const entries = filteredEntries.map((e) => ({ ...e, needed: studentNeeds[e.key] ?? 0 })).filter((e) => (e.needed > 0 || poolDemandKeys.has(e.key)) && !UW_GROWTH_KEYS.has(e.key));
+    // Unique weapon materials: the tiers of the student's own series it needs, and firing pins when they must close a gap.
+    const entries = filteredEntries.map((e) => ({ ...e, needed: studentNeeds[e.key] ?? 0 })).filter((e) => e.needed > 0 || poolDemandKeys.has(e.key) || (fungibleDeficitByKey[e.key] ?? 0) > 0);
 
     const requiredXp = studentPlans.reduce((sum, p) => sum + calcUwRequiredXp(p.current.uwLevel, p.target.uwLevel), 0);
     const weaponType = students[studentId]?.WeaponType;

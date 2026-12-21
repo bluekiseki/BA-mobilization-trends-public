@@ -421,12 +421,6 @@
   line-height: 26px;
   font-weight: 700;
 }
-.gacha-v3 .v3-basic-settings-group > h3,
-.gacha-v3 .v3-income-disclosures .v3-disclosure-summary {
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 600;
-}
 .gacha-v3 .v3-disclosure-title {
   min-width: 0;
 }
@@ -439,6 +433,10 @@
 }
 .gacha-v3 .v3-income-disclosures .v3-disclosure-end {
   margin-left: auto;
+}
+.gacha-v3 .v3-income-disclosures .v3-disclosure-summary {
+  min-height: 40px;
+  padding-block: 6px;
 }
 .gacha-v3 .v3-disclosure-meta {
   color: var(--color-neutral-500);
@@ -480,64 +478,133 @@
 .dark .gacha-v3 .v3-run-options {
   background: var(--color-neutral-800);
 }
+/* Compact cell grid: label above a full-width control. Each field spans two subgrid rows so
+   controls stay aligned when a label wraps. Narrow: pyroxene on its own row, then pairs. */
 .gacha-v3 .v3-basic-settings-group {
   container-type: inline-size;
-  padding-bottom: 4px;
+  padding-bottom: 12px;
 }
-.gacha-v3 .v3-resource-fields {
-  grid-column: 1 / -1;
+.gacha-v3 .v3-basic-settings {
   display: grid;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--color-neutral-200);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
 }
-.dark .gacha-v3 .v3-resource-fields {
-  border-color: var(--color-neutral-700);
+.gacha-v3 .v3-basic-settings > .v3-field:first-child {
+  grid-column: 1 / -1;
 }
-.gacha-v3 .v3-resource-field {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-}
-.gacha-v3 .v3-resource-field .v3-number {
-  justify-content: end;
-}
+/* Wide: pyroxene and tickets in a row of three, then stacks and rankings in pairs. */
 @container (min-width: 400px) {
-  .gacha-v3 .v3-resource-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px 16px;
+  .gacha-v3 .v3-basic-settings {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-  .gacha-v3 .v3-resource-field {
-    min-height: 0;
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
-    gap: 6px;
+  .gacha-v3 .v3-basic-settings > .v3-field,
+  .gacha-v3 .v3-basic-settings > .v3-field:first-child {
+    grid-column: span 3;
   }
-  .gacha-v3 .v3-resource-field .v3-number {
-    justify-content: start;
-  }
-  .gacha-v3 .v3-resource-field:first-child {
-    grid-column: 1 / -1;
+  .gacha-v3 .v3-basic-settings > .v3-field:nth-child(-n + 3) {
+    grid-column: span 2;
   }
 }
-@container (min-width: 600px) {
-  .gacha-v3 .v3-resource-fields {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .gacha-v3 .v3-resource-field:first-child {
-    grid-column: auto;
-  }
+.gacha-v3 .v3-basic-settings > .v3-field {
+  grid-row: span 2;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  row-gap: 4px;
+  align-items: end;
 }
-.gacha-v3 .v3-income-section .v3-field > label,
-.gacha-v3 .v3-income-section .v3-field > span {
-  color: var(--color-neutral-600);
+/* Income settings controls use the same box as the shared NumberInput / IconSelect
+   (h-8, neutral-400 border, square corners). */
+.gacha-v3 .v3-income-section :is(input:not([type='checkbox']), select) {
+  height: 32px;
+  min-height: 32px;
+  border-color: var(--color-neutral-400);
+  border-radius: 0;
+  background: #fff;
+  padding: 0 8px;
+}
+.dark .gacha-v3 .v3-income-section :is(input:not([type='checkbox']), select) {
+  border-color: var(--color-neutral-600);
+  background: color-mix(in oklab, var(--color-neutral-700) 50%, transparent);
+}
+.gacha-v3 .v3-income-section :is(.v3-button, .v3-selected, .v3-primary) {
+  min-height: 32px;
+  padding: 4px 12px;
+}
+/* Number box with the unit as an inner suffix. Fixed width in forms, full cell width in the grid. */
+.gacha-v3 .v3-income-section .v3-number {
+  display: flex;
+  width: 12rem;
+  max-width: 100%;
+  height: 32px;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--color-neutral-400);
+  background: #fff;
+  padding-right: 8px;
   font-size: 14px;
-  line-height: 20px;
+}
+.gacha-v3 .v3-basic-settings .v3-number,
+.gacha-v3 .v3-income-section .grid .v3-number {
+  width: 100%;
+}
+.dark .gacha-v3 .v3-income-section .v3-number {
+  border-color: var(--color-neutral-600);
+  background: color-mix(in oklab, var(--color-neutral-700) 50%, transparent);
+}
+.gacha-v3 .v3-income-section .v3-number:focus-within {
+  outline: 2px solid #5bc4e0;
+  outline-offset: 0;
+}
+.gacha-v3 .v3-income-section .v3-number input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  height: 30px;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0 0 0 8px;
+  /* Keep the value next to its unit suffix instead of leaving a gap between them */
+  text-align: right;
+  font-family: inherit;
+  font-weight: 400;
+  font-size: 14px;
+}
+.gacha-v3 .v3-income-section .v3-number input:focus-visible {
+  outline: none;
+}
+/* The box already paints the background; a second (translucent) layer on the input shows as a lighter patch. */
+.gacha-v3 .v3-income-section .v3-number input,
+.dark .gacha-v3 .v3-income-section .v3-number input {
+  background: transparent;
+}
+.gacha-v3 .v3-income-section .v3-number > span {
+  color: var(--color-neutral-500);
+  font-size: 12px;
+}
+.dark .gacha-v3 .v3-income-section .v3-number > span {
+  color: var(--color-neutral-400);
+}
+/* Field labels, including <label class="v3-field"> wrappers whose text is a direct child. */
+.gacha-v3 .v3-income-section .v3-field > label,
+.gacha-v3 .v3-income-section .v3-field > span,
+.gacha-v3 .v3-income-section label.v3-field {
+  color: var(--color-neutral-600);
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 400;
 }
 .dark .gacha-v3 .v3-income-section .v3-field > label,
-.dark .gacha-v3 .v3-income-section .v3-field > span {
+.dark .gacha-v3 .v3-income-section .v3-field > span,
+.dark .gacha-v3 .v3-income-section label.v3-field {
   color: var(--color-neutral-400);
+}
+/* Control text stays at full contrast even inside a muted label wrapper. */
+.gacha-v3 .v3-income-section :is(input:not([type='checkbox']), select) {
+  color: var(--color-neutral-900);
+}
+.dark .gacha-v3 .v3-income-section :is(input:not([type='checkbox']), select) {
+  color: var(--color-neutral-100);
 }
 .gacha-v3 .v3-income-disclosures > details {
   border-top: 1px solid var(--color-neutral-200);
@@ -740,26 +807,10 @@
 .gacha-v3 .v3-number input {
   width: 10ch;
 }
-.gacha-v3 .v3-number-balance .v3-number input {
-  width: 12ch;
-}
-.gacha-v3 .v3-resource-field .v3-number input {
-  width: 104px;
-  border-color: var(--color-neutral-400);
-  font-size: 16px;
-}
-.dark .gacha-v3 .v3-resource-field .v3-number input {
-  border-color: var(--color-neutral-500);
-}
 .gacha-v3 .v3-number > span {
   text-align: left;
   white-space: nowrap;
   font-size: 13px;
-}
-.gacha-v3 .v3-basic-settings {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 16px;
 }
 .gacha-v3 .v3-options {
   width: 100%;
@@ -842,6 +893,42 @@
 }
 .gacha-v3 .v3-run-option-group > .v3-run-setting > .v3-segment {
   width: 156px;
+}
+/* Simulation settings use the same compact controls as the income settings. */
+.gacha-v3 .v3-run-options .v3-segment button {
+  min-height: 32px;
+  border-radius: 0;
+  padding-block: 4px;
+}
+/* Square corners like the shared inputs, so buttons and fields next to each other match. */
+.gacha-v3 .v3-income-section :is(.v3-button, .v3-selected) {
+  border-radius: 0;
+}
+/* Focus ring hugs the border instead of floating 3px outside it (which read as a second box). */
+.gacha-v3 :is(.v3-run-options, .v3-income-section) :is(input, select, button):focus-visible {
+  outline-offset: 0;
+}
+.gacha-v3 .v3-run-options .v3-direct-count input {
+  height: 32px;
+  min-height: 32px;
+  border-color: var(--color-neutral-400);
+  border-radius: 0;
+  background: #fff;
+  padding: 0 8px;
+  color: var(--color-neutral-900);
+  font-family: inherit;
+  font-weight: 400;
+}
+.dark .gacha-v3 .v3-run-options .v3-direct-count input {
+  border-color: var(--color-neutral-600);
+  background: color-mix(in oklab, var(--color-neutral-700) 50%, transparent);
+  color: var(--color-neutral-100);
+}
+.gacha-v3 .v3-run-options .v3-direct-count-active input {
+  border-color: var(--color-ba-btn-blue-dark);
+}
+.dark .gacha-v3 .v3-run-options .v3-direct-count-active input {
+  border-color: var(--color-ba-btn-blue);
 }
 .gacha-v3 .v3-owned-setting {
   min-width: 0;
@@ -979,11 +1066,6 @@
 .gacha-v3 .v3-recruit-bonus-line input {
   width: 72px;
   text-align: right;
-}
-@media (min-width: 1024px) {
-  .gacha-v3 .v3-basic-settings {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 @media (max-width: 639px) {
   .gacha-v3 .v3-plan-header:has(.v3-simple-view-tip) {

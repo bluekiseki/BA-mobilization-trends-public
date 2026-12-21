@@ -17,7 +17,12 @@ export function formatTimeToTimestamp(seconds: number): string {
 
 import { DEFAULT_LOCALE, type Locale } from './i18n/config';
 
-export function getRelativeTime(timestamp: number, locale: Locale = DEFAULT_LOCALE): string {
+export function getRelativeTime(
+  timestamp: number,
+  locale: Locale = DEFAULT_LOCALE,
+  dateOptions: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' },
+  zone: { timeZone?: string } = {},
+): string {
   // Convert to milliseconds if DB value is in seconds (Unix) (determined by digit count)
   const timeMs = timestamp < 10000000000 ? timestamp * 1000 : timestamp;
   const now = Date.now();
@@ -35,11 +40,7 @@ export function getRelativeTime(timestamp: number, locale: Locale = DEFAULT_LOCA
   if (hour < 24) return rtf.format(-hour, 'hour');
   if (day <= 7) return rtf.format(-day, 'day');
 
-  return new Date(timeMs).toLocaleDateString(locale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
+  return new Date(timeMs).toLocaleDateString(locale, { ...zone, ...dateOptions });
 }
 
 export const MS_PER_HOUR = 1000 * 60 * 60;

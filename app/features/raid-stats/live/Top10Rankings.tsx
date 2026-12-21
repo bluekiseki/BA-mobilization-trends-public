@@ -1,7 +1,10 @@
-import { type FC, useMemo, useState } from 'react';
+import { BossTabButton, tabTrackClass } from './bossTabs';
+import { Fragment, type FC, type ReactNode, useMemo, useState } from 'react';
 import type { LastData, LastERaidData, LastRaidData } from '~/features/raid-stats/live/livetype';
 import type { GameServer, RaidInfo } from '~/types/data';
 import type { ReportEntry, ReportEntryRank, ReportStudentData } from '~/types/raidReport';
+import { FadeScroll } from '~/components/common/FadeScroll';
+import { CompactRankRow } from '~/features/raid-stats/live/CompactRankRow';
 import { TotalRankingList } from '~/features/raid-stats/live/TotalRankingList';
 import { RankingList } from '~/features/raid-stats/live/RankingList';
 import { RankCard } from '~/features/raid-stats/common/rankingsTableComponent';
@@ -17,10 +20,23 @@ interface Top10RankingsProps {
   readonly raidInfos: RaidInfo[];
   readonly server: GameServer;
   readonly studentData: ReportStudentData;
+  /** Card-sized layout: flat rows in a scroll box with a bottom fade. */
+  readonly compact?: boolean;
 }
 type Top10Tab = 'total' | 'boss1' | 'boss2' | 'boss3';
 
-export const Top10Rankings: FC<Top10RankingsProps> = ({ isRaid, lastData, raidInfos, server, studentData }) => {
+/**
+ * Card-sized TOP list: capped height with a bottom fade. `tall` is the Grand Assault combined-score list, whose rank
+ * card stacks 3 parties in one column (~30% under a full card); once the panel is wide enough for 3 columns
+ * (same 74rem breakpoint as TotalRankingList) it shrinks to roughly the height of the neighbouring charts.
+ */
+const CompactScroll: FC<{ children: ReactNode; tall?: boolean }> = ({ children, tall = false }) => (
+  <div className="@container">
+    <FadeScroll className={tall ? 'max-h-146 @[74rem]:max-h-80' : 'max-h-96'}>{children}</FadeScroll>
+  </div>
+);
+
+export const Top10Rankings: FC<Top10RankingsProps> = ({ isRaid, lastData, raidInfos, server, studentData, compact = false }) => {
   // console.log('[Top10Rankings] ', { isRaid, lastData, raidInfos, server, studentData });
   const [activeTab, setActiveTab] = useState<Top10Tab>('total');
   // const { t, i18n } = useTranslation('liveDashboard');
@@ -168,55 +184,66 @@ export const Top10Rankings: FC<Top10RankingsProps> = ({ isRaid, lastData, raidIn
     return result;
   }, [lastData, activeTab, isRaid]);
 
+  const ListWrap = compact ? CompactScroll : Fragment;
+
   return (
     <>
-      <div className="flex flex-wrap justify-between items-center pb-3 mb-4 border-b border-neutral-200 dark:border-neutral-700">
-        <h2 className="text-2xl font-bold">TOP 10</h2>
-        <nav className="flex flex-wrap gap-2 dark:border-neutral-700">
+      <div className={`flex flex-wrap justify-start items-center ${compact ? 'mb-2' : 'pb-3 mb-4 border-b border-neutral-200 dark:border-neutral-700'}`}>
+        <nav className={tabTrackClass}>
           {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-3 py-1.5 text-sm font-semibold rounded-md transition-colors ${activeTab === tab.id ? 'bg-blue-600 text-white' : 'bg-neutral-100 dark:bg-neutral-700 hover:bg-neutral-200 dark:hover:bg-neutral-600'}`}
-            >
-              {tab.name}
-            </button>
+            <BossTabButton key={tab.id} active={activeTab === tab.id} raidInfos={raidInfos} id={tab.id} name={tab.name} onClick={() => setActiveTab(tab.id)} />
           ))}
         </nav>
       </div>
 
-      {!isRaid && activeTab === 'total' ? (
-        <TotalRankingList title={`${t_ui('totalScore')} Top 10`} data={totalTop10DataForDisplay} raidInfos={raidInfos} server={server} studentData={studentData} />
-      ) : (
-        <>
-          <RankingList
-            title={`${TABS.find((t) => t.id === activeTab)?.name} Top 10`}
-            data={
-              isRaid || activeTab === 'total'
-                ? (lastData.data as LastRaidData).boss.d.slice(0, 10).map((v) => ({ ...v, typeRanking: v.r }))
-                : (lastData.data as LastERaidData)[activeTab].d.slice(0, 10)
-            }
-            raidInfo={activeRaidInfo}
-            server={server}
-            studentData={studentData}
-          />
+      <ListWrap {...(compact ? { tall: !isRaid && activeTab === 'total' } : {})}>
+        {!isRaid && activeTab === 'total' ? (
+          <TotalRankingList title={`${t_ui('totalScore')} Top 10`} data={totalTop10DataForDisplay} raidInfos={raidInfos} server={server} studentData={studentData} hideTitle={compact} />
+        ) : (
+          <>
+            <RankingList
+              title={`${TABS.find((t) => t.id === activeTab)?.name} Top 10`}
+              data={
+                isRaid || activeTab === 'total'
+                  ? (lastData.data as LastRaidData).boss.d.slice(0, 10).map((v) => ({ ...v, typeRanking: v.r }))
+                  : (lastData.data as LastERaidData)[activeTab].d.slice(0, 10)
+              }
+              raidInfo={activeRaidInfo}
+              server={server}
+              studentData={studentData}
+              flat={compact}
+            />
 
-          {difficultyBests.length > 0 && (
-            <div className="space-y-4 mt-6">
-              {difficultyBests.map(({ difficulty, entries }) => (
-                <div key={difficulty} className="space-y-2">
-                  <h4 className="font-semibold text-lg">
-                    {t_raid(difficulty)} {t_dash('maxScore')}
-                  </h4>
-                  {entries.map((entry) => (
-                    <RankCard key={entry.r} entry={entry} studentData={studentData} raid={activeRaidInfo} server={server} />
-                  ))}
-                </div>
-              ))}
-            </div>
-          )}
-        </>
-      )}
+            {difficultyBests.length > 0 && (
+              <div className={compact ? 'divide-y divide-neutral-200 dark:divide-neutral-700' : 'space-y-4 mt-6'}>
+                {difficultyBests.map(({ difficulty, entries }) =>
+                  compact ? (
+                    <div key={difficulty} className="pt-3 pb-1">
+                      <h4 className="mb-1 text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+                        {t_raid(difficulty)} {t_dash('maxScore')}
+                      </h4>
+                      <div className="divide-y divide-neutral-200 dark:divide-neutral-700">
+                        {entries.map((entry) => (
+                          <CompactRankRow key={entry.r} entry={entry} studentData={studentData} raid={activeRaidInfo} server={server} />
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div key={difficulty} className="space-y-2">
+                      <h4 className="font-semibold text-lg">
+                        {t_raid(difficulty)} {t_dash('maxScore')}
+                      </h4>
+                      {entries.map((entry) => (
+                        <RankCard key={entry.r} entry={entry} studentData={studentData} raid={activeRaidInfo} server={server} />
+                      ))}
+                    </div>
+                  ),
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </ListWrap>
     </>
   );
 };

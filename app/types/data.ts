@@ -27,6 +27,7 @@ export interface ChartData {
     x_show: string[];
     y: string[];
     z: (number | null)[][];
+    counts: number[][];
   };
   topBar: {
     x: string[]; // number[] -> string[]

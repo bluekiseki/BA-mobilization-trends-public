@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import { data, useLoaderData, useParams, type LoaderFunctionArgs } from 'react-router';
 import { EventInfo } from '~/components/common/EventInfo';
-import type { EventData, EventSeason, IconData, IconInfos, StudentData } from '~/types/plannerData';
+import type { EventData, EventSeason, IconData, StudentData } from '~/types/plannerData';
 // import iconDataInfoModule from "~/data/event/icon_info.json"
 // import iconDataAllModule from "~/data/event/icon_img.json"
 import { useTranslation } from 'react-i18next';
@@ -10,12 +10,13 @@ import { useTranslation } from 'react-i18next';
 import { DEFAULT_LOCALE, getLocaleShortName, type Locale } from '~/utils/i18n/config';
 import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/components/shell/head';
 import eventList from '~/data/jp/eventList.json';
-import { getPlannerEventName, isRerunEvent } from '~/utils/eventList';
+import { getPlannerEventName, isPublicPlannerEvent, isRerunEvent } from '~/utils/eventList';
 import type { Route } from './+types/EventPage';
 import { getInstance } from '~/middleware/i18next';
 import type { AppHandle, AppUIMatch } from '~/types/link';
 import { cdn } from '~/utils/cdn';
 import { EventPlannerLoader } from '~/features/event-planner/components/EventPlannerLoader';
+import { fetchEventWithCatalog } from '~/features/event-planner/logic/fetchEventData';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
 
@@ -37,6 +38,9 @@ export async function loader({ context, params }: LoaderFunctionArgs) {
   const i18n = getInstance(context);
   const locale = i18n.language as Locale;
   const eventId = Number(params.eventId);
+  if (!isPublicPlannerEvent(eventList, eventId)) {
+    throw new Response('Not Found', { status: 404 });
+  }
   const evnetSeasonData = await fetchEventSeasonData(eventId);
   if (evnetSeasonData == null) {
     throw new Response('Not Found: Invalid server parameter.', { status: 404 });
@@ -126,16 +130,7 @@ export const EventPage = () => {
       setIsLoading(true);
       setError(null);
       try {
-        const [eventDataModule, iconDataInfoModule] = await Promise.all([
-          fetch(cdn(`/ew/event.${eventId}.json`)).then((response) => response.json<EventData>()),
-          fetch(cdn('/ew/icon_info.json')).then((response) => response.json<Partial<IconInfos>>()),
-        ]);
-        for (const key in iconDataInfoModule) {
-          const k = key as keyof IconInfos;
-          Object.assign(eventDataModule.icons, {
-            [k]: { ...eventDataModule.icons[k], ...iconDataInfoModule[k] },
-          });
-        }
+        const eventDataModule = await fetchEventWithCatalog(eventId);
         setEventData(eventDataModule);
 
         const data = eventDataModule;

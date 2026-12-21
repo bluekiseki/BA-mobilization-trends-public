@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getKstTime } from '~/data/globalRaidDates';
+import { getGmt9Time } from '~/data/globalRaidDates';
 import type { ArenaRecord } from '~/features/my/arena/types';
 import { ARENA_CHUNK_MAX_CHARS, arenaHistorySyncKey, chunkRecords, groupBySeason, localChunkKey, localSeasonKeys, migrateLegacyStore, readSeason, writeSeason, type KeyValueStorage } from './storage';
 
@@ -28,8 +28,8 @@ const record = (id: string, capturedAt: number, extra: Partial<ArenaRecord> = {}
   ...extra,
 });
 
-const GL_10 = getKstTime('2026-04-01 00:00:00');
-const GL_11 = getKstTime('2026-10-01 00:00:00');
+const GL_10 = getGmt9Time('2026-04-01 00:00:00');
+const GL_11 = getGmt9Time('2026-10-01 00:00:00');
 const ids = (records: ArenaRecord[]) => records.map((r) => r.id);
 // Records per chunk number, read straight from storage.
 const stored = (storage: ReturnType<typeof memoryStorage>, seasonKey: string) =>

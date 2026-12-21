@@ -12,6 +12,7 @@ import type { Locale } from '~/utils/i18n/config';
 import { getLocalizeEtcName } from '../../../utils/locale';
 import { CustomCheckbox } from '../../../components/common/CustomCheckbox';
 import { getCurrentTierPrice } from '../logic/shopTieredCost';
+import { purchaseAllCounts } from '../logic/shopPurchaseAll';
 import { getShopItemType } from '~/utils/itemType';
 import type { ItemType } from '~/utils/itemType';
 import { getEventCommissionMultiplier } from '../logic/commissionMultiplier';
@@ -56,11 +57,17 @@ interface BenefitRatios {
 interface BenefitRow {
   itemName: string;
   summaryName: string;
+  /** Against a 1x Commission; shown in the table. */
   ratios: BenefitRatios;
+  /** Against the chosen multiplier; drives the title's rating. */
+  ratingRatios: BenefitRatios | null;
   currencyId: number;
   stage: CommissionStage;
 }
 const COMMISSION_MULTIPLIER_CHOICES = [1, 2, 3];
+// The benefit table always compares against a plain 1x Commission, so its figures do not move with the schedule or the
+// multiplier setting. The title and its rating, and the AP-value notices, follow the multiplier.
+const BENEFIT_TABLE_MULTIPLIER = 1;
 const formatApValue = (value: number, locale: string) => value.toLocaleString(locale, { maximumFractionDigits: 4 });
 // Stage names end in StageNN; fall back to the id when they do not.
 const stageNumber = (stage: Stage) => /Stage(\d+)$/.exec(stage.Name)?.[1]?.replace(/^0+/, '') || String(stage.Id);
@@ -130,17 +137,7 @@ export const ShopPlanner = ({ eventId, shop, eventData, iconData, allStages, tot
   const currencyApCostMap = currencyApInfo.apMap;
 
   const handlePurchaseAllItems = () => {
-    const newCounts: Record<number, number> = {};
-    const allItems = Object.values(shop).flat();
-
-    allItems.forEach((item) => {
-      const alreadyPurchased = alreadyPurchasedCounts?.[item.Id] || 0;
-      const remainingLimit = item.PurchaseCountLimit - alreadyPurchased;
-      if (remainingLimit > 0) {
-        newCounts[item.Id] = remainingLimit;
-      }
-    });
-
+    const newCounts = purchaseAllCounts(Object.values(shop).flat(), alreadyPurchasedCounts);
     setPurchaseCounts((prev) => ({ ...prev, ...newCounts }));
   };
 
@@ -179,17 +176,7 @@ export const ShopPlanner = ({ eventId, shop, eventData, iconData, allStages, tot
   );
 
   const handleSelectAllInCategory = (categoryId: string) => {
-    const newCounts: Record<number, number> = {};
-    const itemsInCategory = shop[categoryId];
-
-    itemsInCategory.forEach((item) => {
-      const alreadyPurchased = alreadyPurchasedCounts?.[item.Id] || 0;
-      const remainingLimit = item.PurchaseCountLimit - alreadyPurchased;
-      if (remainingLimit > 0) {
-        newCounts[item.Id] = remainingLimit;
-      }
-    });
-
+    const newCounts = purchaseAllCounts(shop[categoryId], alreadyPurchasedCounts);
     setPurchaseCounts((prev) => ({ ...prev, ...newCounts }));
   };
 
@@ -266,13 +253,13 @@ export const ShopPlanner = ({ eventId, shop, eventData, iconData, allStages, tot
     if (!activeTab) return {};
 
     const itemsInCategory = shop[activeTab];
-    // { ExpGrowth: { totalEligible: 5, totalSelected: 2 }, ... }
+    // { ExpGrowth: { totalEligible: 5, totalFilled: 2 }, ... }
     // sample: example icon on the checkbox, picked by highest rarity first, then largest amount.
-    const states: Record<string, { totalEligible: number; totalSelected: number; firstIndex: number; sample?: { type: string; id: string; rarity: number; amount: number } }> = {};
+    const states: Record<string, { totalEligible: number; totalFilled: number; hasSelection: boolean; firstIndex: number; sample?: { type: string; id: string; rarity: number; amount: number } }> = {};
 
     // 1. Initialize state object for all button types
     itemTypeButtons.forEach((btn) => {
-      states[btn.type] = { totalEligible: 0, totalSelected: 0, firstIndex: Infinity };
+      states[btn.type] = { totalEligible: 0, totalFilled: 0, hasSelection: false, firstIndex: Infinity };
     });
 
     // 2. Iterate through current category items and calculate state
@@ -303,8 +290,9 @@ export const ShopPlanner = ({ eventId, shop, eventData, iconData, allStages, tot
           }
 
           const currentPurchase = purchaseCounts?.[item.Id] || 0;
-          if (currentPurchase === remainingLimit) {
-            states[itemType].totalSelected++;
+          if (currentPurchase > 0) states[itemType].hasSelection = true;
+          if (currentPurchase >= remainingLimit) {
+            states[itemType].totalFilled++;
           }
         }
       }
@@ -352,7 +340,7 @@ export const ShopPlanner = ({ eventId, shop, eventData, iconData, allStages, tot
         if (apPerCurrency) hasPricedItem = true;
         const reward = { itemType: currentItemType, rewardType, rewardId, amount: goodsInfo.ParcelAmount[0] };
         const candidates = COMMISSION_STAGES.flatMap((candidateStage) => {
-          const commissionAp = commissionApValue(candidateStage, multiplier, reward);
+          const commissionAp = commissionApValue(candidateStage, BENEFIT_TABLE_MULTIPLIER, reward);
           return commissionAp === null ? [] : [{ stage: candidateStage, commissionAp }];
         });
         for (const candidate of candidates) hasCommissionItem[candidate.stage.id] = true;
@@ -371,12 +359,14 @@ export const ShopPlanner = ({ eventId, shop, eventData, iconData, allStages, tot
             return share === null ? null : { share, total: totalApPerCurrency ? shopBenefitRatio(commissionAp, cost, totalApPerCurrency) : null };
           };
           const ratios = ratiosFor(top.commissionAp);
+          const ratingCommissionAp = commissionApValue(top.stage, multiplier, reward);
+          const ratingRatios = ratingCommissionAp === null ? null : ratiosFor(ratingCommissionAp);
           const rowKey = `${rewardType}-${rewardId}`;
           if (ratios && ratios.share > (benefitRows.get(rowKey)?.ratios.share ?? 0)) {
             const itemName =
               rewardType === 'Currency' && rewardId === CREDIT_ID ? `${formatCompactNumber(goodsInfo.ParcelAmount[0])} ${t_g('credit')}` : getLocalizeEtcName(item.LocalizeEtc, locale) || '';
             const summaryName = rewardType === 'Currency' ? t('ui.shopBenefitItem_credit') : rewardType === 'Equipment' ? t('ui.shopBenefitItem_stone') : t('ui.shopBenefitItem_report');
-            benefitRows.set(rowKey, { itemName, summaryName, ratios, currencyId: costCurrencyId, stage: top.stage });
+            benefitRows.set(rowKey, { itemName, summaryName, ratios, ratingRatios, currencyId: costCurrencyId, stage: top.stage });
           }
         }
         // Only when the payment currency has an AP price, i.e. the item is not shown as NA.
@@ -469,10 +459,11 @@ export const ShopPlanner = ({ eventId, shop, eventData, iconData, allStages, tot
       </div>
     );
 
-    // Compare the best item in each farming scenario, using the displayed precision.
+    // Compare the best item in each farming scenario against the chosen multiplier, at two-decimal precision.
+    const ratingRows = rows.flatMap((row) => (row.ratingRatios ? [row.ratingRatios] : []));
     const bestRatios = [
-      rows.length ? Math.max(...rows.map((row) => row.ratios.share)) : null,
-      rows.some((row) => row.ratios.total !== null) ? Math.max(...rows.flatMap((row) => (row.ratios.total === null ? [] : [row.ratios.total]))) : null,
+      ratingRows.length ? Math.max(...ratingRows.map((ratios) => ratios.share)) : null,
+      ratingRows.some((ratios) => ratios.total !== null) ? Math.max(...ratingRows.flatMap((ratios) => (ratios.total === null ? [] : [ratios.total]))) : null,
     ]
       .filter((ratio): ratio is number => ratio !== null)
       .map((ratio) => Math.round(ratio * 100) / 100);
@@ -604,8 +595,9 @@ export const ShopPlanner = ({ eventId, shop, eventData, iconData, allStages, tot
               <>
                 {(() => {
                   const formatRatio = (ratio: number) => t('ui.shopBenefitRatio', { value: ratio.toLocaleString(locale, { maximumFractionDigits: 2 }) });
-                  const ratioClass = (ratio: number) =>
-                    `flex items-center justify-between gap-3 px-2 py-1 font-bold tabular-nums sm:table-cell sm:border-t sm:border-neutral-200 sm:py-2 sm:text-right dark:sm:border-neutral-700 ${ratio > 1 ? 'text-green-700 dark:text-green-400' : 'text-neutral-700 dark:text-neutral-300'}`;
+                  // Green when the item beats the chosen Commission multiplier (the table itself shows 1x figures).
+                  const ratioClass = (ratio: number | null | undefined) =>
+                    `flex items-center justify-between gap-3 px-2 py-1 font-bold tabular-nums sm:table-cell sm:border-t sm:border-neutral-200 sm:py-2 sm:text-right dark:sm:border-neutral-700 ${ratio != null && Math.round(ratio * 100) / 100 > 1 ? 'text-green-700 dark:text-green-400' : 'text-neutral-700 dark:text-neutral-300'}`;
                   const shareStage = currencyApInfo.bestStageMap[apConversion.rows[0].currencyId];
                   const totalStage = currencyApInfo.totalStageMap[apConversion.rows[0].currencyId];
                   const headClass = 'px-2 py-1 text-right font-normal text-neutral-600 dark:text-neutral-400';
@@ -623,13 +615,13 @@ export const ShopPlanner = ({ eventId, shop, eventData, iconData, allStages, tot
                           <tr key={row.itemName} className="block border-t border-neutral-200 py-2 dark:border-neutral-700 sm:table-row sm:border-0 sm:py-0">
                             <th className="block px-2 py-1 text-left font-semibold sm:table-cell sm:border-t sm:border-neutral-200 dark:sm:border-neutral-700">{row.itemName}</th>
                             {shareStage && (
-                              <td className={ratioClass(row.ratios.share)}>
+                              <td className={ratioClass(row.ratingRatios?.share)}>
                                 <span className="font-normal text-neutral-500 dark:text-neutral-400 sm:hidden">{t('ui.shopBenefitByShare', { stage: stageNumber(shareStage) })}</span>
                                 {formatRatio(row.ratios.share)}
                               </td>
                             )}
                             {totalStage && (
-                              <td className={ratioClass(row.ratios.total ?? row.ratios.share)}>
+                              <td className={ratioClass(row.ratingRatios ? (row.ratingRatios.total ?? row.ratingRatios.share) : null)}>
                                 <span className="font-normal text-neutral-500 dark:text-neutral-400 sm:hidden">{t('ui.shopBenefitByTotal', { stage: stageNumber(totalStage) })}</span>
                                 {row.ratios.total === null ? '-' : formatRatio(row.ratios.total)}
                               </td>
@@ -715,14 +707,14 @@ export const ShopPlanner = ({ eventId, shop, eventData, iconData, allStages, tot
                     .sort((a, b) => categorySelectionStates[a.type].firstIndex - categorySelectionStates[b.type].firstIndex)
                     .map((btn) => {
                       const stateInfo = categorySelectionStates[btn.type];
-                      const { totalEligible, totalSelected } = stateInfo;
+                      const { totalEligible, totalFilled, hasSelection } = stateInfo;
                       const isDisabled = totalEligible === 0;
 
                       let state: 'checked' | 'unchecked' | 'indeterminate' = 'unchecked';
                       if (!isDisabled) {
-                        if (totalSelected === totalEligible) {
+                        if (totalFilled === totalEligible) {
                           state = 'checked';
-                        } else if (totalSelected > 0) {
+                        } else if (hasSelection) {
                           state = 'indeterminate';
                         }
                       }

@@ -1,4 +1,5 @@
 import type { FC } from 'react';
+import { getCombatStyleFormId } from '~/utils/combatStyle';
 import type { ReportEntry, ReportStudentData } from '~/types/raidReport';
 import type { GameServer, RaidInfo } from '~/types/data';
 import { StudentIcon } from '../../../components/student/studentIcon';
@@ -24,6 +25,7 @@ interface TotalRankingListProps {
   raidInfos: RaidInfo[];
   server: string;
   studentData: ReportStudentData;
+  hideTitle?: boolean;
 }
 
 // --- Individual Boss Party Component ---
@@ -40,7 +42,7 @@ const BossTeamDetails: FC<{
   const locale = i18n.language as Locale;
 
   return (
-    <div className="p-3 bg-neutral-50 dark:bg-neutral-800/50 rounded-lg">
+    <div className="p-2 bg-neutral-50 dark:bg-neutral-800/50 rounded-lg">
       <div className="flex justify-between items-start mb-2">
         {/* Boss Name & Difficulty */}
         <div>
@@ -56,12 +58,12 @@ const BossTeamDetails: FC<{
       <div className="space-y-2">
         {/* Team mapping (no changes here) */}
         {entry?.t?.map((team, i) => (
-          <div key={i} className="flex flex-row items-center justify-center w-full gap-x-1.5">
+          <div key={i} className="flex flex-row flex-wrap items-center justify-center w-full gap-1">
             {team.m.map((c, j) => (
               <StudentIcon
                 key={`${i}-m-${c?.id}-${j}`}
                 character={c} // Pass the full character object
-                student={studentData[c?.id]}
+                student={studentData[getCombatStyleFormId(c?.id, c?.CombatStyleIndex)]}
               />
             ))}
             <div className="shrink-0 text-xl mx-0.5 text-neutral-400 dark:text-neutral-500">|</div>
@@ -69,7 +71,7 @@ const BossTeamDetails: FC<{
               <StudentIcon
                 key={`${i}-s-${c?.id}-${j}`}
                 character={c} // Pass the full character object
-                student={studentData[c?.id]}
+                student={studentData[getCombatStyleFormId(c?.id, c?.CombatStyleIndex)]}
               />
             ))}
           </div>
@@ -86,7 +88,7 @@ const TotalRankCard: FC<{
   studentData: ReportStudentData;
 }> = ({ entry, raidInfos, studentData }) => {
   return (
-    <div className=" py-4">
+    <div className="@container py-4">
       {/* Overall Rank and Score */}
       <div className="flex justify-between items-center pb-3 mb-3 border-b border-neutral-200 dark:border-neutral-700">
         <div>
@@ -99,7 +101,7 @@ const TotalRankCard: FC<{
         </div>
       </div>
       {/* Detailed Party Info for Each Boss */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 @[74rem]:grid-cols-3 gap-3">
         <BossTeamDetails entry={entry.boss1} bossName={raidInfos[0]?.Type || 'Boss 1'} studentData={studentData} server={'jp'} raidInfo={raidInfos[0]} />
         <BossTeamDetails entry={entry.boss2} bossName={raidInfos[1]?.Type || 'Boss 2'} studentData={studentData} server={'jp'} raidInfo={raidInfos[1]} />
         <BossTeamDetails entry={entry.boss3} bossName={raidInfos[2]?.Type || 'Boss 3'} studentData={studentData} server={'jp'} raidInfo={raidInfos[2]} />
@@ -109,10 +111,10 @@ const TotalRankCard: FC<{
 };
 
 // --- Final List Component ---
-export const TotalRankingList: FC<TotalRankingListProps> = ({ title, data, raidInfos, studentData }) => {
+export const TotalRankingList: FC<TotalRankingListProps> = ({ title, data, raidInfos, studentData, hideTitle }) => {
   return (
     <>
-      <h3 className="font-semibold text-lg mb-4">{title}</h3>
+      {!hideTitle && <h3 className="font-semibold text-lg mb-4">{title}</h3>}
       <div className="space-y-4">
         {data.map((entry) => (
           <TotalRankCard key={entry.rank} entry={entry} raidInfos={raidInfos} studentData={studentData} />

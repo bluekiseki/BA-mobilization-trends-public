@@ -77,6 +77,20 @@ export const countStars = (image: ImageData, box: Box, blue = false): number => 
   return biggest ? Math.max(0, Math.min(5, Math.round(biggest.width / (target.width / 5)))) : 0;
 };
 
+// A locked (not yet unlocked) exclusive-weapon card is dark gray (mean luma ~157 in captured
+// videos vs 206+ for an unlocked card) and has no blue star row. Its level area holds only the
+// padlock/ghost art, which OCR can misread as a level.
+const LOCKED_WEAPON_MAX_LUMA = 185;
+
+export const isWeaponLocked = (image: ImageData, weaponBox: Box, weaponStars: number): boolean => {
+  if (weaponStars > 0) return false;
+  const target = crop(image, weaponBox);
+  if (!target.width || !target.height) return false;
+  let sum = 0;
+  for (let i = 0; i < target.data.length; i += 4) sum += 0.299 * target.data[i] + 0.587 * target.data[i + 1] + 0.114 * target.data[i + 2];
+  return sum / (target.data.length / 4) < LOCKED_WEAPON_MAX_LUMA;
+};
+
 // The game has no "defense" potential-release stat (confirmed, see GROWTHPLAN_MAPPING.md). The
 // naive 2x2 grid still labels the bottom-left quadrant 'defense', but that's always spurious
 // noise/misdetected 'heal' — callers must treat 'defense' output as invalid until recalibrated.

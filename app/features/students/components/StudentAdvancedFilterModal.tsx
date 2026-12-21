@@ -15,6 +15,7 @@ import { SkillFilterGroups } from '~/features/students/skillFilter/SkillFilterGr
 import { createSkillFilter, isSkillFilterActive, type SkillFilterState, type SkillOptionCounts } from '~/features/students/skillFilter/skillFilter';
 import { AFFECTION_BUCKETS, LEVEL_BUCKETS, type AffectionRangeKey, type LevelRangeKey } from './progressFilterBuckets';
 import { ATTACK_TYPES, DEFENSE_TYPES } from '~/features/students/logic/studentFilterFields';
+import { RECRUIT_TYPE_LABEL_KEYS, type RecruitType } from '~/features/students/logic/recruitType';
 
 export interface StudentAdvancedFilters {
   goalsOnly: boolean;
@@ -32,8 +33,6 @@ export interface StudentAdvancedFilters {
   affectionRanges: Set<AffectionRangeKey>;
   skill: SkillFilterState;
 }
-
-type RecruitType = '0' | '1' | '2' | '3' | '4';
 
 /** How many currently-matching items have each option's value, per filter group — shown as a trailing count on each checkbox. */
 export type StudentFilterOptionCounts = Record<keyof Omit<StudentAdvancedFilters, 'goalsOnly' | 'unrecruitedOnly' | 'skill'>, Record<string, number>>;
@@ -103,13 +102,11 @@ export function StudentAdvancedFilterModal({ open, onClose, filters, onChange, s
     { value: 'Tanker', label: t_game('tactic_roles.tanker'), count: optionCounts.tacticRoles.Tanker ?? 0 },
     { value: 'Vehicle', label: t_game('tactic_roles.vehicle'), count: optionCounts.tacticRoles.Vehicle ?? 0 },
   ];
-  const recruitOptions: CheckboxSelectOption<RecruitType>[] = [
-    { value: '3', label: t_game('fest'), count: optionCounts.recruitTypes['3'] ?? 0 },
-    { value: '1', label: t_game('limited'), count: optionCounts.recruitTypes['1'] ?? 0 },
-    { value: '0', label: t_game('recruitNormal'), count: optionCounts.recruitTypes['0'] ?? 0 },
-    { value: '4', label: t_game('recruitArchive'), count: optionCounts.recruitTypes['4'] ?? 0 },
-    { value: '2', label: t_game('recruitWelfare'), count: optionCounts.recruitTypes['2'] ?? 0 },
-  ];
+  const recruitOptions: CheckboxSelectOption<RecruitType>[] = (['3', '1', '0', '4', '2'] as const).map((value) => ({
+    value,
+    label: t_game(RECRUIT_TYPE_LABEL_KEYS[value]),
+    count: optionCounts.recruitTypes[value] ?? 0,
+  }));
   const starGradeOptions: CheckboxSelectOption<string>[] = STAR_GRADE_COMBOS.map(({ star, uw, labelKey }) => {
     const starValue = getCharacterStarValue({ hasWeapon: uw > 0, star, weaponStar: uw } as Character);
     return {

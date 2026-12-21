@@ -1,6 +1,6 @@
 {
   "title": "BGMプレーヤー",
-  "description": "「ブルーアーカイブ」の番号が付いているBGM照会",
+  "description": "『ブルーアーカイブ』の番号が付いているBGM照会",
   "filter_title": "ネタバレフィルター",
   "actions": {
     "view_details": "詳細表示",
@@ -26,6 +26,14 @@
   },
   "studentCount": "{count}名",
   "itemCount": "{count}個のアイテム",
+  "player": {
+    "previous": "前の曲",
+    "next": "次の曲",
+    "play": "再生",
+    "pause": "一時停止",
+    "expand": "展開",
+    "minimize": "最小化"
+  },
   "playback": {
     "options": "再生オプション",
     "play_random": "ランダム再生",
@@ -38,6 +46,7 @@
     "order": "再生順",
     "order_random": "ランダム",
     "order_sequential": "番号順",
+    "order_random_unique": "ランダム (重複なし)",
     "id_range": "番号範囲",
     "id_range_from": "開始番号",
     "id_range_to": "終了番号",

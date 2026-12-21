@@ -17,6 +17,7 @@ import { cdn } from '~/utils/cdn';
 import type { StudentData } from '~/types/plannerData';
 import { loadAllModels, isModelsLoaded } from '~/features/scanner/student/modelLoader.client';
 import { processImages, processVideoBatch, type BatchScanRunner } from '~/features/scanner/student/pipeline.client';
+import type { DecoderMode } from '~/features/scanner/student/pipeline/video';
 import { toStudentRecords } from '~/features/scanner/student/studentDatabase';
 import { loadReferencePortrait } from '~/features/scanner/student/portraitLoader';
 import { mergeReviewRow } from '~/features/scanner/student/buildReviewRows';
@@ -127,6 +128,9 @@ export function StudentScannerPage() {
   const { t: tPlanner } = useTranslation('planner');
   const { t: tItemScanner } = useTranslation('planner', { keyPrefix: 'itemScanner' });
   const { t: t_ui } = useTranslation('ui');
+  // Decoder reported by the pipeline once a video scan has picked one; null before that.
+  const [decoderMode, setDecoderMode] = useState<DecoderMode | null>(null);
+  const decoderLabel = decoderMode === 'webcodecs' ? 'WebCodecs' : decoderMode === 'libav' ? 'libav.js' : decoderMode === 'compat' ? '<video>' : '-';
   const [state, dispatch] = useReducer(reducer, {
     ...INITIAL,
     loadPhase: isModelsLoaded() ? 'ready' : 'idle',
@@ -194,6 +198,8 @@ export function StudentScannerPage() {
       dispatch({ type: 'MODELS_READY' });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
+      // Also to the console, so the page smoke test (scripts/smoke-pages.mjs) sees a failure shown only on screen.
+      console.error(err);
       dispatch({ type: 'MODELS_ERROR', msg });
       log(msg, 'error');
     }
@@ -257,6 +263,7 @@ export function StudentScannerPage() {
           onLog: log,
           onProgress: (step, percent) => dispatch({ type: 'SCAN_PROGRESS', step, percent }),
           onResult: handleResult,
+          onDecoderMode: setDecoderMode,
           progressMessages: {
             fastDecode: (current, duration, candidates) => t('progressFastDecode', { current, duration, candidates }),
             softwareDecode: (current, duration, candidates) => t('progressSoftwareDecode', { current, duration, candidates }),
@@ -390,7 +397,7 @@ export function StudentScannerPage() {
           </div>
           <p className="text-xs text-neutral-500 dark:text-neutral-600">{t('modelInfo', { size: TOTAL_SIZE_MB })}</p>
           <p className="text-xs text-neutral-500 dark:text-neutral-600">
-            {t('technicalInfo')}{' '}
+            {t('technicalInfo', { decoder: decoderLabel })}{' '}
             <a href="https://github.com/microsoft/onnxruntime" target="_blank" rel="noopener noreferrer" className="underline hover:text-neutral-600 dark:hover:text-neutral-500">
               {tItemScanner('onnxRuntime')}
             </a>

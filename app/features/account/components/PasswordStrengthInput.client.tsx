@@ -1,7 +1,7 @@
 import { useEffect, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { filterPrintableAscii } from '~/features/account/logic/authHash';
-import { PASSWORD_MIN_LENGTH, PASSWORD_MIN_SCORE } from '~/utils/passwordValidate';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PASSWORD_MIN_SCORE } from '~/utils/passwordValidate';
 
 interface Props {
   value: string;
@@ -55,7 +55,7 @@ export function PasswordStrengthInput({
   const [focused, setFocused] = useState(false);
 
   useEffect(() => {
-    if (!value) {
+    if (!value || value.length > PASSWORD_MAX_LENGTH) {
       setScore(null);
       return;
     }

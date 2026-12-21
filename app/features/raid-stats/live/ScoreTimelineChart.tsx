@@ -1,6 +1,6 @@
 // app/components/live/ScoreTimelineChart.tsx
 
-import { Scatter, XAxis, YAxis, ZAxis, Label, Tooltip, ResponsiveContainer, Legend, ComposedChart, Line, ReferenceLine, type TooltipContentProps } from 'recharts';
+import { XAxis, YAxis, Label, Tooltip, ResponsiveContainer, Legend, ComposedChart, Line, ReferenceLine, type TooltipContentProps } from 'recharts';
 import { type FC, useMemo, useState, useRef, useEffect } from 'react';
 import type { /*ERaidTimelinePoint, RaidTimelinePoint,*/ TimelineData } from '~/features/raid-stats/live/livetype';
 import type { ReportEntry } from '../../../types/raidReport';
@@ -9,15 +9,18 @@ import { DIFFICULTY_COLORS } from '~/data/raidInfo';
 import { getBracketColorFromTotalScore, getBracketFromTotalScore, getDifficultyFromScoreAndBoss } from '../../../components/raid/Difficulty';
 import { type_translation_tab } from '../../../components/raid/raidToString';
 import { useTranslation } from 'react-i18next';
+import { BossTabButton, TabbedTitle, tabTrackClass, useBossTabName } from './bossTabs';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
 import { formatDateToDayString } from './formatDateToDayString';
 import React from 'react';
 import { useIsDarkState } from '~/store/isDarkState';
-import { getKSTResetTimestamps } from './getKSTResetTimestamps';
+import { getGmt9ResetTimestamps } from './getGmt9ResetTimestamps';
 
 import { DateRangeSlider } from './DateRangeSlider';
 import { RankSelector } from './RankSelector';
 import { useTierDashboardStore, resolveDateRange } from '~/features/raid-stats/live/tierDashboardStore';
+import { useChartDensity } from './useChartDensity';
+import { createSharedState } from './sharedState';
 
 interface ScoreTimelineChartProps {
   isRaid: boolean;
@@ -25,6 +28,7 @@ interface ScoreTimelineChartProps {
   ranksToPlot: number[];
   raidInfos: RaidInfo[];
   server: GameServer;
+  compact?: boolean;
 }
 
 interface ScorePayloadEntry {
@@ -107,9 +111,23 @@ const generateDistinctColors = (count: number): string[] => {
   return colors;
 };
 
-export const ScoreTimelineChart: FC<ScoreTimelineChartProps> = ({ isRaid, timelineData, ranksToPlot, raidInfos, server }) => {
+const useCutoffTab = createSharedState<GrandAssaultTab>('total');
+
+/** Cutoff card title with the selected tab (total / boss) appended. */
+export const CutoffTitle: FC<{ title: string; isRaid: boolean; raidInfos: RaidInfo[] }> = ({ title, isRaid, raidInfos }) => {
+  const { t: t_ui } = useTranslation('ui');
+  const [tab] = useCutoffTab();
+  const bossName = useBossTabName(raidInfos);
+  return <TabbedTitle title={title} isRaid={isRaid} selectedName={tab === 'total' ? t_ui('totalScore') : bossName(Number(tab.slice(-1)) - 1)} />;
+};
+const useCutoffRanks = createSharedState<Set<number>>(new Set([1, 10000, 20000]));
+
+export const ScoreTimelineChart: FC<ScoreTimelineChartProps> = ({ isRaid, timelineData, ranksToPlot, raidInfos, server, compact = false }) => {
+  const density = useChartDensity(compact);
   // console.log('[ScoreTimelineChart] ', { isRaid, timelineData, ranksToPlot, raidInfos });
-  const [activeTab, setActiveTab] = useState<GrandAssaultTab>('total');
+  const [pickedTab, setActiveTab] = useCutoffTab();
+  // The shared pick can come from another raid; a single-boss raid only has the total tab.
+  const activeTab = isRaid ? 'total' : pickedTab;
   const { t, i18n } = useTranslation('liveDashboard');
   const { t: t_ui } = useTranslation('ui');
   const locale = i18n.language as Locale;
@@ -130,7 +148,7 @@ export const ScoreTimelineChart: FC<ScoreTimelineChartProps> = ({ isRaid, timeli
   }, [isRaid, activeTab, raidInfos, server]);
 
   // 1. Rank State & Colors
-  const [selectedRanks, setSelectedRanks] = useState<Set<number>>(new Set([20000]));
+  const [selectedRanks, setSelectedRanks] = useCutoffRanks();
 
   const rankColorMap = useMemo(() => {
     const colors = generateDistinctColors(ranksToPlot.length);
@@ -364,7 +382,7 @@ export const ScoreTimelineChart: FC<ScoreTimelineChartProps> = ({ isRaid, timeli
 
     const startTime = data[0].time as number;
     const endTime = data[data.length - 1].time as number;
-    const resets = getKSTResetTimestamps(startTime, endTime);
+    const resets = getGmt9ResetTimestamps(startTime, endTime);
 
     const result = { chartData: data, dataKeys: keys, resetTimestamps: resets, yDomain: computedYDomain, skipBoundaries };
     prevChartDataRef.current = result;
@@ -389,51 +407,61 @@ export const ScoreTimelineChart: FC<ScoreTimelineChartProps> = ({ isRaid, timeli
   };
 
   return (
-    <div ref={chartContainerRef} className="w-full">
+    <div ref={chartContainerRef} className="@container w-full">
       {/* Header & Tabs */}
-      <div className="flex flex-col gap-4 mb-4">
-        <div className="flex justify-between items-center border-b border-neutral-200 dark:border-neutral-700 pb-3">
-          <nav className="flex flex-wrap gap-2">
-            {TABS.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-1.5 text-sm font-semibold rounded-md transition-colors ${activeTab === tab.id ? 'bg-blue-600 text-white' : 'bg-neutral-100 dark:bg-neutral-700 hover:bg-neutral-200 dark:hover:bg-neutral-600'}`}
-              >
-                {tab.name}
-              </button>
-            ))}
-          </nav>
+      <div className={`flex flex-col ${compact ? 'gap-2 mb-2' : 'gap-4 mb-4'}`}>
+        <div className={`flex justify-between items-center ${compact ? '' : 'border-b border-neutral-200 dark:border-neutral-700 pb-3'}`}>
+          {!(compact && TABS.length < 2) && (
+            <nav className={tabTrackClass}>
+              {TABS.map((tab) => (
+                <BossTabButton key={tab.id} active={activeTab === tab.id} raidInfos={raidInfos} id={tab.id} name={tab.name} onClick={() => setActiveTab(tab.id)} />
+              ))}
+            </nav>
+          )}
         </div>
 
         {/* Filters Container */}
-        <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-lg border border-neutral-200 dark:border-neutral-700 p-3">
-          <div className="flex flex-col lg:flex-row gap-4 lg:gap-8">
-            {/* 1. Date Slider */}
-            <div className="flex-1 min-w-0">
-              <DateRangeSlider distinctDays={distinctDays} />
-            </div>
+        {!compact && (
+          <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-lg border border-neutral-200 dark:border-neutral-700 p-3">
+            <div className="flex flex-col @3xl:flex-row gap-4 @3xl:gap-8">
+              {/* 1. Date Slider */}
+              <div className="flex-1 min-w-0">
+                <DateRangeSlider distinctDays={distinctDays} />
+              </div>
 
-            {/* Divider */}
-            <div className="hidden lg:block w-px bg-neutral-300 dark:bg-neutral-700 self-stretch"></div>
-            <div className="lg:hidden w-full h-px bg-neutral-200 dark:bg-neutral-700"></div>
+              {/* Divider */}
+              <div className="hidden @3xl:block w-px bg-neutral-300 dark:bg-neutral-700 self-stretch"></div>
+              <div className="@3xl:hidden w-full h-px bg-neutral-200 dark:bg-neutral-700"></div>
 
-            {/* 2. Rank Selector */}
-            <div className="flex-1 lg:flex-none lg:w-1/3 min-w-0">
-              <RankSelector ranksToPlot={ranksToPlot} selectedRanks={selectedRanks} rankColorMap={rankColorMap} onToggleRank={toggleRank} />
+              {/* 2. Rank Selector */}
+              <div className="flex-1 @3xl:flex-none @3xl:w-1/3 min-w-0">
+                <RankSelector ranksToPlot={ranksToPlot} selectedRanks={selectedRanks} rankColorMap={rankColorMap} onToggleRank={toggleRank} />
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
 
-      <ResponsiveContainer width="100%" height={600}>
-        <ComposedChart margin={{ top: 20, right: 20, bottom: 20, left: 30 }}>
-          <XAxis type="number" dataKey="time" fontSize={12} domain={['dataMin', 'dataMax']} tickFormatter={(timestamp: number) => formatDateToDayString(new Date(timestamp), raidInfos[0])} />
-          <YAxis type="number" domain={yDomain} tickFormatter={(s: number) => `${(normToRaw(s) / 1e6).toFixed(2)}M`} width={30}>
-            <Label value="Score" angle={-90} position="insideLeft" style={{ textAnchor: 'middle', fill: '#888' }} />
+      <ResponsiveContainer width="100%" height={density?.height ?? 600}>
+        <ComposedChart margin={density?.margin ?? { top: 20, right: 20, bottom: 20, left: 30 }}>
+          <XAxis
+            type="number"
+            dataKey="time"
+            fontSize={density?.fontSize ?? 12}
+            tickCount={density?.xTickCount}
+            domain={['dataMin', 'dataMax']}
+            tickFormatter={(timestamp: number) => formatDateToDayString(new Date(timestamp), raidInfos[0])}
+          />
+          <YAxis
+            type="number"
+            domain={yDomain}
+            tickFormatter={(s: number) => `${(normToRaw(s) / 1e6).toFixed(2)}M`}
+            width={density ? 44 : 30}
+            fontSize={density?.fontSize}
+            tickCount={density?.yTickCount}
+          >
+            {!compact && <Label value="Score" angle={-90} position="insideLeft" style={{ textAnchor: 'middle', fill: '#888' }} />}
           </YAxis>
-          {/* Fixed, small marker size (default area is 64px^2 ~ r4.5; 14px^2 ~ r2.1) */}
-          <ZAxis range={[14, 14]} />
           <Tooltip content={<CustomScoreTimelineTooltip raidInfos={raidInfos} rankColorMap={rankColorMap} difficultyOf={difficultyOf} />} cursor={{ fill: 'rgba(200, 200, 200, 0.1)' }} />
           <Legend
             content={() => (
@@ -462,12 +490,7 @@ export const ScoreTimelineChart: FC<ScoreTimelineChartProps> = ({ isRaid, timeli
           {dataKeys.map((key) => {
             const rankNum = parseInt(key.replace('Rank ', ''));
             const color = rankColorMap.get(rankNum) || '#888';
-            return (
-              <React.Fragment key={key}>
-                <Line dataKey={key} data={chartData} name={key} dot={false} stroke={color} strokeWidth={2} connectNulls={true} isAnimationActive={false} />
-                <Scatter dataKey={key} data={chartData} name={`${key} Points`} fill={color} shape="circle" legendType="none" isAnimationActive={false} />
-              </React.Fragment>
-            );
+            return <Line key={key} dataKey={key} data={chartData} name={key} dot={false} stroke={color} strokeWidth={2} connectNulls={true} isAnimationActive={false} />;
           })}
         </ComposedChart>
       </ResponsiveContainer>

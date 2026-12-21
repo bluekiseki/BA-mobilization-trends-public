@@ -567,6 +567,25 @@
     "OpenTime": "2026-10-28 11:00:00",
     "CloseTime": "2026-11-11 10:59:59"
   },
+  "865": {
+    "Name": "Event_Name_865",
+    "Kr": "춤추는 예술 ~상아탑과 불청객~",
+    "Jp": "踊らされし芸術～象牙の塔と招かれざる客～",
+    "En": null,
+    "Tw": null,
+    "OpenTime": "2026-11-25 11:00:00",
+    "CloseTime": "2026-12-09 10:59:59"
+  },
+  "866": {
+    "Name": "Event_Name_866",
+    "Kr": "ENGAGE! 트리니티 포레스트에 숨겨진 수수께끼",
+    "Jp": "ENGAGE! ～トリニティフォレストに隠された秘密～",
+    "En": null,
+    "Tw": null,
+    "OpenTime": "2026-12-23 11:00:00",
+    "CloseTime": "2027-01-06 10:59:59",
+    "Planable": false
+  },
   "10801": {
     "Name": "Event_Name_801",
     "Kr": "벚꽃만발 축제대소동!",
@@ -961,7 +980,16 @@
     "En": "To Whom Art Belongs: The Fate of Forgeries and Aesthetics",
     "Tw": "為了誰而存在的藝術～偽畫與美學的去向～",
     "OpenTime": "2026-11-11 11:00:00",
-    "CloseTime": "2026-11-25 10:59:59",
+    "CloseTime": "2026-11-25 10:59:59"
+  },
+  "10851": {
+    "Name": "Event_Name_851",
+    "Kr": "마법소녀 헤비캘리버 ~에라의 야망과 정의의 자격~",
+    "Jp": "魔法少女ヘヴィキャリバー～エラの野望と正義の資格～",
+    "En": "Magical Girl Heavy Caliber: Era's Ambitions and the Qualifications of Justice",
+    "Tw": "魔法少女Heavy Caliber～艾拉的野心與正義的資格～",
+    "OpenTime": "2026-12-09 11:00:00",
+    "CloseTime": "2026-12-23 10:59:59",
     "Planable": true
   },
   "60001": {

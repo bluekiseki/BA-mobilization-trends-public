@@ -8,7 +8,7 @@ interface NormalizedReward {
   parcelAmount: number[];
   parcelTypeStr: string[];
 }
-interface RoundInfo {
+export interface RoundInfo {
   round: number;
   isLoop: boolean;
   uniqueId: number;
@@ -108,7 +108,7 @@ export interface MapStats {
   stddev: number;
 }
 // Simulate draws until solvable. Memoized by inventory composition.
-export function simulateRoadPuzzleMapDraws(mapName: string, pool: Record<number, number>, minTilesNeeded: number, trials: number): MapStats {
+export function simulateRoadPuzzleMapDraws(mapName: string, pool: Record<number, number>, minTilesNeeded: number, trials: number, rng: () => number = Math.random): MapStats {
   const mapData = ROAD_PUZZLE_MAPS[mapName];
   if (!mapData) return { avg: 0, min: 0, max: 0, stddev: 0 };
 
@@ -139,7 +139,7 @@ export function simulateRoadPuzzleMapDraws(mapName: string, pool: Record<number,
     let draws = 0;
 
     while (poolLeft > 0) {
-      let r = Math.random() * poolLeft;
+      let r = rng() * poolLeft;
       let chosenType = poolTypes[poolTypes.length - 1];
       for (const t of poolTypes) {
         r -= remaining[t];

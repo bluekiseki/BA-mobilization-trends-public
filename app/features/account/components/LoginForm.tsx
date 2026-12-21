@@ -137,9 +137,9 @@ export function LoginForm({ onSwitchToSignup }: Props) {
 
       {onSwitchToSignup && (
         <p className="text-sm text-neutral-600 dark:text-neutral-400 text-center pt-1">
-          {t('common.noAccount')}{' '}
+          {t('common.divider')}{' '}
           <button type="button" onClick={onSwitchToSignup} className="text-blue-600 dark:text-blue-400 hover:underline">
-            {t('common.signUp')}
+            {t('common.createAccount')}
           </button>
         </p>
       )}

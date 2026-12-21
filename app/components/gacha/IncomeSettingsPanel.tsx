@@ -177,7 +177,7 @@ export default function IncomeSettingsPanel({ config, setConfig, includeGacha, o
           <input
             type="text"
             placeholder={t('settings.custom_income_desc')}
-            className="flex-1 min-w-[120px] border dark:border-neutral-700 rounded px-2 py-1.5 bg-neutral-50 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-100 outline-none"
+            className="flex-1 min-w-30 border dark:border-neutral-700 rounded px-2 py-1.5 bg-neutral-50 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-100 outline-none"
             value={newCustomTitle}
             onChange={(e) => setNewCustomTitle(e.target.value)}
           />

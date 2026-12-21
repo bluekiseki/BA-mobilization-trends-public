@@ -57,7 +57,8 @@ export function useSpreadsheetKeydown({ cellId, maxValue, minValue, onMax, onCop
         const input = e.target as HTMLInputElement;
         const tr = input.closest('tr');
         if (tr) {
-          const inputs = Array.from(tr.querySelectorAll<HTMLInputElement>('[data-cell-id] input'));
+          // Inputs of hidden column groups stay in the DOM, so only the drawn ones count
+          const inputs = Array.from(tr.querySelectorAll<HTMLInputElement>('[data-cell-id] input')).filter((cell) => cell.offsetParent !== null);
           const idx = inputs.indexOf(input);
           if (idx !== -1 && idx < inputs.length - 1) inputs[idx + 1].focus();
         }
@@ -66,7 +67,8 @@ export function useSpreadsheetKeydown({ cellId, maxValue, minValue, onMax, onCop
         const input = e.target as HTMLInputElement;
         const tr = input.closest('tr');
         if (tr) {
-          const inputs = Array.from(tr.querySelectorAll<HTMLInputElement>('[data-cell-id] input'));
+          // Inputs of hidden column groups stay in the DOM, so only the drawn ones count
+          const inputs = Array.from(tr.querySelectorAll<HTMLInputElement>('[data-cell-id] input')).filter((cell) => cell.offsetParent !== null);
           const idx = inputs.indexOf(input);
           if (idx > 0) inputs[idx - 1].focus();
         }

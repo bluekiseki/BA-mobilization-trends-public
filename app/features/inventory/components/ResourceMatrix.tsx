@@ -19,6 +19,8 @@ interface ResourceMatrixProps {
   getItemKey: (rowKey: string, colKey: string) => string | null;
   inventory: Record<string, number>;
   needed?: Record<string, number>;
+  /** Expected future income counted toward `needed` in the comparison modes and status (see ResourceEntry.incoming). */
+  incoming?: Record<string, number>;
   /** Pool-corrected overrides (e.g. gear covered by universal blueprints); a present key replaces the raw owned/needed comparison. */
   deficitByKey?: Record<string, number>;
   diffByKey?: Record<string, number>;
@@ -37,6 +39,7 @@ export function ResourceMatrix({
   getItemKey,
   inventory,
   needed = {},
+  incoming = {},
   deficitByKey,
   diffByKey,
   eventData,
@@ -72,14 +75,15 @@ export function ResourceMatrix({
               const [category, id] = parts;
               const owned = inventory[itemKey] ?? 0;
               const need = needed[itemKey] ?? 0;
+              const income = incoming[itemKey] ?? 0;
               const override = deficitByKey != null && itemKey in deficitByKey ? deficitByKey[itemKey] : null;
-              const status = !showTarget || need <= 0 ? null : override != null ? (override > 0 ? 'short' : 'ok') : owned >= need ? 'ok' : 'short';
+              const status = !showTarget || need <= 0 ? null : override != null ? (override > 0 ? 'short' : 'ok') : owned + income >= need ? 'ok' : 'short';
               const amount =
                 override != null && displayMode === 'deficit'
                   ? override
                   : override != null && displayMode === 'diff' && diffByKey
                     ? (diffByKey[itemKey] ?? 0)
-                    : getDisplayAmount(owned, need, displayMode);
+                    : getDisplayAmount(owned, need, displayMode, income);
               return (
                 <div key={col.key} className="flex justify-center">
                   <ResourceIconButton

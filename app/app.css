@@ -14,7 +14,34 @@
   transition: transform 200ms ease-out;
 }
 
+/* First page load: grows before JS hydrates; fades out by itself if JS never takes over. */
+.navigation-progress[data-booting] {
+  animation: navigation-progress-boot-fade 300ms ease-out 20s forwards;
+}
+
+.navigation-progress[data-booting] .navigation-progress-bar {
+  transform: scaleX(0.05);
+  animation: navigation-progress-boot 10s cubic-bezier(0.1, 0.6, 0.3, 1) forwards;
+}
+
+@keyframes navigation-progress-boot {
+  to {
+    transform: scaleX(0.9);
+  }
+}
+
+@keyframes navigation-progress-boot-fade {
+  to {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .navigation-progress[data-booting],
+  .navigation-progress[data-booting] .navigation-progress-bar {
+    animation: none;
+  }
+
   .navigation-progress,
   .navigation-progress-bar {
     transition: none;
@@ -52,6 +79,55 @@
   --font-pretendard:
     'Pretendard JP Variable', 'Pretendard JP', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Helvetica Neue', 'Segoe UI', 'Hiragino Sans', 'Apple SD Gothic Neo', Meiryo,
     'Noto Sans JP', 'Noto Sans KR', 'Malgun Gothic', Osaka, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', sans-serif;
+}
+
+/* The worker marks the home greeting of logged-in users with a nickname; HomeIntro replaces the mark once it starts
+   typing. The zero-length animation reveals the text anyway if JavaScript never takes over; its delay must stay
+   above HomeIntro's SESSION_WAIT_MS (3s) plus hydration time. */
+h1[data-greeting='pending'] {
+  visibility: hidden;
+  animation: greeting-reveal 0s 5s forwards;
+}
+
+/* Blinking caret so the hidden start is not an empty gap. The same look is used by the typing span in HomeIntro;
+   the negative margin cancels its width so the text never shifts. ::before (not ::after) because the hidden
+   heading still holds the shared greeting text, and the caret must sit at position 0, ahead of it. */
+.greeting-caret,
+h1[data-greeting='pending']::before {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-right: -2px;
+  vertical-align: text-bottom;
+  background: currentColor;
+  animation: caret-blink 1s steps(1) infinite;
+}
+
+/* A child may override the hidden parent. Hide the caret together with the fallback reveal above. */
+h1[data-greeting='pending']::before {
+  visibility: visible;
+  animation:
+    caret-blink 1s steps(1) infinite,
+    greeting-caret-hide 0s 5s forwards;
+}
+
+@keyframes greeting-reveal {
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes greeting-caret-hide {
+  to {
+    visibility: hidden;
+  }
+}
+
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
 }
 
 @keyframes slide-up {
@@ -141,6 +217,13 @@ button:disabled {
   }
 }
 
+/* The jukebox mini player is a fixed bottom bar on mobile; keep the footer reachable above it */
+@media (max-width: 767px) {
+  body.jukebox-active {
+    padding-bottom: 3.5rem;
+  }
+}
+
 html,
 body {
   @apply bg-white dark:bg-neutral-950;
@@ -190,4 +273,15 @@ body {
 .recharts-wrapper *:focus,
 .recharts-surface:focus {
   outline: none;
+}
+
+/* Column groups hidden in the student growth table (features/students/spreadsheet/columnGroups.ts) */
+.hide-basicCurrent .cg-basicCurrent,
+.hide-basicTarget .cg-basicTarget,
+.hide-skillsCurrent .cg-skillsCurrent,
+.hide-skillsTarget .cg-skillsTarget,
+.hide-equipmentCurrent .cg-equipmentCurrent,
+.hide-equipmentTarget .cg-equipmentTarget,
+.hide-etc .cg-etc {
+  display: none;
 }

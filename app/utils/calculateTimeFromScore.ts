@@ -1,6 +1,6 @@
 import { isNeedOldVersion } from './difficultyPolicy';
 export { isNeedOldVersion } from './difficultyPolicy';
-import { getDifficultyFromScoreAndBoss, type DifficultyName } from '~/utils/difficultyPolicy';
+import { getCurrentRaidDifficultyFromScore, getDifficultyFromScoreAndBoss, type DifficultyName } from '~/utils/difficultyPolicy';
 import type { GameServer } from '~/types/data';
 
 const mat_4m = {
@@ -53,6 +53,11 @@ const mat_3m_old = {
   Normal: { a: 911000, b: 800 },
 };
 
+/** The score of a clear at 0 seconds on a 4-minute boss: the most a clear of that difficulty can score. */
+export function maxClearScore(difficulty: DifficultyName): number {
+  return mat_4m[difficulty].a;
+}
+
 const bosses_limit_3m = ['Binah', '비나', 'ビナー', '薇娜', 'KAITEN', '카이텐', 'カイテン', '凱坦澤'];
 const bosses_limit_4_30m = ['Yesod', '예소드', 'イェソド', 'EN0013', '耶索德', '드럼통 게', 'ドラム缶カニ', 'Drumbarka'];
 
@@ -81,6 +86,19 @@ export function calculateTimeFromScore(score: number, boss: string, server: Game
   const { a, b } = mat[difficulty as keyof typeof mat];
   const t = (a - score) / b;
   return t;
+}
+
+/** Possible clear times under current scoring rules, grouped by the boss's per-team time limit. */
+export function estimateRaidClearTimes(score: number) {
+  const difficulty = getCurrentRaidDifficultyFromScore(score);
+  return [
+    { limit: '3:00', coefficients: mat_3m[difficulty] },
+    { limit: '4:00', coefficients: mat_4m[difficulty] },
+    { limit: '4:30', coefficients: mat_4m30s[difficulty] },
+  ].flatMap(({ limit, coefficients: { a, b } }) => {
+    const seconds = (a - score) / b;
+    return seconds >= 0 ? [{ limit, seconds }] : [];
+  });
 }
 
 export function calculateScoreFromTime(time: number, difficulty: DifficultyName, boss: string, server: GameServer, id: string) {

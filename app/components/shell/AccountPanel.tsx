@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { LuDownload, LuLogOut, LuRefreshCw, LuSettings } from 'react-icons/lu';
+import { LuLogOut, LuSettings } from 'react-icons/lu';
 import { useAuthStore } from '~/store/authStore';
 import { ConfirmDialog } from '~/components/common/ConfirmDialog';
 import { getProfileServerLabel } from '~/utils/profileServer';
 import { localeLink } from '~/utils/localeLink';
 import { ProfileAvatar } from './ProfileAvatar';
 import { SyncStatusLine } from './SyncStatusIndicator';
-import { exportProfileData, logoutAccount } from './accountActions';
+import { logoutAccount } from './accountActions';
 
 const actionLink = 'flex items-center gap-1.5 text-xs font-medium text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors disabled:opacity-50';
 
@@ -30,8 +30,6 @@ export function AccountPanel({ onNavigate, onDialogOpenChange }: AccountPanelPro
   const activeProfileId = useAuthStore((s) => s.activeProfileId);
   const activeProfile = user?.profiles?.find((p) => p.id === activeProfileId);
 
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState('');
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -42,27 +40,30 @@ export function AccountPanel({ onNavigate, onDialogOpenChange }: AccountPanelPro
   if (!user || !activeProfile) return null;
 
   const identity = `${user.username} · ${getProfileServerLabel(activeProfile.server)}`;
-
-  const handleExport = async () => {
-    setExporting(true);
-    setExportError('');
-    try {
-      await exportProfileData(activeProfile.id, activeProfile.name, activeProfile.server);
-    } catch (err) {
-      setExportError(err instanceof Error ? err.message : t('settings.errors.failedToExportProfile'));
-    } finally {
-      setExporting(false);
-    }
-  };
+  const settingsLink = localeLink(i18n.language, '/settings');
+  const settingsLabel = t_ui('settings');
 
   return (
     <div>
       <div className="flex items-start gap-3 px-4 py-2.5">
-        <ProfileAvatar studentId={activeProfile.avatarStudentId} name={activeProfile.name} className="mt-2 h-15 w-15" />
+        <Link
+          to={settingsLink}
+          onClick={onNavigate}
+          aria-hidden="true"
+          tabIndex={-1}
+          className="mt-2 shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ba-btn-blue-dark"
+        >
+          <ProfileAvatar studentId={activeProfile.avatarStudentId} name={activeProfile.name} className="h-15 w-15" />
+        </Link>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-neutral-900 dark:text-white truncate" title={activeProfile.name}>
             {activeProfile.name}
           </p>
+          {activeProfile.nickname && (
+            <p className="text-xs text-neutral-700 dark:text-neutral-300 truncate" title={activeProfile.nickname}>
+              {activeProfile.nickname}
+            </p>
+          )}
           <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate" title={identity}>
             {identity}
           </p>
@@ -70,22 +71,9 @@ export function AccountPanel({ onNavigate, onDialogOpenChange }: AccountPanelPro
             <SyncStatusLine />
           </div>
           <div className="mt-1 flex items-center gap-2.5">
-            <Link to={localeLink(i18n.language, '/settings')} onClick={onNavigate} title={t_ui('settings')} aria-label={t_ui('settings')} className={actionLink}>
+            <Link to={settingsLink} onClick={onNavigate} title={settingsLabel} aria-label={settingsLabel} className={actionLink}>
               <LuSettings size={12} />
             </Link>
-            <span className="text-xs leading-none text-neutral-300 dark:text-neutral-600 md:hidden" aria-hidden="true">
-              ·
-            </span>
-            <button
-              type="button"
-              onClick={() => void handleExport()}
-              disabled={exporting}
-              title={t('settings.profiles.exportData')}
-              aria-label={t('settings.profiles.exportData')}
-              className={actionLink}
-            >
-              {exporting ? <LuRefreshCw size={12} className="animate-spin" /> : <LuDownload size={12} />}
-            </button>
             <span className="text-xs leading-none text-neutral-300 dark:text-neutral-600 md:hidden" aria-hidden="true">
               ·
             </span>
@@ -96,8 +84,6 @@ export function AccountPanel({ onNavigate, onDialogOpenChange }: AccountPanelPro
           </div>
         </div>
       </div>
-
-      {exportError && <p className="px-4 pb-2 text-xs text-red-600 dark:text-red-400">{exportError}</p>}
 
       <ConfirmDialog
         open={logoutConfirmOpen}

@@ -9,8 +9,8 @@ import type { VideoScanNotifier } from './types';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 
 // Load worker-local models because ORT sessions cannot be shared across threads.
-// Classify four cells per batch to reduce ONNX calls.
-const deps: VideoScanDeps = { detect: detectCells, classify: (source, boxes, onMetrics) => classifyBatch(source, boxes, onMetrics, 4), readQuantities };
+// Classify up to 8 cells per batch to reduce ONNX calls.
+const deps: VideoScanDeps = { detect: detectCells, classify: (source, boxes, onMetrics) => classifyBatch(source, boxes, onMetrics, 8), readQuantities };
 
 let cancelled = false;
 let compatScanner: InventoryVideoScanner | null = null;
@@ -26,7 +26,7 @@ const checkCancelled = (): void => {
 
 const makeNotifier = (id: number): VideoScanNotifier => ({
   log: (message, level) => send({ id, event: 'log', message, level }),
-  progress: (percent, step) => send({ id, event: 'progress', percent, step }),
+  progress: (percent, step, decoder) => send({ id, event: 'progress', percent, step, decoder }),
   preview: (frame) => send({ id, event: 'preview', frame }, [frame.bitmap]),
 });
 

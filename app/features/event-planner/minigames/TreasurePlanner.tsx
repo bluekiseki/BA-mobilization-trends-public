@@ -1,6 +1,8 @@
 // TreasurePlanner.tsx
-import type { TreasureResult } from '~/types/minigame/treasure';
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useMemo } from 'react';
+import Tooltip from 'rc-tooltip';
+import 'rc-tooltip/assets/bootstrap.css';
+import { HiOutlineInformationCircle } from 'react-icons/hi2';
 import { InteractiveSimulator } from './treasure/InteractiveSimulator';
 import { ProbabilityCalculator } from './treasure/ProbabilityCalculator';
 import { ShapeGlyph } from './treasure/TreasureShape';
@@ -12,25 +14,24 @@ import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { useTranslation } from 'react-i18next';
 import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
 import { type TreasureSimConfig, type TreasureStrategy, type TreasureGoal, DefaultTreasureSimConfig } from '~/types/minigame/treasure';
-import { runAsync } from '~/utils/runAsync';
-import { runSingleSimulation } from '~/features/event-planner/logic/treasureSimulation';
+import { certainOpenChargeCountOf } from '~/features/event-planner/logic/treasureSimulation';
+import { findPrecomputed, treasureRoundSim, type TreasureCertainOpenMode } from '~/features/event-planner/sim/simDefs';
+import { getTreasureRoundArgs, getTreasureSettingsKey, hasTreasureCertainOpen, treasureRoundOutcome } from '~/features/event-planner/logic/planSources/simMinigames';
+import { useEventSettings } from '~/features/event-planner/useSettingsStore';
+import { cachedSimAll, minPrecomputedRuns, useSimBundle, useSimSource, type SimMode } from '~/features/event-planner/sim/cachedSim';
+import { PrecomputedSwitch, usePrecomputedSwitch } from '../components/PrecomputedSwitch';
+import { maxEndRound } from '~/features/event-planner/logic/maxEndRound';
 
 export type { TreasureSimConfig };
 export { DefaultTreasureSimConfig };
 
-type RoundSimStats = {
-  avg: number;
-  min: number;
-  max: number;
-  stdDev: number;
-};
+type CertainOpenMode = TreasureCertainOpenMode;
 
 // --- React Component ---
 interface TreasurePlannerProps {
   eventId: number;
   eventData: EventData;
   iconData: IconData;
-  onCalculate: (result: TreasureResult | null) => void;
   remainingCurrency: Record<number, number>;
 }
 
@@ -43,7 +44,6 @@ const TreasurePlannerContent = ({
   eventId,
   eventData,
   iconData,
-  onCalculate,
   remainingCurrency,
 }: TreasurePlannerProps & { eventData: TreasurePlannerProps['eventData'] & { treasure: NonNullable<TreasurePlannerProps['eventData']['treasure']> } }) => {
   const [interactiveSimState, setInteractiveSimState] = useState<{
@@ -51,8 +51,13 @@ const TreasurePlannerContent = ({
     roundData: TreasureRound | null;
   }>({ show: false, roundData: null });
   const [activeTab, setActiveTab] = useState<'info' | 'calculator' | 'probability'>('info');
-  const [simResult, setSimResult] = useState<Record<number, RoundSimStats> | null>(null);
-  const [isSimulating, setIsSimulating] = useState(false);
+  const treasureData = eventData.treasure;
+  const hasCertainOpen = hasTreasureCertainOpen(treasureData);
+  // How the simulation spends guaranteed-open charges, and the cells-per-round figures per settings: kept in memory
+  // (survive tab switches, not reloads) and out of the synced plan, since they can be recomputed.
+  const { treasureCertainOpenMode: certainOpenMode, setTreasureCertainOpenMode: setCertainOpenMode, treasureSimResults, setTreasureSimResults: setSimResult } = useEventSettings(eventId);
+  // The mode only matters for events that have the gauge
+  const effectiveMode: CertainOpenMode = hasCertainOpen ? certainOpenMode : 'none';
 
   const { t } = useTranslation('planner');
   const { t: t_ui } = useTranslation('ui');
@@ -66,148 +71,87 @@ const TreasurePlannerContent = ({
     setTreasureFinalTotalRounds: setFinalTotalRounds,
   } = usePlanForEvent(eventId);
 
-  const treasureData = eventData.treasure;
   const costPerCell = treasureData.round[0].CellCheckGoods.ConsumeParcelAmount[0];
   const costItemId = treasureData.round[0].CellCheckGoods.ConsumeParcelId[0];
   const costItemKey = `${treasureData.round[0].CellCheckGoods.ConsumeParcelTypeStr[0]}_${costItemId}`;
+  // Rounds can differ in charge count; the help text names them all when they do
+  const chargeCounts = [...new Set(treasureData.round.map((r) => certainOpenChargeCountOf(treasureData.info[0].IsCertainOpen, r)).filter((n) => n > 0))].sort((a, b) => a - b);
+  const certainOpenHelp = t('treasure.certainOpenHelp', { n: chargeCounts.join('/') });
 
-  const handleRunSimulation = useCallback(() => {
-    if (!treasureData) return;
-    setIsSimulating(true);
-    void runAsync(() => {
-      const results: Record<number, RoundSimStats> = {};
-      const uniqueRounds = treasureData.round.filter((r) => r.TreasureRound < treasureData.info[0].LoopRound);
-      const repeatingRound = treasureData.round.find((r) => r.TreasureRound === treasureData.info[0].LoopRound);
-      if (repeatingRound) uniqueRounds.push(repeatingRound);
+  // Rounds simulated for the cells-per-round figures: every round before the loop, plus the loop round itself.
+  const roundArgs = useMemo(() => getTreasureRoundArgs(treasureData, config, effectiveMode), [treasureData, config, effectiveMode]);
+  // Identifies the simulation settings; the shown figures are the ones stored under it (none until computed).
+  const settingsKey = useMemo(() => getTreasureSettingsKey(roundArgs), [roundArgs]);
+  const resultKey = settingsKey;
+  const simResult = treasureSimResults[settingsKey] ?? null;
 
-      for (const roundData of uniqueRounds) {
-        const costs: number[] = [];
-        for (let i = 0; i < config.simRuns; i++) {
-          costs.push(
-            runSingleSimulation({
-              roundData,
-              treasureRewards: treasureData.reward,
-              strategy: config.strategy,
-              goal: config.goal,
-            }),
-          );
-        }
-        const avg = costs.reduce((a, b) => a + b, 0) / costs.length;
-        const min = Math.min(...costs);
-        const max = Math.max(...costs);
-        const stdDev = Math.sqrt(costs.reduce((a, b) => a + (b - avg) ** 2, 0) / costs.length);
-        results[roundData.TreasureRound] = { avg, min, max, stdDev };
-      }
-      setSimResult(results);
-    }).finally(() => setIsSimulating(false));
-  }, [treasureData, config]);
+  const simBundle = useSimBundle(eventId);
+  const precomputedRuns = useMemo(() => (simBundle ? minPrecomputedRuns(roundArgs.map(({ args }) => findPrecomputed(treasureRoundSim, args, simBundle))) : null), [simBundle, roundArgs]);
+
+  const handleRunSimulation = useCallback(
+    (mode: SimMode) => {
+      const key = resultKey;
+      runSim(
+        () =>
+          cachedSimAll(
+            treasureRoundSim,
+            roundArgs.map(({ args }) => args),
+            config.simRuns,
+            eventId,
+            mode,
+          ),
+        ({ outputs, source }) => {
+          // Stored under the settings the run started with, even when they changed meanwhile.
+          setSimResult(key, Object.fromEntries(roundArgs.map(({ roundData }, i) => [roundData.TreasureRound, outputs[i]])));
+          return source;
+        },
+      );
+    },
+    // runSim (declared below, called only after render) is stable.
+    [roundArgs, config.simRuns, setSimResult, eventId, resultKey],
+  );
+  const {
+    source: simSource,
+    isRunning: isSimulating,
+    runSim,
+    clearSource,
+  } = useSimSource({
+    scope: `treasure:${eventId}`,
+    settingsKey,
+    precomputedAvailable: precomputedRuns !== null,
+    hasResult: simResult !== null,
+    applyPrecomputed: () => handleRunSimulation('precomputed'),
+  });
+  const precomputedSwitch = usePrecomputedSwitch(simSource);
 
   const handleResultChange = (round: number, value: string) => {
     const cost = parseFloat(value) || 0;
-    setSimResult((prev) => ({
-      ...(prev || {}),
-      [round]: { ...(prev?.[round] ?? { avg: 0, min: 0, max: 0, stdDev: 0 }), avg: cost },
-    }));
+    clearSource();
+    setSimResult(resultKey, {
+      ...(simResult ?? {}),
+      [round]: { ...(simResult?.[round] ?? { avg: 0, min: 0, max: 0, stdDev: 0 }), avg: cost },
+    });
   };
+
+  const loopRoundNum = treasureData.info[0].LoopRound;
+
+  // Average cost and rewards of one round (at most the loop round), from the cells-per-round figures. Null when the
+  // round is unknown or has no figure yet.
+  const roundOutcome = useCallback((roundNum: number) => treasureRoundOutcome(treasureData, config.goal, simResult, roundNum), [treasureData, config.goal, simResult]);
 
   // 'Max' button logic
   const handleSetMaxRounds = () => {
     if (!simResult) return;
-
-    const repeatingRoundNum = treasureData.info[0].LoopRound;
-    const repeatingRoundData = treasureData.round.find((r) => r.TreasureRound === repeatingRoundNum);
-    if (!repeatingRoundData) return;
-
-    // Calculate average rewards for repeating rounds
-    const avgRewardsPerRepeatingRound: Record<string, number> = {};
-    const avgCells = simResult[repeatingRoundNum]?.avg ?? treasureData.round[0].TreasureRoundSize[0] * treasureData.round[0].TreasureRoundSize[1];
-
-    // Base reward
-    const cellReward = treasureData.cell_reward[repeatingRoundData.CellRewardId];
-    const cellKey = `${cellReward.RewardParcelTypeStr[0]}_${cellReward.RewardParcelId[0]}`;
-    avgRewardsPerRepeatingRound[cellKey] = (avgRewardsPerRepeatingRound[cellKey] || 0) + cellReward.RewardParcelAmount[0] * avgCells;
-
-    // Treasure reward
-    // ... (Sum treasure rewards, similar to previous progress prediction logic)
-
-    let maxRequiredRounds = 0;
-    for (const [itemIdStr, deficit] of Object.entries(remainingCurrency)) {
-      if (deficit < 0) {
-        const rewardKey = `Item_${itemIdStr}`;
-        const avgReward = avgRewardsPerRepeatingRound[rewardKey];
-        if (avgReward > 0) {
-          const required = Math.ceil(-deficit / avgReward);
-          if (required > maxRequiredRounds) {
-            maxRequiredRounds = required;
-          }
-        }
-      }
-    }
-
-    const nonRepeatingRounds = treasureData.round.filter((r) => r.TreasureRound < repeatingRoundNum).length;
-    setFinalTotalRounds(nonRepeatingRounds + maxRequiredRounds);
+    setFinalTotalRounds(
+      maxEndRound({
+        remaining: remainingCurrency,
+        start: startRound,
+        plannedEnd: finalTotalRounds,
+        loopRound: loopRoundNum,
+        rewardsAt: (round) => roundOutcome(round)?.rewards ?? {},
+      }),
+    );
   };
-
-  useEffect(() => {
-    if (!simResult || finalTotalRounds < startRound) {
-      onCalculate(null);
-      return;
-    }
-
-    let totalCost = 0;
-    const totalRewards: Record<string, number> = {};
-    const repeatingRoundNum = treasureData.info[0].LoopRound;
-    const repeatingRoundData = treasureData.round.find((r) => r.TreasureRound === repeatingRoundNum);
-    if (!repeatingRoundData) return;
-
-    for (let i = startRound; i <= finalTotalRounds; i++) {
-      // Determine the current round to calculate (considering repeating rounds)
-      const roundNum = i < repeatingRoundNum ? i : repeatingRoundNum;
-      const roundData = roundNum === repeatingRoundNum ? repeatingRoundData : treasureData.round.find((r) => r.TreasureRound === roundNum);
-      const avgCells = simResult[roundNum]?.avg ?? 0;
-
-      if (!roundData || avgCells === 0) continue;
-
-      // 1. Calculate total cost
-      totalCost += avgCells * costPerCell;
-
-      // 2. Calculate total reward
-      // 2-1. Cell base reward (reward for opening each cell)
-      const cellReward = treasureData.cell_reward[roundData.CellRewardId];
-      if (cellReward) {
-        const cellKey = `${cellReward.RewardParcelTypeStr[0]}_${cellReward.RewardParcelId[0]}`;
-        totalRewards[cellKey] = (totalRewards[cellKey] || 0) + cellReward.RewardParcelAmount[0] * avgCells;
-      }
-
-      // 2-2. Treasure discovery reward
-      const treasuresInRound = roundData.RewardId.map((id) => treasureData.reward[id]);
-      const biggestTreasure = [...treasuresInRound].sort((a, b) => b.CellUnderImageWidth * b.CellUnderImageHeight - a.CellUnderImageWidth * a.CellUnderImageHeight)[0];
-
-      // Iterate over each treasure type (including quantity) in this round
-      roundData.RewardId.forEach((treasureId, index) => {
-        const treasure = treasureData.reward[treasureId];
-        const quantityInRound = roundData.RewardAmount[index];
-
-        // Decide whether to sum rewards based on the goal
-        const shouldCalculateReward = config.goal === 'clear_all' || (config.goal === 'biggest_only' && treasure.Id === biggestTreasure.Id);
-
-        if (shouldCalculateReward) {
-          // A treasure might appear multiple times in a round, so repeat by &#39;quantity&#39;
-          for (let q = 0; q < quantityInRound; q++) {
-            treasure.RewardParcelId.forEach((id, rIndex) => {
-              const key = `${treasure.RewardParcelTypeStr[rIndex]}_${id}`;
-              totalRewards[key] = (totalRewards[key] || 0) + treasure.RewardParcelAmount[rIndex];
-            });
-          }
-        }
-      });
-    }
-
-    onCalculate({
-      cost: { key: costItemKey, amount: totalCost },
-      rewards: totalRewards,
-    });
-  }, [simResult, startRound, finalTotalRounds, onCalculate, treasureData, costPerCell, costItemKey, config.goal]);
 
   const strategyOptions = [
     { id: 'heuristic', name: t('treasure.strategyHeuristic') },
@@ -222,9 +166,27 @@ const TreasurePlannerContent = ({
 
   if (!treasureData || !costPerCell) return null;
 
-  const loopRoundNum = treasureData.info[0].LoopRound;
   const loopRound = treasureData.round.find((r) => r.TreasureRound === loopRoundNum);
-  const uniqueRoundsForInfo = [...treasureData.round.filter((r) => r.TreasureRound < loopRoundNum), ...(loopRound ? [loopRound] : [])];
+  const roundsForInfo = [...treasureData.round.filter((r) => r.TreasureRound < loopRoundNum), ...(loopRound ? [loopRound] : [])];
+  // Rounds with identical board, cost and rewards are shown once, labelled with every round number ("1, 4, 8")
+  const uniqueRoundsForInfo = (() => {
+    const groups = new Map<string, { r: TreasureRound; rounds: number[] }>();
+    for (const r of roundsForInfo) {
+      // Compare by resolved content: ids differ per round even when the rewards are the same
+      const parcels = (x?: { RewardParcelTypeStr: string[]; RewardParcelId: number[]; RewardParcelAmount: number[] }) => (x ? [x.RewardParcelTypeStr, x.RewardParcelId, x.RewardParcelAmount] : null);
+      const { ConsumeParcelTypeStr, ConsumeParcelId, ConsumeParcelAmount } = r.CellCheckGoods;
+      const key = JSON.stringify([
+        r.TreasureRoundSize,
+        [ConsumeParcelTypeStr, ConsumeParcelId, ConsumeParcelAmount],
+        parcels(treasureData.cell_reward[r.CellRewardId]),
+        r.RewardId.map((id, i) => [r.RewardAmount[i], treasureData.reward[id]?.CellUnderImageWidth, treasureData.reward[id]?.CellUnderImageHeight, parcels(treasureData.reward[id])]),
+      ]);
+      const g = groups.get(key);
+      if (g) g.rounds.push(r.TreasureRound);
+      else groups.set(key, { r, rounds: [r.TreasureRound] });
+    }
+    return [...groups.values()];
+  })();
 
   const [costType, costId] = costItemKey.split('_');
 
@@ -252,15 +214,15 @@ const TreasurePlannerContent = ({
         {/* ── Info Tab ── */}
         {activeTab === 'info' && (
           <div className="divide-y divide-neutral-200 dark:divide-neutral-700">
-            {uniqueRoundsForInfo.map((r) => {
-              const isLoop = r.TreasureRound === loopRoundNum;
+            {uniqueRoundsForInfo.map(({ r, rounds }) => {
+              const isLoop = rounds.includes(loopRoundNum);
               const cellReward = treasureData.cell_reward[r.CellRewardId];
               const goods = r.CellCheckGoods;
               return (
                 <section key={r.TreasureRound} className="py-3 first:pt-0">
                   {/* Round header */}
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2">
-                    <span className="font-bold text-sm text-neutral-900 dark:text-neutral-100">{t('treasure.roundLabel', { round: r.TreasureRound })}</span>
+                    <span className="font-bold text-sm text-neutral-900 dark:text-neutral-100">{t('treasure.roundLabel', { round: rounds.join(', ') })}</span>
                     {isLoop && (
                       <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">{t('dream_maker.overview.repeat')}</span>
                     )}
@@ -338,7 +300,7 @@ const TreasurePlannerContent = ({
                       <button
                         key={s.id}
                         onClick={() => setConfig((p) => ({ ...p, strategy: s.id as TreasureStrategy }))}
-                        className={`${config.strategy === s.id ? 'bg-blue-500 text-white' : 'bg-white dark:bg-neutral-700 dark:border-neutral-600 dark:hover:bg-neutral-600'} border rounded-md px-2 py-1 text-xs`}
+                        className={`${config.strategy === s.id ? 'border-ba-btn-blue bg-ba-btn-blue text-neutral-900' : 'bg-white dark:bg-neutral-700 dark:border-neutral-600 dark:hover:bg-neutral-600'} border rounded-md px-2 py-1 text-xs`}
                       >
                         {s.name}
                       </button>
@@ -355,30 +317,73 @@ const TreasurePlannerContent = ({
                           <button
                             key={g.id}
                             onClick={() => setConfig((p) => ({ ...p, goal: g.id as TreasureGoal }))}
-                            className={`${config.goal === g.id ? 'bg-blue-500 text-white' : 'bg-white dark:bg-neutral-700 dark:border-neutral-600 dark:hover:bg-neutral-600'} border rounded-md px-2 py-1 text-xs`}
+                            className={`${config.goal === g.id ? 'border-ba-btn-blue bg-ba-btn-blue text-neutral-900' : 'bg-white dark:bg-neutral-700 dark:border-neutral-600 dark:hover:bg-neutral-600'} border rounded-md px-2 py-1 text-xs`}
                           >
                             {g.name}
                           </button>
                         ))}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <div className="flex-1">
-                        <label className="text-sm font-bold dark:text-neutral-300">{t('treasure.simulationRuns')}</label>
-                        <input
-                          type="number"
-                          value={config.simRuns}
-                          onChange={(e) => setConfig((p) => ({ ...p, simRuns: parseInt(e.target.value) || 100 }))}
-                          className="w-full p-2 mt-1 rounded border dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
+                    {hasCertainOpen && (
+                      <div>
+                        <div className="flex items-center gap-1">
+                          <label className="text-sm font-bold dark:text-neutral-300">{t('treasure.certainOpen')}</label>
+                          <Tooltip
+                            placement="top"
+                            trigger={['hover', 'click']}
+                            mouseEnterDelay={0.05}
+                            overlay={
+                              <div className="w-64 text-xs leading-relaxed" style={{ maxWidth: 'calc(100vw - 32px)' }}>
+                                {certainOpenHelp}
+                              </div>
+                            }
+                          >
+                            <button type="button" className="p-1 text-neutral-400 dark:text-neutral-500" aria-label={certainOpenHelp}>
+                              <HiOutlineInformationCircle className="text-base" />
+                            </button>
+                          </Tooltip>
+                        </div>
+                        <div className="flex flex-wrap gap-2 mt-1">
+                          {(['none', 'asap', 'bank'] as const).map((m) => (
+                            <button
+                              key={m}
+                              onClick={() => setCertainOpenMode(m)}
+                              className={`${certainOpenMode === m ? 'border-ba-btn-blue bg-ba-btn-blue text-neutral-900' : 'bg-white dark:bg-neutral-700 dark:border-neutral-600 dark:hover:bg-neutral-600'} border rounded-md px-2 py-1 text-xs`}
+                            >
+                              {t(m === 'none' ? 'treasure.certainOpenNone' : m === 'asap' ? 'treasure.certainOpenAsap' : 'treasure.certainOpenBank')}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold dark:text-neutral-300">
+                        <label>{t('treasure.simulationRuns')}</label>
+                        <PrecomputedSwitch
+                          on={precomputedSwitch.on}
+                          precomputedRuns={precomputedRuns}
+                          isRunning={isSimulating}
+                          onTurnOn={() => handleRunSimulation('precomputed')}
+                          onTurnOff={precomputedSwitch.turnOff}
                         />
                       </div>
-                      <SimRunButton
-                        isRunning={isSimulating}
-                        onClick={handleRunSimulation}
-                        className="mt-6 bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg shrink-0"
-                      >
-                        {t('treasure.runAvgCalc')}
-                      </SimRunButton>
+                      <div className="flex items-center gap-2 mt-1">
+                        <input
+                          type="number"
+                          value={precomputedSwitch.on ? (precomputedRuns ?? config.simRuns) : config.simRuns}
+                          disabled={precomputedSwitch.on}
+                          onChange={(e) => setConfig((p) => ({ ...p, simRuns: parseInt(e.target.value) || 100 }))}
+                          className="flex-1 min-w-0 p-2 rounded border dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200 disabled:text-neutral-400 dark:disabled:text-neutral-500"
+                        />
+                        <SimRunButton
+                          isRunning={isSimulating}
+                          onClick={() => handleRunSimulation('local')}
+                          disabled={precomputedSwitch.on}
+                          className="bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg shrink-0"
+                        >
+                          {t('treasure.runAvgCalc')}
+                        </SimRunButton>
+                      </div>
                     </div>
                   </>
                 ) : (
@@ -428,6 +433,8 @@ const TreasurePlannerContent = ({
                     {t('treasure.setToMax')}
                   </button>
                 </div>
+                {/* Without the cells-per-round figures the range has nothing to multiply, so say so instead of silently ignoring it. */}
+                {!simResult && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">{t('treasure.runAvgCalcFirst')}</p>}
               </div>
 
               {/* Per-round sim results */}
@@ -561,7 +568,7 @@ const TreasurePlannerContent = ({
         )}
 
         {/* ── Probability Tab ── */}
-        {activeTab === 'probability' && <ProbabilityCalculator rounds={uniqueRoundsForInfo} rewards={treasureData.reward} loopRound={loopRoundNum} />}
+        {activeTab === 'probability' && <ProbabilityCalculator rounds={roundsForInfo} rewards={treasureData.reward} loopRound={loopRoundNum} />}
       </div>
 
       {interactiveSimState.show && interactiveSimState.roundData && (

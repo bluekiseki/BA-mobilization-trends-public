@@ -16,11 +16,11 @@ import { getInstance } from '~/middleware/i18next';
 import type { AppHandle } from '~/types/link';
 import { cdn } from '~/utils/cdn';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
-import Player from '~/features/jukebox/Player';
+import { useJukeboxPlayer } from '~/features/jukebox/jukeboxPlayerContext';
 import StoryFilters from '~/features/jukebox/StoryFilters';
 import { compareBgmId, filterBgm, getActiveFilters, parseIdBound, xrefMatchesFilters, type SpoilerFilters } from '~/features/jukebox/jukeboxFilters';
 import { PageHeader } from '~/components/common/PageHeader';
-import { type YTPlayer, type BgmEntry, type XrefEntry, type Language, getLocalizedTextArr, getLocalizedText, BgmItem } from '~/features/jukebox/BgmItem';
+import { type BgmEntry, type XrefEntry, type Language, getLocalizedTextArr, getLocalizedText, BgmItem } from '~/features/jukebox/BgmItem';
 
 // --- LOADER / META / HANDLE ---
 export function loader({ context }: Route.LoaderArgs) {
@@ -60,7 +60,7 @@ export default function JukeboxPage() {
   const [studentData, setStudentData] = useState<Record<string, Student>>({});
   const [eventData, setEventListData] = useState<EventListData>({});
   const [filteredBgm, setFilteredBgm] = useState<BgmEntry[]>([]);
-  const [currentSong, setCurrentSong] = useState<BgmEntry | null>(null);
+  const { currentSong, playbackMode, setPlaybackMode, playOrder, changePlayOrder, playEntry, selectLinkedSong, playRandomSong, setLibrary, registerScrollHandler } = useJukeboxPlayer();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [otherStoryData] = useState<OtherStoryData>(otherStoryTitles);
@@ -74,11 +74,9 @@ export default function JukeboxPage() {
   const [expandedBgmIds, setExpandedBgmIds] = useState<Record<string, boolean>>({});
 
   const [, startTransition] = useTransition();
-  const [playbackMode, setPlaybackMode] = useState<'autoplay' | 'repeat' | 'off'>('autoplay');
   const [showStoryNames, setShowStoryNames] = useState(false);
   const [sortOrder, setSortOrder] = useState<'ascending' | 'descending'>('ascending');
   const [idRangeInput, setIdRangeInput] = useState({ min: '', max: '' });
-  const [playOrder, setPlayOrder] = useState<'random' | 'sequential'>('random');
   const [isAutoScrollEnabled, setAutoScrollEnabled] = useState(true);
   const [isFilterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [sectionSearch, setSectionSearch] = useState({
@@ -122,14 +120,12 @@ export default function JukeboxPage() {
               const key = String(xref.title);
               mainStories.set(key, mainStoryChapters[key] ? t(`main_story.${mainStoryChapters[key].key}`, key) : key);
             }
-            if (xref.type === 'Event_Story' && xref.title) {
+            const eventTitle = xref.type === 'Event_Story' ? xref.title : xref.event;
+            if (eventTitle) {
+              const key = String(eventTitle);
               const localeMap: Record<string, 'En' | 'Jp' | 'Kr' | 'Tw'> = { en: 'En', ko: 'Kr', ja: 'Jp', 'zh-Hant': 'Tw' };
-              eventStories.set(
-                String(xref.title),
-                eventJson[eventListId(xref.title) ?? '']?.[localeMap[locale]] ||
-                  eventJson[eventListId(xref.title) ?? '']?.Jp ||
-                  (namedEventKeys[String(xref.title)] ? t(`named_events.${namedEventKeys[String(xref.title)]}`, String(xref.title)) : xref.title.toString()),
-              );
+              const event = eventJson[eventListId(eventTitle) ?? ''];
+              eventStories.set(key, event?.[localeMap[locale]] || event?.Jp || (namedEventKeys[key] ? t(`named_events.${namedEventKeys[key]}`, key) : key));
             }
             if ((xref.type === 'Favor_Story' || xref.type === 'Memorial') && xref.title) {
               const sid = String(xref.title);
@@ -165,12 +161,15 @@ export default function JukeboxPage() {
 
   const hasAnyActiveFilter = useMemo(() => Object.values(activeFilters).some((arr) => arr.length > 0), [activeFilters]);
 
-  // A link from another page (?bgm=<id>) selects that track once the list is loaded.
+  // A link from another page (?bgm=<id>) selects that track once the list is loaded; each link is handled once.
+  const handledBgmRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!requestedBgm || allBgm.length === 0) return;
+    if (!requestedBgm || allBgm.length === 0 || handledBgmRef.current === requestedBgm) return;
     const entry = allBgm.find((b) => b.id === requestedBgm);
-    if (entry) setCurrentSong(entry);
-  }, [requestedBgm, allBgm]);
+    if (!entry) return;
+    handledBgmRef.current = requestedBgm;
+    selectLinkedSong(entry);
+  }, [requestedBgm, allBgm, selectLinkedSong]);
 
   // --- Scroll ---
   const bgmListContainerRef = useRef<HTMLDivElement>(null);
@@ -198,50 +197,15 @@ export default function JukeboxPage() {
     if (isAutoScrollEnabled && currentSong) scrollToBgm(currentSong.id);
   }, [currentSong, isAutoScrollEnabled, scrollToBgm]);
 
-  // --- Playback ---
-  // Picks from the filtered list, so the search, story filters and the id range all limit what plays.
-  const playSong = useCallback(
-    (order: 'random' | 'sequential') => {
-      const playable = filteredBgm.filter((bgm) => bgm.youtube_url);
-      if (playable.length === 0) return;
-      if (order === 'sequential') {
-        // Follows the list order and wraps around; starts from the first track if the current one is not in the list.
-        const index = playable.findIndex((bgm) => bgm.id === currentSong?.id);
-        setCurrentSong(playable[(index + 1) % playable.length]);
-        return;
-      }
-      const candidates = playable.length > 1 ? playable.filter((bgm) => bgm.id !== currentSong?.id) : playable;
-      setCurrentSong(candidates[Math.floor(Math.random() * candidates.length)]);
-    },
-    [filteredBgm, currentSong?.id],
-  );
-  const playRandomSong = useCallback(() => playSong('random'), [playSong]);
-  const playNextSong = useCallback(() => playSong(playOrder), [playSong, playOrder]);
-
-  const playNextRef = useRef(playNextSong);
+  // Keeps the player's next/previous logic working on other pages
   useEffect(() => {
-    playNextRef.current = playNextSong;
-  }, [playNextSong]);
+    if (allBgm.length > 0) setLibrary(allBgm, filteredBgm);
+  }, [allBgm, filteredBgm, setLibrary]);
 
-  const stableOnSongEnd = useCallback(
-    (player: YTPlayer | null) => {
-      if (playbackMode === 'autoplay') playNextRef.current();
-      else if (playbackMode === 'repeat' && player) {
-        player.seekTo(0);
-        player.playVideo();
-      }
-    },
-    [playbackMode],
-  );
-
-  // Load YouTube API once
   useEffect(() => {
-    if (window.YT) return;
-    const tag = document.createElement('script');
-    tag.src = 'https://www.youtube.com/iframe_api';
-    const first = document.getElementsByTagName('script')[0];
-    first.parentNode?.insertBefore(tag, first);
-  }, []);
+    registerScrollHandler(scrollToBgm);
+    return () => registerScrollHandler(null);
+  }, [registerScrollHandler, scrollToBgm]);
 
   // Escape closes drawer
   useEffect(() => {
@@ -541,7 +505,7 @@ export default function JukeboxPage() {
                 playbackMode={playbackMode}
                 setPlaybackMode={setPlaybackMode}
                 playOrder={playOrder}
-                setPlayOrder={setPlayOrder}
+                setPlayOrder={changePlayOrder}
                 idRangeInput={idRangeInput}
                 setIdRangeInput={setIdRangeInput}
                 t={t}
@@ -633,7 +597,7 @@ export default function JukeboxPage() {
                       hasAnyActiveFilter={hasAnyActiveFilter}
                       isXrefMatchingActive={isXrefMatchingActive}
                       renderXrefLine={renderXrefLine}
-                      onSelect={setCurrentSong}
+                      onSelect={playEntry}
                       onToggleDetails={handleToggleDetails}
                     />
                   ))
@@ -682,7 +646,7 @@ export default function JukeboxPage() {
                 playbackMode={playbackMode}
                 setPlaybackMode={setPlaybackMode}
                 playOrder={playOrder}
-                setPlayOrder={setPlayOrder}
+                setPlayOrder={changePlayOrder}
                 idRangeInput={idRangeInput}
                 setIdRangeInput={setIdRangeInput}
                 t={t}
@@ -692,9 +656,6 @@ export default function JukeboxPage() {
           </div>
         </>
       )}
-
-      {/* ── Fixed bottom player ── */}
-      <Player song={currentSong} onClose={() => setCurrentSong(null)} onSongEnd={stableOnSongEnd} onTitleClick={scrollToBgm} onNextSong={playNextSong} />
     </div>
   );
 }

@@ -67,7 +67,7 @@
       "studentGrowthPlanner": "在一個地方管理所有學生的成長計劃，並計算所需的材料。",
       "equipmentFarmingPlanner": "根據您的學生成長需求優化裝備刷取。",
       "favorCalculator": "計算達到目標羈絆等級所需的禮物。",
-      "itemScanner": "掃描庫存截圖以自動輸入您擁有的素材。",
+      "itemScanner": "掃描庫存截圖、影片或分享的遊戲畫面，以確認並更新持有物品。",
       "studentScanner": "掃描您左右滑動學生個人資料畫面的螢幕錄影，自動輸入學生的培養資訊。"
     },
     "farmingPlan": "刷取計劃",
@@ -139,8 +139,10 @@
     "resourceEfficiencyShopLimit": " 最多 {{limit}} 次",
     "resourceEfficiencyShopTierPurchase": " 第 {{tier}} 階 · 第 {{from}}~{{to}} 次購買",
     "resourceEfficiencyShopTier": " 第 {{tier}} 階",
-    "resourceEfficiencyClearedStages": "所有關卡已通關",
-    "resourceEfficiencyClearedStagesHint": "勾選後視為含劇情在內的所有關卡皆已通關並領取首次獎勵，不計通關 AP 與首次獎勵，僅計算重複刷取。",
+    "resourceEfficiencyClearedStages": "所有關卡的首次獎勵已領取",
+    "resourceEfficiencyClearedStagesHint": "勾選後視為含劇情與小遊戲在內的所有關卡皆已領取首次獎勵，不計通關 AP 與首次獎勵，僅計算重複刷取。",
+    "resourceEfficiencyClearedStagesTotal": "已領取所有關卡首次通關獎勵與累積獎勵",
+    "resourceEfficiencyClearedStagesTotalHint": "勾選後視為所有關卡的首次獎勵與活動累積獎勵皆已領取，不計通關 AP 與這些獎勵，僅計算重複刷取。",
     "resourceEfficiencyPlanStep": "步驟",
     "resourceEfficiencyPlanSpent": "消耗 AP",
     "resourceEfficiencyStepRepeat": "重複 {{count}} 次",
@@ -203,6 +205,7 @@
     "expandView": "展開",
     "inventoryFilterAll": "全部道具",
     "inventoryFilterNeeded": "僅顯示所需",
+    "inventoryShowAllConfirm": "目標不需要的道具已隱藏。要切換為「全部道具」嗎？",
     "sortedByDeficit": "依短缺數量排序 (優先顯示所需)",
     "sortLabel": "排序：",
     "sortByRarity": "稀有度",
@@ -536,6 +539,11 @@
     "approxFallback": "配置數過多，改為顯示近似值",
     "nextBest": "最高機率",
     "dpAssumption": "計算所有符合盤面的配置，假設每種配置機率相同。挖到空格請以「空格」標記；找到寶物時選擇形狀，點擊其左上角的格子放置。再點一次即可清除。",
+    "certainOpen": "確定開啟",
+    "certainOpenHelp": "每挖開 1 個空格累積 1 次，消耗 {{n}} 次即可從尚未發現的寶物中，打開最小寶物的 1 格。更新盤面時重置。",
+    "certainOpenNone": "不使用",
+    "certainOpenAsap": "立即使用",
+    "certainOpenBank": "累積後一次用完",
     "otherCalculators": "其他計算器",
     "otherCalculatorsNote": "廣為人知的尋寶模擬器網站。若需要經過驗證的結果，請參考以下網站。"
   },
@@ -566,7 +574,7 @@
     "roundBreakdown": "各回合獎勵",
     "roundHeader": "回合",
     "roundLabel": "第{{round}}回合",
-    "roundLoopLabel": "第{{round}}回合~ (循環)"
+    "roundLoopLabel": "第{{round}}回合~\n(循環)"
   },
   "dice_race": {
     "title": "骰子賽跑",
@@ -575,6 +583,8 @@
     "nodeLabel": "節點 {{id}}",
     "moveForward": "前進 +{{count}}",
     "lapRewards": "完成一圈獎勵",
+    "lapLabel": "第{{lap}}圈",
+    "afterCompletion": "完賽後",
     "lapFinishCount": "第 {{count}} 圈",
     "startLap": "開始圈數",
     "startPos": "起始位置",
@@ -631,7 +641,8 @@
       "skillsCurrent": "技能 (目前)",
       "skillsTarget": "技能 (目標)",
       "equipmentCurrent": "裝備 (目前)",
-      "equipmentTarget": "裝備 (目標)"
+      "equipmentTarget": "裝備 (目標)",
+      "basicStats": "基礎屬性"
     },
     "headerField": {
       "focus": "關注",
@@ -689,7 +700,7 @@
   "growthCard": {
     "stats": "基本屬性",
     "recruited": "已招募",
-    "unrecruited": "未招募",
+    "unrecruited": "預定招募",
     "unrecruitedNote": "尚未招募的學生。目前數值固定為招募後的初始狀態，僅可輸入獲得時的星級與目標。",
     "unrecruitedConfirm": "切換為未招募會將已輸入的目前數值重置為招募後的初始狀態。要繼續嗎？",
     "includeInEventsQuestion": "應該包含在哪些活動中？",
@@ -706,7 +717,9 @@
     "tooltipMaxTargets": "僅將目標設定為最大值。",
     "tooltipMaxAll": "將現有狀態與目標都設定為最大值。",
     "globalActions": "快速操作",
-    "searchEvents": "新增活動..."
+    "searchEvents": "新增活動...",
+    "goalSchedule": "目標時程",
+    "noIntermediateGoals": "尚無中間目標。"
   },
   "accordion": {
     "btnMin": "最小",
@@ -738,10 +751,14 @@
     "labels": {
       "current": "目前等級",
       "target": "目標等級",
-      "choiceBox": "一般禮物自選匣"
+      "choiceBox": "禮物選擇箱",
+      "ownedGifts": "持有禮物",
+      "calcOptions": "計算選項"
     },
     "actions": {
       "reset": "重置所有禮物",
+      "resetConfirm": "要將所有禮物持有數與禮物選擇箱重置為 0 嗎？",
+      "clickToEdit": "點擊編輯",
       "craftingFill": "轉換為偏好禮物",
       "showPreferredOnly": "僅顯示偏好禮物"
     },
@@ -771,13 +788,23 @@
     },
     "craftNodes": {
       "title": "推薦製造節點",
+      "tierHeading": "製造第 {{tier}} 階段",
       "colNode": "節點",
       "colSpawn": "出現",
+      "colGifts": "可獲得禮物",
       "colExp": "單次製造EXP",
       "tierBest": "最佳選擇平均",
       "help": "以所選學生為準，製造此節點一次的期望羈絆EXP（開啟「轉換為喜好禮物」時含轉換價值）。",
       "spawnHelp": "每次製造提供的 5 個節點中，此節點出現的機率。",
-      "randomPool": "隨機禮物池",
+      "randomPoolNormal": "從 {{count}} 種一般禮物中隨機",
+      "randomPoolNormalWithAmount": "從 {{count}} 種一般禮物中隨機 {{amount}}",
+      "randomPoolPremium": "從 {{count}} 種高級禮物中隨機",
+      "randomPoolPremiumWithAmount": "從 {{count}} 種高級禮物中隨機 {{amount}}",
+      "randomPoolMixed": "從一般 {{normal}} 種・高級 {{premium}} 種中隨機",
+      "randomPoolMixedWithAmount": "從一般 {{normal}} 種・高級 {{premium}} 種中隨機 {{amount}}",
+      "amountRange": "{{min}}~{{max}} 個",
+      "amountSingle": "{{min}} 個",
+      "amountRangeText": "{{min}}~{{max}}",
       "empty": "沒有這名學生偏好的製造禮物"
     },
     "rules": {
@@ -1136,7 +1163,7 @@
     },
     "cardMatch": {
       "algoTitle": "假設模擬",
-      "algoDesc": "假設玩家記得所有翻開過的卡片。一旦知道配對，就會立即進行配對。當剩下 4 張卡片時，採用翻開一張已知卡片和一張未知卡片的最佳策略以最小化成本。",
+      "algoDesc": "假設記得所有翻開過的卡片。一旦知道配對，就會立即進行配對。當剩下 4 張卡片時，採用翻開一張已知卡片和一張未知卡片的最佳策略以最小化成本。",
       "clearBonus": "清除獎勵",
       "flipRewardTitle": "卡片配對獎勵",
       "flipRewardDesc": "每次配對成功時獲得",
@@ -1383,6 +1410,7 @@
       "unit_sheets": "張",
       "unit_per_month": "/月",
       "log": {
+        "forecast": "預估收入",
         "fixed_daily_sunday": "每日/每週/月卡等固定收入",
         "fixed_daily": "每日/月卡等固定收入",
         "monthly_extra": "每月額外收入（月初）",
@@ -1568,7 +1596,8 @@
       "unit_pulls": "抽",
       "rank_label": "第{{priority}}優先",
       "banner_avg_cost": "橫幅平均消耗",
-      "free_pulls_label": "免費{{count}}連"
+      "free_pulls_label": "免費{{count}}連",
+      "eraid_ticket_hint": "建議使用大決戰 {{names}} 票券"
     },
     "pulls": "Pulls",
     "survival_rate": "Survival Rate",
@@ -1607,6 +1636,28 @@
       }
     },
     "v3": {
+      "custom": {
+        "add": "新增自訂招募",
+        "edit": "編輯",
+        "confirm": "刪除{{name}}和招募策略？",
+        "overlap": "與其他招募期間重疊，請確認計畫是否重複。",
+        "name": "招募名稱",
+        "defaultName": "未公開慶典",
+        "ordinaryName": "未公開特選招募",
+        "kind": "招募類型",
+        "regular": "一般",
+        "fesLimited": "慶典限定",
+        "days": "期間（天）",
+        "start": "開始日期",
+        "free": "免費招募次數",
+        "virtual": "未公開學生",
+        "addVirtual": "+ 新增虛擬學生「{{name}}」",
+        "search": "搜尋或輸入學生姓名",
+        "future": "{{date}}後自動獲得青輝石",
+        "stop": "停止收入",
+        "trend": "依趨勢估算・每日{{amount}}個",
+        "forecast": "預估收入"
+      },
       "page": {
         "loading": "正在載入已儲存的招募計畫…",
         "intro": "設定資源收入與招募目標，預測青輝石餘額與招募結果。",
@@ -1635,6 +1686,9 @@
         "aria_must": "{{name}}，必要",
         "aria_skip": "{{name}}，不招募",
         "plan_title": "招募計畫",
+        "student_review": "{{name}}的學生評價",
+        "student_details": "查看學生詳情",
+        "student_reviews": "招募學生評價",
         "active_count": "啟用 {{count}} 個",
         "view_aria": "招募計畫檢視",
         "simple_tip": "用精簡檢視可快速選擇橫幅。",
@@ -1668,6 +1722,7 @@
         "title": "青輝石時間軸"
       },
       "run": {
+        "active_past_notice": "模擬包含仍選取的 {{count}} 個已結束招募。免費招募、招募券與招募充能可能影響青輝石消耗。",
         "err_finish": "模擬未能完成。請重新執行或選擇 JS 引擎。",
         "err_start": "模擬未能啟動。請重新執行或選擇 JS 引擎。",
         "recalc": "重新計算",
@@ -1790,7 +1845,7 @@
   "itemScanner": {
     "title": "物品掃描器",
     "beta": "Beta",
-    "description": "掃描庫存截圖或捲動螢幕錄影以更新您的素材庫存",
+    "description": "掃描庫存截圖、影片或分享的遊戲畫面，以確認並更新持有物品。",
     "modelInfo": "圖示資料、AI 模型與執行階段檔案合計約 {{size}}MB。部分檔案會在首次掃描時下載，下載的檔案會由瀏覽器快取。",
     "processingLocal": "所有處理均完全在您的裝置上執行",
     "noServerData": "任何圖片或數據都不會發送到伺服器。因此，我無法得知辨識失敗的情況 — 如果您發現無法正常辨識的截圖，請附上截圖並回報：",
@@ -1852,6 +1907,7 @@
     "belowThreshold": "(低於門檻)",
     "backButton": "返回",
     "fastDecodeMode": "高速解碼 (WebCodecs)",
+    "wasmDecodeMode": "WASM 相容模式",
     "compatPlaybackMode": "相容播放模式",
     "compatPlaybackWarning": "相容播放模式可能遺漏部分影格，導致辨識準確度降低及處理速度變慢。請確認辨識結果，並嘗試使用其他瀏覽器。",
     "videoPreview": "影片預覽",
@@ -1876,7 +1932,7 @@
     "title": "學生培養掃描器",
     "description": "掃描您左右滑動學生個人資料畫面的螢幕錄影，自動輸入學生的培養資訊。",
     "modelInfo": "學生培養掃描器使用裝置端 AI 模型（約 {{size}} MB，首次載入後快取）。",
-    "technicalInfo": "WebCodecs 影片解碼 · PP-OCR 文字辨識 · MobileNetV4 嵌入特徵與色彩特徵裝備比對 · 肖像直方圖比對 ·",
+    "technicalInfo": "{{decoder}} 影片解碼 · PP-OCR 文字辨識 · MobileNetV4 嵌入特徵與色彩特徵裝備比對 · 肖像直方圖比對 ·",
     "loadingEquipmentClassifier": "正在載入裝備分類器…",
     "loadingTextRecognitionModel": "正在載入文字辨識模型…",
     "devicePerformanceNotice": "影片解碼在您的裝置上進行，不會上傳至伺服器。較舊或行動裝置可能明顯較慢或發生記憶體不足。",
@@ -1904,6 +1960,17 @@
     "reviewListLabel": "已辨識的學生列表",
     "newStudent": "新增",
     "changedOnly": "僅顯示有變更",
+    "filter": "篩選",
+    "filterSearchPlaceholder": "搜尋學生名稱",
+    "filterClear": "清除篩選",
+    "filterKind": {
+      "new": "新增",
+      "changed": "有變更",
+      "unconfirmed": "未確認",
+      "excluded": "已排除",
+      "unrecognized": "未辨識"
+    },
+    "confirmShortcutHint": "快捷鍵：Shift+Enter",
     "expandList": "展開列表",
     "collapseList": "收合列表",
     "notRecognized": "未辨識",
@@ -2009,12 +2076,15 @@
     "rewardsTitle": "總獲得獎勵"
   },
   "inventory": {
-    "title": "物品管理",
-    "description": "一目瞭然地查看所有資源，並檢查與成長計劃相比還需要多少。",
+    "backToInventory": "返回庫存",
+    "title": "庫存",
+    "description": "一目瞭然地查看所有資源，以及未來的資源取得預估與成長計畫的不足量。",
     "sortByType": "類型 + ID",
     "toggleAdvancedFilters": "進階篩選",
     "targetComparison": "與目標比較",
     "onlyOwned": "顯示有1個以上的物品",
+    "includeExpectedIncome": "包含預計收入",
+    "includeExpectedIncomeTooltip": "將已知行程結束前的預計收入（活動、總力戰、大決戰等）加到持有量後計算差額與不足量。收入設定可在物品詳情中變更。",
     "selectPlans": "關注學生 ({{selected}}/{{total}})",
     "noResourcesToShow": "沒有要顯示的資源。",
     "studentNeeds": "按學生計算的需求 ({{count}})",
@@ -2029,8 +2099,34 @@
       "deficit": "不足數"
     },
     "emptyMessage": "關注學生的計劃中沒有所需的資源。",
+    "combinedShortage": "關注學生合計不足 {{amount}} 個",
+    "incomeSummary": {
+      "planner": "規劃器",
+      "auto": "自動（無規劃）",
+      "autoAll": "自動（全部）",
+      "destAuto": "倍率優先"
+    },
     "helperShowOwned": "擁有 {{owned}} / 需要 {{needed}}",
-    "uwSummaryTooltip": "已計入武器類型加成·合計所有等級"
+    "uwSummaryTooltip": "已計入武器類型加成·合計所有等級",
+    "autoIncome": {
+      "open": "活動自動計算",
+      "title": "活動收入自動計算",
+      "trialNote": "試驗功能。設定不會儲存，重新整理後會重設。",
+      "fixedOnly": "僅商店",
+      "empty": "沒有可自動計算的預定活動。",
+      "error": "計算失敗",
+      "overBudget": "超過活動期間 AP {{budget}}",
+      "bonus": "加成: 培養計畫學生 + 活動開始前開啟的卡池中列入抽卡計畫的學生 (不論抽中機率皆計入)",
+      "premiumGift": "高級禮物",
+      "pyroRefills": "青輝石補充",
+      "defaultsNote": "青輝石補充與戰術對抗戰次數依照活動所在週的取得預估週設定，上方數值為預設值。",
+      "fixedOnlyNote": "僅商店：以最少 AP 購買勾選的商店物品後離開。剩餘 AP 視為用於主線 2 倍。",
+      "strategyNote": "有發放學生的活動預設為重複刷取，其餘預設為僅商店。重複刷取的目標預設與活動規劃器相同 (學生艾列夫 → 神名文字 → 學生)。",
+      "boughtOut": "已購買",
+      "runningNote": "進行中：只計算今天起的AP",
+      "intro": "以活動規劃器的資源效率計算器計算勾選活動的收入，並加入預計收入。已在活動規劃器儲存計畫的活動，未勾選時使用該計畫的結果，勾選時使用此表設定的計算結果。"
+    },
+    "groupByType": "依種類"
   },
   "minigame_tank": {
     "upgrade": "戰車強化",
@@ -2050,21 +2146,120 @@
     "no_rewards": "沒有計算出的獎勵"
   },
   "itemOutlook": {
-    "dropSources": "掉落處",
+    "dropSources": "取得處",
     "legendCovered": "橘色 = 預計獲得即可滿足"
   },
   "materialTable": {
     "obtainable": "可獲得量",
     "deficit": "不足",
+    "optionalBuy": "未規劃的代幣商店・困難掃蕩最多 +{{amount}}",
+    "optionalBuyStep": "可用{{item}}購買",
+    "optionalBuyStepHard": "可由困難關卡掃蕩取得",
+    "coveredByPurchase": "以未規劃的購買與困難關卡掃蕩即可補足",
+    "coveredByIncome": "預計獲得即可滿足",
     "view": {
-      "grid": "格狀"
+      "grid": "格狀",
+      "matrix": "矩陣"
     },
     "level": {
       "split": "拆分"
     },
     "kind": {
-      "eventFixed": "活動商店・任務",
-      "coinShop": "硬幣商店"
+      "coinShop": "硬幣商店",
+      "eventAuto": "活動 (自動計算)"
     }
+  },
+  "outlook": {
+    "title": "取得預估",
+    "eventBatch": "活動批次設定",
+    "defaultDest": "剩餘 AP 用途",
+    "dest": {
+      "auto": "倍率優先（無則普通）",
+      "normal": "普通",
+      "hard": "困難",
+      "credit": "特別任務 信用點",
+      "report": "特別任務 報告",
+      "none": "不使用"
+    },
+    "supply": "AP 供給",
+    "eventAp": "活動",
+    "shortfall": "AP 不足 {{ap}}",
+    "carry": "剩餘 AP {{ap}}",
+    "pvpBuy": "戰術對抗戰 AP 購買",
+    "coins": "取得 {{income}} · 使用 {{spend}}",
+    "noIncome": "本週沒有預期收入。",
+    "weekNote": "每週從維護日開始。當天 AP 依目前時間起的剩餘時間比例估算。先扣除活動 AP，再以剩餘 AP 刷取，不足部分轉入下週。反映主線 2·3 倍。",
+    "itemKinds": "{{count}} 種",
+    "itemKindsOf": "{{count}}/{{total}} 種",
+    "totalIn": "{{range}} · 合計於 {{week}} 當週",
+    "raidUnplanned": "此模式未在庫存中規劃。在庫存的總力戰·大決戰設定中指定預設值後即可變更。",
+    "monthlyPass": "月卡",
+    "monthlyPassHint": "懸賞通緝·學園交流會票券每日 +6 張，學園交流會入場 AP −10",
+    "halfPass": "半月卡",
+    "halfPassHint": "懸賞通緝·學園交流會票券每日 +3 張，學園交流會入場 AP −5",
+    "dungeonMode": {
+      "off": "不使用",
+      "even": "平均分配",
+      "shortage": "優先補足"
+    },
+    "dungeonHint": "每天將票券全部用於最高難度。平均分配會讓每種類型分到相同張數，優先補足則把當天的票券集中給目標最缺的掉落最多的類型。韓國伺服器會從日本伺服器變更當時的活動在韓國開始的那天起，反映該掉落變更。",
+    "tickets": "票券 {{count}} 張",
+    "ticketsPerDay": "每日票券 {{count}} 張"
+  },
+  "itemScannerV2": {
+    "legacy": "舊版",
+    "intro": "掃描庫存並確認數量。",
+    "guide": "慢慢捲動庫存，讓物品數量保持可見。",
+    "type": "物品類型",
+    "files": "新增圖片或影片",
+    "uploadTitle": "庫存截圖或錄影影片",
+    "drop": "可拖放或貼上多個檔案。",
+    "dropHint": "可拖放多個檔案，或從剪貼簿貼上。",
+    "share": "開始分享螢幕",
+    "shareName": "螢幕分享",
+    "sharing": "請在分享中的遊戲畫面慢慢捲動庫存。",
+    "shareHint": "分享遊戲視窗，並慢慢捲動庫存。",
+    "unsupported": "此瀏覽器不支援螢幕分享。",
+    "stopShare": "停止分享",
+    "stop": "停止掃描",
+    "clear": "全部清除",
+    "queue": "輸入佇列",
+    "scanning": "掃描中",
+    "done": "完成",
+    "pending": "等待中",
+    "error": "失敗",
+    "stopped": "已停止",
+    "elapsed": "經過時間",
+    "eta": "剩餘時間",
+    "speed": "速度",
+    "review": "檢查辨識結果",
+    "visible": "選取顯示項目",
+    "empty": "未辨識到物品。請確認庫存畫面清晰。",
+    "all": "全部",
+    "uncertain": "需要確認",
+    "changed": "數量已變更",
+    "search": "搜尋物品",
+    "selectAll": "全選",
+    "current": "持有數量",
+    "quantity": "套用數量",
+    "apply": "套用選取的 {{count}} 項",
+    "applied": "已套用 {{count}} 項物品。",
+    "none": "沒有符合篩選條件的物品。",
+    "capture": "擷取畫面",
+    "close": "關閉",
+    "inventory": "查看庫存",
+    "loading": "正在準備掃描器",
+    "resetPrompt": "要清除輸入佇列和所有待確認結果嗎？",
+    "local": "所有辨識資料都會在此裝置上處理，在 Safari 或行動裝置等部分環境中，效能可能會受到限制。",
+    "optIn": "同意後上傳的圖片與影片將匿名分享，以改善掃描器。",
+    "privacy": "只有同意後新增的圖片與影片原始檔會傳送給開發者。螢幕分享內容不會傳送。",
+    "contribution": "參與改善掃描器",
+    "liveItems": "最近辨識的物品",
+    "waiting": "等待辨識物品",
+    "item": "物品",
+    "failed": "無法開始掃描。請確認檔案格式或螢幕分享權限。",
+    "iconError": "無法載入物品資料。請重新整理頁面。",
+    "compat": "WASM 相容模式",
+    "threads": "{{count}} 個執行緒"
   }
 }

@@ -4,10 +4,27 @@ import type { WithNonNullable } from '~/utils/WithNonNullable';
 import { createSeededRandom, deriveSeed } from '~/utils/rng';
 
 type RouteSummary = { avgCost: Record<string, number>; avgRewards: Record<string, number> };
+
+type DiceRaceEventRefs = Pick<WithNonNullable<EventData, 'currency'>, 'currency' | 'icons'> & Partial<EventData>;
+
+/** Reward keys (`Item_123`) on the board or lap rewards that grant a fixed die: an event currency opened as a GachaGroup. */
+export const getFixedDieRewardKeys = (diceRaceData: NonNullable<EventData['dice_race']>, eventData: DiceRaceEventRefs): string[] => {
+  const currencyIds = new Set(eventData.currency.map((c) => c.ItemUniqueId));
+  const keys = new Set<string>();
+  const check = (type: keyof EventData['icons'], id: number) => {
+    const itemInfo = eventData.icons[type]?.[id];
+    if (currencyIds.has(id) && itemInfo && 'UsingResultParcelTypeStr' in itemInfo && itemInfo.UsingResultParcelTypeStr === 'GachaGroup') keys.add(`${type}_${id}`);
+  };
+  for (const node of diceRaceData.race_node) node.RewardParcelId?.forEach((id, i) => check(node.RewardParcelTypeStr[i], id));
+  for (const lap of diceRaceData.total_reward) lap.RewardParcelId.forEach((id, i) => check(lap.RewardParcelTypeStr[i], id));
+  return [...keys].sort();
+};
+
 export const runSimulation = (
   diceRaceData: EventData['dice_race'],
   simConfig: DiceRaceSimConfig,
-  eventData: WithNonNullable<EventData, 'currency' | 'dice_race'>, // currency data for checking fixed dice
+  // Identifies fixed-dice rewards: the event (only currency + icons are read) or the keys from getFixedDieRewardKeys.
+  eventData: DiceRaceEventRefs | { fixedDieKeys: readonly string[] },
   options?: {
     checkpoints?: number[]; // record cumulative cost/reward snapshots the moment currentLap first reaches each value
     // Seeds every run's dice streams so two strategies simulated with the same seed face the same luck (paired comparison).
@@ -19,11 +36,13 @@ export const runSimulation = (
   avgCost: Record<string, number>;
   avgRewards: Record<string, number>;
   avgRolls: number;
+  // Standard deviation of the rolls one run takes
+  stdRolls: number;
   avgFixedDiceUsed: number;
   checkpoints: Record<number, RouteSummary>;
   perRun?: { rolls: Float64Array; reward: Float64Array };
 } => {
-  if (!diceRaceData || simConfig.simRuns <= 0) return { avgCost: {}, avgRewards: {}, avgRolls: 0, avgFixedDiceUsed: 0, checkpoints: {} };
+  if (!diceRaceData || simConfig.simRuns <= 0) return { avgCost: {}, avgRewards: {}, avgRolls: 0, stdRolls: 0, avgFixedDiceUsed: 0, checkpoints: {} };
 
   const { simRuns, startLap, startPos, ownedFixedDice, endConditionType, targetLap, targetPos, targetItemId, targetItemAmount, fixedDicePriority } = simConfig;
   const allowDoubleFixedDice = simConfig.allowDoubleFixedDice ?? false;
@@ -33,7 +52,7 @@ export const runSimulation = (
   const costPerRoll = costInfo.ConsumeParcelAmount[0];
   const costKey = `${costInfo.ConsumeParcelTypeStr[0]}_${costInfo.ConsumeParcelId[0]}`;
   // Set for quick lookup of fixed dice item IDs
-  const fixedDiceItemIds = new Set(eventData.currency.map((c) => c.ItemUniqueId));
+  const fixedDieKeys = new Set('fixedDieKeys' in eventData ? eventData.fixedDieKeys : getFixedDieRewardKeys(diceRaceData, eventData));
   const checkpointLaps = options?.checkpoints ?? [];
   const seed = options?.seed;
   const perRunRewardKey = options?.perRunRewardKey;
@@ -52,6 +71,7 @@ export const runSimulation = (
   const totalSimCost: Record<string, number> = {};
   const totalSimRewards: Record<string, number> = {};
   let totalRolls = 0;
+  let totalRollsSq = 0;
   let totalFixedDiceUsed = 0;
   // Sum (across simRuns) of the cost/reward snapshot taken the instant each checkpoint lap is first reached.
   const totalCheckpointCost: Record<number, number> = {};
@@ -78,10 +98,8 @@ export const runSimulation = (
         if (lapReward) {
           lapReward.RewardParcelId.forEach((id, index) => {
             const type = lapReward.RewardParcelTypeStr[index];
-            const itemInfo = eventData.icons[type]?.[id];
-
             // Handle fixed die rewards from laps
-            if (itemInfo && 'UsingResultParcelTypeStr' in itemInfo && itemInfo.UsingResultParcelTypeStr === 'GachaGroup' && fixedDiceItemIds.has(id)) {
+            if (fixedDieKeys.has(`${type}_${id}`)) {
               const randomDie = Math.floor(dieRandom() * 6) + 1;
               currentFixedDice[randomDie as 1]++;
             } else {
@@ -105,10 +123,8 @@ export const runSimulation = (
       } else if (landedNode.RewardParcelId) {
         landedNode.RewardParcelId.forEach((id, index) => {
           const type = landedNode.RewardParcelTypeStr[index];
-          const itemInfo = eventData.icons[type]?.[id];
-
           // Handle fixed die rewards from nodes
-          if (itemInfo && 'UsingResultParcelTypeStr' in itemInfo && itemInfo?.UsingResultParcelTypeStr === 'GachaGroup' && fixedDiceItemIds.has(id)) {
+          if (fixedDieKeys.has(`${type}_${id}`)) {
             const randomDie = Math.floor(dieRandom() * 6) + 1;
             currentFixedDice[randomDie as 1]++;
           } else {
@@ -167,6 +183,7 @@ export const runSimulation = (
       perRun.reward[i] = accumulatedRewards[perRunRewardKey] ?? 0;
     }
     totalRolls += rollsInThisRun;
+    totalRollsSq += rollsInThisRun * rollsInThisRun;
     totalFixedDiceUsed += fixedDiceUsedInThisRun;
     totalSimCost[costKey] = (totalSimCost[costKey] || 0) + rollsInThisRun * costPerRoll;
     for (const [key, amount] of Object.entries(accumulatedRewards)) {
@@ -196,5 +213,6 @@ export const runSimulation = (
   }
 
   const avgRolls = totalRolls / simRuns;
-  return { avgCost, avgRewards, avgRolls, avgFixedDiceUsed: totalFixedDiceUsed / simRuns, checkpoints, perRun };
+  const stdRolls = Math.sqrt(Math.max(0, totalRollsSq / simRuns - avgRolls * avgRolls));
+  return { avgCost, avgRewards, avgRolls, stdRolls, avgFixedDiceUsed: totalFixedDiceUsed / simRuns, checkpoints, perRun };
 };

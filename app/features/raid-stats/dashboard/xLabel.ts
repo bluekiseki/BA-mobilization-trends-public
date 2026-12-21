@@ -4,16 +4,16 @@ export type XLabelKind = 'score' | 'time';
 
 // One text line per selected part (score, then time), preceded by the difficulty name on a tier's first tick.
 // Stacking lines keeps every label short enough to stay horizontal, so no axis margin has to grow for it.
-export const xLabelLines = (kinds: ReadonlySet<XLabelKind>, score: string, time: string, prefix?: string): string[] => {
+export const xLabelLines = (kinds: ReadonlySet<XLabelKind>, score: string, time: string, prefix?: string, showFractions = false): string[] => {
   const lines: string[] = [];
   if (prefix) lines.push(prefix);
   if (kinds.has('score')) lines.push(score);
   // Fractions of a second are noise on an axis label; the tooltip still has the exact range.
-  if (kinds.has('time')) lines.push(time.replace(/\.\d+$/, ''));
+  if (kinds.has('time')) lines.push(showFractions ? time : time.replace(/\.\d+$/, ''));
   return lines;
 };
 
-export const formatScoreInMillions = (score: number): string => `${(score / 1_000_000).toFixed(3)}M`;
+export const formatScoreInMillions = (score: number, precision = 3): string => `${(score / 1_000_000).toFixed(precision)}M`;
 
 const NARROW_QUERY = '(max-width: 639px)';
 

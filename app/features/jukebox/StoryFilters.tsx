@@ -1,8 +1,10 @@
 import { SheetIcon } from '~/components/common/SheetIcon';
+import { Switch } from '~/components/common/Switch';
 import React from 'react';
 import type { Student } from '~/types/data';
-import { AutoplayIcon, RepeatIcon, StopIcon } from '~/features/jukebox/jukeboxMetadata';
+import { AutoplayIcon, PLAY_ORDERS, PLAYBACK_MODES, RepeatIcon, StopIcon, type PlaybackMode, type PlayOrder } from '~/features/jukebox/jukeboxMetadata';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { FaChevronDown } from 'react-icons/fa';
 
 export interface StoryFiltersProps {
@@ -47,15 +49,14 @@ export interface StoryFiltersProps {
   setShowStoryNames: React.Dispatch<React.SetStateAction<boolean>>;
   isAutoScrollEnabled: boolean;
   setAutoScrollEnabled: React.Dispatch<React.SetStateAction<boolean>>;
-  playbackMode: 'autoplay' | 'repeat' | 'off';
-  setPlaybackMode: React.Dispatch<React.SetStateAction<'autoplay' | 'repeat' | 'off'>>;
-  playOrder: 'random' | 'sequential';
-  setPlayOrder: React.Dispatch<React.SetStateAction<'random' | 'sequential'>>;
+  playbackMode: PlaybackMode;
+  setPlaybackMode: (mode: PlaybackMode) => void;
+  playOrder: PlayOrder;
+  setPlayOrder: (order: PlayOrder) => void;
   idRangeInput: { min: string; max: string };
   setIdRangeInput: React.Dispatch<React.SetStateAction<{ min: string; max: string }>>;
   // i18n
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  t: (...args: any[]) => string;
+  t: TFunction<['jukebox', 'game']>;
   matcher: (target: string, query: string) => boolean;
 }
 
@@ -72,8 +73,7 @@ const SectionHeader = ({
   total: number;
   onClear: () => void;
   onSelectAll: () => void;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  t: (...args: any[]) => string;
+  t: TFunction<'ui'>;
 }) => (
   <div className="flex items-center justify-between mb-1.5">
     <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase tracking-wide">{label}</span>
@@ -135,34 +135,33 @@ export default function StoryFilters({
   const { t: t_ui } = useTranslation('ui');
   const [showAdvanced, setShowAdvanced] = React.useState(false);
   const hasIdRange = idRangeInput.min !== '' || idRangeInput.max !== '';
+  const playOrderLabels: Record<PlayOrder, string> = {
+    random: t('playback.order_random'),
+    sequential: t('playback.order_sequential'),
+    unique: t('playback.order_random_unique'),
+  };
   return (
     <div className="flex flex-col gap-5">
       {/* ── Options ── */}
       <div className="flex flex-col gap-2.5 pb-3 border-b border-neutral-200 dark:border-neutral-700">
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-neutral-600 dark:text-neutral-400">{showStoryNames ? t('actions.hide_story_names') : t('actions.show_story_names')}</span>
-          <button
-            onClick={() => setShowStoryNames((p) => !p)}
-            className={`relative inline-flex h-5 w-9 rounded-full transition-colors ${showStoryNames ? 'bg-sky-500' : 'bg-neutral-300 dark:bg-neutral-600'}`}
-          >
-            <span className={`inline-block w-3.5 h-3.5 bg-white rounded-full shadow transition-transform mt-0.75 ${showStoryNames ? 'translate-x-4' : 'translate-x-0.5'}`} />
-          </button>
-        </div>
+        <Switch
+          checked={showStoryNames}
+          onChange={setShowStoryNames}
+          label={<span className="text-xs text-neutral-600 dark:text-neutral-400">{showStoryNames ? t('actions.hide_story_names') : t('actions.show_story_names')}</span>}
+          className="w-full justify-between"
+        />
 
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-neutral-600 dark:text-neutral-400">{t('playback.autoplay_scroll')}</span>
-          <button
-            onClick={() => setAutoScrollEnabled((p) => !p)}
-            className={`relative inline-flex h-5 w-9 rounded-full transition-colors ${isAutoScrollEnabled ? 'bg-sky-500' : 'bg-neutral-300 dark:bg-neutral-600'}`}
-          >
-            <span className={`inline-block w-3.5 h-3.5 bg-white rounded-full shadow transition-transform mt-0.75 ${isAutoScrollEnabled ? 'translate-x-4' : 'translate-x-0.5'}`} />
-          </button>
-        </div>
+        <Switch
+          checked={isAutoScrollEnabled}
+          onChange={setAutoScrollEnabled}
+          label={<span className="text-xs text-neutral-600 dark:text-neutral-400">{t('playback.autoplay_scroll')}</span>}
+          className="w-full justify-between"
+        />
 
         <div className="flex items-center justify-between">
           <span className="text-xs text-neutral-600 dark:text-neutral-400">{t('playback.options')}</span>
           <button
-            onClick={() => setPlaybackMode((p) => (p === 'autoplay' ? 'repeat' : p === 'repeat' ? 'off' : 'autoplay'))}
+            onClick={() => setPlaybackMode(PLAYBACK_MODES[(PLAYBACK_MODES.indexOf(playbackMode) + 1) % PLAYBACK_MODES.length])}
             className="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 transition-colors"
           >
             {playbackMode === 'autoplay' && (
@@ -203,10 +202,10 @@ export default function StoryFilters({
             <div className="flex items-center justify-between">
               <span className="text-xs text-neutral-600 dark:text-neutral-400">{t('playback.order')}</span>
               <button
-                onClick={() => setPlayOrder((p) => (p === 'random' ? 'sequential' : 'random'))}
+                onClick={() => setPlayOrder(PLAY_ORDERS[(PLAY_ORDERS.indexOf(playOrder) + 1) % PLAY_ORDERS.length])}
                 className="px-2 py-1 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-700 text-xs text-neutral-600 dark:text-neutral-300 transition-colors"
               >
-                {playOrder === 'random' ? t('playback.order_random') : t('playback.order_sequential')}
+                {playOrderLabels[playOrder]}
               </button>
             </div>
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { computeAcquiredItems, type AcquiredItemsInput } from './acquiredItems';
 
 // Pins the aggregation output so that sharing the cost/reward bookkeeping between sections cannot change it.
@@ -62,8 +62,6 @@ const fullInput: AcquiredItemsInput = {
 };
 
 describe('computeAcquiredItems', () => {
-  vi.spyOn(console, 'log').mockImplementation(() => undefined);
-
   it('returns empty aggregates when nothing is planned', () => {
     expect(computeAcquiredItems(emptyInput)).toEqual({ totalItems: {}, transactions: [], totalApUsed: 0 });
   });

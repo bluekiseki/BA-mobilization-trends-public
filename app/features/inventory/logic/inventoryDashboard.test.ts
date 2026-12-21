@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { buildStudentResourceGroups, type ResourceEntry } from './inventoryDashboard';
+import { buildResourceEntries, buildStudentResourceGroups, getDisplayAmount, sortResourceEntries, type ResourceEntry } from './inventoryDashboard';
+import { addToInventory, sumIncomeByKey } from './inventoryView';
 import { calcLevelNeeds } from '../../../utils/calculatedGrowthNeeds';
 import { compactPoolDeficit, FUNGIBLE_POOLS } from '../../../utils/groupMaterialNeeds';
 import type { GrowthPlan } from '~/types/growthPlan';
-import type { Student, StudentData } from '~/types/plannerData';
+import type { IconInfos, Student, StudentData } from '~/types/plannerData';
 
 // Minimal growth-plan stat block. Only `level` differs from its target in these tests — every
 // other field is held equal so calculatedGrowthNeeds' other cost branches (equipment/skill/gear/
@@ -58,6 +59,7 @@ const makeEntry = (key: string, owned: number): ResourceEntry => ({
   itemType: 'ExpGrowth',
   rarity: 0,
   owned,
+  incoming: 0,
   needed: 0,
   name: key,
   school: null,
@@ -108,6 +110,26 @@ describe('buildStudentResourceGroups', () => {
     }
   });
 
+  it("lists the unique weapon materials of the student's own series", () => {
+    const students: StudentData = { 10001: { ...makeStudent(10001, 'Test Student'), WeaponType: 'SR' } };
+    const plan = makePlan(10001, 5, 5);
+    plan.current.uwLevel = 1;
+    plan.target.uwLevel = 30;
+    const uwKeys = FUNGIBLE_POOLS.uwGrowth.flatMap((pool) => pool.keys);
+    const groups = buildStudentResourceGroups(
+      [plan],
+      students,
+      uwKeys.map((key) => makeEntry(key, 0)),
+      {},
+    );
+    expect(groups).toHaveLength(1);
+    const listed = groups[0].entries.filter((entry) => entry.needed > 0).map((entry) => entry.key);
+    expect(listed.length).toBeGreaterThan(0);
+    // Every listed tier with a need belongs to one series (the student's own), and the shortfall shows on some tier.
+    expect(FUNGIBLE_POOLS.uwGrowth.some((pool) => listed.every((key) => pool.keys.includes(key)))).toBe(true);
+    expect(groups[0].entries.some((entry) => (groups[0].fungibleDeficitByKey[entry.key] ?? 0) > 0)).toBe(true);
+  });
+
   it('omits a fungible pool entirely when this student has no demand from it at all', () => {
     const students: StudentData = { 10001: makeStudent(10001, 'Test Student') };
     const plans = [makePlan(10001, 5, 5)]; // no level change -> no report demand at all
@@ -117,5 +139,48 @@ describe('buildStudentResourceGroups', () => {
     const groups = buildStudentResourceGroups(plans, students, filteredEntries, sharedInventory);
     // No uwDemand (uwLevel unchanged) and no report demand -> this student contributes no group at all.
     expect(groups).toHaveLength(0);
+  });
+});
+
+describe('expected income in goal comparison', () => {
+  it('counts incoming toward diff and deficit but not owned', () => {
+    expect(getDisplayAmount(10, 50, 'owned', 30)).toBe(10);
+    expect(getDisplayAmount(10, 50, 'diff', 30)).toBe(-10);
+    expect(getDisplayAmount(10, 50, 'deficit', 30)).toBe(10);
+    expect(getDisplayAmount(10, 50, 'deficit', 45)).toBe(0);
+    expect(getDisplayAmount(10, 50, 'deficit')).toBe(40);
+  });
+
+  it('sorts by the deficit left after expected income', () => {
+    const covered = { ...makeEntry('Item_1', 0), needed: 100, incoming: 100 };
+    const short = { ...makeEntry('Item_2', 0), needed: 10 };
+    expect(sortResourceEntries([covered, short], 'deficit').map((e) => e.key)).toEqual(['Item_2', 'Item_1']);
+  });
+
+  it('sums income per key and adds it to the inventory', () => {
+    const income = {
+      Item_100: [
+        { id: 'a', kind: 'event' as const, name: 'A', date: '2027-01-01', amount: 3, prediction: false },
+        { id: 'b', kind: 'raid' as const, name: 'B', date: '2027-02-01', amount: 4, prediction: true },
+      ],
+      Item_101: [],
+    };
+    const totals = sumIncomeByKey(income);
+    expect(totals).toEqual({ Item_100: 7 });
+    expect(addToInventory({ Item_100: 1, Item_5: 2 }, totals)).toEqual({ Item_100: 8, Item_5: 2 });
+  });
+});
+
+describe('buildResourceEntries time-limited items', () => {
+  const icons = {
+    Item: {
+      '7': { ItemCategory: 0, Rarity: 0, TagsStr: [] },
+      '80267': { ItemCategory: 0, Rarity: 0, TagsStr: [], ExpirationDateTime: '2025-09-10 11:00:00' },
+      '85447': { ItemCategory: 0, Rarity: 0, TagsStr: [], ExpirationDateTime: '2027-01-10 11:00:00' },
+    },
+  } as unknown as IconInfos;
+
+  it('leaves time-limited items out of the catalog, whatever their date', () => {
+    expect(buildResourceEntries(icons, {}, {}, {}, 'ko', {}).map((entry) => entry.key)).toEqual(['Item_7']);
   });
 });

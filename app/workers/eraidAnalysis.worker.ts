@@ -1,7 +1,6 @@
-import { XzReadableStream } from 'xz-decompress';
 import type { AnalysisWorkerRequest, AnalysisWorkerResponse, ERaidCombinationIndexV1 } from '../features/raid-stats/dashboard/types/eraidAnalysis';
 import { aggregateCombinationHistogram, aggregateCombinations, scoresSha256, validateCombinationIndex } from '../features/raid-stats/dashboard/eraidAnalysis';
-import { processStream } from '../utils/xorProcess';
+import { gzipDecodeStream } from '../utils/xorProcess';
 
 let state: { scores: Int32Array; ids: Uint16Array; profiles: ERaidCombinationIndexV1['profiles']; armorTypes: ERaidCombinationIndexV1['armorTypes']; tiers: Record<string, number> } | null = null;
 let latest: Exclude<AnalysisWorkerRequest, { type: 'histogram' }> | null = null;
@@ -38,7 +37,7 @@ self.onmessage = async ({ data: message }: MessageEvent<AnalysisWorkerRequest>) 
     state = null;
     const response = await fetch(message.url, { cache: message.reload ? 'reload' : 'default' });
     if (!response.ok || !response.body) throw new Error(`index-fetch-${response.status}`);
-    const decoded: unknown = await new Response(new XzReadableStream(processStream(response.body))).json();
+    const decoded: unknown = await new Response(gzipDecodeStream(response.body)).json();
     const index = validateCombinationIndex(decoded, message.server, message.season, message.scores.length);
     if ((await scoresSha256(message.scores)) !== index.baseScoresSha256) throw new Error('index-scores-mismatch');
     for (let i = 1; i < message.scores.length; i++) {

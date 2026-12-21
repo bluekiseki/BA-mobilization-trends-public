@@ -1,4 +1,5 @@
 // app/components/gacha/PyroTimelineChartV3.tsx
+import { useDisplayFormat, useGameDay } from '~/utils/displayTime';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import TimelineRangeV3 from './TimelineRangeV3';
@@ -19,6 +20,7 @@ interface Props {
 // Main chart component
 // ---------------------------------------------------------------------------
 export default function PyroTimelineChartV3({ probTimeline, customLines = [], customPercentiles = [], onAddCustomLine, onRemoveCustomLine, bannerMarkers = [], hasResults }: Props) {
+  const gameDay = useGameDay();
   const { t } = useTranslation('planner', { keyPrefix: 'gacha.income' });
   const { t: t_ui } = useTranslation('ui');
   const { t: t_game } = useTranslation('game');
@@ -30,11 +32,14 @@ export default function PyroTimelineChartV3({ probTimeline, customLines = [], cu
   // This stores excluded groups. Fixed daily income is hidden by default.
   const [excludedLogFilters, setExcludedLogFilters] = useState<Set<string>>(() => new Set(['log.fixed_daily']));
 
+  const displayFormat = useDisplayFormat();
   const logDescription = (log: LogEntry) => {
     if (log.i18nKey === 'log.multifloor' && log.params?.name != null) return String(log.params.name);
     if (!log.i18nKey) return log.title ?? '';
     if (!log.params) return t(log.i18nKey);
-    return t(log.i18nKey, log.params);
+    // `dateMs` is an instant, formatted here as the `date` text so it follows the display timezone
+    const { dateMs } = log.params;
+    return t(log.i18nKey, typeof dateMs === 'number' ? { ...log.params, date: displayFormat.date(new Date(dateMs), true) } : log.params);
   };
   const logGroup = (log: LogEntry) => {
     if (log.i18nKey === 'log.multifloor') return 'game:multifloor';
@@ -211,7 +216,7 @@ export default function PyroTimelineChartV3({ probTimeline, customLines = [], cu
                     if (!hasLogs && Math.abs(netDelta) < 1 && i !== 0) return null;
 
                     const balance = Math.round(pt.pyroxeneAvg);
-                    const dateLabel = pt.date.slice(5).replace('-', '/');
+                    const dateLabel = gameDay(pt.date).slice(5).replace('-', '/');
 
                     if (hasLogs) {
                       return (

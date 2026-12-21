@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTimeZoneOption } from '~/utils/displayTime';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -27,16 +28,17 @@ const OPEN_HISTORY = 'open-profile-history';
 export const openProfileHistory = () => window.dispatchEvent(new Event(OPEN_HISTORY));
 const button = 'min-h-10 rounded-sm px-3 py-2 text-sm text-neutral-600 hover:bg-neutral-100 disabled:opacity-40 dark:text-neutral-300 dark:hover:bg-neutral-800';
 
-export function ProfileHistory() {
+export function ProfileHistory({ className }: { className: string }) {
   const { t } = useTranslation();
   return (
-    <button type="button" onClick={openProfileHistory} className={`${button} w-full text-left`}>
+    <button type="button" onClick={openProfileHistory} className={className}>
       {t('ui:history.versions')}
     </button>
   );
 }
 
 export function ProfileHistoryDialog() {
+  const zone = useTimeZoneOption();
   const { t, i18n } = useTranslation();
   const profileId = useSyncStore((state) => state.currentProfileId);
   const conflictCount = useSyncStore((state) => Object.keys(state.conflicts).length);
@@ -61,7 +63,7 @@ export function ProfileHistoryDialog() {
   const closeButton = useRef<HTMLButtonElement>(null);
   const busyRef = useRef(false);
   const keyLabel = (key: string) => (key.startsWith('eventPlans:') ? t('ui:history.event', { id: key.slice(11) }) : t(`ui:history.groups.${key}`, { defaultValue: key }));
-  const date = (at: number) => new Date(at).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+  const date = (at: number) => new Date(at).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short', ...zone });
 
   const load = useCallback(async (id: string, before?: number) => {
     const result = await gqlFetch<{ profileHistory: Point[] }>('query($id:ID!,$before:Float){profileHistory(id:$id,before:$before){recordedAt disabled before keys}}', { id, before });
@@ -238,7 +240,7 @@ export function ProfileHistoryDialog() {
   const unchangedRows = rows.filter((row) => row.same);
   return createPortal(
     <div
-      className="fixed inset-0 z-[250] flex items-center justify-center bg-black/40 sm:p-6"
+      className="fixed inset-0 z-250 flex items-center justify-center bg-black/40 sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) setOpen(false);
       }}
@@ -249,7 +251,7 @@ export function ProfileHistoryDialog() {
         aria-modal="true"
         aria-labelledby="profile-history-title"
         aria-busy={busy}
-        className="flex h-dvh w-full flex-col bg-white text-neutral-900 sm:h-[32rem] sm:max-h-[85dvh] sm:w-[48rem] sm:border sm:border-neutral-300 dark:bg-neutral-900 dark:text-neutral-100 dark:sm:border-neutral-600"
+        className="flex h-dvh w-full flex-col bg-white text-neutral-900 sm:h-128 sm:max-h-[85dvh] sm:w-3xl sm:border sm:border-neutral-300 dark:bg-neutral-900 dark:text-neutral-100 dark:sm:border-neutral-600"
       >
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-neutral-200 px-3 py-2 dark:border-neutral-800">
           <div>
@@ -344,9 +346,11 @@ export function ProfileHistoryDialog() {
                         >
                           <time dateTime={new Date(point.recordedAt).toISOString()} title={date(point.recordedAt)}>
                             <span className="block text-xs text-neutral-500 dark:text-neutral-400">
-                              {new Date(point.recordedAt).toLocaleDateString(i18n.language, { month: 'short', day: 'numeric' })}
+                              {new Date(point.recordedAt).toLocaleDateString(i18n.language, { month: 'short', day: 'numeric', ...zone })}
                             </span>
-                            <span className="mt-0.5 block tabular-nums">{new Date(point.recordedAt).toLocaleTimeString(i18n.language, { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</span>
+                            <span className="mt-0.5 block tabular-nums">
+                              {new Date(point.recordedAt).toLocaleTimeString(i18n.language, { hour: 'numeric', minute: '2-digit', second: '2-digit', ...zone })}
+                            </span>
                           </time>
                           {point.before && <span className="mt-1 block text-xs text-neutral-500 dark:text-neutral-400">{t('ui:history.restoreRecord')}</span>}
                           {point.disabled && <span className="mt-1 block text-xs text-amber-700 dark:text-amber-400">{t('ui:history.capacity')}</span>}

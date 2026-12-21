@@ -33,5 +33,9 @@ export const SUB_FIELDS = {
   gearTier: [0.5423, 0.6705, 0.0485, 0.1818],
 } as const;
 
+// Icon crops are re-shaped to the 304x240 inventory icon aspect with 10% extra height:
+// the extra margin keeps the slanted tile edge and the T badge inside the crop.
+export const EQUIPMENT_ICON_CROP = { aspect: 304 / 240, heightScale: 1.1 } as const;
+
 export const SECTION_BOUNDARIES = [0, 0.226, 0.422, 0.618, 0.784, 0.934, 1];
 export const SECTION_NAMES = ['header', 'stat', 'skill', 'weapon', 'equipment', 'bottom'] as const;

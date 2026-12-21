@@ -137,6 +137,7 @@ interface CampaignItem {
 }
 interface PickupItem {
   studentId: number;
+  name?: string;
   startTime: string;
   endTime: string;
   limited: boolean;
@@ -248,15 +249,15 @@ export function loadScheduleDataV2({ server, tracksToLoad, dateRangeMs }: LoadSc
   const allStartTimes: number[] = [];
   const allEndTimes: number[] = [];
 
-  const parseKST = (s: string): string => {
+  const parseGmt9 = (s: string): string => {
     if (!s) return '';
     if (s.includes('T') && (s.includes('Z') || s.includes('+'))) return s;
     return s.replace(' ', 'T') + '+09:00';
   };
 
   const addItem = (trackName: string, item: ScheduleItemV2) => {
-    const startMs = new Date(parseKST(item.startTime)).getTime();
-    const endMs = new Date(parseKST(item.endTime)).getTime();
+    const startMs = new Date(parseGmt9(item.startTime)).getTime();
+    const endMs = new Date(parseGmt9(item.endTime)).getTime();
     if (isNaN(startMs) || isNaN(endMs)) return;
     if (dateRangeMs && (endMs < dateRangeMs.start || startMs > dateRangeMs.end)) return;
     allStartTimes.push(startMs);
@@ -290,8 +291,8 @@ export function loadScheduleDataV2({ server, tracksToLoad, dateRangeMs }: LoadSc
         details.armorType = bossInfo.armorType;
       }
 
-      const startMs = new Date(parseKST(item.startTime)).getTime();
-      const endMs = new Date(parseKST(item.endTime)).getTime();
+      const startMs = new Date(parseGmt9(item.startTime)).getTime();
+      const endMs = new Date(parseGmt9(item.endTime)).getTime();
 
       let link: string | undefined;
       if (server === 'jp' && item.season < JP_RAID_SEASON_EXIST_START) {
@@ -324,8 +325,8 @@ export function loadScheduleDataV2({ server, tracksToLoad, dateRangeMs }: LoadSc
         bosses.push(parts.length >= 3 ? { armorType: parts[2] as ArmorType, difficulty: diff } : { difficulty: diff });
       });
 
-      const startMs = new Date(parseKST(item.startTime)).getTime();
-      const endMs = new Date(parseKST(item.endTime)).getTime();
+      const startMs = new Date(parseGmt9(item.startTime)).getTime();
+      const endMs = new Date(parseGmt9(item.endTime)).getTime();
       let link: string | undefined;
       if (nowMs >= startMs && nowMs <= endMs && server === 'jp') link = '/live';
       else if (server === 'kr' && item.season > KR_ERAID_SEASON_EXIST_END) {
@@ -375,7 +376,7 @@ export function loadScheduleDataV2({ server, tracksToLoad, dateRangeMs }: LoadSc
     parseCsvString<TacticalRelayItem>(sources.tacticalRelay).forEach((item) => {
       if (!item.startTime) return;
       const isOpenEnded = !item.endTime;
-      const endTime = item.endTime || new Date(new Date(parseKST(item.startTime)).getTime() + MS_PER_HOUR).toISOString();
+      const endTime = item.endTime || new Date(new Date(parseGmt9(item.startTime)).getTime() + MS_PER_HOUR).toISOString();
       addItem('patch', {
         id: `tacticalRelay-${item.phase}`,
         type: 'tacticalRelay',
@@ -418,7 +419,7 @@ export function loadScheduleDataV2({ server, tracksToLoad, dateRangeMs }: LoadSc
     parseCsvString<PickupItem>(sources.pickup).forEach((item) => {
       if (!item.startTime || !item.endTime) return;
       const groupKey = `${item.startTime}|${item.endTime}`;
-      const studentInfo: PickupStudentInfo = { id: item.studentId, limited: item.limited, rerun: item.rerun, fest: item.fest };
+      const studentInfo: PickupStudentInfo = { id: item.studentId, name: item.name, limited: item.limited, rerun: item.rerun, fest: item.fest };
       if (!pickupGroups.has(groupKey)) {
         pickupGroups.set(groupKey, {
           id: `pickup-group-${groupKey}`,
@@ -454,7 +455,7 @@ export function loadScheduleDataV2({ server, tracksToLoad, dateRangeMs }: LoadSc
   if (tracksToLoadArray.includes('story')) {
     parseCsvString<StoryItemBase>(sources.mainstory).forEach((item, index) => {
       if (!item.startTime) return;
-      const startMs = new Date(parseKST(item.startTime)).getTime();
+      const startMs = new Date(parseGmt9(item.startTime)).getTime();
       const endTimeISO = new Date(startMs + MS_PER_HOUR).toISOString();
       const details: ScheduleItemDetailsV2 = { isPointEvent: true, prediction: !!item.prediction };
 
@@ -477,7 +478,7 @@ export function loadScheduleDataV2({ server, tracksToLoad, dateRangeMs }: LoadSc
 
     parseCsvString<StoryItemBase>(sources.ministory).forEach((item, index) => {
       if (!item.startTime) return;
-      const startMs = new Date(parseKST(item.startTime)).getTime();
+      const startMs = new Date(parseGmt9(item.startTime)).getTime();
       const endTimeISO = new Date(startMs + MS_PER_HOUR).toISOString();
       const ministoryTitle: MultiLang = {};
       if (item.titleEn) ministoryTitle.en = item.titleEn;
@@ -498,7 +499,7 @@ export function loadScheduleDataV2({ server, tracksToLoad, dateRangeMs }: LoadSc
   if (tracksToLoadArray.includes('patch')) {
     parseCsvString<PatchItem>(sources.patch).forEach((item, index) => {
       if (!item.startTime) return;
-      const startMs = new Date(parseKST(item.startTime)).getTime();
+      const startMs = new Date(parseGmt9(item.startTime)).getTime();
       const endTimeISO = new Date(startMs + MS_PER_HOUR).toISOString();
       const multi: MultiLang = {};
       if (item.titleEn) multi.en = item.titleEn;

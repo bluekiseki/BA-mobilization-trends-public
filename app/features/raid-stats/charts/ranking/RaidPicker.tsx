@@ -10,6 +10,8 @@ export interface RaidPickerOption {
 interface RaidPickerProps {
   options: RaidPickerOption[];
   value: number;
+  /** The opposite end of the range; marked in the list with the options between shaded. */
+  otherValue?: number;
   onSelect: (index: number) => void;
   align: 'left' | 'right';
   ariaLabel: string;
@@ -18,7 +20,7 @@ interface RaidPickerProps {
 }
 
 /** Wraps the current raid label; clicking it opens a scrollable list to jump to any raid. */
-export function RaidPicker({ options, value, onSelect, align, ariaLabel, children }: RaidPickerProps) {
+export function RaidPicker({ options, value, otherValue, onSelect, align, ariaLabel, children }: RaidPickerProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const selectedRef = useRef<HTMLButtonElement>(null);
@@ -60,6 +62,15 @@ export function RaidPicker({ options, value, onSelect, align, ariaLabel, childre
         >
           {options.map((opt) => {
             const selected = opt.index === value;
+            const isOther = otherValue !== undefined && opt.index === otherValue;
+            const inRange = otherValue !== undefined && opt.index > Math.min(value, otherValue) && opt.index < Math.max(value, otherValue);
+            const stateClassName = selected
+              ? 'bg-blue-50 font-bold text-blue-600 dark:bg-blue-950 dark:text-blue-400'
+              : isOther
+                ? 'bg-blue-50 font-semibold dark:bg-blue-950'
+                : inRange
+                  ? 'bg-neutral-50 dark:bg-neutral-700/40'
+                  : '';
             return (
               <li key={opt.index} role="option" aria-selected={selected}>
                 <button
@@ -70,7 +81,7 @@ export function RaidPicker({ options, value, onSelect, align, ariaLabel, childre
                     onSelect(opt.index);
                     setOpen(false);
                   }}
-                  className={`w-full px-3 py-1.5 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-700 ${selected ? 'font-bold text-blue-600 dark:text-blue-400' : ''}`}
+                  className={`w-full px-3 py-1.5 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-700 ${stateClassName}`}
                 >
                   {opt.label}
                 </button>

@@ -14,6 +14,10 @@ export type Anchors = {
 export type FixedLayout = {
   anchors: Anchors;
   panelBorders: [number, number];
+  // Median equipment band over the sampled frames. Per-frame band detection occasionally lands a few
+  // percent off (small / low-contrast captures) and the slot crops are fractions of this box, so every
+  // frame of a video uses this one box instead of its own.
+  equipmentBox?: Box;
   votes: number;
 };
 
@@ -86,7 +90,7 @@ export type StudentResult = {
   // Diagnostic/review-only data behind the growth-shaped `current` values above.
   raw: {
     skills: Record<'ex' | 'normal' | 'passive' | 'sub', SkillState>;
-    equipment: { type: string | null; tier: number | null; raw: string }[];
+    equipment: { type: string | null; tier: number | null; raw: string; tierSource?: 'ocr' | 'cnn' | null }[];
     gear: { equipped: boolean | null; raw: string };
     // `defense` is kept for diagnostics only; it does not correspond to a real
     // in-game potential stat (quadrant misdetection, see GROWTHPLAN_MAPPING.md).

@@ -98,6 +98,33 @@ export function characterLabel(index: StoryIndex, key: string, lang: StoryLang):
   return pickText(index.chars[key], lang) || key;
 }
 
+const searchableCache = new WeakMap<StoryIndex, Set<string>>();
+
+// Characters that appear in more than one series. One who appears in a single story, event or mini story is listed with it but
+// cannot be searched for: there is nothing else to find.
+export function searchableCharacters(index: StoryIndex): Set<string> {
+  const cached = searchableCache.get(index);
+  if (cached) return cached;
+  const seriesOf = new Map<string, Set<string>>();
+  for (const story of Object.values(index.stories)) {
+    for (const key of story.c ?? []) {
+      const series = seriesOf.get(key) ?? new Set<string>();
+      series.add(story.s);
+      seriesOf.set(key, series);
+    }
+  }
+  const searchable = new Set([...seriesOf].filter(([, series]) => series.size > 1).map(([key]) => key));
+  searchableCache.set(index, searchable);
+  return searchable;
+}
+
+// The character of a ?character= value: a key (a student id or a Korean name), or a name in any language as older links used.
+export function resolveCharacter(index: StoryIndex, requested: string | null): string | null {
+  if (!requested) return null;
+  const key = index.chars[requested] ? requested : Object.keys(index.chars).find((candidate) => STORY_LANGS.some((l) => index.chars[candidate][l] === requested));
+  return key && searchableCharacters(index).has(key) ? key : null;
+}
+
 // Name of a series: the exported name, the shared chapter title for main story chapters, or the id.
 export function seriesLabel(id: string, series: IndexSeries | undefined, lang: StoryLang): string {
   const chapter = series?.r?.[0] === 'main' ? mainTitle(series.r[1], lang, series.name?.[lang]) : undefined;
@@ -143,7 +170,14 @@ export interface SeriesGroup {
   dates: Partial<Record<Server, string>>; // first release on each server
   part?: SeriesPart; // set when the row is one release step of the series
   steps: Release[]; // release steps on the sorted server, when the stories belong to different steps
-  stories: { id: string; title: string; step: number | null }[];
+  stories: { id: string; title: string; step: number | null; hit?: SearchHit }[];
+  titleHit?: boolean; // the series name matched the search, so every story of it is listed
+}
+
+// Why a story matched a search: its own title, and/or the characters (keys) whose names matched
+export interface SearchHit {
+  title: boolean;
+  characters: string[];
 }
 
 // Release steps of a series (steps on the same day count as one), when every step says which episodes it opens; otherwise none.
@@ -186,12 +220,14 @@ export function buildSeriesReleases(index: StoryIndex, schedules: Record<Server,
   return result;
 }
 
-function matches(query: string, haystacks: (string | undefined)[]): boolean {
-  return haystacks.some((h) => h?.toLowerCase().includes(query));
-}
+export type TextMatcher = (target: string, query: string) => boolean;
 
+const plainMatch: TextMatcher = (target, query) => target.toLowerCase().includes(query.toLowerCase());
+
+// Names of the searchable characters (keys are left out: a student id is not a name).
 function characterNames(index: StoryIndex, keys: string[] | undefined): (string | undefined)[] {
-  return (keys ?? []).flatMap((key) => [key, ...STORY_LANGS.map((l) => index.chars[key]?.[l])]);
+  const searchable = searchableCharacters(index);
+  return (keys ?? []).filter((key) => searchable.has(key)).flatMap((key) => STORY_LANGS.map((l) => index.chars[key]?.[l]));
 }
 
 export interface FilterOptions {
@@ -204,11 +240,16 @@ export interface FilterOptions {
   era?: Era | null; // only the series of this part of the story
   splitParts?: boolean; // list a main or club story released in steps once per step (not while searching or filtering by character)
   releases: SeriesReleases;
+  match?: TextMatcher; // the site's search matcher (initial consonants, kana from romaji, ...); plain substring by default
 }
 
 // Series of one category. With a query, only the stories (or series) that match are kept; the query also matches the names of characters.
-export function filterSeries(index: StoryIndex, { category, query, lang, character, sort, descending = false, era = null, splitParts = false, releases }: FilterOptions): SeriesGroup[] {
-  const q = query.trim().toLowerCase();
+export function filterSeries(
+  index: StoryIndex,
+  { category, query, lang, character, sort, descending = false, era = null, splitParts = false, releases, match = plainMatch }: FilterOptions,
+): SeriesGroup[] {
+  const q = query.trim();
+  const matches = (haystacks: (string | undefined)[]) => haystacks.some((h) => h !== undefined && match(h, q));
   const selected = typeof category === 'string' ? (category === '' ? [] : [category]) : category;
   const timeline = selected.length === 0;
   const anchors = eraAnchors(index, releases, sort);
@@ -219,15 +260,20 @@ export function filterSeries(index: StoryIndex, { category, query, lang, charact
     if (!everything && (timeline ? !TIMELINE_CATEGORIES.includes(series.c) : !selected.includes(series.c))) continue;
     const seriesPart = ERA_CATEGORIES.includes(series.c) ? seriesEra(releases, id, anchors, sort) : null;
     if (era && seriesPart !== era) continue;
-    const seriesMatches = q !== '' && matches(q, [id, ...STORY_LANGS.flatMap((l) => [series.name?.[l], series.r?.[0] === 'main' ? mainTitle(series.r[1], l, series.name?.[l]) : undefined])]);
-    const stories = series.stories
-      .filter((sid) => {
-        const story = index.stories[sid];
-        if (character && !story.c?.includes(character)) return false;
-        if (q === '' || seriesMatches) return true;
-        return matches(q, [sid, ...STORY_LANGS.map((l) => story.t[l]), ...characterNames(index, story.c)]);
-      })
-      .map((sid) => ({ id: sid, title: storyTitle(sid, index.stories[sid], lang), step: ownStep(releases[id]?.[sort] ?? [], series.stories.indexOf(sid)) }));
+    const seriesMatches = q !== '' && matches([id, ...STORY_LANGS.flatMap((l) => [series.name?.[l], series.r?.[0] === 'main' ? mainTitle(series.r[1], l, series.name?.[l]) : undefined])]);
+    const stories = series.stories.flatMap((sid) => {
+      const story = index.stories[sid];
+      if (character && !story.c?.includes(character)) return [];
+      let hit: SearchHit | undefined;
+      if (q !== '') {
+        hit = {
+          title: matches([sid, ...STORY_LANGS.map((l) => story.t[l])]),
+          characters: (story.c ?? []).filter((key) => matches(characterNames(index, [key]))),
+        };
+        if (!seriesMatches && !hit.title && hit.characters.length === 0) return [];
+      }
+      return [{ id: sid, title: storyTitle(sid, story, lang), step: ownStep(releases[id]?.[sort] ?? [], series.stories.indexOf(sid)), hit }];
+    });
     if (stories.length === 0) continue;
     const date = releases[id]?.[sort]?.[0]?.date ?? null;
     const dates: Partial<Record<Server, string>> = {};
@@ -246,6 +292,7 @@ export function filterSeries(index: StoryIndex, { category, query, lang, charact
       dates,
       steps: stories.some((s) => s.step !== null) ? (releases[id]?.[sort] ?? []) : [],
       stories,
+      titleHit: seriesMatches,
     };
     const parts = splitParts && SPLIT_CATEGORIES.includes(series.c) && q === '' && !character ? releaseParts(releases[id], sort) : [];
     if (parts.length < 2) {

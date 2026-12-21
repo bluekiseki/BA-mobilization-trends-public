@@ -7,13 +7,10 @@ import { iconSheetStyle, type IconSheet } from '~/utils/iconSheet';
 import { replaceSkillDescTags } from '~/utils/skillDescTags';
 
 // --- Helper: Format Skill Descriptions (Buffs/Debuffs) ---
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const formatSkillBuffDesc = (str: string, t: any, buffSheet?: IconSheet | null) => {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-call
-  const safeT = (key: string, options?: Record<string, unknown>) => String(t(key, options));
-
+// `t` looks up stat names by key ("stat:..."), with the raw parameter as the fallback.
+export const formatSkillBuffDesc = (str: string, t: (key: string, options: { defaultValue: string }) => string, buffSheet?: IconSheet | null) => {
   return replaceSkillDescTags(str, (statKey, param) => {
-    const label = `<strong class="underline">${safeT(statKey, { defaultValue: param })}</strong>`;
+    const label = `<strong class="underline">${t(statKey, { defaultValue: param })}</strong>`;
     const icon = buffSheet ? buffIconHtml(buffSheet, statKey.slice('stat:'.length)) : '';
     // Keep the icon and its label on one line.
     return icon ? `<span class="whitespace-nowrap">${icon}${label}</span>` : label;
@@ -25,7 +22,7 @@ const buffIconHtml = (sheet: IconSheet, id: string): string => {
   const style = iconSheetStyle(sheet, id);
   if (!style) return '';
   const css = `background-image:${String(style.backgroundImage)};background-size:${String(style.backgroundSize)};background-position:${String(style.backgroundPosition)};background-repeat:no-repeat`;
-  return `<span role="img" aria-hidden="true" class="mr-0.5 inline-block aspect-[47/54] h-[1.2em] align-text-bottom" style="${css}"></span>`;
+  return `<span role="img" aria-hidden="true" class="mr-0.5 inline-block aspect-47/54 h-[1.2em] align-text-bottom" style="${css}"></span>`;
 };
 
 interface SkillDisplayProps {
@@ -113,16 +110,19 @@ export const SkillDisplay = ({
     return formatSkillBuffDesc(rawDesc, t, buffSheet);
   };
 
-  const formatSkillDiffDesc = (data: Skill, levels: [number, number]) => {
+  // `before` is the skill the current side uses; an upgraded skill keeps the meaning of the parameters it shares with
+  // the base one and only appends new ones, so a parameter missing on the current side is shown as the target value alone
+  const formatSkillDiffDesc = (data: Skill, levels: [number, number], before: Skill = data) => {
     if (!data.Desc || !data.Parameters) return '';
 
     const rawDesc = data.Desc.replace(/<\?(\d+)>/g, (match, paramIndexStr: string) => {
       const paramIndex = parseInt(paramIndexStr, 10) - 1;
       const [curLvl, tarLvl] = levels;
-      const curVal = data.Parameters?.[paramIndex]?.[curLvl - 1];
+      const curVal = before.Parameters?.[paramIndex]?.[curLvl - 1];
       const tarVal = data.Parameters?.[paramIndex]?.[tarLvl - 1];
 
-      if (curVal === undefined || tarVal === undefined) return match;
+      if (tarVal === undefined) return match;
+      if (curVal === undefined) return `<strong class="font-bold text-blue-600 dark:text-blue-400">${tarVal}</strong>`;
 
       if (curVal === tarVal) {
         return `<strong class="text-neutral-700 dark:text-neutral-300 font-normal">${curVal}</strong>`;
@@ -140,7 +140,7 @@ export const SkillDisplay = ({
   };
 
   const currentDesc = formatSkillDesc(currentSkillData, currentLevel);
-  const targetDesc = formatSkillDesc(targetSkillData, targetLevel);
+  const targetDesc = formatSkillDiffDesc(targetSkillData, [currentLevel, targetLevel], currentSkillData);
   const changeDesc = formatSkillDiffDesc(targetSkillData, [currentLevel, targetLevel]);
 
   const currentCost = skillKey === 'Ex' ? currentSkillData.Cost?.[currentLevel - 1] : null;

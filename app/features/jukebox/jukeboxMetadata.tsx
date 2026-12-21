@@ -57,8 +57,15 @@ export const eventConvertor = {
   56: 861,
   57: 862,
   58: 864,
-  59: 857, // Lore Pursuit special ops: its three runs (857, 858, 863) share the same content, so only the first is linked
+  59: 865,
 };
+
+export type PlaybackMode = 'autoplay' | 'repeat' | 'off';
+export const PLAYBACK_MODES: PlaybackMode[] = ['autoplay', 'repeat', 'off'];
+
+// 'unique' is random order that plays every track of the list once before any track plays again.
+export type PlayOrder = 'random' | 'sequential' | 'unique';
+export const PLAY_ORDERS: PlayOrder[] = ['random', 'sequential', 'unique'];
 
 // --- ICON COMPONENTS ---
 export const AutoplayIcon = () => (

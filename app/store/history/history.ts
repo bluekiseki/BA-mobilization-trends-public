@@ -11,6 +11,8 @@ export interface HistoryEntry {
   changes: HistoryChange[];
 }
 export const snapshot = (value: unknown, schemaVersion = 1): Snapshot => (value === undefined || value === null ? { present: false } : { present: true, schemaVersion, json: JSON.stringify(value) });
+// The same snapshot from a value already serialized for comparison, so it is not stringified twice
+export const snapshotFromJson = (json: string | undefined, schemaVersion = 1): Snapshot => (json === undefined || json === 'null' ? { present: false } : { present: true, schemaVersion, json });
 export const equalSnapshot = (a: Snapshot, b: Snapshot) => a.present === b.present && (!a.present || (b.present && a.json === b.json && a.schemaVersion === b.schemaVersion));
 export const snapshotValue = (value: Snapshot): unknown => (value.present ? JSON.parse(value.json) : null);
 

@@ -8,7 +8,7 @@ import { formatTimeToTimestamp } from '~/utils/time';
 import type { GameServer, RaidInfo } from '~/types/data';
 import { DIFFICULTY_COLORS } from '~/data/raidInfo';
 import type { ReportEntry } from '../../../types/raidReport';
-import { type_translation_tab, typecolor } from '../../../components/raid/raidToString';
+import { type_translation_tab } from '../../../components/raid/raidToString';
 import { useTranslation } from 'react-i18next';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
 import { formatDateToDayString } from './formatDateToDayString';
@@ -18,8 +18,11 @@ import { findMaxScoresByDifficulty, findMaxTotalScore } from './maxScoreTimeline
 import { DateRangeSlider } from './DateRangeSlider';
 import { DifficultySelector } from './DifficultySelector';
 import { useTierDashboardStore, resolveDateRange } from '~/features/raid-stats/live/tierDashboardStore';
-import { getKSTResetTimestamps } from './getKSTResetTimestamps';
+import { getGmt9ResetTimestamps } from './getGmt9ResetTimestamps';
 import React from 'react';
+import { useChartDensity } from './useChartDensity';
+import { createSharedState } from './sharedState';
+import { BossTabButton, TabbedTitle, tabTrackClass, useBossTabName } from './bossTabs';
 
 interface MaxScoreTimelineChartProps {
   readonly isRaid: boolean;
@@ -29,6 +32,7 @@ interface MaxScoreTimelineChartProps {
   readonly hideAbnormal: boolean;
   readonly raidInfos: RaidInfo[];
   readonly server: GameServer;
+  readonly compact?: boolean;
 }
 
 type BossTab = 'boss1' | 'boss2' | 'boss3' | 'total';
@@ -36,16 +40,31 @@ type BossTab = 'boss1' | 'boss2' | 'boss3' | 'total';
 // Follows the page text color (neutral), so it stays readable in both light and dark themes.
 const TOTAL_LINE_COLOR = 'currentColor';
 
-export const MaxScoreTimelineChart: FC<MaxScoreTimelineChartProps> = ({ isRaid, timelineData, hideAbnormal, raidInfos, server }) => {
+const useMaxBoss = createSharedState<BossTab>('boss1');
+/** Max-score card title with the selected tab (total / boss) appended. */
+export const MaxScoreTitle: FC<{ title: string; isRaid: boolean; raidInfos: RaidInfo[] }> = ({ title, isRaid, raidInfos }) => {
+  const { t: t_ui } = useTranslation('ui');
+  const [boss] = useMaxBoss();
+  const bossName = useBossTabName(raidInfos);
+  return <TabbedTitle title={title} isRaid={isRaid} selectedName={boss === 'total' ? t_ui('totalScore') : bossName(Number(boss.slice(-1)) - 1)} />;
+};
+
+export const useMaxAxis = createSharedState<'score' | 'time'>('time');
+
+export const MaxScoreTimelineChart: FC<MaxScoreTimelineChartProps> = ({ isRaid, timelineData, hideAbnormal, raidInfos, server, compact = false }) => {
+  const density = useChartDensity(compact);
   // console.log('[MaxScoreTimelineChart]', { isRaid, timelineData, raidInfos, server });
   const { i18n } = useTranslation();
   const { t: t_ui } = useTranslation('ui');
+  const { t: t_dash } = useTranslation('dashboard');
   const locale = i18n.language as Locale;
   const { isDark } = useIsDarkState();
 
   // Local State
-  const [selectedBoss, setSelectedBoss] = useState<BossTab>('boss1');
-  const [axisTypeChoice, setAxisType] = useState<'score' | 'time'>('time');
+  const [pickedBoss, setSelectedBoss] = useMaxBoss();
+  // The shared pick can come from another raid; a single-boss raid only has boss1.
+  const selectedBoss: BossTab = isRaid ? 'boss1' : pickedBoss;
+  const [axisTypeChoice, setAxisType] = useMaxAxis();
 
   const isTotal = !isRaid && selectedBoss === 'total';
   // Combined scores cannot be converted to a clear time, so the total tab is score-only.
@@ -150,6 +169,23 @@ export const MaxScoreTimelineChart: FC<MaxScoreTimelineChartProps> = ({ isRaid, 
     [key: string]: number | null;
   }
 
+  // Dot renderer that marks only points where the value differs from the previous or next point.
+  const makeChangeDot =
+    (key: string, color: string, data: ChartEntry[]) =>
+    ({ cx, cy, index }: { cx?: number; cy?: number; index?: number }): React.ReactElement => {
+      const i = index ?? -1;
+      const cur = data[i]?.[key];
+      // Nearest non-null neighbours, since the line is drawn across null gaps (connectNulls)
+      let prev: number | null | undefined;
+      for (let j = i - 1; j >= 0 && prev == null; j--) prev = data[j]?.[key];
+      let next: number | null | undefined;
+      for (let j = i + 1; j < data.length && next == null; j++) next = data[j]?.[key];
+      const isolated = prev == null && next == null;
+      const changed = cur != null && (isolated || (prev != null && prev !== cur) || (next != null && next !== cur));
+      if (!changed || cx == null || cy == null) return <g key={`dot-${key}-${i}`} />;
+      return <circle key={`dot-${key}-${i}`} cx={cx} cy={cy} r={2} fill={color} stroke="none" />;
+    };
+
   const prevChartDataRef = useRef<{
     chartData: ChartEntry[];
     resetTimestamps: number[];
@@ -190,7 +226,7 @@ export const MaxScoreTimelineChart: FC<MaxScoreTimelineChartProps> = ({ isRaid, 
 
     const startTime = data[0].time;
     const endTime = data[data.length - 1].time;
-    const resets = getKSTResetTimestamps(startTime, endTime);
+    const resets = getGmt9ResetTimestamps(startTime, endTime);
 
     const result = {
       chartData: data,
@@ -203,80 +239,80 @@ export const MaxScoreTimelineChart: FC<MaxScoreTimelineChartProps> = ({ isRaid, 
   return (
     <div ref={chartContainerRef} className="w-full">
       {/* Top Controller Area */}
-      <div className="flex flex-col gap-4 mb-4">
-        <div className="flex flex-wrap justify-between items-center border-b border-neutral-200 dark:border-neutral-700 pb-3 gap-2">
-          <div className="flex gap-1 rounded-lg bg-neutral-100 dark:bg-neutral-700 p-1">
+      <div className={`flex flex-col ${compact ? 'gap-2 mb-2' : 'gap-4 mb-4'}`}>
+        <div className={`flex flex-wrap justify-between items-center gap-2 ${compact ? '' : 'border-b border-neutral-200 dark:border-neutral-700 pb-3'} ${isRaid && compact ? 'hidden' : ''}`}>
+          <nav className={`${tabTrackClass} ${isRaid && compact ? 'hidden' : ''}`}>
             {raidInfos.length > 1 &&
               raidInfos.map((info, i) => (
-                <button
+                <BossTabButton
                   key={`boss${i + 1}`}
+                  active={selectedBoss === `boss${i + 1}`}
+                  raidInfos={raidInfos}
+                  id={`boss${i + 1}`}
+                  name={type_translation_tab[info.Type ?? 'LightArmor'][getLocaleShortName(locale)]}
                   onClick={() => setSelectedBoss(`boss${i + 1}` as 'boss1' | 'boss2' | 'boss3')}
-                  className={`px-3 py-1 text-sm font-semibold rounded-md transition-colors ${selectedBoss === `boss${i + 1}` ? 'bg-white dark:bg-neutral-900 shadow-sm opacity-100' : 'opacity-60'}`}
-                  style={{
-                    backgroundColor: info.Type ? typecolor[info.Type] : undefined,
-                    color: info.Type ? 'white' : undefined,
-                  }}
-                >
-                  {type_translation_tab[info.Type ?? 'LightArmor'][getLocaleShortName(locale)]}
-                </button>
+                />
               ))}
-            {!isRaid && (
-              <button
-                onClick={() => setSelectedBoss('total')}
-                className={`px-3 py-1 text-sm font-semibold rounded-md transition-colors ${selectedBoss === 'total' ? 'bg-white dark:bg-neutral-900 opacity-100' : 'opacity-60'}`}
-              >
-                {t_ui('totalScore')}
-              </button>
-            )}
-            {isRaid && <span className="px-3 py-1 text-sm font-semibold text-neutral-500">Single Boss</span>}
-          </div>
+            {!isRaid && <BossTabButton active={selectedBoss === 'total'} raidInfos={raidInfos} id="total" name={t_ui('totalScore')} onClick={() => setSelectedBoss('total')} />}
+          </nav>
 
           <div className="flex gap-1 rounded-lg bg-neutral-100 dark:bg-neutral-700 p-1 ml-auto">
             <button
               onClick={() => setAxisType('score')}
               className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${axisType === 'score' ? 'bg-white dark:bg-neutral-900 shadow-sm' : ''}`}
             >
-              Score
+              {t_dash('byScore')}
             </button>
             <button
               onClick={() => setAxisType('time')}
               disabled={isTotal}
               className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${axisType === 'time' ? 'bg-white dark:bg-neutral-900 shadow-sm' : ''}`}
             >
-              Time
+              {t_ui('time')}
             </button>
           </div>
         </div>
 
-        <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-lg border border-neutral-200 dark:border-neutral-700 p-3">
-          <div className="flex flex-col gap-4 lg:gap-8">
-            <div className="flex-1 min-w-0">
-              <DateRangeSlider distinctDays={distinctDays} />
+        {!compact && (
+          <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-lg border border-neutral-200 dark:border-neutral-700 p-3">
+            <div className="flex flex-col gap-4 lg:gap-8">
+              <div className="flex-1 min-w-0">
+                <DateRangeSlider distinctDays={distinctDays} />
+              </div>
+              {!isTotal && (
+                <>
+                  <div className=" w-full h-px bg-neutral-200 dark:bg-neutral-700"></div>
+                  <div className="flex-1 min-w-0">
+                    <DifficultySelector availableDifficulties={availableDifficulties} selectedDiffs={activeDiffs} setSelectedDiffs={setSelectedDiffs} />
+                  </div>
+                </>
+              )}
             </div>
-            {!isTotal && (
-              <>
-                <div className=" w-full h-px bg-neutral-200 dark:bg-neutral-700"></div>
-                <div className="flex-1 min-w-0">
-                  <DifficultySelector availableDifficulties={availableDifficulties} selectedDiffs={activeDiffs} setSelectedDiffs={setSelectedDiffs} />
-                </div>
-              </>
-            )}
           </div>
-        </div>
+        )}
       </div>
       <div className="text-neutral-900 dark:text-neutral-100">
-        <ResponsiveContainer width="100%" height={500}>
-          <LineChart data={chartData} margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
-            <XAxis type="number" dataKey="time" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(ts: number) => formatDateToDayString(new Date(ts), raidInfos[0])} fontSize={12} />
+        <ResponsiveContainer width="100%" height={density?.height ?? 500}>
+          <LineChart data={chartData} margin={density?.margin ?? { top: 20, right: 20, bottom: 20, left: 20 }}>
+            <XAxis
+              type="number"
+              dataKey="time"
+              scale="time"
+              domain={['dataMin', 'dataMax']}
+              tickFormatter={(ts: number) => formatDateToDayString(new Date(ts), raidInfos[0])}
+              fontSize={density?.fontSize ?? 12}
+              tickCount={density?.xTickCount}
+            />
             <YAxis
               type="number"
               domain={['dataMin', 'dataMax']}
               tickFormatter={(val: number) => (axisType === 'score' ? `${(val / 1e6).toFixed(2)}M` : formatTimeToTimestamp(val).split('.')[0])}
               reversed={axisType === 'time'}
-              width={isTotal ? 56 : 40}
-              fontSize={12}
+              width={density ? (isTotal ? 44 : 36) : isTotal ? 56 : 40}
+              fontSize={density?.fontSize ?? 12}
+              tickCount={density?.yTickCount}
             >
-              <Label value={axisType === 'score' ? 'Max Score' : 'Min Time'} angle={-90} position="insideLeft" style={{ textAnchor: 'middle', fill: '#888' }} />
+              {!compact && <Label value={axisType === 'score' ? 'Max Score' : 'Min Time'} angle={-90} position="insideLeft" style={{ textAnchor: 'middle', fill: '#888' }} />}
             </YAxis>
 
             <Tooltip
@@ -302,7 +338,7 @@ export const MaxScoreTimelineChart: FC<MaxScoreTimelineChartProps> = ({ isRaid, 
                 return null;
               }}
             />
-            <Legend />
+            <Legend wrapperStyle={density?.legendStyle} />
 
             {resetTimestamps.map((ts) => (
               <ReferenceLine
@@ -322,12 +358,12 @@ export const MaxScoreTimelineChart: FC<MaxScoreTimelineChartProps> = ({ isRaid, 
             {isTotal && (
               <Line
                 key="total"
-                type="monotone"
+                type="linear"
                 dataKey="total"
                 name={t_ui('totalScore')}
                 stroke={TOTAL_LINE_COLOR}
                 strokeWidth={2}
-                dot={{ r: 2, fill: TOTAL_LINE_COLOR, stroke: 'none' }}
+                dot={makeChangeDot('total', TOTAL_LINE_COLOR, chartData)}
                 connectNulls={true}
                 isAnimationActive={false}
               />
@@ -336,7 +372,7 @@ export const MaxScoreTimelineChart: FC<MaxScoreTimelineChartProps> = ({ isRaid, 
             {(isTotal ? [] : activeDiffs).map((diff) => (
               <Line
                 key={diff}
-                type="monotone"
+                type="linear"
                 dataKey={
                   axisType === 'score'
                     ? diff
@@ -350,11 +386,7 @@ export const MaxScoreTimelineChart: FC<MaxScoreTimelineChartProps> = ({ isRaid, 
                 name={diff}
                 stroke={DIFFICULTY_COLORS[diff]}
                 strokeWidth={2}
-                dot={{
-                  r: 2,
-                  fill: DIFFICULTY_COLORS[diff],
-                  stroke: 'none',
-                }}
+                dot={makeChangeDot(diff, DIFFICULTY_COLORS[diff], chartData)}
                 connectNulls={true}
                 isAnimationActive={false}
               />
@@ -367,3 +399,19 @@ export const MaxScoreTimelineChart: FC<MaxScoreTimelineChartProps> = ({ isRaid, 
 };
 
 export default React.memo(MaxScoreTimelineChart);
+
+/** Score/Time switch shown in a card header while the chart is small (raid only: no boss tabs). */
+export const MaxAxisToggle: FC = () => {
+  const { t: t_dash } = useTranslation('dashboard');
+  const { t: t_ui } = useTranslation('ui');
+  const [axisType, setAxisType] = useMaxAxis();
+  return (
+    <div className="flex gap-0.5 rounded-md bg-neutral-100 p-0.5 dark:bg-neutral-700">
+      {(['score', 'time'] as const).map((type) => (
+        <button key={type} type="button" onClick={() => setAxisType(type)} className={`rounded px-1.5 py-0.5 text-xs font-semibold ${axisType === type ? 'bg-white dark:bg-neutral-900' : ''}`}>
+          {type === 'score' ? t_dash('byScore') : t_ui('time')}
+        </button>
+      ))}
+    </div>
+  );
+};

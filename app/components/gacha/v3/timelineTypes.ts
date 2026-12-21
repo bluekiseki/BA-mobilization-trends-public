@@ -7,6 +7,7 @@ export interface LogEntry {
 }
 
 export interface ProbTimelinePoint {
+  projected?: boolean;
   date: string;
   pyroxene: number;
   pyroxeneAvg: number;
@@ -37,6 +38,7 @@ export interface CustomLineConfig {
 }
 
 export interface BannerStudentMarker {
+  bannerNames?: string[];
   date: string;
   students: { id: number; name: string }[];
 }

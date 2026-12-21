@@ -1,5 +1,4 @@
 // app/components/planner/minigame/RoadPuzzlePlanner.tsx
-import type { RoadPuzzleResult } from '~/types/minigame/roadPuzzle';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -7,23 +6,27 @@ import { ItemIcon } from '../../../components/item/Icon';
 import type { EventData, IconData } from '~/types/plannerData';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { defaultRoadPuzzleConfig, type RoadPuzzleConfig } from '~/types/minigame/roadPuzzle';
-import { solveRoadPuzzle, type SolveResult } from '~/features/event-planner/logic/solveRoadPuzzle';
+import type { SolveResult } from '~/features/event-planner/logic/solveRoadPuzzle';
+import { computeRoadPuzzleResult, getRoadPuzzleSelection, solveRoadPuzzleMaps } from '~/features/event-planner/logic/planSources/roadPuzzle';
 import { ROAD_PUZZLE_MAPS, calculateMapRails } from '~/data/roadPuzzleMaps';
 import { RoadPuzzleMapSolver } from './RoadPuzzleMapSolver';
 import { NumberInput } from '../../../components/common/NumberInput';
 import { SimRunButton } from '../components/SimRunButton';
-import { runAsync } from '~/utils/runAsync';
-import { simulateRoadPuzzleMapDraws, type MapStats, buildRoundInfos } from '~/features/event-planner/logic/roadPuzzleSim';
+import { type MapStats, buildRoundInfos } from '~/features/event-planner/logic/roadPuzzleSim';
+import { findPrecomputed, simKey, roadPuzzleMapArgs, roadPuzzleMapSim } from '~/features/event-planner/sim/simDefs';
+import { cachedSimAll, minPrecomputedRuns, useSimBundle, useSimSource, type SimMode } from '~/features/event-planner/sim/cachedSim';
+import { PrecomputedSwitch, usePrecomputedSwitch } from '../components/PrecomputedSwitch';
 
 interface RoadPuzzlePlannerProps {
   eventId: number;
   eventData: EventData;
   iconData: IconData;
-  onCalculate: (result: RoadPuzzleResult | null) => void;
 }
 
 interface McResult {
   perMap: Record<string, MapStats>;
+  // Settings the result was computed for; a result for other settings counts as missing.
+  settingsKey: string;
 }
 
 export const RoadPuzzlePlanner = (props: RoadPuzzlePlannerProps) => {
@@ -35,7 +38,6 @@ const RoadPuzzlePlannerContent = ({
   eventId,
   eventData,
   iconData,
-  onCalculate,
 }: RoadPuzzlePlannerProps & { eventData: RoadPuzzlePlannerProps['eventData'] & { minigame_road_puzzle: NonNullable<RoadPuzzlePlannerProps['eventData']['minigame_road_puzzle']> } }) => {
   const { t } = useTranslation('planner', { keyPrefix: 'road_puzzle' });
   const { t: t_ui } = useTranslation('ui');
@@ -44,7 +46,6 @@ const RoadPuzzlePlannerContent = ({
   const [mapsRound, setMapsRound] = useState<number>(1);
   const [simCount, setSimCount] = useState(1000);
   const [mcResult, setMcResult] = useState<McResult | null>(null);
-  const [isSimulating, setIsSimulating] = useState(false);
 
   const { roadPuzzleConfig, setRoadPuzzleConfig } = usePlanForEvent(eventId);
   const config: RoadPuzzleConfig = roadPuzzleConfig ?? defaultRoadPuzzleConfig;
@@ -59,149 +60,69 @@ const RoadPuzzlePlannerContent = ({
     return [...types].sort();
   }, [roadPuzzleData.rail_tile]);
 
-  // Get cost goods info (consumed per rail placed)
-  const costGoodsInfo = useMemo(() => {
-    const info = roadPuzzleData.info?.[0];
-    if (!info?.CostGoods) return null;
-    return {
-      parcelId: info.CostGoods.ConsumeParcelId[0],
-      parcelAmount: info.CostGoods.ConsumeParcelAmount[0],
-      parcelTypeStr: info.CostGoods.ConsumeParcelTypeStr[0],
-    };
-  }, [roadPuzzleData.info]);
-
-  // Get rail set rewards
-  const railSetRewards = useMemo(() => {
-    const rewards: Record<string, number> = {};
-    const railSetRewardIds = roadPuzzleData.info?.map((i) => i.RailSetRewardId) ?? [];
-    const rewardItems = roadPuzzleData.rail_set_reward ?? [];
-
-    for (const rewardId of railSetRewardIds) {
-      const reward = rewardItems.find((r) => r.UniqueId === rewardId);
-      if (reward) {
-        reward.RewardParcelId.forEach((id, idx) => {
-          const key = `${reward.RewardParcelTypeStr[idx]}_${id}`;
-          rewards[key] = (rewards[key] ?? 0) + reward.RewardParcelAmount[idx];
-        });
-      }
-    }
-    return rewards;
-  }, [roadPuzzleData.info, roadPuzzleData.rail_set_reward]);
-
   const roundInfos = useMemo(() => buildRoundInfos(roadPuzzleData), [roadPuzzleData]);
 
   // Solve all known maps after mount so initial render is not blocked
   const [autoSolveResults, setAutoSolveResults] = useState<Record<string, SolveResult>>({});
   useEffect(() => {
-    const results: Record<string, SolveResult> = {};
+    setAutoSolveResults(solveRoadPuzzleMaps(roundInfos));
+  }, [roundInfos]);
+
+  // Stage view: stages 1..lastNonLoopRound = non-loop game rounds, later stages = loop iterations.
+  const { startStage, effectiveEndStage, loopCount, includesLoop, selectedRounds } = useMemo(() => getRoadPuzzleSelection(roundInfos, config), [roundInfos, config]);
+
+  // Simulate ALL maps across all rounds — independent of the user's selected range.
+  const mapArgs = useMemo(() => {
+    const list: { name: string; args: ReturnType<typeof roadPuzzleMapArgs> }[] = [];
     for (const roundInfo of roundInfos) {
       for (const m of roundInfo.maps) {
-        const mapData = ROAD_PUZZLE_MAPS[m.name];
-        if (mapData) {
-          results[m.name] = solveRoadPuzzle(mapData.grid, mapData.rowOffset, undefined, mapData.goalEntry, mapData.startEntry);
-        }
+        const solveResult = autoSolveResults[m.name];
+        if (!solveResult?.found || list.some((entry) => entry.name === m.name)) continue;
+        list.push({ name: m.name, args: roadPuzzleMapArgs(m.name, m.toPlace, solveResult.minTiles) });
       }
     }
-    setAutoSolveResults(results);
-  }, [roundInfos]);
+    return list;
+  }, [roundInfos, autoSolveResults]);
+  const simBundle = useSimBundle(eventId);
+  const precomputedRuns = useMemo(() => (simBundle ? minPrecomputedRuns(mapArgs.map(({ args }) => findPrecomputed(roadPuzzleMapSim, args, simBundle))) : null), [simBundle, mapArgs]);
 
-  // Last non-loop round number (= first loop stage - 1 in the linear stage view)
-  const lastNonLoopRound = useMemo(() => {
-    const nonLoop = roundInfos.filter((r) => !r.isLoop);
-    return nonLoop.length > 0 ? Math.max(...nonLoop.map((r) => r.round)) : roundInfos.length;
-  }, [roundInfos]);
+  const settingsKey = useMemo(() => mapArgs.map(({ args }) => simKey(roadPuzzleMapSim, args)).join(','), [mapArgs]);
+  const handleRunMC = useCallback(
+    (mode: SimMode) => {
+      runSim(
+        () =>
+          cachedSimAll(
+            roadPuzzleMapSim,
+            mapArgs.map(({ args }) => args),
+            simCount,
+            eventId,
+            mode,
+          ),
+        ({ outputs, source }, isCurrent) => {
+          if (!isCurrent) return null;
+          setMcResult({ perMap: Object.fromEntries(mapArgs.map(({ name }, i) => [name, outputs[i]])), settingsKey });
+          return source;
+        },
+      );
+    },
+    // runSim (declared below, called only after render) is stable.
+    [mapArgs, simCount, eventId, settingsKey],
+  );
+  const {
+    source: simSource,
+    isRunning: isSimulating,
+    runSim,
+  } = useSimSource({
+    scope: `roadPuzzle:${eventId}`,
+    settingsKey,
+    precomputedAvailable: precomputedRuns !== null,
+    hasResult: mcResult?.settingsKey === settingsKey,
+    applyPrecomputed: () => handleRunMC('precomputed'),
+  });
+  const precomputedSwitch = usePrecomputedSwitch(simSource);
 
-  const loopRound = useMemo(() => roundInfos.find((r) => r.isLoop) ?? null, [roundInfos]);
-
-  // Stage view: stages 1..lastNonLoopRound = non-loop game rounds,
-  // stages lastNonLoopRound+1.. = loop iterations.
-  const startStage = Math.max(1, config.startStage ?? 1);
-  const effectiveEndStage = (config.endStage ?? 0) <= 0 ? lastNonLoopRound : config.endStage;
-
-  // Derived
-  const loopCount = Math.max(0, effectiveEndStage - lastNonLoopRound);
-  const includesLoop = loopRound != null && loopCount > 0;
-
-  const selectedRounds = useMemo(() => {
-    const nonLoop = roundInfos.filter((r) => !r.isLoop && r.round >= startStage && r.round <= Math.min(effectiveEndStage, lastNonLoopRound));
-    return includesLoop && loopRound ? [...nonLoop, loopRound] : nonLoop;
-  }, [roundInfos, startStage, effectiveEndStage, lastNonLoopRound, includesLoop, loopRound]);
-
-  const handleRunMC = useCallback(() => {
-    setIsSimulating(true);
-    void runAsync(() => {
-      // Simulate ALL maps across all rounds — independent of the user's selected range.
-      const perMap: Record<string, MapStats> = {};
-      for (const roundInfo of roundInfos) {
-        for (const m of roundInfo.maps) {
-          if (perMap[m.name] !== undefined) continue;
-          const solveResult = autoSolveResults[m.name];
-          if (!solveResult?.found) continue;
-          perMap[m.name] = simulateRoadPuzzleMapDraws(m.name, m.toPlace, solveResult.minTiles, simCount);
-        }
-      }
-
-      setMcResult({ perMap });
-    }).finally(() => setIsSimulating(false));
-  }, [roundInfos, autoSolveResults, simCount]);
-
-  // Build result for onCalculate
-  const buildResult = useCallback((): RoadPuzzleResult => {
-    const cost: Record<string, number> = {};
-    const rewards: Record<string, number> = {};
-
-    // Calculate total tiles to determine cost
-    let totalTiles = 0;
-    for (const roundInfo of selectedRounds) {
-      const mapsWithData = roundInfo.maps.filter((m) => autoSolveResults[m.name]?.found);
-      if (mapsWithData.length === 0) continue;
-      const plays = roundInfo.isLoop ? loopCount : 1;
-      const avgPerPlay = mapsWithData.reduce((s, m) => s + (autoSolveResults[m.name]?.minTiles ?? 0), 0) / mapsWithData.length;
-      totalTiles += avgPerPlay * plays;
-    }
-
-    // Add cost: totalTiles * costGoodsInfo
-    if (costGoodsInfo && totalTiles > 0) {
-      const costAmount = Math.ceil(totalTiles * costGoodsInfo.parcelAmount);
-      const costKey = `${costGoodsInfo.parcelTypeStr}_${costGoodsInfo.parcelId}`;
-      cost[costKey] = costAmount;
-    }
-
-    for (const roundInfo of selectedRounds) {
-      const multiplier = roundInfo.isLoop ? loopCount : 1;
-
-      // Main reward
-      if (roundInfo.reward) {
-        const reward = roundInfo.reward;
-        reward.parcelId.forEach((id, idx) => {
-          const key = `${reward.parcelTypeStr[idx]}_${id}`;
-          rewards[key] = (rewards[key] ?? 0) + reward.parcelAmount[idx] * multiplier;
-        });
-      }
-
-      // Additional rewards
-      for (const addReward of roundInfo.additionalRewards) {
-        addReward.parcelId.forEach((id, idx) => {
-          const key = `${addReward.parcelTypeStr[idx]}_${id}`;
-          rewards[key] = (rewards[key] ?? 0) + addReward.parcelAmount[idx] * multiplier;
-        });
-      }
-    }
-
-    // Add rail set rewards (one per round)
-    for (const roundInfo of selectedRounds) {
-      const multiplier = roundInfo.isLoop ? loopCount : 1;
-      Object.entries(railSetRewards).forEach(([key, amount]) => {
-        rewards[key] = (rewards[key] ?? 0) + amount * multiplier;
-      });
-    }
-
-    return { cost, rewards };
-  }, [selectedRounds, loopCount, autoSolveResults, costGoodsInfo, railSetRewards]);
-
-  useEffect(() => {
-    onCalculate(buildResult());
-  }, [buildResult, onCalculate]);
+  // Cost and rewards of the planned rounds
+  const planResult = useMemo(() => computeRoadPuzzleResult(roadPuzzleData, roundInfos, config, autoSolveResults), [roadPuzzleData, roundInfos, config, autoSolveResults]);
 
   const tileTypeName = (type: number) => t(`tileType${type as 1}`);
 
@@ -299,7 +220,7 @@ const RoadPuzzlePlannerContent = ({
                           }
                         })}
                         <td className="py-2 pl-3">
-                          <div className="flex flex-wrap gap-1 items-center max-sm:[zoom:0.8]">
+                          <div className="flex flex-wrap gap-1 items-center max-sm:zoom-[0.8]">
                             {info.reward?.parcelId.map((id, idx) => (
                               <ItemIcon
                                 key={`r${idx}`}
@@ -403,23 +324,31 @@ const RoadPuzzlePlannerContent = ({
                   <p className="text-xs text-neutral-500 dark:text-neutral-400">{t('mcDesc')}</p>
                   <div className="flex flex-wrap gap-3 items-end">
                     <div>
-                      <label className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">{t('mcSimCount')}</label>
-                      <div className="w-32">
+                      <div className="flex items-center gap-3 mb-1 text-xs text-neutral-500 dark:text-neutral-400">
+                        <label>{t('mcSimCount')}</label>
+                        <PrecomputedSwitch
+                          on={precomputedSwitch.on}
+                          precomputedRuns={precomputedRuns}
+                          isRunning={isSimulating}
+                          onTurnOn={() => handleRunMC('precomputed')}
+                          onTurnOff={precomputedSwitch.turnOff}
+                        />
+                      </div>
+                      <div className="w-32 [&_input:disabled]:text-neutral-400 dark:[&_input:disabled]:text-neutral-500">
                         <NumberInput
-                          value={simCount}
-                          onChange={(v) => {
-                            setSimCount(v);
-                            setMcResult(null);
-                          }}
+                          value={precomputedSwitch.on ? (precomputedRuns ?? simCount) : simCount}
+                          onChange={setSimCount}
                           min={1}
                           max={100000}
                           narrowButtonType="plus_only"
+                          disabled={precomputedSwitch.on}
                         />
                       </div>
                     </div>
                     <SimRunButton
                       isRunning={isSimulating}
-                      onClick={handleRunMC}
+                      onClick={() => handleRunMC('local')}
+                      disabled={precomputedSwitch.on}
                       className="px-4 py-1.5 text-sm font-semibold bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 text-white rounded-lg"
                     >
                       {t_planner('button.runSimulation')}
@@ -510,7 +439,7 @@ const RoadPuzzlePlannerContent = ({
 
                       {/* Cost and rewards breakdown */}
                       {(() => {
-                        const result = buildResult();
+                        const result = planResult;
                         const costEntries = Object.entries(result.cost);
                         const rewardEntries = Object.entries(result.rewards);
 

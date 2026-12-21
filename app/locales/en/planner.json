@@ -67,7 +67,7 @@
       "studentGrowthPlanner": "Manage growth plans for all students in one place and calculate the required materials.",
       "equipmentFarmingPlanner": "Optimize equipment farming based on your student growth needs.",
       "favorCalculator": "Calculate the gifts needed to reach your target relationship rank.",
-      "itemScanner": "Scan inventory screenshots to automatically input your owned materials.",
+      "itemScanner": "Scan inventory screenshots, videos, or a shared game screen to review and update owned items.",
       "studentScanner": "Scan a screen recording of you swiping through each student's profile screen to update your growth planner."
     },
     "farmingPlan": "Farming Plan",
@@ -139,8 +139,10 @@
     "resourceEfficiencyShopLimit": " up to {{limit}}x",
     "resourceEfficiencyShopTierPurchase": " tier {{tier}} · purchases {{from}}-{{to}}",
     "resourceEfficiencyShopTier": " tier {{tier}}",
-    "resourceEfficiencyClearedStages": "All stages cleared",
-    "resourceEfficiencyClearedStagesHint": "When checked, every stage including story is treated as cleared with its first-clear reward claimed: no clear AP or first-clear rewards are counted, only repeat farming.",
+    "resourceEfficiencyClearedStages": "First-clear rewards of all stages already claimed",
+    "resourceEfficiencyClearedStagesHint": "When checked, first-clear rewards of every stage, including story and minigame stages, are treated as already claimed: no clear AP or first-clear rewards are counted, only repeat farming.",
+    "resourceEfficiencyClearedStagesTotal": "Already claimed all stage first-clear and cumulative rewards",
+    "resourceEfficiencyClearedStagesTotalHint": "When checked, the first-clear rewards of every stage and the event's cumulative rewards are treated as already claimed: no clear AP or those rewards are counted, only repeat farming.",
     "resourceEfficiencyPlanStep": "Step",
     "resourceEfficiencyPlanSpent": "AP spent",
     "resourceEfficiencyStepRepeat": "Repeat x{{count}}",
@@ -203,6 +205,7 @@
     "expandView": "Expand",
     "inventoryFilterAll": "All Items",
     "inventoryFilterNeeded": "Needed Only",
+    "inventoryShowAllConfirm": "Items your goals don't need are hidden. Switch to “All Items”?",
     "sortedByDeficit": "Sorted by shortage (most needed first)",
     "sortLabel": "Sort:",
     "sortByRarity": "Rarity",
@@ -536,6 +539,11 @@
     "approxFallback": "Too many layouts, showing an approximation",
     "nextBest": "Highest probability",
     "dpAssumption": "Counts every layout that matches the board, assuming all layouts are equally likely. Mark dug cells with Empty. When you find a treasure, pick its shape and click its top-left cell to place it. Click a marked cell again to clear it.",
+    "certainOpen": "Guaranteed open",
+    "certainOpenHelp": "Each empty cell you dig adds 1. Spending {{n}} opens a cell of the smallest treasure you have not found yet. The count resets when you refresh the board.",
+    "certainOpenNone": "Don't use",
+    "certainOpenAsap": "Use right away",
+    "certainOpenBank": "Save, then use all",
     "otherCalculators": "Other calculators",
     "otherCalculatorsNote": "Well-known Treasure Hunt simulator sites. If you need verified results, refer to them."
   },
@@ -566,7 +574,7 @@
     "roundBreakdown": "Rewards by Round",
     "roundHeader": "Round",
     "roundLabel": "Round {{round}}",
-    "roundLoopLabel": "Round {{round}}~ (Loop)"
+    "roundLoopLabel": "Round {{round}}~\n(Loop)"
   },
   "dice_race": {
     "title": "Dice Race",
@@ -575,6 +583,8 @@
     "nodeLabel": "Node {{id}}",
     "moveForward": "Move +{{count}}",
     "lapRewards": "Lap Completion Rewards",
+    "lapLabel": "Lap {{lap}}",
+    "afterCompletion": "After completion",
     "lapFinishCount": "Lap {{count}}",
     "startLap": "Start Lap",
     "startPos": "Start Position",
@@ -631,7 +641,8 @@
       "skillsCurrent": "Skills (Current)",
       "skillsTarget": "Skills (Target)",
       "equipmentCurrent": "Equipment (Current)",
-      "equipmentTarget": "Equipment (Target)"
+      "equipmentTarget": "Equipment (Target)",
+      "basicStats": "Basic Stats"
     },
     "headerField": {
       "focus": "Selected",
@@ -689,7 +700,7 @@
   "growthCard": {
     "stats": "Basic Stats",
     "recruited": "Recruited",
-    "unrecruited": "Not recruited",
+    "unrecruited": "Planned",
     "unrecruitedNote": "This student is not recruited yet. Current values are fixed to the state right after recruitment; only the acquired star and the goal are editable.",
     "unrecruitedConfirm": "Switching to not recruited resets the entered current values to the state right after recruitment. Continue?",
     "includeInEventsQuestion": "Which events should this be included in?",
@@ -706,7 +717,9 @@
     "tooltipMaxTargets": "Set only targets to maximum values.",
     "tooltipMaxAll": "Set both current status and targets to maximum values.",
     "globalActions": "Quick Actions",
-    "searchEvents": "Add Event..."
+    "searchEvents": "Add Event...",
+    "goalSchedule": "Goal schedule",
+    "noIntermediateGoals": "No intermediate goals yet."
   },
   "accordion": {
     "btnMin": "Min",
@@ -738,10 +751,14 @@
     "labels": {
       "current": "Current",
       "target": "Target",
-      "choiceBox": "Choice Box"
+      "choiceBox": "Gift Choice Box",
+      "ownedGifts": "Owned gifts",
+      "calcOptions": "Calculation options"
     },
     "actions": {
       "reset": "Reset All Gifts",
+      "resetConfirm": "Reset all gift counts and Gift Choice Boxes to 0?",
+      "clickToEdit": "Click to edit",
       "craftingFill": "Convert to Favorite Gifts",
       "showPreferredOnly": "Preferred Only"
     },
@@ -771,13 +788,23 @@
     },
     "craftNodes": {
       "title": "Recommended Crafting Nodes",
+      "tierHeading": "Crafting stage {{tier}}",
       "colNode": "Node",
       "colSpawn": "Spawn",
+      "colGifts": "Gifts",
       "colExp": "EXP / craft",
       "tierBest": "Best-pick avg",
       "help": "Expected favor EXP for the selected student from one craft of this node (includes conversion value while \"Convert to Favorite Gifts\" is on).",
       "spawnHelp": "Chance this node is among the 5 nodes offered per craft.",
-      "randomPool": "Random gift pool",
+      "randomPoolNormal": "Random from {{count}} normal gifts",
+      "randomPoolNormalWithAmount": "Random from {{count}} normal gifts, {{amount}}",
+      "randomPoolPremium": "Random from {{count}} luxury gifts",
+      "randomPoolPremiumWithAmount": "Random from {{count}} luxury gifts, {{amount}}",
+      "randomPoolMixed": "Random from {{normal}} normal · {{premium}} luxury gifts",
+      "randomPoolMixedWithAmount": "Random from {{normal}} normal · {{premium}} luxury gifts, {{amount}}",
+      "amountRange": "{{min}}-{{max}} pcs",
+      "amountSingle": "{{min}} pc",
+      "amountRangeText": "{{min}}-{{max}}",
       "empty": "No craftable gifts this student prefers"
     },
     "rules": {
@@ -1136,7 +1163,7 @@
     },
     "cardMatch": {
       "algoTitle": "Simulation Assumption",
-      "algoDesc": "Assumes the player remembers every flipped card. Matches are made immediately when known. Includes the optimal strategy of flipping one known and one unknown card when 4 cards remain to minimize cost.",
+      "algoDesc": "Assumes every flipped card is remembered. Matches are made immediately when known. Includes the optimal strategy of flipping one known and one unknown card when 4 cards remain to minimize cost.",
       "clearBonus": "Clear Bonus",
       "flipRewardTitle": "Card Match Rewards",
       "flipRewardDesc": "Obtained every time a pair is matched",
@@ -1381,6 +1408,7 @@
         "footer_ticket_note": "Pyroxene + Term-limited Tickets (converted to Pyroxene)"
       },
       "log": {
+        "forecast": "Projected income",
         "fixed_daily_sunday": "Daily/Weekly/Monthly Fixed Income",
         "fixed_daily": "Daily/Monthly Fixed Income",
         "monthly_extra": "Monthly Extra Income (1st Day)",
@@ -1568,7 +1596,8 @@
       "unit_pulls": "pulls",
       "rank_label": "Rank {{priority}}",
       "banner_avg_cost": "Avg Banner Cost",
-      "free_pulls_label": "Free {{count}} pulls"
+      "free_pulls_label": "Free {{count}} pulls",
+      "eraid_ticket_hint": "Use the {{names}} Grand Assault ticket here"
     },
     "pulls": "Pulls",
     "survival_rate": "Survival Rate",
@@ -1607,6 +1636,28 @@
       }
     },
     "v3": {
+      "custom": {
+        "add": "Add custom banner",
+        "edit": "Edit",
+        "confirm": "Delete {{name}} and its strategy?",
+        "overlap": "This overlaps another banner. Check for duplicate plans.",
+        "name": "Banner name",
+        "defaultName": "Unannounced Fest",
+        "ordinaryName": "Unannounced pickup",
+        "kind": "Recruitment type",
+        "regular": "Regular",
+        "fesLimited": "Fest limited",
+        "days": "Days",
+        "start": "Start date",
+        "free": "Free pulls",
+        "virtual": "Unknown student",
+        "addVirtual": "+ Add virtual student “{{name}}”",
+        "search": "Search or enter a student name",
+        "future": "Automatic pyroxene income after {{date}}",
+        "stop": "Stop income",
+        "trend": "Project trend · {{amount}} per day",
+        "forecast": "Projected income"
+      },
       "page": {
         "loading": "Loading saved recruitment plan…",
         "intro": "Set your income and recruitment goals to estimate your pyroxene balance and recruitment results.",
@@ -1635,6 +1686,9 @@
         "aria_must": "{{name}}, required",
         "aria_skip": "{{name}}, not recruiting",
         "plan_title": "Recruit plan",
+        "student_review": "Student review for {{name}}",
+        "student_details": "View student details",
+        "student_reviews": "Banner student reviews",
         "active_count": "{{count}} active",
         "view_aria": "Plan view",
         "simple_tip": "Pick banners quickly in the minimal view.",
@@ -1668,6 +1722,7 @@
         "title": "Pyroxene timeline"
       },
       "run": {
+        "active_past_notice": "The simulation includes {{count}} ended banners still selected. Their free pulls, tickets, and recruit charge can affect pyroxene spending.",
         "err_finish": "The simulation could not finish. Run it again or choose the JS engine.",
         "err_start": "The simulation could not start. Run it again or choose the JS engine.",
         "recalc": "Recalculate",
@@ -1790,7 +1845,7 @@
   "itemScanner": {
     "title": "Item Scanner",
     "beta": "Beta",
-    "description": "Scan inventory screenshots or scroll recordings to update your material inventory",
+    "description": "Scan inventory screenshots, videos, or a shared game screen to review and update owned items.",
     "modelInfo": "Icon data, AI models and runtime files total approx. {{size}}MB. Some are downloaded on the first scan. Downloaded files are cached by your browser.",
     "processingLocal": "All processing runs entirely on your device",
     "noServerData": "No images or data are ever sent to a server. Because of this, recognition failures are invisible to me — if you find a screenshot that doesn't work well, please report it (attach the screenshot):",
@@ -1852,6 +1907,7 @@
     "belowThreshold": "(below threshold)",
     "backButton": "Back",
     "fastDecodeMode": "Fast decoding (WebCodecs)",
+    "wasmDecodeMode": "WASM compatibility mode",
     "compatPlaybackMode": "Compatibility playback",
     "compatPlaybackWarning": "Compatibility playback may skip frames, reduce recognition accuracy and slow processing. Please review the scan results and try another browser.",
     "videoPreview": "Video Preview",
@@ -1876,7 +1932,7 @@
     "title": "Student Growth Scanner",
     "description": "Scan a screen recording of you swiping through each student's profile screen to update your growth planner",
     "modelInfo": "Student Growth Scanner uses on-device AI models (~{{size}} MB, cached after first load).",
-    "technicalInfo": "WebCodecs video decoding · PP-OCR text recognition · MobileNetV4 embeddings and color feature equipment matching · portrait histogram matching ·",
+    "technicalInfo": "{{decoder}} video decoding · PP-OCR text recognition · MobileNetV4 embeddings and color feature equipment matching · portrait histogram matching ·",
     "loadingEquipmentClassifier": "Loading equipment classifier…",
     "loadingTextRecognitionModel": "Loading text recognition model…",
     "devicePerformanceNotice": "Video decoding happens on your device without server uploads. Lower-end and mobile devices may be much slower or run out of memory.",
@@ -1904,6 +1960,17 @@
     "reviewListLabel": "Recognized student list",
     "newStudent": "New",
     "changedOnly": "Changed only",
+    "filter": "Filter",
+    "filterSearchPlaceholder": "Search student name",
+    "filterClear": "Clear filters",
+    "filterKind": {
+      "new": "New",
+      "changed": "Changed",
+      "unconfirmed": "Not confirmed",
+      "excluded": "Excluded",
+      "unrecognized": "Not recognized"
+    },
+    "confirmShortcutHint": "Shortcut: Shift+Enter",
     "expandList": "Expand list",
     "collapseList": "Collapse list",
     "notRecognized": "Not recognized",
@@ -2009,12 +2076,15 @@
     "rewardsTitle": "Total Rewards"
   },
   "inventory": {
-    "title": "Item Management",
-    "description": "View all resources at a glance and check how much you need compared to your growth plans.",
+    "backToInventory": "Back to Inventory",
+    "title": "Inventory",
+    "description": "View all resources at a glance, with expected future income and how much you still need for your growth plans.",
     "sortByType": "Type + ID",
     "toggleAdvancedFilters": "Advanced Filters",
     "targetComparison": "Compare with Goals",
     "onlyOwned": "Show with 1+ Items",
+    "includeExpectedIncome": "Include expected income",
+    "includeExpectedIncomeTooltip": "Adds expected income until the end of the known schedule (events, Total Assault, Grand Assault, etc.) to owned amounts when computing difference and shortage. Change income settings in the item details.",
     "selectPlans": "Selected students ({{selected}}/{{total}})",
     "noResourcesToShow": "No resources to display.",
     "studentNeeds": "Needs by Student ({{count}})",
@@ -2029,8 +2099,34 @@
       "deficit": "Deficit"
     },
     "emptyMessage": "No required resources for selected students.",
+    "combinedShortage": "{{amount}} short across all selected students",
+    "incomeSummary": {
+      "planner": "Planner",
+      "auto": "Auto (unplanned)",
+      "autoAll": "Auto (all)",
+      "destAuto": "Boosted first"
+    },
     "helperShowOwned": "Have {{owned}} / Need {{needed}}",
-    "uwSummaryTooltip": "Includes weapon-type bonus · all grades summed"
+    "uwSummaryTooltip": "Includes weapon-type bonus · all grades summed",
+    "autoIncome": {
+      "open": "Auto event estimate",
+      "title": "Auto event income estimate",
+      "trialNote": "Trial feature. Settings are not saved and reset on reload.",
+      "fixedOnly": "Shop only",
+      "empty": "No upcoming events to estimate.",
+      "error": "Failed to compute",
+      "overBudget": "Exceeds the event window AP of {{budget}}",
+      "bonus": "Bonus: growth-plan students + students in the gacha plan on banners opening before the event starts (counted whatever the pull odds)",
+      "premiumGift": "Premium gifts",
+      "pyroRefills": "Pyroxene refills",
+      "defaultsNote": "Pyroxene refills and Tactical Challenge follow the outlook settings of the weeks each event runs in; the values above are the defaults.",
+      "fixedOnlyNote": "Shop only: buy the checked shop items with the least AP, then leave. The rest of the AP is assumed to go to campaign 2x.",
+      "strategyNote": "Events that hand out a student default to repeat farming; the others to shop only. The repeat target defaults as in the event planner (student Eleph → Eligma → student).",
+      "boughtOut": "Bought out",
+      "runningNote": "Running: only AP from today on is counted",
+      "intro": "Estimates the income of the checked events with the event planner's resource efficiency calculator and adds it to the expected income. An event with a saved event plan uses that plan's result unless checked, and the settings in this table when checked."
+    },
+    "groupByType": "By type"
   },
   "minigame_tank": {
     "upgrade": "Tank Upgrade",
@@ -2050,21 +2146,121 @@
     "no_rewards": "No rewards calculated"
   },
   "itemOutlook": {
-    "dropSources": "Drop sources",
+    "dropSources": "Event sources",
     "legendCovered": "Orange = covered by expected income"
   },
   "materialTable": {
     "obtainable": "Obtainable",
     "deficit": "Shortfall",
+    "optionalBuy": "Up to +{{amount}} with unplanned coin shop and Hard clears",
+    "optionalBuyStep": "Buyable with {{item}}",
+    "optionalBuyStepHard": "Obtainable from Hard stage clears",
+    "coveredByPurchase": "Coverable by unplanned purchases and Hard stage clears",
+    "coveredByIncome": "Covered by expected income",
     "view": {
-      "grid": "Grid"
+      "grid": "Grid",
+      "matrix": "Matrix"
     },
     "level": {
       "split": "Split"
     },
     "kind": {
-      "eventFixed": "Event shop & missions",
-      "coinShop": "Coin shop"
+      "coinShop": "Coin shop",
+      "eventAuto": "Event (auto estimate)"
     }
+  },
+  "outlook": {
+    "title": "Outlook",
+    "eventBatch": "Event batch settings",
+    "defaultDest": "Leftover AP goes to",
+    "dest": {
+      "auto": "Boosted first (else Normal)",
+      "normal": "Normal",
+      "hard": "Hard",
+      "credit": "Commission (Credits)",
+      "report": "Commission (Reports)",
+      "none": "Unused"
+    },
+    "supply": "AP supply",
+    "eventAp": "Events",
+    "shortfall": "Short {{ap}} AP",
+    "carry": "{{ap}} AP left",
+    "pvpBuy": "Tactical Challenge AP buys",
+    "coins": "Earned {{income}} · Spent {{spend}}",
+    "noIncome": "No income expected this week.",
+    "weekNote": "Weeks start on maintenance day. Today's AP is estimated from the share of the day still remaining. Events take their AP first, the rest is farmed, and a shortfall carries into the next week. Campaign 2x/3x applies.",
+    "itemKinds_one": "{{count}} item",
+    "itemKinds_other": "{{count}} items",
+    "itemKindsOf": "{{count}}/{{total}} items",
+    "totalIn": "{{range}} · totalled in the week of {{week}}",
+    "raidUnplanned": "This mode is not planned in the inventory. Set its default in the inventory's raid settings to change it.",
+    "monthlyPass": "Monthly pass",
+    "monthlyPassHint": "+6 bounty and scrimmage tickets a day, scrimmage entry −10 AP",
+    "halfPass": "Half monthly pass",
+    "halfPassHint": "+3 bounty and scrimmage tickets a day, scrimmage entry −5 AP",
+    "dungeonMode": {
+      "off": "Off",
+      "even": "Even split",
+      "shortage": "Shortage first"
+    },
+    "dungeonHint": "Every day's tickets go to the top difficulty. Even split gives each type the same number; shortage first gives the day's tickets to the type with the most drops the goals still lack. The KR server takes each JP drop change from the day the event it came with opens in KR.",
+    "tickets": "Tickets {{count}}",
+    "ticketsPerDay": "Tickets/day {{count}}"
+  },
+  "itemScannerV2": {
+    "legacy": "Legacy version",
+    "intro": "Scan inventory and review quantities.",
+    "guide": "Scroll through the inventory slowly so item quantities remain visible.",
+    "type": "Item type",
+    "files": "Add images or videos",
+    "uploadTitle": "Inventory screenshots or recording videos",
+    "drop": "Drop or paste multiple files here.",
+    "dropHint": "Drop multiple files here or paste them from the clipboard.",
+    "share": "Start screen share",
+    "shareName": "Screen share",
+    "sharing": "Sharing the game screen. Scroll through the inventory slowly.",
+    "shareHint": "Share the game window and scroll through the inventory slowly.",
+    "unsupported": "Screen sharing is not supported in this browser.",
+    "stopShare": "Stop sharing",
+    "stop": "Stop scan",
+    "clear": "Clear all",
+    "queue": "Input queue",
+    "scanning": "Scanning",
+    "done": "Done",
+    "pending": "Pending",
+    "error": "Failed",
+    "stopped": "Stopped",
+    "elapsed": "Elapsed",
+    "eta": "Time left",
+    "speed": "Speed",
+    "review": "Review recognized items",
+    "visible": "Select visible items",
+    "empty": "No items were recognized. Check that the inventory screen is clear.",
+    "all": "All",
+    "uncertain": "Needs review",
+    "changed": "Quantity changed",
+    "search": "Search items",
+    "selectAll": "Select all",
+    "current": "Owned",
+    "quantity": "Apply quantity",
+    "apply": "Apply {{count}} selected",
+    "applied": "Applied {{count}} items.",
+    "none": "No items match the filters.",
+    "capture": "Source capture",
+    "close": "Close",
+    "inventory": "View inventory",
+    "loading": "Preparing scanner",
+    "resetPrompt": "Clear the input queue and all reviewed results?",
+    "local": "All recognized data is processed on this device, and performance may be limited in some environments, such as Safari or mobile.",
+    "optIn": "Anonymously share images and videos uploaded from now on to improve the scanner.",
+    "privacy": "Only original images and videos added after consent are sent to the developers. Screen sharing content is not sent.",
+    "contribution": "Help improve the scanner",
+    "liveItems": "Recently recognized items",
+    "waiting": "Waiting to recognize items",
+    "item": "Item",
+    "failed": "Could not start scanning. Check the file type or screen sharing permission.",
+    "iconError": "Could not load item data. Refresh the page.",
+    "compat": "WASM compatibility mode",
+    "threads": "{{count}} threads"
   }
 }

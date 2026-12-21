@@ -1,4 +1,5 @@
-import { createStudentFilter, matchesStudentFilter, type StudentFilterState } from '../../dashboard/studentFilter';
+import { createStudentFilter, matchesStudentFilter, type PartyMember, type StudentFilterState } from '../../dashboard/studentFilter';
+import { getVideoStudentStar } from './videoGrade';
 import type { VideoEntry } from './types';
 
 export interface VideoFilterState {
@@ -28,6 +29,11 @@ export function getVideoPartyIds(video: VideoEntry): number[][] {
   return video.parties.map((party) => party.map((student) => student.id).filter((id) => Number.isInteger(id) && id > 0));
 }
 
+/** Recognised students per party with their star value (UNKNOWN_STAR when the grade is missing). */
+export function getVideoPartyMembers(video: VideoEntry): PartyMember[][] {
+  return video.parties.map((party) => party.filter((student) => Number.isInteger(student.id) && student.id > 0).map((student) => ({ id: student.id, star: getVideoStudentStar(student.grade) })));
+}
+
 export function hasVideoPartyInfo(video: VideoEntry): boolean {
   return getVideoPartyIds(video).some((party) => party.length > 0);
 }
@@ -40,7 +46,7 @@ export function matchesVideoFilters(video: VideoEntry, filters: VideoFilterState
     const videoType = raidTypeToVideoType[activeTab];
     if (!videoType || !video.boss_types.includes(videoType)) return false;
   }
-  const parties = getVideoPartyIds(video);
+  const parties = getVideoPartyMembers(video);
   if (filters.partyInfoOnly && !parties.some((party) => party.length > 0)) return false;
   return matchesStudentFilter(parties, filters.students);
 }
@@ -58,7 +64,7 @@ export function getActiveVideoFilterCount(filters: VideoFilterState): number {
     filters.targetTypeOnly,
     filters.partyInfoOnly,
     filters.scoreMin !== null || filters.scoreMax !== null,
-    filters.students.excludeIds.length > 0,
-    filters.students.includeIds.length > 0,
+    filters.students.exclude.length > 0,
+    filters.students.include.length > 0,
   ].filter(Boolean).length;
 }

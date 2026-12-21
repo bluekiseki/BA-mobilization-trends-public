@@ -20,6 +20,7 @@ function compute(plan: JointGoalPlan, overrides: Partial<JointChartRequest> = {}
     buildJointGoalCurve: vi.fn<ResourceApIndex['buildJointGoalCurve']>(),
     buildJointGoalPlan: () => plan,
     listJointClearChains: () => [],
+    buildEventIncomePlan: vi.fn<ResourceApIndex['buildEventIncomePlan']>(),
   };
   return computeJointChart(index, { ...request, ...overrides });
 }

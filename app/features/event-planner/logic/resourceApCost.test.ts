@@ -8,6 +8,7 @@ import {
   buildFarmingPlan,
   computeShopGoalConsumption,
   buildResourceApIndex,
+  ALL_FIRST_CLAIMED_ID,
   type ApSegment,
 } from '~/features/event-planner/logic/resourceApCost';
 import type { EventData } from '~/types/plannerData';
@@ -15,7 +16,7 @@ import { getLoadedEvent, loadEventsFromCdn } from './loadEventsFromCdn';
 
 vi.hoisted(() => vi.stubEnv('VITE_USE_CDN', 'true'));
 
-const EVENT_IDS = [803, 808, 809, 817, 824, 853, 855, 857, 860, 862, 863, 10808, 10817, 10846];
+const EVENT_IDS = [803, 808, 809, 817, 824, 853, 855, 857, 860, 862, 863, 865, 10808, 10817, 10846];
 
 const events = await loadEventsFromCdn(EVENT_IDS);
 
@@ -436,6 +437,26 @@ describe('joint goal plan (event 860)', () => {
   }, 30000);
 });
 
+describe('joint goal plan stopping at the shop goals (event 865)', () => {
+  const eventData = loadEvent(865);
+  const allStages = getAllStages(eventData);
+  const purchaseCounts: Record<string, number> = {};
+  // Shop 15's currency only comes from the minigame, which this index leaves out.
+  for (const cat of ['13', '14']) for (const item of eventData.shop?.[cat] ?? []) if (item.PurchaseCountLimit > 0) purchaseCounts[item.Id] = item.PurchaseCountLimit;
+  const index = buildResourceApIndex({ allStages, eventData, eventId: 865, totalBonus: {}, includeSimulations: false, shopGoals: { purchaseCounts, alreadyPurchasedCounts: {} } });
+
+  it('does not stop while the target that pays for the goals is still in debt', () => {
+    // Item_80921 pays for shop 13 and converts into shop 14's currency, so the goals cannot be bought on credit.
+    const plan = index.buildJointGoalPlan('Item_80921', {}, new Set(), true);
+    expect(plan).not.toBeNull();
+    if (!plan) return;
+    expect(plan.target).toBeGreaterThanOrEqual(0);
+    // Shop 13 alone costs 12,940 of it, far more than the first clears give, so real farming has to happen first.
+    expect(plan.apUsed).toBeGreaterThan(5000);
+    expect(plan.steps.some((step) => step.kind === 'repeat' && step.count >= 1)).toBe(true);
+  }, 30000);
+});
+
 describe('cleared stages (event 860)', () => {
   const eventData = loadEvent(860);
   const allStages = getAllStages(eventData);
@@ -538,4 +559,42 @@ describe('stop at shop goals (event 860, +110% bonus)', () => {
     const repeated = plan.steps.filter((s) => s.kind === 'repeat' && s.count > 5).map((s) => plan.labels[s.ref ?? -1]?.clearId);
     expect(repeated).toEqual(expect.arrayContaining(['stage:02', 'stage:03']));
   }, 60000);
+});
+
+describe('all first-time rewards claimed', () => {
+  it('drops free one-time rewards such as the janken score ladder from the starting amount', () => {
+    let checked = 0;
+    for (const id of EVENT_IDS) {
+      const eventData = loadEvent(id);
+      const janken = eventData.minigame_janken;
+      if (!janken || janken.info.length === 0 || janken.reward_score.length === 0) continue;
+      const allStages = getAllStages(eventData);
+      const index = buildResourceApIndex({ allStages, eventData, eventId: id, totalBonus: {}, includeSimulations: false });
+      for (const key of listSelectableResourceKeys({ allStages, eventData, eventId: id })) {
+        const fresh = index.buildJointGoalPlan(key, {});
+        const done = index.buildJointGoalPlan(key, {}, new Set([ALL_FIRST_CLAIMED_ID]));
+        if (!fresh || !done) continue;
+        expect(done.startTarget).toBeLessThanOrEqual(fresh.startTarget + 1e-9);
+        if (done.startTarget < fresh.startTarget - 1e-9) checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  }, 60000);
+});
+
+describe('cumulative reward milestones (event 803)', () => {
+  const eventData = loadEvent(803);
+  const allStages = getAllStages(eventData);
+  // A resource the milestones pay out, so buying the bundle is worth it for that target.
+  const reward = (eventData.total_reward ?? []).find((r) => r.RewardParcelTypeStr.includes('Item'));
+  const targetKey = reward ? `Item_${reward.RewardParcelId[reward.RewardParcelTypeStr.indexOf('Item')]}` : '';
+
+  it('adds the milestones as one purchase of the plan only when included', () => {
+    expect(targetKey).not.toBe('');
+    const base = { allStages, eventData, eventId: 803, totalBonus: {}, includeSimulations: false };
+    const count = (plan: ReturnType<ReturnType<typeof buildResourceApIndex>['buildJointGoalPlan']>) =>
+      plan?.steps.filter((step) => step.ref !== undefined && plan.labels[step.ref]?.source.type === 'total_reward').length ?? 0;
+    expect(count(buildResourceApIndex(base).buildJointGoalPlan(targetKey, {}))).toBe(0);
+    expect(count(buildResourceApIndex({ ...base, includeTotalReward: true }).buildJointGoalPlan(targetKey, {}))).toBeGreaterThan(0);
+  }, 30000);
 });

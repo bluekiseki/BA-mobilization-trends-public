@@ -1,7 +1,7 @@
 import { isCoveredByIncome, type IncomeByKey, type IncomeKind, type ItemIncome } from '~/utils/itemOutlook';
 
 /** Display order of the income sources inside a material table. */
-export const INCOME_KIND_ORDER: readonly IncomeKind[] = ['event', 'eventFixed', 'raid', 'eraid', 'multifloor', 'coinShop'];
+export const INCOME_KIND_ORDER: readonly IncomeKind[] = ['event', 'eventAuto', 'raid', 'eraid', 'jfd', 'multifloor', 'coinShop', 'farming', 'bounty', 'scrimmage'];
 
 export interface MaterialSourceGroup {
   kind: IncomeKind;

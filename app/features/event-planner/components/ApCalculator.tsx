@@ -1,5 +1,6 @@
 // src/components/ApCalculator.tsx
 
+import { useDateTimeInput, useGameDay } from '~/utils/displayTime';
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
@@ -10,7 +11,7 @@ import { getDefaultApConfig, resolveApConfig } from '../../../utils/ApCalculator
 import { CustomNumberInput } from '../../../components/common/CustomInput';
 import { IoIosClose } from 'react-icons/io';
 import { FaRedo } from 'react-icons/fa';
-import { computeDailyAp, toLocalISOString, type DailyBreakdown } from '../logic/apDaily';
+import { computeDailyAp, gmt9WallClock, gmt9WallClockOf, toGmt9DateString, type DailyBreakdown } from '../logic/apDaily';
 
 interface ApCalculatorProps {
   eventId: number;
@@ -40,18 +41,16 @@ interface NumberConfigItem {
 type ConfigGridItem = SelectConfigItem | NumberConfigItem;
 
 const formatDateTimeForInput = (date: Date): string => {
-  const year = date.getFullYear();
-  const month = (date.getMonth() + 1).toString().padStart(2, '0');
-  const day = date.getDate().toString().padStart(2, '0');
-  const hours = date.getHours().toString().padStart(2, '0');
-  const minutes = date.getMinutes().toString().padStart(2, '0');
-  return `${year}-${month}-${day}T${hours}:${minutes}`;
+  // `date` is a GMT+9 wall clock held in UTC (see gmt9WallClock)
+  return date.toISOString().slice(0, 16);
 };
 
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 type DayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 export const ApCalculator = ({ eventId, startTime, endTime, iconData, onCalculate, totalApUsed = 0 }: ApCalculatorProps) => {
+  const gameDay = useGameDay();
+  const dateTimeInput = useDateTimeInput();
   // const [isCollapsed, setIsCollapsed] = useState(false);
   const [showDetails, setShowDetails] = useState(false); // Details display state
 
@@ -99,10 +98,10 @@ export const ApCalculator = ({ eventId, startTime, endTime, iconData, onCalculat
       const sortedDates = [...currentDates].sort();
       const lastDateStr = sortedDates[sortedDates.length - 1];
 
-      const nextAvailableDate = new Date(lastDateStr);
-      nextAvailableDate.setDate(nextAvailableDate.getDate() + 14); // After 14 days
+      const nextAvailableDate = gmt9WallClock(lastDateStr);
+      nextAvailableDate.setUTCDate(nextAvailableDate.getUTCDate() + 14); // After 14 days
 
-      newDate = toLocalISOString(nextAvailableDate);
+      newDate = toGmt9DateString(nextAvailableDate);
     }
     setConfig({
       ...config,
@@ -158,7 +157,7 @@ export const ApCalculator = ({ eventId, startTime, endTime, iconData, onCalculat
             <div className="space-y-1.5">
               <label className={labelClass}>{t('placeholder.startTime')}</label>
               <div className="flex items-center gap-1.5 text-xs flex-wrap">
-                <button onClick={() => setConfig({ ...config, startDate: formatDateTimeForInput(new Date()) })} className={shortcutBtnClass}>
+                <button onClick={() => setConfig({ ...config, startDate: formatDateTimeForInput(gmt9WallClockOf(Date.now())) })} className={shortcutBtnClass}>
                   {t('placeholder.currentTime')}
                 </button>
                 <button onClick={() => setConfig({ ...config, startDate: startTime.slice(0, 16) })} className={shortcutBtnClass}>
@@ -170,7 +169,12 @@ export const ApCalculator = ({ eventId, startTime, endTime, iconData, onCalculat
                   </button>
                 )}
               </div>
-              <input type="datetime-local" value={config.startDate} onChange={(e) => setConfig({ ...config, startDate: e.target.value })} className={inputClass} />
+              <input
+                type="datetime-local"
+                value={dateTimeInput.toInput(config.startDate)}
+                onChange={(e) => setConfig({ ...config, startDate: dateTimeInput.fromInput(e.target.value) })}
+                className={inputClass}
+              />
             </div>
             <div className="space-y-1.5">
               <label className={labelClass}>{t('placeholder.endTime')}</label>
@@ -184,7 +188,12 @@ export const ApCalculator = ({ eventId, startTime, endTime, iconData, onCalculat
                   </button>
                 )}
               </div>
-              <input type="datetime-local" value={config.endDate} onChange={(e) => setConfig({ ...config, endDate: e.target.value })} className={inputClass} />
+              <input
+                type="datetime-local"
+                value={dateTimeInput.toInput(config.endDate)}
+                onChange={(e) => setConfig({ ...config, endDate: dateTimeInput.fromInput(e.target.value) })}
+                className={inputClass}
+              />
             </div>
             <div className="space-y-1">
               <label className={labelClass}>
@@ -363,14 +372,15 @@ export const ApCalculator = ({ eventId, startTime, endTime, iconData, onCalculat
             </div>
             <div className="mt-2 rounded-lg max-h-72 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-700 text-sm">
               {Object.entries(result.daily).map(([date, daily]) => {
-                const d = new Date(date);
-                const dayOfWeek = t(`common.${DAYS[d.getUTCDay() as DayIndex]}`);
+                // Weekday of the displayed (viewer-local) date, so it always agrees with the date text
+                const shownDay = gameDay(date);
+                const dayOfWeek = t(`common.${DAYS[new Date(shownDay).getUTCDay() as DayIndex]}`);
 
                 return (
                   <div key={date} className="py-2 first:pt-0">
                     <div className="flex justify-between items-center">
                       <span className="font-bold dark:text-neutral-200">
-                        {date.slice(5).replace('-', '/')} ({dayOfWeek})
+                        {shownDay.slice(5).replace('-', '/')} ({dayOfWeek})
                       </span>
                       <span className="font-bold text-blue-700 dark:text-blue-400">{Math.round(daily.total).toLocaleString()} AP</span>
                     </div>

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { VolumeIcon } from '~/features/jukebox/jukeboxMetadata';
 import MarqueeText from './MarqueeText';
 
@@ -63,6 +64,8 @@ export interface PlayerProps {
   onSongEnd: (player: YouTubePlayer) => void;
   onTitleClick: (id: string) => void;
   onNextSong: () => void;
+  /** Undefined when there is no earlier track in the play history. */
+  onPreviousSong?: () => void;
 }
 
 const formatTime = (s: number) => {
@@ -71,7 +74,8 @@ const formatTime = (s: number) => {
   return `${m}:${sec.toString().padStart(2, '0')}`;
 };
 
-const Player: React.FC<PlayerProps> = React.memo(({ song, onClose, onSongEnd, onTitleClick, onNextSong }) => {
+const Player: React.FC<PlayerProps> = React.memo(({ song, onClose, onSongEnd, onTitleClick, onNextSong, onPreviousSong }) => {
+  const { t } = useTranslation(['jukebox', 'ui']);
   const playerRef = useRef<YouTubePlayer | null>(null);
   const [isExpanded, setIsExpanded] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -212,7 +216,8 @@ const Player: React.FC<PlayerProps> = React.memo(({ song, onClose, onSongEnd, on
         <button
           onClick={() => setIsExpanded((p) => !p)}
           className="shrink-0 p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-700 text-neutral-500 dark:text-neutral-400 transition-colors"
-          title={isExpanded ? 'Minimize' : 'Expand'}
+          title={isExpanded ? t('player.minimize') : t('player.expand')}
+          aria-label={isExpanded ? t('player.minimize') : t('player.expand')}
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
             {isExpanded ? <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /> : <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />}
@@ -242,11 +247,25 @@ const Player: React.FC<PlayerProps> = React.memo(({ song, onClose, onSongEnd, on
           </span>
         )}
 
+        {/* Previous song */}
+        <button
+          onClick={onPreviousSong}
+          disabled={!onPreviousSong}
+          className="shrink-0 p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+          title={t('player.previous')}
+          aria-label={t('player.previous')}
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M6 6h2v12H6V6zm3.5 6l8.5 6V6l-8.5 6z" />
+          </svg>
+        </button>
+
         {/* Play / Pause */}
         <button
           onClick={() => (isPlaying ? playerRef.current?.pauseVideo() : playerRef.current?.playVideo())}
           className="shrink-0 p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 transition-colors"
-          title={isPlaying ? 'Pause' : 'Play'}
+          title={isPlaying ? t('player.pause') : t('player.play')}
+          aria-label={isPlaying ? t('player.pause') : t('player.play')}
         >
           {isPlaying ? (
             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
@@ -260,7 +279,12 @@ const Player: React.FC<PlayerProps> = React.memo(({ song, onClose, onSongEnd, on
         </button>
 
         {/* Next song */}
-        <button onClick={onNextSong} className="shrink-0 p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 transition-colors" title="Next">
+        <button
+          onClick={onNextSong}
+          className="shrink-0 p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 transition-colors"
+          title={t('player.next')}
+          aria-label={t('player.next')}
+        >
           <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
             <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
           </svg>
@@ -270,7 +294,8 @@ const Player: React.FC<PlayerProps> = React.memo(({ song, onClose, onSongEnd, on
         <button
           onClick={onClose}
           className="shrink-0 p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30 text-neutral-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
-          title="Close"
+          title={t('ui:close')}
+          aria-label={t('ui:close')}
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

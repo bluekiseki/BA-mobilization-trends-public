@@ -1,6 +1,6 @@
 // app/components/live/ScoreTimeConverter.tsx
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FiSearch } from 'react-icons/fi';
 import { useTranslation } from 'react-i18next';
 import type { GameServer, RaidInfo } from '~/types/data';
@@ -9,17 +9,21 @@ import { calculateTimeExpression } from '~/utils/calculateTimeExpression';
 import { getDifficultyFromScoreAndBoss, getDifficultyInfoFromScoreAndBoss, type DifficultyName } from '~/components/raid/Difficulty';
 import { DIFFICULTY_COLORS } from '~/data/raidInfo';
 import { formatTimeToTimestamp } from '~/utils/time';
+import { NotesTip } from '~/components/common/NotesTip';
 
 interface ScoreTimeConverterProps {
   raidInfo: RaidInfo;
   server: GameServer;
+  /** Single-row look for toolbars: the title becomes a hidden label and the hint sits inside the box. */
+  inline?: boolean;
 }
 
 type ConversionResult =
   { kind: 'error'; message: string } | { kind: 'score-to-time'; difficulty: DifficultyName; seconds: number } | { kind: 'time-to-score'; rows: { name: DifficultyName; score: number }[] };
 
-export function ScoreTimeConverter({ raidInfo, server }: ScoreTimeConverterProps) {
+export function ScoreTimeConverter({ raidInfo, server, inline = false }: ScoreTimeConverterProps) {
   const { t } = useTranslation('liveDashboard');
+  const inputId = useId();
   const [inputValue, setInputValue] = useState('');
   const [isDropdownVisible, setIsDropdownVisible] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -86,8 +90,13 @@ export function ScoreTimeConverter({ raidInfo, server }: ScoreTimeConverterProps
 
   return (
     <div ref={containerRef} data-component-name="ScoreTimeConverter" className="relative">
+      <div className={inline ? 'sr-only' : 'mb-1 flex items-center gap-1.5 text-xs font-semibold text-neutral-600 dark:text-neutral-300'}>
+        <label htmlFor={inputId}>{t('score_time_converter_title')}</label>
+        <NotesTip label={t('score_time_converter_title')} notes={[t('score_time_converter_hint')]} />
+      </div>
       <div className="flex items-center gap-2 p-1 border rounded-md bg-white dark:bg-neutral-700 dark:border-neutral-600 min-h-8">
         <input
+          id={inputId}
           type="text"
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
@@ -95,6 +104,7 @@ export function ScoreTimeConverter({ raidInfo, server }: ScoreTimeConverterProps
           placeholder={t('score_time_converter_placeholder')}
           className="w-full pl-1 pr-1 py-1 text-base md:text-sm focus:outline-none bg-transparent text-neutral-800 dark:text-neutral-200"
         />
+        {inline && <NotesTip label={t('score_time_converter_title')} notes={[t('score_time_converter_hint')]} />}
         <FiSearch className="text-neutral-400 dark:text-neutral-500 shrink-0" size={18} />
       </div>
 

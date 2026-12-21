@@ -1,4 +1,5 @@
 import { isoAddDays } from '~/utils/dateUtils';
+import { formatAmount } from '~/utils/formatAmount';
 import type { ResourcePlanEvent } from '~/types/resourcePlan';
 
 export type { ResourcePlanEvent };
@@ -198,13 +199,29 @@ export interface TimelineAnnotation {
   label: string;
   labelKey?: string;
   labelParams?: Record<string, string | number>;
+  /** Expected amount (mean for distributions, p50 for bands). */
   delta: number;
+  /** Likely [low, high] amount (P10..P90) when the source is uncertain, or the whole possible range. */
+  range?: [number, number];
   source?: string;
 }
 
 /**
+ * "+6", "-3" or, for an uncertain amount, "+0~6" ("+0–6" in English, which does not use "~").
+ * Small amounts keep their decimals like the item icons. `count` multiplies a run of identical daily events.
+ */
+export function formatAnnotationAmount(delta: number, range?: [number, number], count = 1, locale = 'ko'): string {
+  const fmt = (n: number) => `${n >= 0 ? '+' : ''}${formatAmount(n, true)}`;
+  if (!range) return fmt(delta * count);
+  const [low, high] = [range[0] * count, range[1] * count];
+  const separator = locale.startsWith('en') ? '–' : '~';
+  // Both ends are gains: one sign in front.
+  return low >= 0 ? `+${formatAmount(low, true)}${separator}${formatAmount(high, true)}` : `${fmt(low)}${separator}${fmt(high)}`;
+}
+
+/**
  * Group events into per-item, per-date annotation lists for chart tooltips.
- * Band events use p50 as the representative delta.
+ * Amounts match the timeline: distributions use their mean, bands use p50.
  */
 export function buildAnnotations(events: ResourceEvent[]): Record<string, Record<string, TimelineAnnotation[]>> {
   const result: Record<string, Record<string, TimelineAnnotation[]>> = {};
@@ -213,11 +230,17 @@ export function buildAnnotations(events: ResourceEvent[]): Record<string, Record
     if (!result[ev.itemKey]) result[ev.itemKey] = {};
     if (!result[ev.itemKey][ev.date]) result[ev.itemKey][ev.date] = [];
     const groupKey = ev.labelKey ? (ev.labelParams ? `${ev.labelKey}:${JSON.stringify(ev.labelParams)}` : ev.labelKey) : (ev.source ?? 'unknown');
+    const exact = ev.dist?.entries ? normalizeResourceDistribution(ev.dist.entries) : undefined;
+    const mean = exact ? getResourceDistributionMean(exact) : ev.dist?.getMean?.();
+    const percentile = (pct: 10 | 90) => (exact ? getResourceDistributionPercentile(exact, pct) : ev.dist ? ev.dist.getAtPercentile(pct) : ev.band?.[pct === 10 ? 'p10' : 'p90']);
+    const low = percentile(10);
+    const high = percentile(90);
     result[ev.itemKey][ev.date].push({
       label: groupKey,
       labelKey: ev.labelKey,
       labelParams: ev.labelParams,
-      delta: ev.band ? ev.band.p50 : (ev.delta ?? 0),
+      delta: mean ?? (ev.band ? ev.band.p50 : (ev.delta ?? 0)),
+      range: low !== undefined && high !== undefined && Math.round(high) > Math.round(low) ? [low, high] : undefined,
       source: ev.source,
     });
   }

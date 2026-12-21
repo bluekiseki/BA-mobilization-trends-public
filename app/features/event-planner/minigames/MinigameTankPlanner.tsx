@@ -1,27 +1,27 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ItemIcon } from '../../../components/item/Icon';
 import { CustomNumberInput } from '~/components/common/CustomInput';
-import type { EventData, IconData, MinigameMission, MinigameTankCharacter, MinigameTankStage } from '~/types/plannerData';
+import type { EventData, IconData, MinigameMission, MinigameTankStage } from '~/types/plannerData';
 import type { Locale } from '~/utils/i18n/config';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { getItemSortPriority } from '../logic/itemSort';
 import { getRewardBadge } from '../logic/rewardBadge';
-import { defaultTankConfig, type MinigameTankResult } from '~/types/minigame/tank';
+import { defaultTankConfig } from '~/types/minigame/tank';
+import { computeTankResult, getTankGroups, getTankStages, resolveTankGrades } from '~/features/event-planner/logic/planSources/minigames';
 
 interface MinigameTankPlannerProps {
   eventId: number;
   eventData: EventData;
   iconData: IconData;
   remainingCurrency: Record<number, number>;
-  onCalculate?: (result: MinigameTankResult) => void;
 }
 
 type TankTab = 'farming' | 'upgrade' | 'mission';
 type LocalizedText = { Kr?: string; Jp?: string; En?: string; Tw?: string } | undefined;
 
 const BOSS_STAGE_TYPE = 2;
-const REPEATABLE_TAGS = ['Default', 'Rare'];
+
 const ONE_TIME_TAGS = ['FirstClear', 'ThreeStar'];
 
 // Mission condition types of the tank minigame: 197 = tank upgrade grade, 198 = clear a specific stage.
@@ -37,18 +37,8 @@ const pickText = (text: LocalizedText, locale: Locale): string => {
 };
 
 // Clamp the owned/goal grades of one tank group to its grade range (goal never below owned).
-const resolveGrades = (grades: MinigameTankCharacter[], ownedGrade: number | undefined, goalGrade: number | undefined) => {
-  const maxGrade = grades.at(-1)?.Grade ?? 1;
-  const current = Math.min(ownedGrade ?? 1, maxGrade);
-  const target = Math.max(current, Math.min(goalGrade ?? current, maxGrade));
-  return { current, target };
-};
 
-const addTo = (target: Record<string, number>, key: string, amount: number) => {
-  target[key] = (target[key] || 0) + amount;
-};
-
-export const MinigameTankPlanner: React.FC<MinigameTankPlannerProps> = ({ eventId, eventData, iconData, remainingCurrency, onCalculate }) => {
+export const MinigameTankPlanner: React.FC<MinigameTankPlannerProps> = ({ eventId, eventData, iconData, remainingCurrency }) => {
   const { i18n, t } = useTranslation('planner', { keyPrefix: 'minigame_tank' });
   const { t: t_planner } = useTranslation('planner');
   const { t: t_ui } = useTranslation('ui');
@@ -61,14 +51,10 @@ export const MinigameTankPlanner: React.FC<MinigameTankPlannerProps> = ({ eventI
   const missions = useMemo(() => eventData.minigame_mission || [], [eventData]);
 
   // The time-attack stage has no cost and no rewards, so it is left out of every list.
-  const stages = useMemo(() => (tankData?.stage || []).filter((s) => (s.EventContentStageReward?.length ?? 0) > 0).sort((a, b) => a.StageNumber - b.StageNumber), [tankData]);
+  const stages = useMemo(() => getTankStages(eventData), [eventData]);
   const hasTimeAttack = (tankData?.stage.length ?? 0) > stages.length;
 
-  const tankGroups = useMemo(() => {
-    const groups = new Map<number, MinigameTankCharacter[]>();
-    (tankData?.character || []).forEach((c) => groups.set(c.TankGroupId, [...(groups.get(c.TankGroupId) || []), c]));
-    return [...groups.entries()].map(([groupId, grades]) => ({ groupId, grades: grades.sort((a, b) => a.Grade - b.Grade) }));
-  }, [tankData]);
+  const tankGroups = useMemo(() => getTankGroups(eventData), [eventData]);
 
   const stageByNumber = useMemo(() => new Map(stages.map((s) => [s.StageNumber, s])), [stages]);
   const tankNameOf = (groupId: number) => pickText(tankGroups.find((g) => g.groupId === groupId)?.grades[0]?.TankNameStr, locale);
@@ -79,7 +65,6 @@ export const MinigameTankPlanner: React.FC<MinigameTankPlannerProps> = ({ eventI
   const { plan, minigameTankConfig: rawConfig, setMinigameMissionStatus, setMinigameTankConfig } = usePlanForEvent(eventId);
   const config = { ...defaultTankConfig, ...rawConfig };
   const missionStatus = useMemo(() => plan.minigameMissionStatus ?? {}, [plan.minigameMissionStatus]);
-  const prevResultRef = useRef('');
 
   // --- Handlers ---
   const handleRunCountChange = (stageId: number, value: number) => setMinigameTankConfig({ ...config, runCounts: { ...config.runCounts, [stageId]: Math.max(0, value) } });
@@ -115,35 +100,7 @@ export const MinigameTankPlanner: React.FC<MinigameTankPlannerProps> = ({ eventI
   };
 
   // --- Calculation ---
-  const calcResult = useMemo(() => {
-    const cost: Record<string, number> = {};
-    const rewards: Record<string, number> = {};
-
-    stages.forEach((stage) => {
-      const totalRuns = config.runCounts[stage.UniqueId] || 0;
-      if (totalRuns <= 0) return;
-      // One-time rewards come with the first of the runs.
-      const cleared = config.clearStatus[stage.UniqueId] ?? false;
-      addTo(cost, `${stage.CostParcelTypeStr}_${stage.CostParcelId}`, stage.CostParcelAmount * totalRuns);
-      (stage.EventContentStageReward ?? []).forEach((r) => {
-        const key = `${r.RewardParcelTypeStr}_${r.RewardId}`;
-        if (REPEATABLE_TAGS.includes(r.RewardTagStr)) addTo(rewards, key, r.RewardAmount * (r.RewardProb / 10000) * totalRuns);
-        else if (cleared && ONE_TIME_TAGS.includes(r.RewardTagStr)) addTo(rewards, key, r.RewardAmount);
-      });
-    });
-
-    tankGroups.forEach(({ groupId, grades }) => {
-      const { current, target } = resolveGrades(grades, config.currentGrade[groupId], config.targetGrade[groupId]);
-      grades.filter((c) => c.Grade > current && c.Grade <= target).forEach((c) => addTo(cost, `${c.UpgradeItemParcelTypeStr ?? 'Item'}_${c.UpgradeItemParcelId}`, c.UpgradeItemAmount));
-    });
-
-    missions.forEach((mission) => {
-      if (!missionStatus[mission.Id]) return;
-      mission.MissionRewardParcelId.forEach((rid, idx) => addTo(rewards, `${mission.MissionRewardParcelTypeStr[idx]}_${rid}`, mission.MissionRewardAmount[idx]));
-    });
-
-    return { cost, rewards };
-  }, [stages, tankGroups, missions, missionStatus, config.runCounts, config.clearStatus, config.currentGrade, config.targetGrade]);
+  const calcResult = useMemo(() => computeTankResult(eventData, config, missionStatus), [eventData, config, missionStatus]);
 
   // remainingCurrency is already net of this planner's own spending, so add it back to get the owned amount.
   const entryItemTypeStr = stages[0]?.CostParcelTypeStr ?? 'Item';
@@ -155,14 +112,6 @@ export const MinigameTankPlanner: React.FC<MinigameTankPlannerProps> = ({ eventI
     const usedByOthers = stages.reduce((sum, s) => (s.UniqueId === stage.UniqueId ? sum : sum + s.CostParcelAmount * (config.runCounts[s.UniqueId] || 0)), 0);
     handleRunCountChange(stage.UniqueId, Math.floor(Math.max(0, ownedCurrencyAmount - usedByOthers) / stage.CostParcelAmount));
   };
-
-  useEffect(() => {
-    if (!onCalculate) return;
-    const serialized = JSON.stringify(calcResult);
-    if (serialized === prevResultRef.current) return;
-    prevResultRef.current = serialized;
-    onCalculate(calcResult);
-  }, [calcResult, onCalculate]);
 
   if (!tankData) return null;
 
@@ -325,7 +274,7 @@ export const MinigameTankPlanner: React.FC<MinigameTankPlannerProps> = ({ eventI
 
         {activeTab === 'upgrade' &&
           tankGroups.map(({ groupId, grades }) => {
-            const { current, target } = resolveGrades(grades, config.currentGrade[groupId], config.targetGrade[groupId]);
+            const { current, target } = resolveTankGrades(grades, config.currentGrade[groupId], config.targetGrade[groupId]);
             const base = grades[0];
             const unlockStage = base?.UnlockConditionStageId ? stageByNumber.get(base.UnlockConditionStageId) : undefined;
             const upgradeItem = grades.find((c) => c.UpgradeItemParcelId);

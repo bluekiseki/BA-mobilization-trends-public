@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
+import { formatDisplayDate } from '~/utils/displayTime';
 import { HiOutlineArrowDownTray, HiOutlineArrowUpTray, HiOutlineTrash } from 'react-icons/hi2';
 import { downloadFile } from '~/utils/downloadFile';
 import { ARENA_HISTORY_EXPORT_VERSION } from '~/features/my/common/historyJsonExchange';
@@ -87,7 +89,8 @@ export function ArenaHistory({ query, students, locale, onUseTeam }: Props) {
   const lockedSide = (role: 'attack' | 'defense'): ColumnFilterState['side'] => (isEmptyQuery(query) || query.battle === 'any' ? 'any' : query.battle === role ? 'me' : 'opponent');
   const isAny = (f: ColumnFilterState) => f.side === 'any' && f.result === 'any';
   const filtering = period !== 'all' || !isEmptyQuery(query) || !isAny(columnFilter.attack) || !isAny(columnFilter.defense);
-  const formatDate = (ms: number) => new Date(ms).toLocaleDateString(locale);
+  const forceGmt9 = useAppPreferencesStore((s) => s.forceGmt9);
+  const formatDate = (ms: number) => formatDisplayDate(new Date(ms), forceGmt9, false, locale);
 
   return (
     <section className="mt-6">

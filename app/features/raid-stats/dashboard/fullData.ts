@@ -7,6 +7,9 @@ const v2Folder = (id: string) => id[0] + id.slice(1).padStart(3, '0');
 
 export const fullDataUrl = (server: GameServer, id: string) => cdn(`/w/v2/${server}/${v2Folder(id)}/scores.bin`);
 
+/** Grand assault only: per-user armor difficulty profiles in scores.bin row order (gzip JSON `ERaidCombinationIndexV1`), read by the analysis worker. */
+export const profilesUrl = (server: GameServer, id: string) => cdn(`/w/v2/${server}/${v2Folder(id)}/profiles.bin`);
+
 /** The few scores the header tier card reads (first and last rank of each tier), so the card does not wait for the full scores table. */
 export interface TierCuts {
   tier_counter: Record<string, number>;

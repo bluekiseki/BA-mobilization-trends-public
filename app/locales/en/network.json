@@ -1,6 +1,6 @@
 {
   "title": "Student Mobilization Network Analysis",
-  "description": "Explore which students are frequently used together and identify central picks in raid team compositions.",
+  "description": "Explore which students are frequently mobilized together and identify central students in raid team compositions.",
   "loadingAssets": "Loading initial assets...",
   "fullPage": "Full page →",
   "sidebarTabs": {
@@ -17,7 +17,6 @@
     "type": "Type",
     "rankCutoff": "Rank cutoff",
     "topRank": "Top {{value}}",
-    "display": "Display",
     "minEdgeWeight": "Min edge weight: {{value}}",
     "maxStudents": "Max students: {{value}}",
     "topNPerNode": "Top N links per node",

@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 export type GrowthRangeValue = Readonly<{ current: number; target: number }>;
 export type GrowthRangeMark = Readonly<{ value: number; label?: ReactNode }>;
@@ -13,6 +13,8 @@ interface GrowthRangeSliderProps {
   value: GrowthRangeValue;
   onChange: (value: GrowthRangeValue) => void;
   disabled?: Partial<Record<'current' | 'target', boolean>>;
+  /** Why a disabled handle cannot move; shown in its bubble on hover and for a moment after a tap. */
+  disabledHint?: Partial<Record<'current' | 'target', string>>;
   invalid?: Partial<Record<'current' | 'target', boolean>>;
   /** Hides the current handle (no meaningful current value, e.g. an unrecruited student). */
   hideCurrent?: boolean;
@@ -25,8 +27,13 @@ type Gesture = { pointerId: number; role: Role; kind: 'handle' | 'lane'; startX:
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-export const moveGrowthRange = (value: GrowthRangeValue, role: Role, next: number): GrowthRangeValue =>
-  role === 'current' ? { current: next, target: Math.max(value.target, next) } : { current: Math.min(value.current, next), target: next };
+// Moving one end pushes the other along, unless the current end is fixed (locked): then the target stops at it
+export const moveGrowthRange = (value: GrowthRangeValue, role: Role, next: number, currentFixed = false): GrowthRangeValue =>
+  role === 'current'
+    ? { current: next, target: Math.max(value.target, next) }
+    : currentFixed
+      ? { current: value.current, target: Math.max(value.current, next) }
+      : { current: Math.min(value.current, next), target: next };
 
 export function GrowthRangeSlider({
   label,
@@ -38,6 +45,7 @@ export function GrowthRangeSlider({
   value,
   onChange,
   disabled,
+  disabledHint,
   invalid,
   hideCurrent = false,
   marks,
@@ -48,6 +56,12 @@ export function GrowthRangeSlider({
   const draftRef = useRef<GrowthRangeValue>(value);
   const [draft, setDraft] = useState<GrowthRangeValue | null>(null);
   const [activeRole, setActiveRole] = useState<Role | null>(null);
+  const [hintRole, setHintRole] = useState<Role | null>(null);
+  useEffect(() => {
+    if (!hintRole) return;
+    const timer = setTimeout(() => setHintRole(null), 2500);
+    return () => clearTimeout(timer);
+  }, [hintRole]);
   const shown = draft ?? value;
   const hasMarkLabels = marks?.some((mark) => mark.label !== undefined) ?? false;
   const showEndpoints = !marks?.length;
@@ -66,7 +80,7 @@ export function GrowthRangeSlider({
   };
   const emit = (role: Role, next: number) => {
     const previous = draftRef.current;
-    const candidate = moveGrowthRange(previous, role, next);
+    const candidate = moveGrowthRange(previous, role, next, !!disabled?.current);
     if (candidate.current === previous.current && candidate.target === previous.target) return;
     draftRef.current = candidate;
     setDraft(candidate);
@@ -76,8 +90,13 @@ export function GrowthRangeSlider({
     if (gestureRef.current || max === min) return;
     const target = event.target as HTMLElement;
     const handle = target.closest<HTMLElement>('[data-range-handle]');
-    const role = (handle?.dataset.rangeHandle as Role | undefined) ?? (event.clientY < event.currentTarget.getBoundingClientRect().top + 44 ? 'current' : 'target');
-    if (disabled?.[role]) return;
+    const role = (handle?.dataset.rangeHandle as Role | undefined) ?? (event.clientY < event.currentTarget.getBoundingClientRect().top + 32 ? 'current' : 'target');
+    if (disabled?.[role]) {
+      // Touch screens have no hover, so a tap on a fixed handle shows why it is fixed
+      if (disabledHint?.[role]) setHintRole(role);
+      return;
+    }
+    setHintRole(null);
     gestureRef.current = {
       pointerId: event.pointerId,
       role,
@@ -174,9 +193,18 @@ export function GrowthRangeSlider({
         aria-valuetext={formatValue(number)}
         aria-disabled={inactive || undefined}
         onKeyDown={(event) => onKeyDown(event, role)}
-        className={`group absolute z-10 flex h-11 w-11 -translate-x-1/2 touch-pan-y ${current ? 'top-0 items-end justify-center pb-0.5' : 'top-11 items-start justify-center pt-0.5'} ${inactive ? 'cursor-not-allowed opacity-40' : 'cursor-ew-resize'} focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-blue-600 dark:focus-visible:outline-blue-300`}
+        className={`group absolute z-10 flex h-8 w-11 -translate-x-1/2 touch-pan-y ${current ? 'top-0 items-end justify-center pb-0.5' : 'top-8 items-start justify-center pt-0.5'} ${inactive ? 'cursor-not-allowed' : 'cursor-ew-resize'} focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-300`}
         style={{ left: `${percent(number)}%` }}
       >
+        {inactive && disabledHint?.[role] && (
+          <span
+            role="tooltip"
+            // Above the handle and toward the middle of the rail, so a long hint stays on narrow screens
+            className={`pointer-events-none absolute bottom-full z-20 mb-1 w-max max-w-56 rounded-sm bg-neutral-800 px-1.5 py-0.5 text-[11px] leading-4 text-white dark:bg-neutral-100 dark:text-neutral-900 ${percent(number) > 50 ? 'right-0' : 'left-0'} ${hintRole === role ? 'opacity-100' : 'opacity-0'} [@media(hover:hover)]:group-hover:opacity-100`}
+          >
+            {disabledHint[role]}
+          </span>
+        )}
         {!inactive && (
           <span
             aria-hidden="true"
@@ -188,7 +216,8 @@ export function GrowthRangeSlider({
         <svg
           aria-hidden="true"
           viewBox="0 0 24 30"
-          className={`h-[25px] w-5 overflow-visible ${current ? 'fill-white dark:fill-neutral-900' : warning ? 'fill-red-600 dark:fill-red-400' : 'fill-blue-600 dark:fill-blue-400'} ${warning ? 'text-red-600 dark:text-red-400' : current ? 'text-neutral-500 dark:text-neutral-400' : 'text-blue-600 dark:text-blue-400'} group-focus-visible:text-blue-700 dark:group-focus-visible:text-blue-300 ${current ? '' : 'rotate-180'}`}
+          // Only the handle is dimmed, so the hint bubble beside it stays readable
+          className={`h-6.25 w-5 overflow-visible ${inactive ? 'opacity-40' : ''} ${current ? 'fill-white dark:fill-neutral-900' : warning ? 'fill-red-600 dark:fill-red-400' : 'fill-blue-600 dark:fill-blue-400'} ${warning ? 'text-red-600 dark:text-red-400' : current ? 'text-neutral-500 dark:text-neutral-400' : 'text-blue-600 dark:text-blue-400'} group-focus-visible:text-blue-700 dark:group-focus-visible:text-blue-300 ${current ? '' : 'rotate-180'}`}
         >
           <path d="M4 1 H20 Q23 1 23 4 V15 Q23 17 21 18 L12 29 L3 18 Q1 17 1 15 V4 Q1 1 4 1 Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
         </svg>
@@ -198,16 +227,16 @@ export function GrowthRangeSlider({
 
   return (
     <div
-      className={`relative w-full select-none touch-pan-y ${hasMarkLabels ? 'h-[100px]' : 'h-[88px]'}`}
+      className={`relative w-full select-none touch-pan-y ${hasMarkLabels ? 'h-19' : 'h-16'}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
     >
-      <div ref={railRef} className={`absolute top-0 h-[88px] ${showEndpoints ? 'inset-x-[32px]' : 'inset-x-[22px]'}`}>
-        <div className="absolute inset-x-0 top-[42px] h-1 rounded-full bg-neutral-200 dark:bg-neutral-700" />
+      <div ref={railRef} className={`absolute top-0 h-16 ${showEndpoints ? 'inset-x-8' : 'inset-x-5.5'}`}>
+        <div className="absolute inset-x-0 top-7.5 h-1 rounded-full bg-neutral-200 dark:bg-neutral-700" />
         <div
-          className={`absolute top-[42px] h-1 ${invalid?.current || invalid?.target ? 'bg-red-600 dark:bg-red-400' : 'bg-blue-600 dark:bg-blue-400'}`}
+          className={`absolute top-7.5 h-1 ${invalid?.current || invalid?.target ? 'bg-red-600 dark:bg-red-400' : 'bg-blue-600 dark:bg-blue-400'}`}
           style={{ left: `${percent(shown.current)}%`, width: `${Math.max(0, percent(shown.target) - percent(shown.current))}%` }}
         />
         {marks?.map((mark) => {
@@ -216,24 +245,24 @@ export function GrowthRangeSlider({
             <span
               key={mark.value}
               aria-hidden="true"
-              className={`pointer-events-none absolute top-[40px] h-2 w-2 -translate-x-1/2 rounded-full border-2 ${active ? 'border-blue-600 bg-blue-600 dark:border-blue-400 dark:bg-blue-400' : 'border-neutral-300 bg-white dark:border-neutral-500 dark:bg-neutral-800'}`}
+              className={`pointer-events-none absolute top-7 h-2 w-2 -translate-x-1/2 rounded-full border-2 ${active ? 'border-blue-600 bg-blue-600 dark:border-blue-400 dark:bg-blue-400' : 'border-neutral-300 bg-white dark:border-neutral-500 dark:bg-neutral-800'}`}
               style={{ left: `${percent(mark.value)}%` }}
             />
           );
         })}
         {marks?.map((mark) =>
           mark.label === undefined ? null : (
-            <span key={`label-${mark.value}`} aria-hidden="true" className="pointer-events-none absolute top-[78px] -translate-x-1/2 whitespace-nowrap" style={{ left: `${percent(mark.value)}%` }}>
+            <span key={`label-${mark.value}`} aria-hidden="true" className="pointer-events-none absolute top-16.5 -translate-x-1/2 whitespace-nowrap" style={{ left: `${percent(mark.value)}%` }}>
               {mark.label}
             </span>
           ),
         )}
         {showEndpoints && (
           <>
-            <span aria-hidden="true" className="pointer-events-none absolute right-full top-[36px] mr-3 font-mono text-[11px] leading-4 text-neutral-500 dark:text-neutral-400">
+            <span aria-hidden="true" className="pointer-events-none absolute right-full top-6 mr-3 font-mono text-[11px] leading-4 text-neutral-500 dark:text-neutral-400">
               {formatValue(min)}
             </span>
-            <span aria-hidden="true" className="pointer-events-none absolute left-full top-[36px] ml-3 font-mono text-[11px] leading-4 text-neutral-500 dark:text-neutral-400">
+            <span aria-hidden="true" className="pointer-events-none absolute left-full top-6 ml-3 font-mono text-[11px] leading-4 text-neutral-500 dark:text-neutral-400">
               {formatValue(max)}
             </span>
           </>

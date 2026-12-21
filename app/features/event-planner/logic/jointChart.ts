@@ -2,6 +2,7 @@
 // DOM-free so the panel and its web worker share one implementation.
 
 import type { JointCurvePoint } from './jointGoalCurve';
+import { planAmountAt } from './jointPlan';
 import type { Ctx, JointGoalPlan, ResourceApIndex } from './resourceApCost';
 
 // Budgets probed when deciding how far to widen the chart.
@@ -63,31 +64,7 @@ export interface JointChartResult {
 export function trajectoryFromPlan(plan: JointGoalPlan, maxAp: number): JointCurvePoint[] {
   const finite = plan.steps.filter((step) => !step.forever);
   const finiteEnd = finite.reduce((end, step) => Math.max(end, step.apEnd), 0);
-  const openRate = plan.steps.find((step) => step.forever && (step.targetPerAp ?? 0) > 0)?.targetPerAp ?? 0;
-  // Share of a paced purchase or exchange done at `ap`; at a jump the value is the one before it unless `inclusive`.
-  const shareAt = (progress: [number, number][], ap: number, inclusive: boolean): number => {
-    for (let i = 1; i < progress.length; i++) {
-      const [fromAp, fromShare] = progress[i - 1];
-      const [toAp, toShare] = progress[i];
-      if (ap > toAp || (inclusive && ap === toAp)) continue;
-      if (ap <= fromAp || toAp === fromAp) return fromShare;
-      return fromShare + ((toShare - fromShare) * (ap - fromAp)) / (toAp - fromAp);
-    }
-    return progress[progress.length - 1]?.[1] ?? 0;
-  };
-  const amountAt = (ap: number, inclusive: boolean): number => {
-    let amount = plan.startTarget;
-    for (const step of finite) {
-      if (step.progress) amount += step.targetDelta * shareAt(step.progress, ap, inclusive);
-      else if (step.kind !== 'clear' && step.apEnd > step.apStart) amount += step.targetDelta * (Math.min(Math.max(ap - step.apStart, 0), step.apEnd - step.apStart) / (step.apEnd - step.apStart));
-      else {
-        // A clear pays out when it is completed; a purchase at the AP where the plan places it.
-        const at = step.kind === 'clear' ? step.apEnd : step.apStart;
-        if (inclusive ? at <= ap : at < ap) amount += step.targetDelta;
-      }
-    }
-    return ap > finiteEnd ? amount + openRate * (ap - finiteEnd) : amount;
-  };
+  const amountAt = (ap: number, inclusive: boolean): number => planAmountAt(plan, ap, inclusive);
   const marks = new Set<number>([0, maxAp, Math.min(finiteEnd, maxAp)]);
   for (const step of finite) {
     for (const ap of [step.apStart, step.apEnd]) if (ap > 0 && ap < maxAp) marks.add(ap);

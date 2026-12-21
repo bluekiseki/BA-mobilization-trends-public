@@ -17,7 +17,6 @@
     "type": "유형",
     "rankCutoff": "순위 컷오프",
     "topRank": "상위 {{value}}",
-    "display": "표시",
     "minEdgeWeight": "최소 간선 가중치: {{value}}",
     "maxStudents": "최대 학생: {{value}}",
     "topNPerNode": "노드당 상위 N개 링크",

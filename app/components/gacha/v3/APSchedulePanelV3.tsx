@@ -1,4 +1,5 @@
 // app/components/gacha/APSchedulePanelV3.tsx
+import { useScheduleMonthDay } from '~/utils/displayTime';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaChevronDown } from 'react-icons/fa';
@@ -50,12 +51,13 @@ function ApSelect({ value, onChange, placeholder }: { value: number | undefined;
   );
 }
 
-function normalizeCampaignStorageKey(value: string | undefined): 'Normal' | 'Hard' | 'Commission' | null {
+function normalizeCampaignStorageKey(value: string | undefined): 'Normal' | 'Hard' | 'Commission' | 'TacticalRelay' | null {
   if (!value) return null;
   const normalized = value.toLowerCase();
   if (normalized === 'normal') return 'Normal';
   if (normalized === 'hard') return 'Hard';
   if (normalized === 'commission') return 'Commission';
+  if (normalized === 'tacticalrelay') return 'TacticalRelay';
   return null;
 }
 
@@ -95,6 +97,7 @@ export default function APSchedulePanelV3({
   onApRefreshChange,
   apIcon: _apIcon,
 }: Props) {
+  const monthDay = useScheduleMonthDay();
   const { t } = useTranslation('planner', { keyPrefix: 'gacha.income.timeline' });
   const { t: tCal } = useTranslation(['calendar', 'game']);
   const { t: tp } = useTranslation('planner');
@@ -103,7 +106,7 @@ export default function APSchedulePanelV3({
 
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
 
-  const CAMPAIGN_TYPES = ['Normal', 'Hard', 'Commission'];
+  const CAMPAIGN_TYPES = ['Normal', 'Hard', 'Commission', 'TacticalRelay'];
 
   const sorted = useMemo(() => schedules.filter((s) => s.end.slice(0, 10) >= today).sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime()), [schedules, today]);
 
@@ -143,14 +146,14 @@ export default function APSchedulePanelV3({
             {showCampaignBulk && (
               <div className="mt-3 space-y-2">
                 {/* ×2 / ×3 header */}
-                <div className="grid grid-cols-[3rem_1fr_1fr] gap-2 text-xs text-neutral-400 dark:text-neutral-500 text-center" style={monoStyle}>
+                <div className="grid grid-cols-[5rem_1fr_1fr] gap-2 text-xs text-neutral-400 dark:text-neutral-500 text-center" style={monoStyle}>
                   <div />
                   <div>×2</div>
                   <div>×3</div>
                 </div>
                 {CAMPAIGN_TYPES.map((key) => (
-                  <div key={key} className="grid grid-cols-[3rem_1fr_1fr] gap-2 items-center">
-                    <span className="text-xs text-neutral-500 dark:text-neutral-400 whitespace-nowrap" style={monoStyle}>
+                  <div key={key} className="grid grid-cols-[5rem_1fr_1fr] gap-2 items-center">
+                    <span className="text-xs text-neutral-500 dark:text-neutral-400 truncate" title={getLocalizedCampaignLabel(key, tCal as (key: string) => string)} style={monoStyle}>
                       {getLocalizedCampaignLabel(key, tCal as (key: string) => string)}
                     </span>
                     {[2, 3].map((mult) => {
@@ -226,7 +229,7 @@ export default function APSchedulePanelV3({
                       return (
                         <div key={item.id} className="v3-ap-schedule-row flex items-center py-2 hover:bg-neutral-100 dark:hover:bg-neutral-700/30 transition-colors">
                           <div className="w-14 text-xs text-neutral-400 dark:text-neutral-500 shrink-0" style={monoStyle}>
-                            {item.start.slice(5).replace('-', '/')}
+                            {monthDay(item.start)}
                           </div>
                           <div className="w-14 shrink-0 flex justify-center">
                             <span className={`text-xs font-bold px-1.5 py-0.5 rounded border ${cls}`}>{label}</span>

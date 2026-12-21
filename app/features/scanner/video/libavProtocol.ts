@@ -12,6 +12,8 @@ export type LibAVDecoderRequest =
       minQueuedFrames: number;
       maxQueuedFrames: number;
       maxConvertedAhead: number;
+      /** Optional presentation-time interval aligned to keyframes; start inclusive, end exclusive. */
+      range?: { startSeconds: number; endSeconds?: number };
       imageSmoothingEnabled?: boolean;
       copyoutFrame?: 'video' | 'video_packed';
     }

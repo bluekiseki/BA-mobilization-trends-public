@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { useScheduleDay } from '~/utils/displayTime';
 import { HiOutlinePencil, HiOutlineTrash } from 'react-icons/hi2';
 import { StudentIcon } from '~/components/student/studentIcon';
 import type { Character } from '~/types/raidReport';
@@ -28,8 +29,17 @@ export interface RaidOption {
   server: RaidHistoryServer;
   startDate: string;
   endDate: string;
+  /** Schedule start and end as written (KST), for showing the period in the viewer's timezone. */
+  startTime: string;
+  endTime: string;
   boss: string;
   label: string;
+  /** The schedule date is a forecast, not yet announced. */
+  prediction?: boolean;
+  /** Armor types of a total assault boss, from the schedule and past seasons of the boss. */
+  armors?: string[];
+  /** Boss key of the schedule item: total assault seasons are numbered differently per server, the boss is what matches. */
+  bossKey?: string;
   armorTypes?: { value: string; label: string }[];
 }
 
@@ -247,6 +257,7 @@ function formatRank(rank: number | undefined) {
 }
 
 export function RaidHistoryTable({ entries, raidOptions, students, locale, onEdit, onDelete }: RaidHistoryTableProps) {
+  const day = useScheduleDay();
   const { t } = useTranslation('mypage');
   const { t: t_g } = useTranslation('game');
   const raidInfoByKey = new Map(raidOptions.map((raid) => [`${raid.server}:${raid.id}`, raid]));
@@ -303,7 +314,7 @@ export function RaidHistoryTable({ entries, raidOptions, students, locale, onEdi
                       <HiOutlineTrash className="h-3.5 w-3.5" />
                     </button>
                     <span className="min-w-0 truncate">
-                      · {formatServer(entry.server)} {raidInfo ? `· ${raidInfo.startDate} - ${raidInfo.endDate}` : ''}
+                      · {formatServer(entry.server)} {raidInfo ? `· ${day(raidInfo.startTime)} - ${day(raidInfo.endTime)}` : ''}
                     </span>
                   </div>
                 </div>

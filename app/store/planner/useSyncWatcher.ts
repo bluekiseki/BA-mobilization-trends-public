@@ -1,4 +1,4 @@
-import { editHistory, snapshot, eventEditSnapshot, equalSnapshot, snapshotValue } from '../history/history';
+import { editHistory, snapshot, snapshotFromJson, eventEditSnapshot, equalSnapshot, snapshotValue } from '../history/history';
 import { watchHistoryInteractions } from '../history/interactions';
 import { PROFILE_STORAGE_EVENT, safeLocalStorage } from '../history/localPersistence';
 import type { ProfileDataKey } from '~/schemas/profileDataValidation';
@@ -8,6 +8,7 @@ import { useEventPlanStore } from './useEventPlanStore';
 import { getEquipmentPlanSyncValue, useEquipmentPlanStore } from './useEquipmentPlanStore';
 import { getResourcePlanData, useResourcePlanStore } from './useResourcePlanStore';
 import { getRaidHistorySyncValue, useRaidHistoryStore } from './useRaidHistoryStore';
+import { getRaidPlanSyncValue, useRaidPlanStore } from './useRaidPlanStore';
 import { getGachaHistorySyncValue, useGachaHistoryStore } from './useGachaHistoryStore';
 import { resumeDeferredSyncRetry, useSyncStore } from '../syncStore';
 
@@ -21,7 +22,7 @@ function watchJson<T>(key: string, read: () => T, subscribe: (listener: () => vo
     const serialized = JSON.stringify(value);
     if (serialized === previous) return;
     previous = serialized;
-    editHistory.observe(key, snapshot(value));
+    editHistory.observe(key, snapshotFromJson(serialized));
     emit(value);
   });
 }
@@ -56,6 +57,12 @@ export function useSyncWatcher() {
         getRaidHistorySyncValue,
         (listener) => useRaidHistoryStore.subscribe(listener),
         (value) => push('raidHistory', value, 1, true),
+      ),
+      watchJson(
+        'raidPlans',
+        getRaidPlanSyncValue,
+        (listener) => useRaidPlanStore.subscribe(listener),
+        (value) => push('raidPlans', value),
       ),
       watchJson(
         'gachaHistory',

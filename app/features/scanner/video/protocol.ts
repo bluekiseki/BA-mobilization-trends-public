@@ -1,4 +1,4 @@
-import type { PreviewFrame, VideoLogLevel, VideoScanOutput } from './types';
+import type { PreviewFrame, VideoDecoderKind, VideoLogLevel, VideoScanOutput } from './types';
 
 export type WorkerRequest =
   | { id: number; action: 'init' }
@@ -9,7 +9,9 @@ export type WorkerRequest =
   | { id: number; action: 'cancel' };
 
 export type WorkerEvent =
-  { id: number; event: 'log'; message: string; level?: VideoLogLevel } | { id: number; event: 'progress'; percent: number; step: string } | { id: number; event: 'preview'; frame: PreviewFrame };
+  | { id: number; event: 'log'; message: string; level?: VideoLogLevel }
+  | { id: number; event: 'progress'; percent: number; step: string; decoder?: VideoDecoderKind }
+  | { id: number; event: 'preview'; frame: PreviewFrame };
 
 export interface WorkerError {
   message: string;

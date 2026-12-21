@@ -149,10 +149,16 @@ export interface JointStep {
   runAp?: number;
   /** Net change of the target resource over the whole step (0 for an open-ended step, see targetPerAp). */
   targetDelta: number;
+  /** Net change of every resource over the whole step, AP excluded (`deltas[target]` is targetDelta). */
+  deltas?: Record<string, number>;
   /** Target gained per AP by an open-ended step. */
   targetPerAp?: number;
+  /** Every resource gained (or spent) per AP by an open-ended step, as targetPerAp is for the target. */
+  perAp?: Record<string, number>;
   /** For a purchase or exchange that runs alongside the farming: the cumulative share done at each AP, as [ap, share]. */
   progress?: [ap: number, share: number][];
+  /** Order in which the steps finish; breaks ties between steps that end at the same AP (a producer before what it pays for). */
+  doneOrder?: number;
 }
 
 export interface JointPlan {
@@ -160,8 +166,12 @@ export interface JointPlan {
   target: number;
   /** Target held before any step: the owned amount and the free supply. */
   startTarget: number;
+  /** Every resource held before any step, as startTarget is for the target. */
+  start: Record<string, number>;
   /** AP actually spent. */
   apUsed: number;
+  /** Net amount of every resource after the plan: constants, fixed flows, clears and every column run (AP excluded). */
+  totals: Record<string, number>;
 }
 
 interface PlanColumn {
@@ -188,6 +198,7 @@ export function planJointAtAp(model: JointModel, ks: number[], ap: number, optio
   };
   for (const f of model.fixed) apply(f.in, f.out);
   const startTarget = net.get(model.targetKey) ?? 0;
+  const start = Object.fromEntries(net);
 
   const goals = model.goals ?? [];
   const planCols: PlanColumn[] = [...model.columns.map((col): PlanColumn => ({ col, kind: 'column' })), ...goals.map((col): PlanColumn => ({ col, kind: 'goal' }))];
@@ -197,7 +208,7 @@ export function planJointAtAp(model: JointModel, ks: number[], ap: number, optio
       apply(chain[j].in, chain[j].out);
       const clearAp = chain[j].in.get(model.apKey) ?? 0;
       const targetDelta = (chain[j].out.get(model.targetKey) ?? 0) - (chain[j].in.get(model.targetKey) ?? 0);
-      clearSteps.push({ kind: 'clear', ref: chain[j].ref, chain: ci, index: j, count: 1, ap: clearAp, apStart: 0, apEnd: 0, targetDelta });
+      clearSteps.push({ kind: 'clear', ref: chain[j].ref, chain: ci, index: j, count: 1, ap: clearAp, apStart: 0, apEnd: 0, targetDelta, deltas: flowDeltas(model, chain[j].in, chain[j].out, 1) });
       const repeat = chain[j].repeat;
       if (repeat) planCols.push({ col: repeat, kind: 'repeat', chain: ci, index: j });
     }
@@ -208,8 +219,9 @@ export function planJointAtAp(model: JointModel, ks: number[], ap: number, optio
   const columns = planCols.map((p) => p.col);
   const n = columns.length;
   const consumed = new Set<string>();
-  for (const col of columns) for (const key of col.in.keys()) if (key !== model.apKey && key !== model.targetKey) consumed.add(key);
-  for (const [key, amount] of net) if (amount < -EPS && key !== model.apKey && key !== model.targetKey) consumed.add(key);
+  const requiresBalance = (key: string) => key !== model.apKey && (model.requireTargetBalance || key !== model.targetKey);
+  for (const col of columns) for (const key of col.in.keys()) if (requiresBalance(key)) consumed.add(key);
+  for (const [key, amount] of net) if (amount < -EPS && requiresBalance(key)) consumed.add(key);
 
   const rows: number[][] = [columns.map((col) => col.in.get(model.apKey) ?? 0)];
   const rhs: number[] = [apLeft];
@@ -270,12 +282,20 @@ export function planJointAtAp(model: JointModel, ks: number[], ap: number, optio
     const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
     // Stage costs carry a tiny tie-break offset, so they are compared after rounding.
     const apStep = apColumns.every((j) => Math.abs(apOf(j) - Math.round(apOf(j))) < 1e-4) ? apColumns.reduce((g, j) => gcd(g, Math.round(apOf(j))), 0) : 0;
+    // The AP budget is dropped (it becomes the objective) and every goal purchase is required. The target must not end
+    // in debt either: otherwise the least-AP plan skips the farming and pays for the goals with target it never had.
+    const freeRows = goals.length > 0 ? [...rows, goalObjective.map((v) => -v)] : [...rows];
+    const freeRhs = goals.length > 0 ? [...rhs, -(goals.length - 1e-7)] : [...rhs];
+    freeRhs[0] = 1e12;
+    const debtRow = objective.map((v) => -v);
+    const debtRhs = net.get(model.targetKey) ?? 0;
+    // When no stage farms the target back out of debt, that row makes every node infeasible, so it is left out.
+    if (goals.length > 0 && solveLpSolution(minAp, [...freeRows, debtRow], [...freeRhs, debtRhs]).feasible) {
+      freeRows.push(debtRow);
+      freeRhs.push(debtRhs);
+    }
     // Least-AP plan with whole counts on the given columns; null when none is found.
     const wholePlan = (branchColumns: number[]): number[] | null => {
-      // The AP budget is dropped (it becomes the objective) and every goal purchase is required.
-      const freeRows = goals.length > 0 ? [...rows, goalObjective.map((v) => -v)] : [...rows];
-      const freeRhs = goals.length > 0 ? [...rhs, -(goals.length - 1e-7)] : [...rhs];
-      freeRhs[0] = 1e12;
       let bestAp = Infinity;
       let best: number[] | null = null;
       let nodes = 0;
@@ -353,7 +373,18 @@ export function planJointAtAp(model: JointModel, ks: number[], ap: number, optio
     const colAp = p.col.in.get(model.apKey) ?? 0;
     // An unconditional column that costs AP is stage farming (e.g. the repeat of an already cleared stage).
     const kind: JointStepKind = p.kind === 'column' && colAp > 0 ? 'repeat' : p.kind;
-    const step: JointStep = { kind, ref: p.col.ref, chain: p.chain, index: p.index, count, ap: colAp * count, apStart: 0, apEnd: 0, targetDelta: count * objective[j] };
+    const step: JointStep = {
+      kind,
+      ref: p.col.ref,
+      chain: p.chain,
+      index: p.index,
+      count,
+      ap: colAp * count,
+      apStart: 0,
+      apEnd: 0,
+      targetDelta: count * objective[j],
+      deltas: flowDeltas(model, p.col.in, p.col.out, count),
+    };
     colOfStep.set(step, p.col);
     (colAp > 0 ? farmed : spent).push(step);
   });
@@ -362,10 +393,12 @@ export function planJointAtAp(model: JointModel, ks: number[], ap: number, optio
   const apClears = clearSteps.filter((s) => s.ap > 0);
   const freeClears = clearSteps.filter((s) => s.ap <= 0);
   let cursor = 0;
+  let doneOrder = 0;
   for (const s of [...apClears, ...farmed]) {
     s.apStart = cursor;
     cursor += s.ap;
     s.apEnd = cursor;
+    s.doneOrder = doneOrder++;
   }
   const farmStart = apClears.reduce((a, s) => a + s.ap, 0);
   const farmEnd = cursor;
@@ -415,7 +448,10 @@ export function planJointAtAp(model: JointModel, ks: number[], ap: number, optio
       }
       task.left -= units;
       task.progress.push([to, 1 - Math.max(0, task.left) / task.units]);
-      if (task.left <= EPS) task.end = to;
+      if (task.left <= EPS) {
+        task.end = to;
+        task.step.doneOrder = doneOrder++;
+      }
     }
   };
   // What is affordable from the start, then one pass per slice of farming.
@@ -440,6 +476,7 @@ export function planJointAtAp(model: JointModel, ks: number[], ap: number, optio
       if (task.progress.length === 0) task.progress.push([farmEnd, 0]);
       task.progress.push([farmEnd, 1]);
       task.end = farmEnd;
+      task.step.doneOrder = doneOrder++;
     }
     task.step.apStart = task.begin ?? farmEnd;
     task.step.apEnd = task.end ?? farmEnd;
@@ -447,5 +484,81 @@ export function planJointAtAp(model: JointModel, ks: number[], ap: number, optio
   }
 
   const steps = [...apClears, ...farmed, ...freeClears, ...spent].sort((a, b) => a.apStart - b.apStart || a.apEnd - b.apEnd);
-  return { steps, target: (net.get(model.targetKey) ?? 0) + result.value, startTarget, apUsed: cursor };
+  // `net` already holds the constants, fixed flows and clears; add what every column run consumed and produced.
+  const totals = new Map(net);
+  planCols.forEach((p, j) => {
+    const count = result.x[j];
+    if (count < 1e-9) return;
+    for (const [key, amount] of p.col.in) if (key !== model.apKey) totals.set(key, (totals.get(key) ?? 0) - amount * count);
+    for (const [key, amount] of p.col.out) totals.set(key, (totals.get(key) ?? 0) + amount * count);
+  });
+  return { steps, target: (net.get(model.targetKey) ?? 0) + result.value, startTarget, start, apUsed: cursor, totals: Object.fromEntries(totals) };
+}
+
+/** What `count` runs of a flow change, by resource (AP excluded). */
+function flowDeltas(model: JointModel, inFlow: Map<string, number>, outFlow: Map<string, number>, count: number): Record<string, number> {
+  const deltas: Record<string, number> = {};
+  for (const [key, amount] of inFlow) if (key !== model.apKey) deltas[key] = (deltas[key] ?? 0) - amount * count;
+  for (const [key, amount] of outFlow) if (key !== model.apKey) deltas[key] = (deltas[key] ?? 0) + amount * count;
+  return deltas;
+}
+
+/** A plan read along the AP axis: its steps in order, what is held before them, and the open-ended rates beyond. */
+export interface PlanTrajectory {
+  steps: JointStep[];
+  startTarget: number;
+  start?: Record<string, number>;
+}
+
+/**
+ * Share of a finite step done after `ap` AP spent while following the plan in order (the resource efficiency chart's
+ * reading). A farming stretch progresses over its AP span; a paced purchase or exchange follows its progress; a clear
+ * pays out when it is completed and an unpaced purchase where the plan places it. At a jump the value is the one before
+ * it unless `inclusive`.
+ */
+export function stepShareAt(step: JointStep, ap: number, inclusive: boolean): number {
+  if (step.progress) {
+    const progress = step.progress;
+    for (let i = 1; i < progress.length; i++) {
+      const [fromAp, fromShare] = progress[i - 1];
+      const [toAp, toShare] = progress[i];
+      if (ap > toAp || (inclusive && ap === toAp)) continue;
+      if (ap <= fromAp || toAp === fromAp) return fromShare;
+      return fromShare + ((toShare - fromShare) * (ap - fromAp)) / (toAp - fromAp);
+    }
+    return progress[progress.length - 1]?.[1] ?? 0;
+  }
+  if (step.kind !== 'clear' && step.apEnd > step.apStart) return Math.min(Math.max(ap - step.apStart, 0), step.apEnd - step.apStart) / (step.apEnd - step.apStart);
+  const at = step.kind === 'clear' ? step.apEnd : step.apStart;
+  return (inclusive ? at <= ap : at < ap) ? 1 : 0;
+}
+
+/** End of the plan's finite stretch on the AP axis; open-ended steps continue from there. */
+export function planFiniteEnd(plan: PlanTrajectory): number {
+  return plan.steps.reduce((end, step) => (step.forever ? end : Math.max(end, step.apEnd)), 0);
+}
+
+/**
+ * One resource held after `ap` AP spent while following the plan in order (the resource efficiency chart's reading):
+ * every finite step's change times its share done (stepShareAt), then the open-ended farming at its per-AP rate.
+ * `key` undefined reads the target.
+ */
+export function planAmountAt(plan: PlanTrajectory, ap: number, inclusive: boolean, key?: string): number {
+  const open = plan.steps.find((step) => step.forever && (step.targetPerAp ?? 0) > 0);
+  const openRate = (key === undefined ? open?.targetPerAp : open?.perAp?.[key]) ?? 0;
+  let amount = key === undefined ? plan.startTarget : (plan.start?.[key] ?? 0);
+  for (const step of plan.steps) {
+    if (step.forever) continue;
+    const delta = key === undefined ? step.targetDelta : (step.deltas?.[key] ?? 0);
+    if (delta !== 0) amount += delta * stepShareAt(step, ap, inclusive);
+  }
+  const finiteEnd = planFiniteEnd(plan);
+  return ap > finiteEnd ? amount + openRate * (ap - finiteEnd) : amount;
+}
+
+/** Every resource held after `ap` AP spent along the plan (planAmountAt for each key the plan touches). */
+export function planTotalsAt(plan: PlanTrajectory, ap: number): Record<string, number> {
+  const keys = new Set(Object.keys(plan.start ?? {}));
+  for (const step of plan.steps) for (const key of Object.keys({ ...step.deltas, ...step.perAp })) keys.add(key);
+  return Object.fromEntries([...keys].map((key) => [key, planAmountAt(plan, ap, true, key)]));
 }

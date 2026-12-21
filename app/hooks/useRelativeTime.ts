@@ -1,6 +1,7 @@
 import { useEffect, useReducer } from 'react';
 import { getRelativeTime } from '../utils/time';
 import { DEFAULT_LOCALE, type Locale } from '../utils/i18n/config';
+import { useTimeZoneOption } from '../utils/displayTime';
 
 /**
  * React wrapper around the pure `getRelativeTime`. Re-renders on an interval so a
@@ -8,6 +9,7 @@ import { DEFAULT_LOCALE, type Locale } from '../utils/i18n/config';
  */
 export function useRelativeTime(timestamp: number | null, locale: Locale = DEFAULT_LOCALE): string | null {
   const [, tick] = useReducer((n: number) => n + 1, 0);
+  const zone = useTimeZoneOption();
 
   useEffect(() => {
     if (timestamp == null) return;
@@ -15,7 +17,7 @@ export function useRelativeTime(timestamp: number | null, locale: Locale = DEFAU
     return () => clearInterval(id);
   }, [timestamp]);
 
-  return timestamp == null ? null : getRelativeTime(timestamp, locale);
+  return timestamp == null ? null : getRelativeTime(timestamp, locale, undefined, zone);
 }
 
 /**

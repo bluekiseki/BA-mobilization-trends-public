@@ -1,3 +1,4 @@
+import { useStudentListLink } from '~/features/students/logic/useStudentListLink';
 // app/routes/home.tsx
 import { useState } from 'react';
 import { RemainingTime } from '~/components/common/RemainingTime';
@@ -12,7 +13,7 @@ import { CalendarWidget } from '~/features/calendar/CalendarWidget';
 import { LOCALE_DEFAULT_REGION, NoticeWidget } from '~/features/notices/NoticeWidget';
 import { cdn } from '~/utils/cdn';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
-import { createLinkHreflang, createMetaDescriptor } from '~/components/shell/head';
+import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/components/shell/head';
 import { useIsDarkState } from '~/store/isDarkState';
 import type { GameServer } from '~/types/data';
 
@@ -26,6 +27,7 @@ import { LoginAvailableBanner } from '~/features/home/LoginAvailableBanner';
 import { Changelog } from '~/features/notices/Changelog';
 
 import { BirthdayWidget } from '~/features/home/BirthdayWidget';
+import { HomeIntro } from '~/features/home/HomeIntro';
 import { HiChevronRight } from 'react-icons/hi2';
 
 // Screenshot images
@@ -53,6 +55,8 @@ export const handle: AppHandle = {
     const locale = typeof d?.locale === 'string' && SUPORTED_LOCALES.includes(d.locale as Locale) ? (d.locale as Locale) : DEFAULT_LOCALE;
     const newsServer = LOCALE_DEFAULT_REGION[locale];
     return [
+      // /ko and /ko/ both render home; point both at /ko, the form internal links and hreflang use.
+      { rel: 'canonical', href: createLocalizedUrl(locale, '/') },
       {
         rel: 'preload',
         href: cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`),
@@ -125,14 +129,10 @@ function RaidCard({ raid, server, locale }: { raid: StatusRaid | null; server: '
     </>
   );
 
-  // No link for JP upcoming, or when live/dashboard data is not yet available
-  if (server === 'JP' && (raid.status === 'upcoming' || raid.noLink)) {
-    return (
-      <div className="rounded-sm border border-neutral-200 dark:border-neutral-700 bg-white/70 dark:bg-neutral-800/70 backdrop-blur-sm p-3.5 flex flex-col gap-2 min-h-24 cursor-default">{inner}</div>
-    );
-  }
-
-  const to = raid.status === 'live' ? localeLink(locale, '/live') : localeLink(locale, `/dashboard/jp/${raid.id}`);
+  // A JP raid not held yet (upcoming, or running before live data arrives) has neither a dashboard nor a live page,
+  // so it links to that raid's videos instead.
+  const noDashboard = server === 'JP' && (raid.status === 'upcoming' || raid.noLink);
+  const to = noDashboard ? localeLink(locale, `/dashboard/jp/videos?raid=${raid.id}`) : raid.status === 'live' ? localeLink(locale, '/live') : localeLink(locale, `/dashboard/jp/${raid.id}`);
   return (
     <Link
       to={to}
@@ -146,7 +146,7 @@ function RaidCard({ raid, server, locale }: { raid: StatusRaid | null; server: '
 function EmptyRaidCard({ server }: { server: 'JP' | 'GL/KR' }) {
   const { t } = useTranslation('common');
   return (
-    <div className="rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white/70 dark:bg-neutral-800/70 backdrop-blur-sm p-3.5 flex flex-col gap-2 min-h-24">
+    <div className="rounded-sm border border-neutral-200 dark:border-neutral-700 bg-white/70 dark:bg-neutral-800/70 backdrop-blur-sm p-3.5 flex flex-col gap-2 min-h-24">
       <div className="flex items-center gap-1.5">
         <ServerBadge server={server} />
       </div>
@@ -157,6 +157,7 @@ function EmptyRaidCard({ server }: { server: 'JP' | 'GL/KR' }) {
 
 // Tool links — Analytics rows (server-toggled) + Tool cards (with descriptions)
 function ToolLinks({ locale, isDark }: { locale: Locale; isDark: boolean }) {
+  const studentListLink = useStudentListLink(locale);
   const [server, setServer] = useState<'jp' | 'kr'>('jp');
   const { t: tCommon } = useTranslation('common');
   const { t: tDashboard } = useTranslation('dashboard');
@@ -208,7 +209,7 @@ function ToolLinks({ locale, isDark }: { locale: Locale; isDark: boolean }) {
       desc: tHomeFeatures('gachaPlannerDesc', 'Calculate income & Simulate gacha'),
     },
     {
-      to: localeLink(locale, '/students'),
+      to: studentListLink,
       img: isDark ? '/img/growth_dark.webp' : '/img/growth.webp',
       title: t_ui('studentGrowthPlanner'),
       desc: tHomeFeatures('studentGrowthPlannerDesc'),
@@ -312,7 +313,7 @@ function ToolLinks({ locale, isDark }: { locale: Locale; isDark: boolean }) {
       </div>
 
       {/* Tools — 3-column cards with screenshot + description */}
-      <div>
+      <div id="tools" className="scroll-mt-16">
         {loginEnabled && <LoginAvailableBanner locale={locale} />}
         <span className="text-sm font-bold uppercase tracking-widest text-neutral-400 dark:text-neutral-500 block mb-6">{tCommon('home.plannersAndTools')}</span>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
@@ -354,36 +355,37 @@ export default function HomeV2() {
 
   return (
     <>
-      {/* Hero */}
-      <div className="relative overflow-hidden">
-        <div className="absolute inset-0 bg-linear-to-b from-sky-100 to-neutral-50 dark:from-neutral-800 dark:to-neutral-900" />
-        <div className="relative m-auto max-w-7xl px-6 md:py-24 py-20 text-center transition-colors duration-300">
-          {/* <h1 className="text-4xl md:text-5xl font-extrabold text-transparent bg-clip-text bg-linear-to-r from-blue-500 to-cyan-400 mb-2 tracking-tight font-pretendard">{t('title')}</h1>
+      {/* Former hero (replaced by HomeIntro):
+          <h1 className="text-4xl md:text-5xl font-extrabold text-transparent bg-clip-text bg-linear-to-r from-blue-500 to-cyan-400 mb-2 tracking-tight font-pretendard">{t('title')}</h1>
           <p className="text-base text-neutral-500 dark:text-neutral-400 max-w-xl mx-auto">{t('description')}</p> */}
-          <h1 className="text-5xl md:text-6xl font-extrabold text-transparent bg-clip-text bg-linear-to-r from-blue-500 to-cyan-400 mb-4 tracking-tight font-pretendard">{t('title')}</h1>
-          <p className={'text-lg md:text-xl max-w-2xl mx-auto text-neutral-600 dark:text-neutral-300 mb-10 ' + (locale == 'ko' ? 'break-keep' : '')}>{t('description')}</p>
-        </div>
-      </div>
+      <div className="m-auto max-w-7xl px-4 pb-20 space-y-12">
+        <div className="space-y-8 md:space-y-10">
+          <HomeIntro locale={locale} />
 
-      <div className="m-auto max-w-7xl px-4 pb-20 -mt-1 space-y-12">
-        {/* Status Grid */}
-        <section className="pt-1">
-          {/* Month-end shop reset warning — client-side only */}
-          <MonthEndResetBanner />
-          {/* <h2 className="text-[11px] font-bold uppercase tracking-widest text-neutral-400 dark:text-neutral-500 mb-2.5">{t('home.currentStatus')}</h2> */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-            <RaidCard raid={jpRaid} server="JP" locale={locale} />
-            <RaidCard raid={glRaid} server="GL/KR" locale={locale} />
-            <EventCard event={jpEvent} server="JP" locale={locale} />
-            <EventCard event={glEvent} server="GL/KR" locale={locale} />
+          {/* Status cards and birthdays side by side from md; the birthday widget hides itself when none is near */}
+          <div className="flex flex-col md:flex-row gap-12 md:gap-2.5">
+            {/* Status Grid: container query so it uses 4 columns whenever it gets the full width */}
+            <section className="@container md:flex-1 min-w-0 flex flex-col">
+              {/* Month-end shop reset warning — client-side only */}
+              <MonthEndResetBanner />
+              {/* <h2 className="text-[11px] font-bold uppercase tracking-widest text-neutral-400 dark:text-neutral-500 mb-2.5">{t('home.currentStatus')}</h2> */}
+              {/* Rows stretch to the (taller) birthday card height */}
+              <div className="flex-1 grid grid-cols-2 auto-rows-fr @4xl:grid-cols-4 gap-2.5">
+                <RaidCard raid={jpRaid} server="JP" locale={locale} />
+                <RaidCard raid={glRaid} server="GL/KR" locale={locale} />
+                <EventCard event={jpEvent} server="JP" locale={locale} />
+                <EventCard event={glEvent} server="GL/KR" locale={locale} />
+              </div>
+            </section>
+
+            {/* Birthday */}
+            {/* One card column wide (same gap as the card grid), so the row reads as an even 3-column grid */}
+            <BirthdayWidget locale={locale} className="md:w-[calc((100%-1.25rem)/3)] md:shrink-0" />
           </div>
-        </section>
-
-        {/* Birthday */}
-        <BirthdayWidget locale={locale} />
+        </div>
 
         {/* Calendar */}
-        <section>
+        <section id="schedule" className="scroll-mt-16">
           <div className="flex items-center justify-between mb-6.5">
             <h2 className="text-sm font-bold uppercase tracking-widest text-neutral-400 dark:text-neutral-500">{t('home.schedule')}</h2>
             <div className="inline-flex bg-neutral-100 dark:bg-neutral-800 p-0.5 rounded-lg border border-neutral-200 dark:border-neutral-700">
@@ -406,21 +408,15 @@ export default function HomeV2() {
         </section>
 
         {/* Tool Links */}
-        <section>
-          {/* <h2 className="text-[11px] font-bold uppercase tracking-widest text-neutral-400 dark:text-neutral-500 mb-2.5">{t('home.tools')}</h2> */}
+        <section id="analytics" className="scroll-mt-16">
           <ToolLinks locale={locale} isDark={isDark === 'dark'} />
         </section>
 
-        {/* Notice */}
-        <section>
-          {/* <h2 className="text-[11px] font-bold uppercase tracking-widest text-neutral-400 dark:text-neutral-500 mb-2.5">{t('home.notices')}</h2> */}
+        {/* Notice + Changelog */}
+        <div id="notices" className="scroll-mt-16 grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-6">
           <NoticeWidget />
-        </section>
-
-        {/* Changelog */}
-        <section>
           <Changelog changelogData={recentChangelog} moreHref="/changelog" />
-        </section>
+        </div>
 
         <p className="text-center text-xs text-neutral-400 dark:text-neutral-500 pb-4">
           {t('last-update')} <time>{recentChangelog[0]?.date}</time> (JP), 2025-09-09 (KR)

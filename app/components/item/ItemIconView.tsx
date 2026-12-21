@@ -7,6 +7,7 @@ import type { Locale } from '~/utils/i18n/config';
 import { getlocaleMethond, getLocalizeEtcName } from '../../utils/locale';
 import { useIsDarkState } from '~/store/isDarkState';
 import { calculateExpectedContents } from '../../utils/gachaIcon';
+import { formatAmount } from '~/utils/formatAmount';
 
 const rarityColors: Record<'dark' | 'light', Record<number, string>> = {
   light: {
@@ -43,33 +44,6 @@ export interface ItemIconViewProps extends ItemIconBaseProps {
   /** Rendered next to the icon (e.g. the sheets opened by onActivate). Shown only for plain items. */
   children?: ReactNode;
 }
-
-function roundTo(n: number, digits = 0) {
-  const factor = 10 ** digits;
-  return Math.round(n * factor) / factor;
-}
-
-// numeric abbreviation helper
-const formatAmount = (amount: number, forceDecimal: boolean = false, decimalPlaces?: number): string => {
-  if (amount >= 10_000_000) {
-    return (amount / 1_000_000).toFixed(0).replace(/\.0$/, '') + 'M';
-  }
-  if (amount >= 10_000) {
-    return (amount / 1_000).toFixed(0).replace(/\.0$/, '') + 'k';
-  }
-
-  if (amount >= 1_000) return amount.toFixed(0);
-  if (amount >= 1_00) return amount.toFixed(0);
-  if (amount >= 1_0) return `${roundTo(amount, 1)}`;
-  if (amount >= 1) return `${roundTo(amount, 2)}`;
-
-  if (amount < 1 && forceDecimal) {
-    return roundTo(amount, decimalPlaces ?? 2).toString();
-  }
-
-  if (amount < 1 && amount > 0.01) return `${roundTo(amount * 100, 1)}%`;
-  return amount.toLocaleString();
-};
 
 interface GachaContentItem {
   iconSrc: string | undefined;
@@ -117,7 +91,7 @@ const TooltipContent = React.forwardRef<HTMLDivElement, TooltipContentProps>((pr
   }
 
   return ReactDOM.createPortal(
-    <div ref={ref} style={style} className={`fixed w-max max-w-xs ${bgColor} backdrop-blur-sm text-white text-xs rounded-md shadow-lg p-2 z-1000 pointer-events-none transition-opacity duration-150`}>
+    <div ref={ref} style={style} className={`fixed w-max max-w-xs ${bgColor} backdrop-blur-sm text-white text-xs rounded-md p-2 z-1200 pointer-events-none transition-opacity duration-150`}>
       {/* Main Item/Group Title */}
       <div className="flex items-baseline justify-between gap-3">
         <p className="font-bold text-sm truncate">{getLocalizeEtcName((itemInfo as IconInfo).LocalizeEtc, locale) || `Group #${(itemInfo as GachaGroupInfo).Id}` || '???'}</p>
@@ -186,6 +160,8 @@ export const ItemIconView = ({
   const intervalRef = useRef<NodeJS.Timeout | null>(null); // Ref to store interval ID
 
   const itemInfo = (eventData.icons[type as keyof typeof eventData.icons] as Record<string, IconInfo | GachaGroupInfo> | undefined)?.[itemId];
+  // A parent can override the size with CSS (e.g. `md:[--item-icon-size:2.5rem]`) for responsive layouts.
+  const sizeStyle: CSSProperties = { width: `var(--item-icon-size, ${size * 0.25}rem)`, height: `var(--item-icon-size, ${size * 0.25}rem)` };
   const iconSrc = (iconData as Record<string, Record<string, string>>)[type]?.[itemId];
 
   const { i18n } = useTranslation('dashboard');
@@ -354,7 +330,7 @@ export const ItemIconView = ({
     // --- Render Placeholder and Tooltip for GachaGroup ---
     return (
       <>
-        <div className="relative" style={{ width: `${size * 0.25}rem`, height: `${size * 0.25}rem` }} onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave} title={`GachaGroup-${itemId}`}>
+        <div className="relative" style={sizeStyle} onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave} title={`GachaGroup-${itemId}`}>
           {/* Background */}
           <div className="absolute inset-0 rounded-md transition-colors duration-300" style={{ backgroundColor }} />
 
@@ -431,7 +407,9 @@ export const ItemIconView = ({
                 ? `×${formatAmount(gachaContents[0].expectedAmount, forceDecimal, decimalPlaces)}`
                 : typeof amount == 'number' && amount > 0
                   ? `×${formatAmount(amount, forceDecimal, decimalPlaces)}`
-                  : amount}
+                  : typeof amount == 'number'
+                    ? formatAmount(amount, forceDecimal, decimalPlaces)
+                    : amount}
             </span>
           )}
         </div>
@@ -443,11 +421,7 @@ export const ItemIconView = ({
 
   if (!itemInfo || !iconSrc) {
     return (
-      <div
-        title={`${type}-${itemId}`}
-        style={{ width: `${size * 0.25}rem`, height: `${size * 0.25}rem` }}
-        className="bg-neutral-200 rounded-md flex items-center justify-center text-xs text-neutral-500"
-      >
+      <div title={`${type}-${itemId}`} style={sizeStyle} className="bg-neutral-200 rounded-md flex items-center justify-center text-xs text-neutral-500">
         ?
       </div>
     );
@@ -470,14 +444,7 @@ export const ItemIconView = ({
 
   return (
     <>
-      <div
-        className={`relative ${interactive ? 'cursor-pointer' : ''}`}
-        style={{ width: `${size * 0.25}rem`, height: `${size * 0.25}rem` }}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
-        onClick={onActivate}
-        title={key}
-      >
+      <div className={`relative ${interactive ? 'cursor-pointer' : ''}`} style={sizeStyle} onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave} onClick={onActivate} title={key}>
         <div className="absolute inset-0 rounded-md" style={{ backgroundColor }} />
 
         {/* <div className="absolute inset-0 flex items-center justify-center">
@@ -500,7 +467,7 @@ export const ItemIconView = ({
               textShadow: '1px 1px 0 #fff, -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 0 0 #fff, -1px 0 0 #fff, 0 1px 0 #fff, 0 -1px 0 #fff',
             }}
           >
-            {typeof amount == 'number' && amount > 0 ? `×${formatAmount(amount, forceDecimal, decimalPlaces)}` : amount}
+            {typeof amount == 'number' ? (amount > 0 ? `×${formatAmount(amount, forceDecimal, decimalPlaces)}` : formatAmount(amount, forceDecimal, decimalPlaces)) : amount}
           </span>
         )}
       </div>

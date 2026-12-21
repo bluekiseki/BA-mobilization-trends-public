@@ -1,6 +1,6 @@
 // app/components/planner/minigame/MinigameJankenPlanner.tsx
-import type { MinigameJankenResult } from '~/types/minigame/janken';
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { computeJankenResult, getJankenChallengeLadder, getJankenInfo, groupJankenStages } from '~/features/event-planner/logic/planSources/minigames';
 import { useTranslation } from 'react-i18next';
 import { FaRedoAlt, FaRegStar, FaTrophy, FaTasks, FaCheckDouble, FaEye, FaEyeSlash } from 'react-icons/fa';
 import { ItemIcon } from '../../../components/item/Icon';
@@ -16,10 +16,9 @@ interface MinigameJankenPlannerProps {
   eventData: EventData;
   iconData: IconData;
   remainingCurrency: Record<number, number>;
-  onCalculate?: (result: MinigameJankenResult) => void;
 }
 
-export const MinigameJankenPlanner: React.FC<MinigameJankenPlannerProps> = ({ eventId, eventData, iconData, remainingCurrency, onCalculate }) => {
+export const MinigameJankenPlanner: React.FC<MinigameJankenPlannerProps> = ({ eventId, eventData, iconData, remainingCurrency }) => {
   const { t, i18n } = useTranslation('planner', { keyPrefix: 'minigame_janken' });
   const { t: t_planner } = useTranslation('planner');
   const { t: t_ui } = useTranslation('ui');
@@ -41,41 +40,11 @@ export const MinigameJankenPlanner: React.FC<MinigameJankenPlannerProps> = ({ ev
   const equipItemId = gameInfo?.CostParcelEquipUpgradeId || 0;
   const equipItemTypeStr = gameInfo?.CostParcelEquipUpgradeTypeStr || entryItemTypeStr;
 
-  const { storyStages, normalStages, challengeStage, allStagesMap } = useMemo(() => {
-    const stages = jankenData?.stage || [];
-    const story: MinigameJankenStage[] = [];
-    const normal: MinigameJankenStage[] = [];
-    let challenge: MinigameJankenStage | undefined;
-    const stageMap = new Map<number, MinigameJankenStage>();
+  const { storyStages, normalStages, challengeStage, allStagesMap } = useMemo(() => groupJankenStages(eventData), [eventData]);
 
-    stages.forEach((s) => {
-      stageMap.set(s.Id, s);
-      if (s.JankenStageType === 1) story.push(s);
-      else if (s.JankenStageType === 2) normal.push(s);
-      else if (s.JankenStageType === 3) challenge = s;
-    });
+  const challengeLadder = useMemo(() => getJankenChallengeLadder(eventData), [eventData]);
 
-    return {
-      storyStages: story.sort((a, b) => a.StageNumber - b.StageNumber),
-      normalStages: normal.sort((a, b) => a.StageNumber - b.StageNumber),
-      challengeStage: challenge,
-      allStagesMap: stageMap,
-    };
-  }, [jankenData]);
-
-  const rewardScore = jankenData?.reward_score?.[0];
-  const rewardScoreItems = jankenData?.reward_score_item || [];
-
-  const challengeLadder = useMemo(() => {
-    if (!rewardScore) return [];
-    return rewardScore.ScoreRewardId.map((id, idx) => ({
-      id,
-      requiredScore: rewardScore.StackedScore[idx],
-      item: rewardScoreItems.find((r) => r.Id === id),
-    })).sort((a, b) => a.requiredScore - b.requiredScore);
-  }, [rewardScore, rewardScoreItems]);
-
-  const tierCosts = [gameInfo?.NeedItemAmountT2 ?? 0, gameInfo?.NeedItemAmountT3 ?? 0, gameInfo?.NeedItemAmountT4 ?? 0, gameInfo?.NeedItemAmountT5 ?? 0];
+  const { tierCosts } = getJankenInfo(eventData);
   const equipmentMaxTier = gameInfo?.EquipmentMaxTier ?? 5;
 
   // --- Store State ---
@@ -90,8 +59,6 @@ export const MinigameJankenPlanner: React.FC<MinigameJankenPlannerProps> = ({ ev
   }, [plan.minigameMissionStatus]);
 
   const missionStatusSafe = minigameMissionStatus ?? {};
-
-  const prevResultRef = useRef<string>('');
 
   // --- Handlers ---
   const updateNormalRunCount = (stageId: number, value: number) => {
@@ -162,82 +129,7 @@ export const MinigameJankenPlanner: React.FC<MinigameJankenPlannerProps> = ({ ev
   };
 
   // --- Calculation ---
-  const calcResult = useMemo(() => {
-    const cost: Record<string, number> = {};
-    const rewards: Record<string, number> = {};
-    let totalCost = 0;
-
-    // 1. Normal (farming) + Challenge repeatable runs
-    [...normalStages, ...(challengeStage ? [challengeStage] : [])].forEach((stage) => {
-      const runs = config.normalRunCounts[stage.Id] || 0;
-      if (runs <= 0) return;
-      totalCost += stage.StageEnterCostAmount * runs;
-      (stage.EventContentStageReward || []).forEach((r) => {
-        if (['Default', 'Rare'].includes(r.RewardTagStr)) {
-          const key = `${r.RewardParcelTypeStr}_${r.RewardId}`;
-          rewards[key] = (rewards[key] || 0) + r.RewardAmount * (r.RewardProb / 10000) * runs;
-        }
-      });
-    });
-
-    // 2. One-time clear (Story, Normal, and Challenge FirstClear/ThreeStar bonuses)
-    [...storyStages, ...normalStages, ...(challengeStage ? [challengeStage] : [])].forEach((stage) => {
-      if (!config.clearStatus[stage.Id]) return;
-      totalCost += stage.StageEnterCostAmount;
-      (stage.EventContentStageReward || []).forEach((r) => {
-        const key = `${r.RewardParcelTypeStr}_${r.RewardId}`;
-        if (['FirstClear', 'ThreeStar'].includes(r.RewardTagStr)) {
-          rewards[key] = (rewards[key] || 0) + r.RewardAmount;
-        } else if (['Default', 'Rare'].includes(r.RewardTagStr)) {
-          rewards[key] = (rewards[key] || 0) + r.RewardAmount * (r.RewardProb / 10000);
-        }
-      });
-    });
-
-    // 3. Equipment tier upgrade
-    const tierUpCost = tierCosts.slice(0, Math.max(0, config.equipmentTargetTier - 1)).reduce((sum, v) => sum + v, 0);
-    if (tierUpCost > 0 && equipItemId) {
-      const key = `${equipItemTypeStr}_${equipItemId}`;
-      cost[key] = (cost[key] || 0) + tierUpCost;
-    }
-
-    // 4. Challenge score ladder (current -> target)
-    challengeLadder.forEach((tier) => {
-      const item = tier.item;
-      if (!item) return;
-      if (tier.requiredScore > config.challengeCurrentScore && tier.requiredScore <= config.challengeTargetScore) {
-        item.ParcelUniqueId.forEach((id, idx) => {
-          const key = `${item.ParcelTypeStr[idx]}_${id}`;
-          rewards[key] = (rewards[key] || 0) + item.Amount[idx];
-        });
-      }
-    });
-
-    // 5. Missions
-    missions.forEach((mission) => {
-      if (!missionStatusSafe[mission.Id]) return;
-      mission.MissionRewardParcelId.forEach((rid, idx) => {
-        const key = `${mission.MissionRewardParcelTypeStr[idx]}_${rid}`;
-        rewards[key] = (rewards[key] || 0) + mission.MissionRewardAmount[idx];
-      });
-    });
-
-    if (totalCost > 0 && entryItemId) {
-      const key = `${entryItemTypeStr}_${entryItemId}`;
-      cost[key] = (cost[key] || 0) + totalCost;
-    }
-
-    return { cost, rewards, totalCost };
-  }, [normalStages, storyStages, challengeStage, challengeLadder, missions, missionStatusSafe, config, tierCosts, entryItemId, entryItemTypeStr, equipItemId, equipItemTypeStr]);
-
-  useEffect(() => {
-    if (!onCalculate) return;
-    const result: MinigameJankenResult = { cost: calcResult.cost, rewards: calcResult.rewards };
-    const resultStr = JSON.stringify(result);
-    if (resultStr === prevResultRef.current) return;
-    prevResultRef.current = resultStr;
-    onCalculate(result);
-  }, [calcResult, onCalculate]);
+  const calcResult = useMemo(() => computeJankenResult(eventData, config, missionStatusSafe), [eventData, config, missionStatusSafe]);
 
   if (!jankenData) return null;
 

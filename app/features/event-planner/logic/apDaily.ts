@@ -20,12 +20,17 @@ export interface DailyBreakdown {
   apPackage: number;
 }
 
-export const toLocalISOString = (date: Date): string => {
-  const year = date.getFullYear();
-  const month = (date.getMonth() + 1).toString().padStart(2, '0');
-  const day = date.getDate().toString().padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
+/**
+ * Game times are GMT+9 wall clocks. They are held as the same wall clock in UTC and read with the UTC getters,
+ * so the result never depends on the viewer's timezone or its daylight saving.
+ */
+export const gmt9WallClock = (value: string): Date => new Date(value.length <= 10 ? value : `${value.replace(' ', 'T')}Z`);
+
+/** The wall clock of a moment in GMT+9, held the way `gmt9WallClock` does. */
+export const gmt9WallClockOf = (ms: number): Date => new Date(ms + 9 * 3600_000);
+
+/** `YYYY-MM-DD` of a GMT+9 wall-clock date. */
+export const toGmt9DateString = (date: Date): string => date.toISOString().slice(0, 10);
 
 export interface DailyApResult {
   daily: Record<string, DailyBreakdown>;
@@ -35,16 +40,16 @@ export interface DailyApResult {
 export function computeDailyAp(config: ApCalculatorConfig): DailyApResult {
   const dailyBreakdown: Record<string, DailyBreakdown> = {};
   let totalAp = 0;
-  const start = new Date(config.startDate);
-  const end = new Date(config.endDate);
-  const attendanceBaseDate = new Date(config.attendanceStartDate);
+  const start = gmt9WallClock(config.startDate);
+  const end = gmt9WallClock(config.endDate);
+  const attendanceBaseDate = gmt9WallClock(config.attendanceStartDate);
 
   const apPackageEffectiveDays = new Set<string>();
   const sortedPackageDates = [...config.apPackageDates].sort();
   let lastPackageEndDate: Date | null = null;
 
   sortedPackageDates.forEach((startDateStr) => {
-    const packageStartDate = new Date(startDateStr);
+    const packageStartDate = gmt9WallClock(startDateStr);
     // Adjust start date because a new package cannot be started before the previous package ends
     if (lastPackageEndDate && packageStartDate <= lastPackageEndDate) {
       packageStartDate.setTime(lastPackageEndDate.getTime() + 24 * 60 * 60 * 1000); // Start from the next day
@@ -52,12 +57,12 @@ export function computeDailyAp(config: ApCalculatorConfig): DailyApResult {
 
     for (let i = 0; i < 14; i++) {
       const effectiveDate = new Date(packageStartDate);
-      effectiveDate.setDate(effectiveDate.getDate() + i);
-      apPackageEffectiveDays.add(toLocalISOString(effectiveDate));
+      effectiveDate.setUTCDate(effectiveDate.getUTCDate() + i);
+      apPackageEffectiveDays.add(toGmt9DateString(effectiveDate));
     }
     // Record the end date (14 days later) of the current package
     lastPackageEndDate = new Date(packageStartDate);
-    lastPackageEndDate.setDate(lastPackageEndDate.getDate() + 13);
+    lastPackageEndDate.setUTCDate(lastPackageEndDate.getUTCDate() + 13);
   });
 
   // const totalDurationMinutes = Math.max(0, (end.getTime() - start.getTime()) / (1000 * 60));
@@ -67,13 +72,13 @@ export function computeDailyAp(config: ApCalculatorConfig): DailyApResult {
   totalAp += config.bonusAp;
 
   const loopStartDate = new Date(start);
-  loopStartDate.setHours(0, 0, 0, 0);
+  loopStartDate.setUTCHours(0, 0, 0, 0);
 
-  for (let d = new Date(loopStartDate); d <= end; d.setDate(d.getDate() + 1)) {
+  for (let d = new Date(loopStartDate); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
     // const dateString = d.toISOString().slice(0, 10);
-    const dateString = toLocalISOString(d);
-    const isFirstDay = dateString === toLocalISOString(start);
-    const isLastDay = dateString === toLocalISOString(end);
+    const dateString = toGmt9DateString(d);
+    const isFirstDay = dateString === toGmt9DateString(start);
+    const isLastDay = dateString === toGmt9DateString(end);
 
     const daily: DailyBreakdown = {
       natural: 0,
@@ -94,25 +99,25 @@ export function computeDailyAp(config: ApCalculatorConfig): DailyApResult {
       // If the event ends within a day
       const durationMinutes = (end.getTime() - start.getTime()) / (1000 * 60);
       daily.natural = durationMinutes * AP_PER_MINUTE;
-      const startHour = start.getHours();
-      const endHour = end.getHours();
+      const startHour = start.getUTCHours();
+      const endHour = end.getUTCHours();
       daily.cafe = Math.max(0, endHour - (startHour + 1) + 1) * CAFE_AP_PER_HOUR[config.cafeRank];
       daily.spendHard = 0;
       daily.spendExchange = 0;
       daily.spendMisc = 0;
     } else if (isFirstDay) {
       // First day
-      const minutesInDay = 24 * 60 - (start.getHours() * 60 + start.getMinutes());
+      const minutesInDay = 24 * 60 - (start.getUTCHours() * 60 + start.getUTCMinutes());
       daily.natural = minutesInDay * AP_PER_MINUTE;
-      daily.cafe = (24 - (start.getHours() + 1)) * CAFE_AP_PER_HOUR[config.cafeRank];
+      daily.cafe = (24 - (start.getUTCHours() + 1)) * CAFE_AP_PER_HOUR[config.cafeRank];
       daily.spendHard = 0;
       daily.spendExchange = 0;
       daily.spendMisc = 0;
     } else if (isLastDay) {
       // Last day
-      const minutesInDay = end.getHours() * 60 + end.getMinutes();
+      const minutesInDay = end.getUTCHours() * 60 + end.getUTCMinutes();
       daily.natural = minutesInDay * AP_PER_MINUTE;
-      daily.cafe = end.getHours() * CAFE_AP_PER_HOUR[config.cafeRank];
+      daily.cafe = end.getUTCHours() * CAFE_AP_PER_HOUR[config.cafeRank];
       daily.spendHard = 0;
       daily.spendExchange = 0;
       daily.spendMisc = 0;
@@ -122,7 +127,7 @@ export function computeDailyAp(config: ApCalculatorConfig): DailyApResult {
       daily.cafe = 24 * CAFE_AP_PER_HOUR[config.cafeRank];
     }
 
-    const dayOfWeek = d.getDay();
+    const dayOfWeek = d.getUTCDay();
     if (dayOfWeek === 2) daily.weekly = 150;
     else if (dayOfWeek === 5) daily.weekly = 200;
 
@@ -165,4 +170,30 @@ export function buildApTimeline(result: DailyApResult, bonusAp: number): ApTimel
 /** First date by whose end `ap` has been accumulated, or null if the supply never reaches it. */
 export function dateReachingAp(timeline: ApTimelineEntry[], ap: number): string | null {
   return timeline.find((e) => e.cumulativeAp >= ap)?.date ?? null;
+}
+
+type DailyCurvePoint = { ap: number; amount: number | null; dates?: string[] };
+
+/** Give every end-of-day AP budget a tooltip sample without changing the plotted line. */
+export function addDailyCurvePoints(curve: readonly DailyCurvePoint[], timeline: readonly ApTimelineEntry[]): DailyCurvePoint[] {
+  const datesByAp = new Map<number, string[]>();
+  for (const { date, cumulativeAp } of timeline) {
+    const dates = datesByAp.get(cumulativeAp) ?? [];
+    dates.push(date);
+    datesByAp.set(cumulativeAp, dates);
+  }
+
+  const points = curve.map((point) => ({ ...point, dates: datesByAp.get(point.ap) }));
+  const sampledAp = new Set(curve.map((point) => point.ap));
+  for (const [ap, dates] of datesByAp) {
+    if (sampledAp.has(ap)) continue;
+    const nextIndex = curve.findIndex((point) => point.ap > ap);
+    if (nextIndex <= 0) continue;
+    const previous = curve[nextIndex - 1];
+    const next = curve[nextIndex];
+    if (previous.amount === null || next.amount === null) continue;
+    const fraction = (ap - previous.ap) / (next.ap - previous.ap);
+    points.push({ ap, amount: previous.amount + fraction * (next.amount - previous.amount), dates });
+  }
+  return points.sort((a, b) => a.ap - b.ap);
 }

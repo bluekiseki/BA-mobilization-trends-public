@@ -46,19 +46,20 @@
     "selectStudentHint": "위의 추적 항목에서 학생의 엘레프를 선택하여 목표를 보고 편집하세요."
   },
   "trackedItems": {
+    "neededMaterials": "필요 재화",
     "title": "추적 항목",
     "searchPlaceholder": "항목 또는 학생 별명 검색...",
     "activeTarget": "선택됨",
     "noGoalsSet": "설정된 목표 없음. 학생 목표에서 목표를 추가하세요.",
     "displayByGrowthPlan": "성장 계획 기준 표시",
-    "greyOutUnplannedStudents": "성장 계획 없는 학생 회색 표시",
+    "greyOutUnplannedStudents": "미모집 학생 흐리게 표시",
     "studentCount_one": "명",
     "studentCount_other": "명"
   },
   "income": {
     "sectionTitle": "수입원 · {{section}}",
-    "defaultDailyCoins": "기본 일일 코인",
-    "coinsPerDay": "코인/일",
+    "defaultCoinsPerRun": "기본 1회 획득 코인",
+    "coinsPerRun": "코인/회 (하루 3회)",
     "perPeriodOverride": "기간별 재설정:",
     "removeOverride": "재설정 제거",
     "override": "재설정",
@@ -104,7 +105,7 @@
     "weekly": "주간:"
   },
   "raid": {
-    "killDifficulty": "처치 난이도",
+    "killDifficulty": "최대 난이도",
     "normal": "일반:",
     "premium": "프리미엄:"
   },
@@ -153,12 +154,14 @@
   },
   "assumeAll": {
     "title": "예정 수입 가정",
-    "raid": "총력전 점수 보상 전량 획득",
-    "eraid": "대결전 점수 보상 전량 획득",
+    "raid": "총력전 보상 (클리어·누적 점수·순위)",
+    "eraid": "대결전 보상 (클리어·누적 점수·순위)",
+    "jfd": "종합전술시험 회차 보상 획득",
     "eventTitle": "이벤트 수입",
     "eventMode": {
       "planner": "이벤트 플래너 결과 사용",
-      "all": "상점·임무 보상 전부 합산 (스테이지 파밍 제외)"
+      "auto": "재화 효율 계산기로 플랜 없는 이벤트의 수입 계산",
+      "autoAll": "재화 효율 계산기로 모든 이벤트의 수입 계산"
     }
   },
   "autoBuy": {

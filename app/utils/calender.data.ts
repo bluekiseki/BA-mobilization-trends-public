@@ -5,6 +5,7 @@ type ArmorType = 'LightArmor' | 'HeavyArmor' | 'Unarmed' | 'ElasticArmor' | 'Com
 
 export interface PickupStudentInfo {
   id: number;
+  name?: string;
   limited: boolean;
   rerun: boolean;
   fest: boolean;

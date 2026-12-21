@@ -1,5 +1,6 @@
 // app/components/dashboard/RaidHeader.tsx
 
+import { useScheduleDay } from '~/utils/displayTime';
 import { useTranslation } from 'react-i18next';
 import type { GameServer, RaidInfo } from '~/types/data';
 import type { ReportEntry } from '../../../types/raidReport';
@@ -9,6 +10,8 @@ import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
 import { DownloadButton } from './DownloadButton';
 import { YouTubeSearchGenerator } from '../common/YouTubeSearchGenerator';
 import { toLocations } from '~/utils/raidLocation';
+import { Link } from 'react-router';
+import { localeLink } from '~/utils/localeLink';
 
 interface RaidHeaderProps {
   raidInfo: RaidInfo;
@@ -18,8 +21,11 @@ interface RaidHeaderProps {
   showType?: boolean;
 }
 export default function RaidHeader({ raidInfo, server, isGrandAssault, allData, showType }: RaidHeaderProps) {
+  const day = useScheduleDay();
   const { i18n } = useTranslation('common');
   const { t: t_g } = useTranslation('game');
+  const { t: t_ui } = useTranslation('ui');
+  const locale = i18n.language as Locale;
   const raidTypeLabel = isGrandAssault ? t_g('eraid') : t_g('raid');
 
   return (
@@ -54,12 +60,20 @@ export default function RaidHeader({ raidInfo, server, isGrandAssault, allData, 
 
         {showType && raidInfo.Type && (
           <p className="text-2xl font-bold mt-2" style={{ color: typecolor[raidInfo.Type] }}>
-            {type_translation[raidInfo.Type][getLocaleShortName(i18n.language as Locale)]}
+            {type_translation[raidInfo.Type][getLocaleShortName(locale)]}
           </p>
         )}
 
         <p className="text-sm mt-4 font-medium text-neutral-500 dark:text-neutral-400">
-          {server.toUpperCase()} / S{raidInfo.Id.slice(1)} / <time dateTime={raidInfo.Date}>{raidInfo.Date}</time>
+          {server.toUpperCase()} / S{raidInfo.Id.slice(1)} / <time dateTime={raidInfo.Date}>{day(raidInfo.Date)}</time>
+          {' · '}
+          {/* Open the video page on this season, and on the boss type when one is selected */}
+          <Link
+            to={localeLink(locale, `/dashboard/${server}/videos?raid=${raidInfo.Id}${showType && raidInfo.Type ? `&type=${raidInfo.Type}` : ''}`)}
+            className="underline underline-offset-2 decoration-neutral-300 dark:decoration-neutral-600 hover:text-neutral-800 dark:hover:text-neutral-200 hover:decoration-current"
+          >
+            {t_ui('clearVideos')}
+          </Link>
         </p>
       </div>
     </header>

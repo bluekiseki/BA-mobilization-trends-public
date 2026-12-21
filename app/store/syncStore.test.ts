@@ -233,6 +233,44 @@ describe('syncStore revision sync', () => {
     });
   });
 
+  it.each([
+    ['keeps', 'profile-1', true],
+    ['does not borrow', 'profile-2', false],
+  ])('%s the device event totals cache persisted for %s when the server plan replaces it on reload', async (_label, profileId, kept) => {
+    const { useSyncStore } = await loadSyncModules();
+    const { useEventPlanStore } = await import('./planner/useEventPlanStore');
+    const cache = { savedAt: 10, gained: { Item_1: { amount: 5, isBonusApplied: false } }, spent: {}, availableAp: 100 };
+    // `external: true` keeps the shared-edit refresh from rehydrating memory, so only the disk read can restore the cache.
+    localStorage.setItem(
+      'event-plans-v2',
+      JSON.stringify({ state: { plans: { 1: { selectedStudents: ['10'], cachedTotalItems: cache } } }, version: 0, syncContext: { userId: 'user-1', profileId, external: true } }),
+    );
+    const value = { selectedStudents: ['10'], ownedCurrency: { 100: 42 } };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(graphqlResponse({ profileAllData: [{ key: 'eventPlans:1', value, schemaVersion: 1, revision: 3, updatedAt: 20 }] }))),
+    );
+    await useSyncStore.getState().initializeProfile('user-1', 'profile-1');
+    expect(useEventPlanStore.getState().plans['1']).toEqual(kept ? { ...value, cachedTotalItems: cache } : value);
+    expect(useSyncStore.getState().conflicts).toEqual({});
+    expect(useSyncStore.getState().pendingKeys.size).toBe(0);
+  });
+
+  it('keeps the in-memory event totals cache when a synced plan value is applied', async () => {
+    const { useSyncStore } = await loadSyncModules();
+    const { applyProfileData } = await import('./syncStore');
+    const { useEventPlanStore } = await import('./planner/useEventPlanStore');
+    const cache = { savedAt: 10, gained: {}, spent: { Currency_5: { amount: 300, isBonusApplied: false } }, availableAp: 300 };
+    useEventPlanStore.setState({ plans: { 1: { selectedStudents: ['10'], cachedTotalItems: cache } } });
+    applyProfileData('eventPlans:1', { selectedStudents: ['20'] });
+    expect(useEventPlanStore.getState().plans['1']).toEqual({ selectedStudents: ['20'], cachedTotalItems: cache });
+    // A value that carries its own cache (e.g. an imported local profile) keeps it.
+    const imported = { ...cache, savedAt: 99 };
+    applyProfileData('eventPlans:1', { selectedStudents: ['30'], cachedTotalItems: imported });
+    expect(useEventPlanStore.getState().plans['1']).toEqual({ selectedStudents: ['30'], cachedTotalItems: imported });
+    useSyncStore.getState().clearAccountData();
+  });
+
   it('does not report a conflict for matching event edits with different caches or property order', async () => {
     const { useSyncStore } = await loadSyncModules();
     const outbox = await import('./syncOutbox.client');

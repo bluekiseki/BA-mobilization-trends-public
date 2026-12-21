@@ -34,6 +34,8 @@ const makeState = (overrides: Partial<SimState> = {}): SimState => ({
   totalCost: 0,
   chargeNormal: 0,
   chargeLimited: 0,
+  recruitCount: 0,
+  recruitCountEndMs: 0,
   ticketPool: [],
   nonGachaTicketValueSpent: 0,
   ...overrides,
@@ -243,6 +245,29 @@ describe('simulateSingleBannerCharge — recruit charge pity', () => {
     expect(state.owned.has(PICKUP_ID)).toBe(true);
     expect(state.chargeNormal).toBe(7);
     expect(state.totalPulls).toBe(10);
+  });
+
+  it('recall banner continues the recruit count so the count bonus accumulates', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.9); // never pickup: the 10-pulls only run to the pull budget
+    const strat = makeStrategy({ maxPull: 10 });
+
+    // Recall banner starting at count 20: the first 10-pull reaches count 30 -> 10 eligma.
+    const recallState = makeState({ recruitCount: 20, recruitCountEndMs: Number.MAX_SAFE_INTEGER });
+    simulateSingleBannerCharge(recallState, strat, makeBanner({ isRecall: true }), makePools());
+    expect(recallState.recruitCount).toBe(30);
+
+    // A normal banner starts from 0 regardless of the previous count.
+    const normalState = makeState({ recruitCount: 20, recruitCountEndMs: Number.MAX_SAFE_INTEGER });
+    simulateSingleBannerCharge(normalState, strat, makeBanner(), makePools());
+    // Pull results give the same eligma in both runs, so the difference is exactly the count bonus.
+    expect(recallState.totalEligma - normalState.totalEligma).toBe(10);
+    expect(normalState.recruitCount).toBe(10);
+
+    // A recall banner that does not overlap the previous banner (the one before it was skipped) starts from 0 too.
+    const gapState = makeState({ recruitCount: 20, recruitCountEndMs: 0 });
+    simulateSingleBannerCharge(gapState, strat, makeBanner({ isRecall: true }), makePools());
+    expect(gapState.totalEligma).toBe(normalState.totalEligma);
+    expect(gapState.recruitCount).toBe(10);
   });
 
   it('forces a guaranteed pickup the pull the charge reaches 200 (hard pity)', () => {
@@ -685,4 +710,13 @@ describe('runGlobalSimulation — legacy spark-point system regression', () => {
     const result = runGlobalSimulation([strat], bannersMap, allStudents, { initialPyroxenes: 0, simCount: 200 });
     expect(result.successRate).toBeGreaterThan(99);
   });
+});
+
+it('includes permanent virtual students only after their first appearance and keeps limited pickups out of the permanent pool', () => {
+  const normal = makeStudent(900001);
+  const limited = { ...makeStudent(900002), isLimited: true };
+  const banner = makeBanner({ pickupStudents: [normal, limited] });
+  const releases = preprocessReleaseDates({ [banner.id]: banner });
+  expect(createPoolForBanner([normal, limited], '2026-07-01', releases).grade3).toEqual([]);
+  expect(createPoolForBanner([normal, limited], '2026-09-01', releases).grade3).toEqual([normal]);
 });

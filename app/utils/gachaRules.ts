@@ -146,17 +146,17 @@ export const getNextTicketThreshold = (count: number): number | undefined => {
   return next;
 };
 
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const GMT9_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /* GMT+9 midnight for YYYY-MM-DD (pinned +9, not UTC or local) */
-const kstMidnight = (dateStr: string): number => {
+const gmt9Midnight = (dateStr: string): number => {
   const [year, month, day] = dateStr.split(/[-T: ]/).map(Number);
-  return Date.UTC(year, month - 1, day) - KST_OFFSET_MS;
+  return Date.UTC(year, month - 1, day) - GMT9_OFFSET_MS;
 };
 
 /** Expiry for a "Recruitment Count Bonus" 10-pull ticket: banner start + 40 days, 11:00 GMT+9. */
-export const getRecruitBonusTicketExpiry = (bannerStartTime: string): number => kstMidnight(bannerStartTime) + 40 * DAY_MS + 11 * 60 * 60 * 1000;
+export const getRecruitBonusTicketExpiry = (bannerStartTime: string): number => gmt9Midnight(bannerStartTime) + 40 * DAY_MS + 11 * 60 * 60 * 1000;
 
 /**
  * Expiry for an eraid 10-pull ticket: the last day of the month *following* the raid's end
@@ -165,8 +165,40 @@ export const getRecruitBonusTicketExpiry = (bannerStartTime: string): number => 
  */
 export const getEraidTicketExpiry = (eraidEndTime: string): number => {
   const [year, month] = eraidEndTime.split(/[-T: ]/).map(Number);
-  return Date.UTC(year, month + 1, 0, 23, 59) - KST_OFFSET_MS; // day 0 of (month+1) = the month right after `month`'s last day
+  return Date.UTC(year, month + 1, 0, 23, 59) - GMT9_OFFSET_MS; // day 0 of (month+1) = the month right after `month`'s last day
+};
+
+/**
+ * When an Eraid ticket is actually received: the raid ends at 03:59 GMT+9 the day after its UTC end date, and the
+ * ticket reaches the player at the next midnight. Only used to tell tickets granted during a banner from ones already
+ * held; the simulation keeps its own (earlier) availableFrom.
+ */
+export const getEraidTicketReceivedAt = (eraidEndTime: string): number => gmt9Midnight(eraidEndTime) + 2 * DAY_MS;
+
+/**
+ * Eraid tickets that arrive in the middle of a planned banner: tickets already held when the banner starts are spent
+ * first anyway, but one granted mid-banner means the player should time their pulls for after it arrives.
+ * Tickets another planned banner can still spend before they expire are left out, as are expired tickets and ones
+ * arriving outside every planned banner. Returns banner id -> ticket names.
+ */
+export const eraidTicketHintsByBanner = (
+  tickets: { name: string; availableFrom: number; expiresAt: number }[],
+  nowMs: number,
+  plannedBanners: { id: string; startTime: string; endTime: string }[],
+): Record<string, string[]> => {
+  const hints: Record<string, string[]> = {};
+  for (const ticket of tickets) {
+    if (ticket.expiresAt <= nowMs) continue;
+    const banner = plannedBanners.find(
+      (candidate) => gmt9Midnight(candidate.startTime) < ticket.availableFrom && ticket.availableFrom < gmt9Midnight(candidate.endTime) + DAY_MS && gmt9Midnight(candidate.endTime) + DAY_MS > nowMs,
+    );
+    if (!banner) continue;
+    // Another planned banner still open before the ticket expires spends it anyway, so there is nothing to time.
+    const spentElsewhere = plannedBanners.some((other) => other.id !== banner.id && gmt9Midnight(other.endTime) + DAY_MS > ticket.availableFrom && gmt9Midnight(other.startTime) <= ticket.expiresAt);
+    if (!spentElsewhere) (hints[banner.id] ??= []).push(ticket.name);
+  }
+  return hints;
 };
 
 /* Eraid ticket available from 11:00 GMT+9 one day before nominal end date (buffer for banner timing mismatches) */
-export const getEraidTicketAvailableFrom = (eraidEndTime: string): number => kstMidnight(eraidEndTime) - DAY_MS + 11 * 60 * 60 * 1000;
+export const getEraidTicketAvailableFrom = (eraidEndTime: string): number => gmt9Midnight(eraidEndTime) - DAY_MS + 11 * 60 * 60 * 1000;

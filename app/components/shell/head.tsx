@@ -27,9 +27,10 @@ export const createMetaDescriptor = (title: string, description: string, image: 
   ] as MetaDescriptor[];
 };
 
+// Locale homes are /ko, not /ko/, matching localeLink and the locale switcher (the root stays /).
 export const createLocalizedUrl = (locale: Locale, path: string) => {
-  const localePrefix = locale === 'en' ? '' : `/${locale}`;
-  return `https://${domain}${localePrefix}${path}`;
+  if (locale === 'en') return `https://${domain}${path}`;
+  return `https://${domain}/${locale}${path === '/' ? '' : path}`;
 };
 
 interface LinkHreflang {

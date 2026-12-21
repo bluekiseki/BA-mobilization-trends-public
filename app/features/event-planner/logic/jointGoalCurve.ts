@@ -137,6 +137,8 @@ export interface JointClear {
 export interface JointModel {
   apKey: string;
   targetKey: string;
+  /** Income estimates may spend the target only after sourcing it. */
+  requireTargetBalance?: boolean;
   /** Activities available regardless of any stage progress (shop exchanges, finite purchases, minigames). */
   columns: JointColumn[];
   /** Ordered stage chains; clearing stage k requires clearing 1..k-1 of the same chain. */
@@ -224,7 +226,7 @@ const prepare = (model: JointModel): ModelPrep => {
       if (key === model.apKey) continue;
       const i = keyIdx.get(key) ?? 0;
       bal[i] += amt;
-      if (i !== targetIdx && !consumes.includes(i)) consumes.push(i);
+      if ((model.requireTargetBalance || i !== targetIdx) && !consumes.includes(i)) consumes.push(i);
     }
     for (const [key, amt] of col.out) if (key !== model.apKey) bal[keyIdx.get(key) ?? 0] -= amt;
     vec.set(col, { ap: col.in.get(model.apKey) ?? 0, bal, target: -bal[targetIdx], consumes });
@@ -298,7 +300,7 @@ export function solveJointDetail(model: JointModel, ks: number[], ap: number): J
     const vecs = columns.map((col) => prep.vec.get(col) as ColumnVec);
     const consumed = new Set<number>();
     for (const v of vecs) for (const i of v.consumes) consumed.add(i);
-    for (let i = 0; i < net.length; i++) if (i !== prep.targetIdx && net[i] < -EPS) consumed.add(i);
+    for (let i = 0; i < net.length; i++) if ((model.requireTargetBalance || i !== prep.targetIdx) && net[i] < -EPS) consumed.add(i);
 
     const rows: number[][] = [vecs.map((v) => v.ap)];
     const rhs: number[] = [apLeft];

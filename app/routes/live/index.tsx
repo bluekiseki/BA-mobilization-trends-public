@@ -4,12 +4,12 @@ import type { LastData, TimelineData } from '~/features/raid-stats/live/livetype
 import type { Student } from '~/types/data';
 import { isTotalAssault } from '~/utils/raid/report';
 import { useDataCacheJson } from '~/hooks/useDataCacheJson';
-import RankScatterChart, { type PredictionData } from '~/features/raid-stats/live/RankScatterChart';
+import RankScatterChart, { ScatterHeaderActions, type PredictionData } from '~/features/raid-stats/live/RankScatterChart';
 import type { EliminationScoreModels, ScoreModel } from '~/features/raid-stats/live/scorePredictor';
-import ScoreTimelineChart from '~/features/raid-stats/live/ScoreTimelineChart';
+import ScoreTimelineChart, { CutoffTitle } from '~/features/raid-stats/live/ScoreTimelineChart';
 import TierAnalysisDashboard from '~/features/raid-stats/live/TierAnalysisDashboard';
 import Top10Rankings from '~/features/raid-stats/live/Top10Rankings';
-import MaxScoreTimelineChart from '~/features/raid-stats/live/MaxScoreTimelineChart';
+import MaxScoreTimelineChart, { MaxAxisToggle, MaxScoreTitle } from '~/features/raid-stats/live/MaxScoreTimelineChart';
 import { useTranslation } from 'react-i18next';
 import { formatDateToDayString } from '~/features/raid-stats/live/formatDateToDayString';
 import { getLiveRaidInfo, getRaidSeasonPeriods } from '~/data/liveRaid';
@@ -28,6 +28,8 @@ import { YouTubeSearchGenerator } from '~/features/raid-stats/common/YouTubeSear
 import type { AppHandle } from '~/types/link';
 import ContactButton from '~/components/shell/ContactButton';
 import BugReportModal from '~/components/common/BugReportModal';
+import { ExpandCard } from '~/features/raid-stats/live/ExpandCard';
+import { NotesTip } from '~/components/common/NotesTip';
 import { LiveVideoSection } from '~/features/raid-stats/live/LiveVideoSection';
 import { PlatinumCutWidget } from '~/features/raid-stats/live/PlatinumCutWidget';
 import { ScoreTimeConverter } from '~/features/raid-stats/live/ScoreTimeConverter';
@@ -138,7 +140,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
       fetchTrajectory('elimination_raid_model.json'),
     ]);
 
-    // lastData.time is GMT+0, but raidInfos[0].Date is a GMT+9 wall-clock string (see toKstDateString in data/liveRaid.ts).
+    // lastData.time is GMT+0, but raidInfos[0].Date is a GMT+9 wall-clock string (see toGmt9DateString in data/liveRaid.ts).
     // Parse each with its own offset so both sides become correct Unix timestamps before comparing.
     const isDataStale = new Date(lastData.time.replace(' ', 'T') + 'Z') < new Date(raidInfos[0].Date.replace(' ', 'T') + '+09:00');
 
@@ -249,64 +251,68 @@ export default function LiveDashboardPage() {
 
   if (!raidInfos) return <div className="p-8 text-center">Loading or Processing Data...</div>;
 
+  const lastUpdateBlock = dataAvailable ? (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400">
+      Last Update: <span className="font-medium text-neutral-800 dark:text-neutral-300">{formatDateToDayString(new Date(lastData.time.replace(' ', 'T') + 'Z'), raidInfos[0])}</span>
+      <NotesTip label={t('service_discontinuation_notice')} notes={[t('service_discontinuation_notice'), t('irregular_update_notice')]} />
+    </span>
+  ) : null;
+  const abnormalToggle =
+    abnormalRecordCount > 0 ? (
+      <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400">
+        <input type="checkbox" checked={hideAbnormalRecords} onChange={(e) => setHideAbnormalRecords(e.target.checked)} className="h-4 w-4 rounded accent-blue-500" />
+        {t('hide_abnormal_records')}
+        <span className="text-neutral-400 dark:text-neutral-500">({abnormalRecordCount})</span>
+      </label>
+    ) : null;
+
   return (
-    <main className="p-2 sm:p-4 lg:p-8 space-y-12 bg-neutral-50 dark:bg-neutral-900">
-      <header className="text-center pb-4 border-b border-neutral-200 dark:border-neutral-700">
-        <h1 className="text-xl font-extrabold text-neutral-900 dark:text-white mb-2">{t_d('liveBetaTitle')}</h1>
-
-        <h1 className="text-5xl font-extrabold text-neutral-900 dark:text-white leading-tight">{raidInfos[0].Boss}</h1>
-
-        <div className="flex justify-center items-center gap-2 mt-4">
-          <span className="inline-block px-3 py-1 text-sm font-semibold text-black bg-ba-btn-blue rounded-full">{(isRaid ? tg('raid') : tg('eraid')).replace(/Assault/gi, '').trim()}</span>
-          <span className="inline-flex items-center gap-1 px-3 py-1 text-sm font-semibold text-neutral-800 dark:text-neutral-200 bg-neutral-200 dark:bg-neutral-700 rounded-full">
-            {toLocations(raidInfos[0].Location).map((terrain) => (
-              <TerrainIconGameStyle key={terrain} terrain={terrain as Terrain} size={'1.2em'} />
-            ))}
-          </span>
-          <span className="inline-block px-3 py-1 text-sm font-semibold text-neutral-800 dark:text-neutral-200 bg-neutral-200 dark:bg-neutral-700 rounded-full">
-            {getMostDifficultLevel(raidInfos[0])} {/* Lunatic */}
-          </span>
-
-          <YouTubeSearchGenerator raidInfo={raidInfos[0]} showType={raidInfos.every((v) => v.Type != undefined) ? raidInfos.map((v) => v.Type) : false} />
-        </div>
-
-        {dataAvailable && (
-          <div className="mt-6 text-center">
-            <p className="pb-1 text-sm text-neutral-500 dark:text-neutral-400">
-              Last Update: <span className="font-medium text-neutral-800 dark:text-neutral-300">{formatDateToDayString(new Date(lastData.time.replace(' ', 'T') + 'Z'), raidInfos[0])}</span>
-            </p>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              {t('service_discontinuation_notice')} {t('irregular_update_notice')}
-            </p>
-            {abnormalRecordCount > 0 && (
-              <label className="mt-3 inline-flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400 cursor-pointer">
-                <input type="checkbox" checked={hideAbnormalRecords} onChange={(e) => setHideAbnormalRecords(e.target.checked)} className="rounded accent-blue-500 w-4 h-4" />
-                {t('hide_abnormal_records')}
-                <span className="text-neutral-400 dark:text-neutral-500">({abnormalRecordCount})</span>
-              </label>
-            )}
+    <main className="px-4 py-2 sm:p-4 lg:p-8 space-y-4 bg-neutral-50 dark:bg-neutral-900">
+      <header className="flex flex-col items-center gap-3 border-b border-neutral-200 pb-3 text-center dark:border-neutral-700 md:flex-row md:items-center md:justify-between md:gap-6 md:text-left">
+        <div className="w-full min-w-0 md:w-auto md:justify-self-start">
+          <div className="text-xs text-neutral-500 dark:text-neutral-400">{t_d('liveBetaTitle')}</div>
+          <div className="flex flex-col items-center gap-y-2 md:flex-row md:flex-wrap md:gap-x-3">
+            <h1 className="text-3xl font-extrabold leading-tight text-neutral-900 dark:text-white">{raidInfos[0].Boss}</h1>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <span className="inline-block rounded-full bg-ba-btn-blue px-2.5 py-0.5 text-xs font-semibold text-black">{(isRaid ? tg('raid') : tg('eraid')).replace(/Assault/gi, '').trim()}</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-neutral-200 px-2.5 py-0.5 text-xs font-semibold text-neutral-800 dark:bg-neutral-700 dark:text-neutral-200">
+                {toLocations(raidInfos[0].Location).map((terrain) => (
+                  <TerrainIconGameStyle key={terrain} terrain={terrain as Terrain} size={'1.2em'} />
+                ))}
+              </span>
+              <span className="inline-block rounded-full bg-neutral-200 px-2.5 py-0.5 text-xs font-semibold text-neutral-800 dark:bg-neutral-700 dark:text-neutral-200">
+                {getMostDifficultLevel(raidInfos[0])}
+              </span>
+              <YouTubeSearchGenerator raidInfo={raidInfos[0]} showType={raidInfos.every((v) => v.Type != undefined) ? raidInfos.map((v) => v.Type) : false} />
+            </div>
           </div>
-        )}
+        </div>
+        <div className="flex w-full flex-col gap-2 md:w-auto md:shrink-0">
+          {dataAvailable && (
+            <div className="flex flex-col items-center gap-1 md:items-end">
+              {lastUpdateBlock}
+              {abnormalToggle}
+            </div>
+          )}
+          <div className={`text-left ${dataAvailable ? 'md:hidden' : 'md:w-80'}`}>
+            <ScoreTimeConverter raidInfo={raidInfos[0]} server={server} />
+          </div>
+        </div>
       </header>
 
-      <section>
-        <h2 className="text-2xl font-bold mb-4">{t('score_time_converter_title')}</h2>
-        <ScoreTimeConverter raidInfo={raidInfos[0]} server={server} />
-      </section>
-
       {!dataAvailable && (
-        <div className="py-10 text-center border-t border-neutral-200 dark:border-neutral-700">
-          <p className="text-neutral-700 dark:text-neutral-300">{t('data_unavailable_reason')}</p>
-          <p className="mt-2 text-neutral-600 dark:text-neutral-400">{t('data_unavailable_status')}</p>
-          <div className="mt-4 flex justify-center items-center gap-3">
+        <div className="py-4 text-center text-sm">
+          <p className="font-medium text-neutral-700 dark:text-neutral-300">{t('data_unavailable_reason')}</p>
+          <p className="mt-1 text-neutral-500 dark:text-neutral-400">{t('data_unavailable_status')}</p>
+          <div className="mt-3 flex justify-center items-center gap-3">
             <ContactButton>
-              <span className="px-4 py-1.5 text-sm border border-neutral-300 dark:border-neutral-600 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded cursor-pointer transition-colors whitespace-nowrap">
+              <span className="px-3 py-1 text-xs border border-neutral-300 dark:border-neutral-600 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded cursor-pointer transition-colors whitespace-nowrap">
                 {t('data_unavailable_contact_email')}
               </span>
             </ContactButton>
             <button
               onClick={() => setIsBugModalOpen(true)}
-              className="px-4 py-1.5 text-sm border border-neutral-300 dark:border-neutral-600 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded transition-colors whitespace-nowrap"
+              className="px-3 py-1 text-xs border border-neutral-300 dark:border-neutral-600 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded transition-colors whitespace-nowrap"
             >
               {t('data_unavailable_contact_anon')}
             </button>
@@ -318,46 +324,65 @@ export default function LiveDashboardPage() {
       {isBugModalOpen && <BugReportModal onClose={() => setIsBugModalOpen(false)} issuesURL={issuesURL} />}
 
       {dataAvailable && (
-        <>
-          <section>
-            <h2 className="text-2xl font-bold mb-4">{t_ui('overview')}</h2>
-            <TierAnalysisDashboard timelineData={timelineData} raidInfos={raidInfos} isRaid={isRaid} />
-          </section>
+        <div className="divide-y divide-neutral-200 dark:divide-neutral-700">
+          <ExpandCard
+            title={t_ui('overview')}
+            className="pt-0"
+            actions={
+              <div className="hidden w-72 md:block">
+                <ScoreTimeConverter raidInfo={raidInfos[0]} server={server} inline />
+              </div>
+            }
+          >
+            {(expanded) => <TierAnalysisDashboard timelineData={timelineData} raidInfos={raidInfos} isRaid={isRaid} compact={!expanded} />}
+          </ExpandCard>
 
           {isReady && (
             <>
-              <section>
-                <h2 className="text-2xl font-bold mb-4">{t('platinum_tier_distribution')}</h2>
-                <RankScatterChart
-                  isRaid={isRaid}
-                  lastData={lastData}
-                  raidInfos={raidInfos}
-                  seasonPeriods={seasonPeriods}
-                  server={server}
-                  totalAssaultTrajectories={totalAssaultTrajectories as PredictionData | null}
-                  eliminationRaidTrajectories={eliminationRaidTrajectories as PredictionData | null}
-                  totalAssaultModel={totalAssaultModel as ScoreModel | null}
-                  eliminationRaidModel={eliminationRaidModel as EliminationScoreModels | null}
-                  timelineData={timelineData}
-                />
-              </section>
+              <div className="grid grid-cols-1 divide-y divide-neutral-200 dark:divide-neutral-700 lg:grid-cols-2 lg:divide-y-0">
+                <ExpandCard title={t('platinum_tier_distribution')} className={isRaid ? 'lg:pr-4' : 'lg:col-span-2'} actions={<ScatterHeaderActions isRaid={isRaid} />}>
+                  {(expanded) => (
+                    <RankScatterChart
+                      isRaid={isRaid}
+                      lastData={lastData}
+                      raidInfos={raidInfos}
+                      seasonPeriods={seasonPeriods}
+                      server={server}
+                      totalAssaultTrajectories={totalAssaultTrajectories as PredictionData | null}
+                      eliminationRaidTrajectories={eliminationRaidTrajectories as PredictionData | null}
+                      totalAssaultModel={totalAssaultModel as ScoreModel | null}
+                      eliminationRaidModel={eliminationRaidModel as EliminationScoreModels | null}
+                      timelineData={timelineData}
+                      compact={!expanded}
+                    />
+                  )}
+                </ExpandCard>
 
-              <section>
-                <Top10Rankings isRaid={isRaid} lastData={lastData} raidInfos={raidInfos} server={server} studentData={studentData} />
-              </section>
+                <ExpandCard
+                  title={t_ui('ranking')}
+                  className={isRaid ? 'lg:border-l lg:border-neutral-200 lg:pl-4 dark:lg:border-neutral-700' : 'lg:col-span-2 lg:border-t lg:border-neutral-200 dark:lg:border-neutral-700'}
+                >
+                  {(expanded) => <Top10Rankings isRaid={isRaid} lastData={lastData} raidInfos={raidInfos} server={server} studentData={studentData} compact={!expanded} />}
+                </ExpandCard>
 
-              <section>
-                <h2 className="text-2xl font-bold mb-4">{t('ranking_cutoff_fluctuation')}</h2>
-                <ScoreTimelineChart isRaid={isRaid} timelineData={timelineData} ranksToPlot={RANKS_TO_PLOT} raidInfos={raidInfos} server={server} />
-              </section>
+                <ExpandCard
+                  title={<CutoffTitle title={t('ranking_cutoff_fluctuation')} isRaid={isRaid} raidInfos={raidInfos} />}
+                  className="lg:border-t lg:border-neutral-200 lg:pr-4 dark:lg:border-neutral-700"
+                >
+                  {(expanded) => <ScoreTimelineChart isRaid={isRaid} timelineData={timelineData} ranksToPlot={RANKS_TO_PLOT} raidInfos={raidInfos} server={server} compact={!expanded} />}
+                </ExpandCard>
 
-              <section>
-                <h2 className="text-2xl font-bold mb-4">{t('highscore_change_by_difficulty')}</h2>
-                <MaxScoreTimelineChart isRaid={isRaid} timelineData={rawTimelineData} hideAbnormal={hideAbnormalRecords} raidInfos={raidInfos} server={server} />
-              </section>
+                <ExpandCard
+                  title={<MaxScoreTitle title={t('highscore_change_by_difficulty')} isRaid={isRaid} raidInfos={raidInfos} />}
+                  actions={isRaid ? <MaxAxisToggle /> : undefined}
+                  className="lg:border-l lg:border-t lg:border-neutral-200 lg:pl-4 dark:lg:border-neutral-700"
+                >
+                  {(expanded) => <MaxScoreTimelineChart isRaid={isRaid} timelineData={rawTimelineData} hideAbnormal={hideAbnormalRecords} raidInfos={raidInfos} server={server} compact={!expanded} />}
+                </ExpandCard>
+              </div>
             </>
           )}
-        </>
+        </div>
       )}
 
       <LiveVideoSection raidInfos={raidInfos} studentData={studentData} />

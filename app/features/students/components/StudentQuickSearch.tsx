@@ -18,7 +18,9 @@ export function StudentQuickSearch({ locale, tab, listState }: { locale: Locale;
   const matcher = useSearchMatcher(locale);
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
-  const [catalog, setCatalog] = useState<StudentData | null>(null);
+  // Keyed by locale so a client-side language switch refetches instead of searching stale names.
+  const [loaded, setLoaded] = useState<{ locale: Locale; data: StudentData } | null>(null);
+  const catalog = loaded?.locale === locale ? loaded.data : null;
   const [wanted, setWanted] = useState(false);
 
   useEffect(() => {
@@ -30,7 +32,7 @@ export function StudentQuickSearch({ locale, tab, listState }: { locale: Locale;
         return res.json();
       })
       .then((data) => {
-        if (!cancelled) setCatalog(data);
+        if (!cancelled) setLoaded({ locale, data });
       })
       .catch(console.error);
     return () => {
@@ -60,7 +62,7 @@ export function StudentQuickSearch({ locale, tab, listState }: { locale: Locale;
         isOpen={open && !!q}
         onOpenChange={setOpen}
         placeholder={t('quickSearch')}
-        inputClassName="w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs text-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100"
+        inputClassName="w-full rounded-md border border-neutral-300 bg-white py-1 pl-2.5 pr-8 text-xs text-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100"
         listboxId="student-quick-search"
         noResultsText={catalog ? t('empty') : t('skillFilterLoading')}
         items={results.map((student) => ({

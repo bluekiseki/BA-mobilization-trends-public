@@ -15,6 +15,8 @@ export type DifficultySettings = Record<DifficultyName, DifficultySetting>;
 
 interface DifficultySettingsPanelProps {
   settings: DifficultySettings;
+  timeWidths: Partial<Record<DifficultyName, number>>;
+  onWidthChange: () => void;
   onChange: (newSettings: DifficultySettings) => void;
 }
 
@@ -61,7 +63,7 @@ const TimeInput: React.FC<TimeInputProps> = ({ valueInUnits, onChangeInUnits, di
   };
 
   const handleBlur = () => {
-    if (displayValue === '') {
+    if (displayValue === '' || displayValue === timeUnitsToMMSS(valueInUnits)) {
       return;
     }
 
@@ -90,7 +92,7 @@ const TimeInput: React.FC<TimeInputProps> = ({ valueInUnits, onChangeInUnits, di
   );
 };
 
-export default function DifficultySettingsPanel({ settings, onChange }: DifficultySettingsPanelProps) {
+export default function DifficultySettingsPanel({ settings, timeWidths, onWidthChange, onChange }: DifficultySettingsPanelProps) {
   const { t } = useTranslation('dashboard');
   const { t: t_g } = useTranslation('game');
 
@@ -99,6 +101,14 @@ export default function DifficultySettingsPanel({ settings, onChange }: Difficul
       ...settings,
       [difficulty]: { ...settings[difficulty], [key]: value },
     };
+    if (key === 'binSize') {
+      // Snapshot the other visible widths when a manual edit replaces the shared scale.
+      for (const { name } of difficultyInfo) {
+        const width = timeWidths[name];
+        if (name !== difficulty && width !== undefined) newSettings[name] = { ...settings[name], binSize: width };
+      }
+      onWidthChange();
+    }
     onChange(newSettings);
   };
 
@@ -127,7 +137,7 @@ export default function DifficultySettingsPanel({ settings, onChange }: Difficul
               {name}
             </label>
             <div className="col-span-3">
-              <TimeInput valueInUnits={settings[name].binSize} onChangeInUnits={(units) => handleSettingChange(name, 'binSize', units)} disabled={!settings[name].isVisible} />
+              <TimeInput valueInUnits={timeWidths[name] ?? settings[name].binSize} onChangeInUnits={(units) => handleSettingChange(name, 'binSize', units)} disabled={!settings[name].isVisible} />
             </div>
             <div className="col-span-3">
               {' '}

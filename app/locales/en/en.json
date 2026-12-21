@@ -16,8 +16,8 @@
     "title": "Yuzu Trends",
     "site-title": "Yuzu Trends",
     "site-title_old": "Yuzu Trends | Blue Archive Mobilization Info",
-    "description_old": "Visualizing mobilization trends in Platinum Trophy on the \"Blue Archive\" JP & KR Server",
-    "description": "A fan-made database for mobile game \"Blue Archive\" developed by Nexon Games",
+    "description_old": "Visualizing mobilization trends in Platinum Trophy on the Blue Archive JP & KR Server",
+    "description": "A fan-made database for mobile game Blue Archive developed by Nexon Games",
     "btn1-go": "View Trending Chart",
     "btn2-go": "View Ranking Chart",
     "btn1": "Trending Chart",
@@ -39,6 +39,7 @@
     "currentLocale": "en",
     "navigation": {
       "heatmap": "Trending",
+      "students": "Students",
       "home": "Home",
       "dashboard": "Board",
       "planner": "Planner",
@@ -119,6 +120,14 @@
     "startsInHours": "in {{hour}}h",
     "remainingMinutes": "{{min}}m left",
     "startsInMinutes": "in {{min}}m",
+    "remainingDHM": "{{day}}d {{hour}}h {{min}}m left",
+    "remainingHM": "{{hour}}h {{min}}m left",
+    "remainingHMS": "{{hour}}h {{min}}m {{sec}}s left",
+    "remainingMS": "{{min}}m {{sec}}s left",
+    "startsInDHM": "in {{day}}d {{hour}}h {{min}}m",
+    "startsInHM": "in {{hour}}h {{min}}m",
+    "startsInHMS": "in {{hour}}h {{min}}m {{sec}}s",
+    "startsInMS": "in {{min}}m {{sec}}s",
     "status": {
       "live": "LIVE",
       "recent": "Recent",
@@ -136,7 +145,16 @@
       "kivotosPeace": "Kivotos is at peace.",
       "noEvent": "No event scheduled.",
       "monthEndReset": "Monthly shop reset",
-      "loginAvailable": "Logging in lets you sync your data across devices."
+      "loginAvailable": "Logging in lets you sync your data across devices.",
+      "intro": {
+        "greeting": "Hello, Sensei!",
+        "greetingNamed": "Hello, {{name}} Sensei!",
+        "greetingMorning": "Good morning, Sensei!",
+        "greetingNamedMorning": "Good morning, {{name}} Sensei!",
+        "body": "<strong>Yuzu Trends</strong> is an unofficial fan site for Blue Archive, the game developed by Nexon Games.",
+        "support": "From bosses to recruiting and raising students, ready to support you, Sensei!",
+        "feedback": "Sharing anything inconvenient or ideas through the <feedback>feedback form</feedback>, <email>email</email> or <github>GitHub</github> helps development a great deal."
+      }
     },
     "scroll_to_first_page": "First Page",
     "scroll_to_prev_page": "Previous Page",
@@ -148,9 +166,20 @@
   },
   "charts": {
     "ranking": {
+      "rankDataUnavailable": "Fielding data for the selected rank limit is unavailable.",
+      "rankDataPartial": "{{count}} raid(s) without fielding data for the selected rank limit are left out.",
       "title": "Mobilization Frequency Ranking",
-      "description1": "Displays the mobilization frequency of students in teams that achieved the Platinum Trophy.",
+      "description1": "Shows student fielding frequency by grade for the selected rank range in Total Assault and Grand Assault.",
       "control": {
+        "more": "More",
+        "less": "Less",
+        "raid_kind": "Type:",
+        "grand_weight": "Grand Assault ×1/3",
+        "grand_weight_desc": "A Grand Assault features bosses of three armor types, three times as many boss types as a Total Assault. To compensate, its counts are reduced to 1/3.",
+        "latest_only": "Latest season per boss & terrain only",
+        "student_review": "Open student description & review on click",
+        "latest_only_basis": "{{kept}} seasons counted ({{dropped}} left out)",
+        "latest_only_table": { "boss": "Boss", "terrain": "Terrain", "armor": "Armor", "kept": "Counted", "dropped": "Left out" },
         "bar_option": {
           "name": "Bar Length",
           "absolute": "Proportional"
@@ -174,14 +203,14 @@
     },
     "heatmap": {
       "title": "Student Mobilization Trends by Assault",
-      "description1": "View which Assaults each student has been mobilized for",
-      "studentsPageNotice": "Per-student usage trends will be merged into the Stats tab of the Student List.",
+      "description1": "View which assaults each student has been mobilized for",
+      "studentsPageNotice": "Per-student mobilization trends will be merged into the Stats tab of the Student List.",
       "description2": "Data is weighted by student level relative to the level cap. For example, if the cap is 90, a Lv. 45 student mobilization counts as 0.5 (45/90).",
       "processingMessage": "Loading, decompressing, and processing data...",
       "noDataMessage": "No data to display. Please select at least one Star Level.",
-      "usage_statistics": "Usage Statistics",
-      "usage_desc": "Compare pick rates by star level across raids.",
-      "usage_total_pick": "Total Pick",
+      "usage_statistics": "Mobilization Statistics",
+      "usage_desc": "Compare mobilization rates by star level across assaults.",
+      "usage_total_pick": "Total mobilization rate",
       "control": {
         "selectStudent": "Select Student",
         "studentSearchPlaceholder": "Enter student name, role, Academy, or squad type",
@@ -194,6 +223,10 @@
           "heatmap": "Heatmap:",
           "histograms": "Histograms:",
           "rankWidth": "Ranking Group Size:",
+          "rankLimit": "Show ranks up to",
+          "rankPlatinum": "All Platinum ranks",
+          "rankTop": "Top {{rank}}",
+          "rankCustom": "Custom rank",
           "X-Threshold": "Hide assault less than below:"
         },
         "combatStyleView": {
@@ -218,7 +251,36 @@
           "absolute": " times"
         },
         "rank": "rank:",
-        "desp_chart": "Hover over the graph to view details."
+        "desp_chart": "Hover over or tap a cell for details.",
+        "selectedUsage": "Selected grade usage",
+        "selectedGradeShare": "Selected grade share",
+        "cellUsage": "Usage",
+        "cellShare": "Share",
+        "fold": {
+          "show": "Show heatmap",
+          "hide": "Hide heatmap"
+        },
+        "totalCount": "Total",
+        "rankChartStyle": {
+          "title": "Total by rank",
+          "desc": "Compare total mobilizations by star level across rank ranges.",
+          "area": "Area",
+          "line": "Line",
+          "bar": "Bar"
+        },
+        "view3d": {
+          "open": "View in 3D",
+          "title": "3D stacked chart",
+          "layers": "Grades to show",
+          "axisLabels": "Axis labels",
+          "hint": "Drag: rotate · Right-drag/Shift/two fingers: pan · Wheel/pinch: zoom · WASD/bottom-left joystick: move · Q/E: turn · R/F: up/down · Tap a bar for details · Tap a raid name to hide/show it",
+          "exitHint": "Press Esc or the Close button at the top right to exit.",
+          "help": "Help",
+          "raidChart": "Pick rate by raid",
+          "resetView": "Reset view",
+          "loading": "Loading the 3D engine...",
+          "loadFailed": "Could not load the 3D engine."
+        }
       }
     }
   },
@@ -252,7 +314,7 @@
     },
     "title": "Assault Dashboard",
     "shorttitle": "Dashboard",
-    "description1": "View statistics for each Assault",
+    "description1": "View statistics for each assault",
     "detailMetaTitle": "{{server}} {{season}} {{boss}} {{location}} {{raidType}} Stats and Teams",
     "detailMetaDescription": "Blue Archive {{server}} {{season}} {{boss}} {{location}} {{raidType}} score distribution, clear statistics, top teams, and student participation rates.",
     "rankRange": "Rank Range",
@@ -323,8 +385,11 @@
     "actualCombination": "Actual Combination",
     "scoreCutBracket": "Split by Score",
     "viewAll": "← View All",
+    "observedScoreRange": "Recorded score: {{range}}",
+    "observedTimeRange": "Recorded time: {{range}}",
+    "singleHistogramValue": "{{value}} (single)",
     "tooltipScore": "Score: {{name}}",
-    "tooltipPlayers": "Players: {{count}}",
+    "tooltipPlayers": "Senseis: {{count}}",
     "tooltipAvgBracket": "Difficulty: {{bracket}}",
     "tooltipRatio": "Ratio: {{percent}}%",
     "participationOverview": "Participation Overview",
@@ -407,7 +472,6 @@
       "specific_team": "Specific Team",
       "from_start": "From Start",
       "from_end": "From End",
-      "usage_count": "{{counts}} uses",
       "click_to_collapse": "Click to collapse",
       "click_for_details": "Click for details",
       "sort_count": "Most popular",
@@ -443,15 +507,32 @@
     "videos_filter_tl": "TL Only",
     "videos_translate_title": "Translate",
     "videos_description": "Description",
+    "videos_description_short": "Desc.",
     "videos_copy_link": "Copy link",
     "videos_copy_failed": "Could not copy. Long-press or select the link to copy it.",
     "videos_view_original": "View original",
     "videos_view_translation": "View translation",
     "videos_description_translation_note": "Student names, boss names and game terms are translated.",
+    "videos_rank_stats": "Rank stats (JP server)",
+    "videos_same_lineup": "Same lineup (all parties)",
+    "videos_used_by": "{{count}} / {{total}} collected players ({{percent}}%)",
+    "videos_rank_platinum_line": "Platinum cut: #{{rank}} · {{score}} pts",
+    "videos_rank_platinum_cut": "Platinum cut",
+    "videos_rank_this_video": "This video",
+    "videos_rank_tab_variants": "Placement · Starting hand",
+    "videos_rank_range": "Range",
+    "videos_rank_range_all": "All collected",
+    "videos_rank_everyone": "All records",
+    "videos_rank_tab_lineup": "Same lineup records",
+    "videos_rank_tab_party": "Party {{n}} records",
+    "videos_rank_load_failed": "Could not load party data.",
     "videos_before_raid": "Before start",
     "videos_after_raid": "After end",
     "videos_filter_target_type": "Target Type Only",
     "videos_missing_note": "Some videos may be missing due to automated processing.",
+    "videos_experimental": "(Experimental)",
+    "videos_select_raid": "Select Total/Grand Assault:",
+    "videos_select_raid_placeholder": "-- Select a Total/Grand Assault --",
     "videos_view_all": "View all analyzed videos",
     "videos_external_sites": "Recommended external sites:",
     "video_source_cv": "Auto-extracted from thumbnail",
@@ -467,6 +548,7 @@
   "liveDashboard": {
     "description": "Real-time statistics of Total Assaults and Grand Assaults",
     "hourly_change": "Hourly Changes",
+    "clears_by_difficulty": "Cumulative clears by difficulty",
     "platinum_tier_distribution": "Platinum Tier Distribution",
     "ranking_cutoff_fluctuation": "Ranking Cutoff Fluctuation",
     "highscore_change_by_difficulty": "High Score Changes by Difficulty",
@@ -477,6 +559,8 @@
     "playersPerHourUnit": "players/hr",
     "playersUnit": "players",
     "show_prediction_cutoff": "Show Platinum Cutoff Prediction",
+    "tooltip_magnet_on": "Magnet on: snap to data points. Click to turn off",
+    "tooltip_magnet_off": "Magnet off: estimate values between points. Click to turn on",
     "prediction_mode_model": "Current Pace",
     "prediction_mode_stats": "Avg / Min-Max Range",
     "prediction_mode_compare": "Compare Past Seasons",
@@ -491,10 +575,9 @@
     "data_unavailable_contact_anon": "Submit Anonymously",
     "platinum_cut_est": "Platinum Cut Est. (stats-based)",
     "highest_cleared_difficulty": "Highest cleared",
-    "video_fallback_note_crawl": "Video crawling is still manual — updates at most every 1–2 days.",
-    "video_fallback_note_live_only": "Showing only the current raid. For more:",
     "score_time_converter_title": "Score / Time Converter",
     "score_time_converter_placeholder": "Enter a score (e.g. 41230000) or a time (e.g. 3:45)",
+    "score_time_converter_hint": "Enter a score to see its clear time, or a time to see the expected score for each difficulty.",
     "score_time_converter_error_invalid_time": "Invalid time format. Use mm:ss (e.g. 3:45).",
     "score_time_converter_error_negative_time": "Time must be positive.",
     "score_time_converter_error_no_valid_score": "No difficulty has a valid score for this time.",
@@ -504,7 +587,7 @@
   },
   "emblemCounter": {
     "title": "Favor Rank Status",
-    "description": "Aggregates the display status of Favor Rank Title (Lv.50/100) for the Japanese Server top Total/Grand Assault players.",
+    "description": "Aggregates the display status of Favor Rank Title (Lv.50/100) for the Japanese Server top Total/Grand Assault Senseis.",
     "go": "View titles rank",
     "dataDate": "Data as of",
     "latestData": "2025-10-24",
@@ -554,7 +637,8 @@
       "scrimmage": "Scrimmage",
       "normal": "Normal",
       "commission": "Commission",
-      "exp": "EXP"
+      "exp": "EXP",
+      "tacticalrelay": "Virtual Aptitude Test"
     },
     "story": {
       "mini": "Mini Story: {{title}}"
@@ -565,6 +649,18 @@
     "widget": {
       "view-more": "View Full Schedule"
     },
-    "scrollToNow": "Scroll to current time"
+    "scrollToNow": "Scroll to current time",
+    "jumpMonth": "Select month",
+    "view": {
+      "gantt": "Gantt",
+      "list": "List"
+    },
+    "week": {
+      "current": "This week",
+      "plus": "Week +{{n}}",
+      "minus": "Week -{{n}}",
+      "earlier": "Previous {{n}} weeks",
+      "later": "Next {{n}} weeks"
+    }
   }
 }

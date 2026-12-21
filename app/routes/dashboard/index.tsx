@@ -1,6 +1,9 @@
 // app/routes/dashboard/index.tsx
 
+import { useScheduleDay } from '~/utils/displayTime';
 import { useState } from 'react';
+import { ClearableInput } from '~/components/common/ClearableInput';
+import { CheckboxSelect } from '~/components/common/CheckboxSelect';
 import { data, Link, useLoaderData, useNavigate, type LoaderFunctionArgs } from 'react-router';
 import { GAMESERVER_LIST, type GameServer, type RaidFullInfo } from '~/types/data';
 import { useTranslation } from 'react-i18next';
@@ -19,13 +22,18 @@ import bossData from '~/data/bossdata.json';
 import { HiUserGroup } from 'react-icons/hi';
 import { BsPinAngleFill } from 'react-icons/bs';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
-import { getCurrentGlobalraid, getKstTime } from '~/data/globalRaidDates';
+import { getCurrentGlobalraid, getGmt9Time } from '~/data/globalRaidDates';
 import { PageHeader } from '~/components/common/PageHeader';
 import { textFeedUrl } from '~/data/textFeeds.meta';
 import { toLocations } from '~/utils/raidLocation';
 
 // Define types: Total Assault is RaidInfo, Joint Firing Drill is RaidInfo array.
 type GroupedRaidInfo = RaidFullInfo | RaidFullInfo[];
+type RaidTypeFilter = 'all' | 'raid' | 'eraid';
+
+// Shared look of the controls next to the search box
+const FILTER_CONTROL_CLASS =
+  'flex items-center whitespace-nowrap px-3 py-1.5 rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors';
 
 const bossNameData = Object.fromEntries(
   Object.entries(bossData).map(([k, v]) => {
@@ -122,6 +130,7 @@ function MiniStat({ icon, value, sub, className = '' }: { icon?: React.ReactNode
 }
 
 function RaidCard({ region, raidInfos, locale }: { region: GameServer; raidInfos: RaidFullInfo[]; locale: Locale }) {
+  const day = useScheduleDay();
   const isGrand = raidInfos.length > 1;
   const primaryRaid = raidInfos[0];
   const navigate = useNavigate();
@@ -144,7 +153,7 @@ function RaidCard({ region, raidInfos, locale }: { region: GameServer; raidInfos
             <TerrainIconGameStyle key={terrain} terrain={terrain as Terrain} size={'1em'} />
           ))}
         </div>
-        <time className="font-mono text-neutral-400 dark:text-neutral-500 font-light text-xs">{date.split('~')[0].trim()}</time>
+        <time className="font-mono text-neutral-400 dark:text-neutral-500 font-light text-xs">{day(date.split('~')[0].trim())}</time>
       </div>
 
       {/* Main: Boss Name */}
@@ -199,10 +208,11 @@ function RaidCard({ region, raidInfos, locale }: { region: GameServer; raidInfos
 }
 
 function LiveShortcutCard({ raidInfos, locale }: { raidInfos: RaidFullInfo[]; locale: Locale }) {
+  const day = useScheduleDay();
   // Use the first data entry as the representative info
   const primaryRaid = raidInfos[0];
   const { Id: id, Boss, Date: date, Location: location } = primaryRaid;
-  const liveExpired = getKstTime(date) /* GMT+9 11:00 */ + 3600_000 * 24 * getLiveRaidDuration() - 3600_000 * 7 < Date.now();
+  const liveExpired = getGmt9Time(date) /* GMT+9 11:00 */ + 3600_000 * 24 * getLiveRaidDuration() - 3600_000 * 7 < Date.now();
 
   const israid = isTotalAssault(primaryRaid);
 
@@ -236,7 +246,7 @@ function LiveShortcutCard({ raidInfos, locale }: { raidInfos: RaidFullInfo[]; lo
         </div>
 
         {/* Date */}
-        <time className="font-mono text-neutral-400 dark:text-neutral-500 font-light text-xs">{date.split('~')[0].trim()}</time>
+        <time className="font-mono text-neutral-400 dark:text-neutral-500 font-light text-xs">{day(date.split('~')[0].trim())}</time>
       </div>
 
       {/* Main: Boss Name */}
@@ -293,20 +303,28 @@ export default function DashboardIndex() {
   });
 
   const [query, setQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState<'all' | 'raid' | 'eraid'>('all');
+  // Multi-select of raid types. Nothing checked or both checked collapses back to 'all'.
+  const [typeSelection, setTypeSelection] = useState<ReadonlySet<RaidTypeFilter>>(() => new Set(['all']));
+  const showAllTypes = typeSelection.has('all');
+  const shownTypes = { raid: showAllTypes || typeSelection.has('raid'), eraid: showAllTypes || typeSelection.has('eraid') };
+  const changeTypeSelection = (values: Set<RaidTypeFilter>) => {
+    const bothChecked = values.has('raid') && values.has('eraid');
+    setTypeSelection(values.size === 0 || bothChecked ? new Set(['all']) : values);
+  };
   const match = useSearchMatcher(locale);
 
   const LiveRaidInfos = getLiveRaidInfo(locale);
 
-  const filteredRaids = sortedRaids.filter((raidGroup) => {
-    const isGrand = Array.isArray(raidGroup);
-    if (typeFilter === 'raid' && isGrand) return false;
-    if (typeFilter === 'eraid' && !isGrand) return false;
+  const queryMatchedRaids = sortedRaids.filter((raidGroup) => {
     if (!query.trim()) return true;
-    const primary = isGrand ? raidGroup[0] : raidGroup;
+    const primary = Array.isArray(raidGroup) ? raidGroup[0] : raidGroup;
     const localeName = bossNameData[primary.Boss]?.[getLocaleShortName(locale)] || primary.Boss;
     return match(localeName, query) || match(primary.Boss, query) || match(primary.Id, query);
   });
+  const filteredRaids = queryMatchedRaids.filter((raidGroup) => shownTypes[Array.isArray(raidGroup) ? 'eraid' : 'raid']);
+  // Per-type counts for the type dropdown, following the search query
+  const eraidCount = queryMatchedRaids.filter((raidGroup) => Array.isArray(raidGroup)).length;
+  const raidCount = queryMatchedRaids.length - eraidCount;
 
   const liveRaidMatches =
     !query.trim() ||
@@ -317,7 +335,7 @@ export default function DashboardIndex() {
         return match(localeName, query) || match(raid.Boss, query) || match(raid.Id, query);
       }));
 
-  const showLive = typeFilter === 'all' && server === 'jp' && LiveRaidInfos.length > 0 && liveRaidMatches;
+  const showLive = server === 'jp' && LiveRaidInfos.length > 0 && shownTypes[isTotalAssault(LiveRaidInfos[0]) ? 'raid' : 'eraid'] && liveRaidMatches;
 
   // The live card stays first by default. If the same season already has an official card
   // (more up-to-date data), the official card goes first and the live card follows it.
@@ -336,28 +354,37 @@ export default function DashboardIndex() {
       <div className="max-w-7xl mx-auto">
         <PageHeader title={`${t_ui('dashboardList')} (${server.toUpperCase()})`} description={t_index('description')} textFeedHref={textFeedUrl.raids(server)} />
 
-        <div className="mb-6 flex gap-2">
-          <input
+        <div className="mb-6 flex flex-wrap gap-2">
+          <ClearableInput
+            wrapperClassName="relative min-w-0 basis-40 grow"
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onValueChange={setQuery}
             placeholder={t_index('searchPlaceholder')}
-            className="flex-1 px-3 py-1.5 rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-800 dark:text-neutral-200 placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-500 transition-colors"
+            className="w-full pl-3 pr-8 py-1.5 rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-800 dark:text-neutral-200 placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-500 transition-colors"
           />
-          <div className="flex shrink-0 rounded overflow-hidden border border-neutral-200 dark:border-neutral-700 text-xs font-medium">
-            {(['all', 'raid', 'eraid'] as const).map((opt) => (
-              <button
-                key={opt}
-                onClick={() => setTypeFilter(opt)}
-                className={`px-3 py-1.5 transition-colors ${typeFilter === opt ? 'bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900' : 'bg-white dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-700'}`}
-              >
-                {opt === 'all' ? t_ui('all') : t_g(opt)}
-              </button>
-            ))}
+          {/* Kept together so that on narrow screens they wrap below the search as one row */}
+          <div className="flex shrink-0 gap-2">
+            <CheckboxSelect<RaidTypeFilter>
+              ariaLabel={t_g('raid') + ' / ' + t_g('eraid')}
+              allOption={{ value: 'all', label: t_ui('all'), count: queryMatchedRaids.length }}
+              options={[
+                { value: 'raid', label: t_g('raid'), count: raidCount },
+                { value: 'eraid', label: t_g('eraid'), count: eraidCount },
+              ]}
+              selectedValues={typeSelection}
+              onChange={changeTypeSelection}
+              menuAlign="right"
+              className="h-full"
+              buttonClassName={`${FILTER_CONTROL_CLASS} h-full gap-1.5`}
+            />
+            <Link to={localeLink(locale, `/dashboard/${server}/videos`)} className={FILTER_CONTROL_CLASS}>
+              {t_ui('clearVideos')}
+            </Link>
           </div>
         </div>
 
-        {!query.trim() && typeFilter === 'all' && pinnedTotalAssault && pinnedGrandAssault && (
+        {!query.trim() && showAllTypes && pinnedTotalAssault && pinnedGrandAssault && (
           <section className="mb-8 rounded border border-neutral-200 dark:border-neutral-800 bg-neutral-50/30 dark:bg-neutral-900/20 p-4">
             <h2 className="text-sm font-bold text-neutral-500 dark:text-neutral-400 mb-3 flex items-center gap-1.5 uppercase tracking-tight px-0.5">
               <BsPinAngleFill className="text-neutral-400 dark:text-neutral-500 text-xs" />

@@ -1,23 +1,28 @@
 // src/components/BoxGachaPlanner.tsx
 
-import type { BoxGachaResult } from '~/types/minigame/boxGacha';
-import { useMemo, useCallback, useEffect } from 'react';
+import { useMemo, useCallback } from 'react';
+import { buildBoxContents, computeBoxGachaResult, getRepeatingBoxNum } from '~/features/event-planner/logic/planSources/minigames';
 import { ItemIcon } from '../../../components/item/Icon';
 import type { EventData, IconData } from '~/types/plannerData';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 // import { ChevronIcon } from '~/components/common/SvgIcons';
 import { useTranslation } from 'react-i18next';
 import type { WithNonNullable } from '~/utils/WithNonNullable';
+import { maxEndRound } from '../logic/maxEndRound';
+import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
+
+/** Sort reward entries by item priority, then by amount (descending) within the same priority. */
+const sortRewardEntries = (rewards: Record<string, number>, eventData: EventData): [string, number][] =>
+  Object.entries(rewards).sort(([ka, a], [kb, b]) => getItemSortPriority(ka, eventData) - getItemSortPriority(kb, eventData) || b - a);
 
 interface BoxGachaPlannerProps {
   eventId: number;
   eventData: WithNonNullable<EventData, 'box_gacha'>;
   iconData: IconData;
-  onCalculate: (result: BoxGachaResult | null) => void;
   remainingCurrency: Record<number, number>;
 }
 
-export const BoxGachaPlanner = ({ eventId, eventData, iconData, onCalculate, remainingCurrency }: BoxGachaPlannerProps) => {
+export const BoxGachaPlanner = ({ eventId, eventData, iconData, remainingCurrency }: BoxGachaPlannerProps) => {
   const { boxGachaStartBox: startBox, boxGachaEndBox: finalTotalBoxes, setBoxGachaStartBox: setStartBox, setBoxGachaEndBox: setFinalTotalBoxes } = usePlanForEvent(eventId);
   const { t } = useTranslation('planner', { keyPrefix: 'box_gacha' });
   const { t: t_ui } = useTranslation('ui');
@@ -25,32 +30,7 @@ export const BoxGachaPlanner = ({ eventId, eventData, iconData, onCalculate, rem
   const boxGachaData = eventData.box_gacha;
 
   // Pre-calculate the contents of each box (round)
-  const boxContents = useMemo(() => {
-    const contents: Record<number, { cost: number; rewards: Record<string, number> }> = {};
-    const costPerDraw = boxGachaData.manage[0].Goods.ConsumeParcelAmount[0];
-
-    for (const roundInfo of boxGachaData.manage) {
-      const roundNum = roundInfo.Round;
-      const itemsInBox = boxGachaData.shop.filter((item) => item.Round === roundNum);
-
-      let totalItemsInBox = 0;
-      const rewards: Record<string, number> = {};
-
-      for (const item of itemsInBox) {
-        totalItemsInBox += item.GroupElementAmount;
-        const rewardInfo = item.Goods[0];
-        const key = `${rewardInfo.ParcelTypeStr[0]}_${rewardInfo.ParcelId[0]}`;
-        const totalAmount = rewardInfo.ParcelAmount[0] * item.GroupElementAmount;
-        rewards[key] = (rewards[key] || 0) + totalAmount;
-      }
-
-      contents[roundNum] = {
-        cost: totalItemsInBox * costPerDraw,
-        rewards,
-      };
-    }
-    return contents;
-  }, [boxGachaData]);
+  const boxContents = useMemo(() => buildBoxContents(boxGachaData), [boxGachaData]);
 
   const allSameCost = useMemo(() => {
     const rounds = Object.values(boxContents);
@@ -59,62 +39,24 @@ export const BoxGachaPlanner = ({ eventId, eventData, iconData, onCalculate, rem
     return rounds.every((r) => r.cost === first);
   }, [boxContents]);
 
+  // The round that repeats once the one-time boxes are done; every later box has its contents.
+  const repeatingBoxNum = useMemo(() => getRepeatingBoxNum(boxGachaData), [boxGachaData]);
+
   const handleSetMaxBoxes = useCallback(() => {
-    const repeatingBoxInfo = boxGachaData.manage.find((m) => m.IsLoop);
-    if (!repeatingBoxInfo) return;
+    if (repeatingBoxNum === undefined) return;
+    setFinalTotalBoxes(
+      maxEndRound({
+        remaining: remainingCurrency,
+        start: startBox,
+        plannedEnd: finalTotalBoxes,
+        loopRound: repeatingBoxNum,
+        rewardsAt: (round) => boxContents[round]?.rewards ?? {},
+      }),
+    );
+  }, [repeatingBoxNum, boxContents, remainingCurrency, startBox, finalTotalBoxes]);
 
-    const repeatingBoxNum = repeatingBoxInfo.Round;
-    const repeatingBoxRewards = boxContents[repeatingBoxNum].rewards;
-    let maxRequiredBoxes = 0;
-
-    for (const [itemIdStr, deficit] of Object.entries(remainingCurrency)) {
-      if (deficit < 0) {
-        const rewardKey = `Item_${itemIdStr}`;
-        const avgRewardPerBox = repeatingBoxRewards[rewardKey];
-        if (avgRewardPerBox > 0) {
-          const required = Math.ceil(-deficit / avgRewardPerBox);
-          if (required > maxRequiredBoxes) {
-            maxRequiredBoxes = required;
-          }
-        }
-      }
-    }
-
-    const nonRepeatingBoxes = boxGachaData.manage.filter((m) => !m.IsLoop).length;
-    setFinalTotalBoxes(nonRepeatingBoxes + maxRequiredBoxes);
-  }, [boxGachaData, boxContents, remainingCurrency]);
-
-  useEffect(() => {
-    if (finalTotalBoxes < startBox) {
-      onCalculate(null);
-      return;
-    }
-
-    const costInfo = boxGachaData.manage[0].Goods;
-    const costItemKey = `${costInfo.ConsumeParcelTypeStr[0]}_${costInfo.ConsumeParcelId[0]}`;
-
-    let totalCost = 0;
-    const totalRewards: Record<string, number> = {};
-    const repeatingBoxInfo = boxGachaData.manage.find((m) => m.IsLoop);
-    if (!repeatingBoxInfo) return;
-    const repeatingBoxNum = repeatingBoxInfo.Round;
-
-    for (let i = startBox; i <= finalTotalBoxes; i++) {
-      // Change loop start point to startBox
-      const currentBoxNum = i < repeatingBoxNum ? i : repeatingBoxNum;
-      const currentBox = boxContents[currentBoxNum];
-
-      totalCost += currentBox.cost;
-      for (const [key, amount] of Object.entries(currentBox.rewards)) {
-        totalRewards[key] = (totalRewards[key] || 0) + amount;
-      }
-    }
-
-    onCalculate({
-      cost: { key: costItemKey, amount: totalCost },
-      rewards: totalRewards,
-    });
-  }, [startBox, finalTotalBoxes, boxContents, boxGachaData]);
+  // Cost and rewards of the planned range (null when the range is empty).
+  const planTotal = useMemo(() => computeBoxGachaResult(boxGachaData, startBox, finalTotalBoxes), [boxGachaData, startBox, finalTotalBoxes]);
 
   return (
     <>
@@ -178,20 +120,18 @@ export const BoxGachaPlanner = ({ eventId, eventData, iconData, onCalculate, rem
                         if (!box) return null;
                         return (
                           <tr key={roundNum} className="border-b border-neutral-200 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
-                            <td className="p-2 border border-neutral-300 dark:border-neutral-600 dark:text-neutral-300 font-medium whitespace-nowrap">
+                            <td className="p-2 border border-neutral-300 dark:border-neutral-600 dark:text-neutral-300 font-medium whitespace-pre md:whitespace-nowrap">
                               {roundInfo.IsLoop ? t('roundLoopLabel', { round: roundNum }) : t('roundLabel', { round: roundNum })}
                             </td>
                             <td className="hidden md:table-cell p-2 border border-neutral-300 dark:border-neutral-600">
-                              <ItemIcon type={costItemKey.split('_')[0]} itemId={costItemKey.split('_')[1]} amount={box.cost} size={8} eventData={eventData} iconData={iconData} />
+                              <ItemIcon type={costItemKey.split('_')[0]} itemId={costItemKey.split('_')[1]} amount={box.cost} size={10} eventData={eventData} iconData={iconData} />
                             </td>
                             <td className="p-2 border border-neutral-300 dark:border-neutral-600">
-                              <div className="flex flex-wrap gap-1">
-                                {Object.entries(box.rewards)
-                                  .sort(([, a], [, b]) => b - a)
-                                  .map(([key, amount]) => {
-                                    const [type, id] = key.split('_');
-                                    return <ItemIcon key={key} type={type} itemId={id} amount={amount} size={8} eventData={eventData} iconData={iconData} />;
-                                  })}
+                              <div className="flex flex-wrap gap-x-3 gap-y-1 md:gap-1 md:[--item-icon-size:2.5rem]">
+                                {sortRewardEntries(box.rewards, eventData).map(([key, amount]) => {
+                                  const [type, id] = key.split('_');
+                                  return <ItemIcon key={key} type={type} itemId={id} amount={amount} size={8} eventData={eventData} iconData={iconData} />;
+                                })}
                               </div>
                             </td>
                           </tr>
@@ -204,27 +144,10 @@ export const BoxGachaPlanner = ({ eventId, eventData, iconData, onCalculate, rem
             );
           })()}
 
-        {finalTotalBoxes >= startBox &&
+        {planTotal &&
           (() => {
-            const costInfo = boxGachaData.manage[0].Goods;
-            const costItemKey = `${costInfo.ConsumeParcelTypeStr[0]}_${costInfo.ConsumeParcelId[0]}`;
-
-            let totalCost = 0;
-            const totalRewards: Record<string, number> = {};
-            const repeatingBoxInfo = boxGachaData.manage.find((m) => m.IsLoop);
-            if (!repeatingBoxInfo) return;
-            const repeatingBoxNum = repeatingBoxInfo.Round;
-
-            for (let i = startBox; i <= finalTotalBoxes; i++) {
-              // Change loop start point to startBox
-              const currentBoxNum = i < repeatingBoxNum ? i : repeatingBoxNum;
-              const currentBox = boxContents[currentBoxNum];
-              totalCost += currentBox.cost;
-              for (const [key, amount] of Object.entries(currentBox.rewards)) {
-                totalRewards[key] = (totalRewards[key] || 0) + amount;
-              }
-            }
-
+            const { key: costItemKey, amount: totalCost } = planTotal.cost;
+            const totalRewards = planTotal.rewards;
             return (
               <div className="mt-4">
                 <h3 className="font-bold dark:text-neutral-200">
@@ -244,12 +167,10 @@ export const BoxGachaPlanner = ({ eventId, eventData, iconData, onCalculate, rem
                     <h4 className="font-semibold text-green-800 dark:text-green-300 mb-2">{t('totalRewards')}</h4>
                     <div className="max-h-48 overflow-y-auto pr-2">
                       <div className="flex flex-wrap gap-2">
-                        {Object.entries(totalRewards)
-                          .sort(([, a], [, b]) => b - a)
-                          .map(([key, amount]) => {
-                            const [type, id] = key.split('_');
-                            return <ItemIcon key={key} type={type} itemId={id} amount={Math.round(amount)} size={10} eventData={eventData} iconData={iconData} />;
-                          })}
+                        {sortRewardEntries(totalRewards, eventData).map(([key, amount]) => {
+                          const [type, id] = key.split('_');
+                          return <ItemIcon key={key} type={type} itemId={id} amount={Math.round(amount)} size={10} eventData={eventData} iconData={iconData} />;
+                        })}
                       </div>
                     </div>
                   </div>

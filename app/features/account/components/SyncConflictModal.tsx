@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useTimeZoneOption } from '~/utils/displayTime';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { LuDownload, LuTriangleAlert } from 'react-icons/lu';
@@ -33,6 +34,7 @@ async function measurePayload(value: unknown): Promise<PayloadSize> {
 }
 
 export function SyncConflictModal() {
+  const zone = useTimeZoneOption();
   const { t, i18n } = useTranslation('auth');
   const conflictsByKey = useSyncStore((state) => state.conflicts);
   const resolveConflict = useSyncStore((state) => state.resolveConflict);
@@ -116,9 +118,9 @@ export function SyncConflictModal() {
   const formatTime = (timestamp: number | null) => {
     if (!timestamp) return t('settings.profiles.conflictTimeUnknown');
     const seconds = Math.max(0, Math.floor((now - timestamp) / 1_000));
-    const relative = seconds < 60 ? new Intl.RelativeTimeFormat(i18n.language, { numeric: 'always' }).format(-seconds, 'second') : getRelativeTime(timestamp, i18n.language as Locale);
+    const relative = seconds < 60 ? new Intl.RelativeTimeFormat(i18n.language, { numeric: 'always' }).format(-seconds, 'second') : getRelativeTime(timestamp, i18n.language as Locale, undefined, zone);
     const date = new Date(timestamp);
-    const exact = date.toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'medium' });
+    const exact = date.toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'medium', ...zone });
     return (
       <time dateTime={date.toISOString()} title={exact}>
         {t('settings.profiles.conflictUpdated', { time: relative })}

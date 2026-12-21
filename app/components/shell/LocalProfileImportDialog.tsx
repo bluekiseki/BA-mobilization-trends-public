@@ -33,7 +33,7 @@ export function LocalProfileImportDialog({ values, current, signedIn, onConfirm,
         event.preventDefault();
         onClose();
       }}
-      className="m-auto max-h-[85dvh] w-[calc(100%_-_2rem)] border border-neutral-300 bg-white p-0 text-neutral-900 backdrop:bg-black/40 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100 sm:w-[30rem]"
+      className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] border border-neutral-300 bg-white p-0 text-neutral-900 backdrop:bg-black/40 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100 sm:w-120"
     >
       {values && (
         <>

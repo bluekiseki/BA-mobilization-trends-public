@@ -16,8 +16,8 @@
     "title": "유즈 Trends",
     "site-title": "유즈 Trends",
     "site-title_old": "유즈 Trends | 블루아카 출전동향",
-    "description_old": "\"블루 아카이브\" 국내·일본 서버의 총력전·대결전 편성 통계",
-    "description": "넥슨게임즈가 개발한 모바일 게임 \"블루 아카이브\"의 공략을 위한 비공식 데이터베이스",
+    "description_old": "‘블루 아카이브’ 국내·일본 서버의 총력전·대결전 편성 통계",
+    "description": "넥슨게임즈가 개발한 모바일 게임 ‘블루 아카이브’의 공략을 위한 비공식 데이터베이스",
     "btn1-go": "학생별 차트 보기",
     "btn2-go": "순위 차트 보기",
     "btn1": "학생별 차트",
@@ -39,6 +39,7 @@
     "currentLocale": "ko",
     "navigation": {
       "heatmap": "동향",
+      "students": "학생",
       "home": "홈",
       "dashboard": "대시보드",
       "planner": "플래너",
@@ -75,7 +76,7 @@
       "en": "영어",
       "ko": "한국어",
       "ja": "일본어",
-      "zh_Hant": "중국어 번체",
+      "zh_Hant": "중국어 정체",
       "label": "label"
     },
     "language_banner": {
@@ -119,6 +120,14 @@
     "startsInHours": "{{hour}}시간 후 시작",
     "remainingMinutes": "{{min}}분 남음",
     "startsInMinutes": "{{min}}분 후 시작",
+    "remainingDHM": "{{day}}일 {{hour}}시간 {{min}}분 남음",
+    "remainingHM": "{{hour}}시간 {{min}}분 남음",
+    "remainingHMS": "{{hour}}시간 {{min}}분 {{sec}}초 남음",
+    "remainingMS": "{{min}}분 {{sec}}초 남음",
+    "startsInDHM": "{{day}}일 {{hour}}시간 {{min}}분 후 시작",
+    "startsInHM": "{{hour}}시간 {{min}}분 후 시작",
+    "startsInHMS": "{{hour}}시간 {{min}}분 {{sec}}초 후 시작",
+    "startsInMS": "{{min}}분 {{sec}}초 후 시작",
     "status": {
       "live": "LIVE",
       "recent": "최근",
@@ -136,7 +145,16 @@
       "kivotosPeace": "키보토스는 평화로운 상태입니다.",
       "noEvent": "진행 중인 이벤트가 없습니다.",
       "monthEndReset": "상점 월말 초기화",
-      "loginAvailable": "로그인하면 데이터를 기기간 동기화할 수 있습니다."
+      "loginAvailable": "로그인하면 데이터를 기기간 동기화할 수 있습니다.",
+      "intro": {
+        "greeting": "안녕하세요, 선생님!",
+        "greetingNamed": "안녕하세요, {{name}} 선생님!",
+        "greetingMorning": "좋은 아침입니다, 선생님!",
+        "greetingNamedMorning": "좋은 아침입니다, {{name}} 선생님!",
+        "body": "<strong>유즈 Trends</strong>는, 넥슨게임즈가 개발한 게임 ‘블루 아카이브’의 공략을 위한 비공식 팬 사이트입니다.",
+        "support": "보스 공략부터 학생 모집·육성까지, 선생님을 있는 힘껏 서포트하고자 합니다!",
+        "feedback": "불편한 점이나 개선 사항을 <feedback>사이트 제보 기능</feedback>, <email>이메일</email> 또는 <github>GitHub</github>로 남겨 주시면, 개발에 아주 큰 도움이 됩니다."
+      }
     },
     "scroll_to_first_page": "첫 페이지",
     "scroll_to_prev_page": "이전 페이지",
@@ -148,9 +166,20 @@
   },
   "charts": {
     "ranking": {
+      "rankDataUnavailable": "선택한 최대 순위의 출전 데이터를 불러올 수 없습니다.",
+      "rankDataPartial": "선택한 최대 순위의 출전 데이터가 없는 총력전·대결전 {{count}}개는 제외했습니다.",
       "title": "출전 횟수 순위",
-      "description1": "총력전·대결전에 출전하여 플래티넘 등급을 달성한 학생들의 출전 횟수를 성급에 따라 표시",
+      "description1": "총력전·대결전에서 선택한 순위 구간의 학생 출전 횟수를 성급별로 표시합니다.",
       "control": {
+        "more": "더보기",
+        "less": "접기",
+        "raid_kind": "종류:",
+        "grand_weight": "대결전 1/3 가중치",
+        "grand_weight_desc": "대결전은 보스가 3가지 방어 타입으로 출전하여 총력전보다 보스 유형이 3배 많으므로, 이를 보정하고자 대결전 횟수를 1/3로 줄여 계산합니다.",
+        "latest_only": "같은 보스·지형은 최근 회차만",
+        "student_review": "학생 클릭 시 설명·평가 보기",
+        "latest_only_basis": "반영 {{kept}}개 회차 (제외 {{dropped}}개)",
+        "latest_only_table": { "boss": "보스", "terrain": "지형", "armor": "속성", "kept": "반영 회차", "dropped": "제외 회차" },
         "bar_option": {
           "name": "막대 길이",
           "absolute": "비례"
@@ -194,6 +223,10 @@
           "heatmap": "히트맵:",
           "histograms": "히스토그램:",
           "rankWidth": "순위 집계 단위:",
+          "rankLimit": "최대 순위",
+          "rankPlatinum": "플래티넘 전체",
+          "rankTop": "상위 {{rank}}위",
+          "rankCustom": "직접 입력",
           "X-Threshold": "총력전·대결전 표시 생략 기준:"
         },
         "combatStyleView": {
@@ -218,7 +251,36 @@
           "absolute": "건"
         },
         "rank": "순위:",
-        "desp_chart": "그래프를 탭하면 상세 정보를 확인할 수 있습니다."
+        "desp_chart": "셀에 마우스를 올리거나 탭하면 상세 정보를 볼 수 있습니다.",
+        "selectedUsage": "선택 성급 출전율",
+        "selectedGradeShare": "선택 성급 비율",
+        "cellUsage": "출전율",
+        "cellShare": "비율",
+        "fold": {
+          "show": "히트맵 펼치기",
+          "hide": "히트맵 접기"
+        },
+        "totalCount": "총",
+        "rankChartStyle": {
+          "title": "순위별 합계",
+          "desc": "순위 구간별로 성급에 따른 출전을 합산해 비교합니다.",
+          "area": "면",
+          "line": "선",
+          "bar": "막대"
+        },
+        "view3d": {
+          "open": "3D로 보기",
+          "title": "3D 스택 차트",
+          "layers": "표시할 성급",
+          "axisLabels": "축 라벨",
+          "hint": "드래그: 회전 · 오른쪽 드래그/Shift/두 손가락: 이동 · 휠/핀치: 확대·축소 · WASD/왼쪽 아래 조이스틱: 이동 · Q/E: 좌우 회전 · R/F: 위/아래 · 막대를 누르면 상세 · 총력전·대결전 이름을 누르면 숨기기/표시",
+          "exitHint": "Esc 키나 오른쪽 위 닫기 버튼으로 나갈 수 있습니다.",
+          "help": "도움말",
+          "raidChart": "총력전·대결전별 픽률",
+          "resetView": "시점 초기화",
+          "loading": "3D 엔진을 불러오는 중...",
+          "loadFailed": "3D 엔진을 불러오지 못했습니다."
+        }
       }
     }
   },
@@ -320,6 +382,9 @@
     "actualCombination": "실제 조합",
     "scoreCutBracket": "점수 기준 분할",
     "viewAll": "← 전체보기",
+    "observedScoreRange": "기록된 점수: {{range}}",
+    "observedTimeRange": "기록된 시간: {{range}}",
+    "singleHistogramValue": "{{value}} (단일)",
     "tooltipScore": "점수: {{name}}",
     "tooltipPlayers": "인원: {{count}}명",
     "tooltipAvgBracket": "난이도: {{bracket}}",
@@ -406,7 +471,6 @@
       "specific_team": "특정 순서의 팀",
       "from_start": "앞에서부터",
       "from_end": "뒤에서부터",
-      "usage_count": "{{counts}} 회",
       "click_to_collapse": "접기",
       "click_for_details": "상세 정보",
       "sort_count": "출전 많은 순",
@@ -442,15 +506,32 @@
     "videos_filter_tl": "TL만",
     "videos_translate_title": "번역",
     "videos_description": "설명",
+    "videos_description_short": "설명",
     "videos_copy_link": "링크 복사",
     "videos_copy_failed": "복사하지 못했습니다. 링크를 길게 누르거나 선택해 복사해 주세요.",
     "videos_view_original": "원문 보기",
     "videos_view_translation": "번역 보기",
     "videos_description_translation_note": "학생명·보스명·게임 용어를 번역했습니다.",
+    "videos_rank_stats": "순위 통계 (JP 서버)",
+    "videos_same_lineup": "같은 편성(전체 파티) 사용",
+    "videos_used_by": "{{count}}명 / 수집 {{total}}명 ({{percent}}%)",
+    "videos_rank_platinum_line": "플래티넘 컷: {{rank}}위 · {{score}}점",
+    "videos_rank_platinum_cut": "플래티넘 컷",
+    "videos_rank_this_video": "이 영상",
+    "videos_rank_tab_variants": "배치 순서·첫 패",
+    "videos_rank_range": "범위",
+    "videos_rank_range_all": "수집 전체",
+    "videos_rank_everyone": "모든 기록",
+    "videos_rank_tab_lineup": "같은 편성 기록",
+    "videos_rank_tab_party": "파티 {{n}} 기록",
+    "videos_rank_load_failed": "편성 데이터를 불러오지 못했습니다.",
     "videos_before_raid": "개최 전",
     "videos_after_raid": "종료 후",
     "videos_filter_target_type": "속성 타입만",
     "videos_missing_note": "자동 처리로 일부 영상이 누락될 수 있습니다.",
+    "videos_experimental": "(실험적 기능)",
+    "videos_select_raid": "총력전·대결전 선택:",
+    "videos_select_raid_placeholder": "-- 총력전·대결전 선택 --",
     "videos_view_all": "분석된 전체 영상 보기",
     "videos_external_sites": "참고하면 좋은 외부 사이트:",
     "video_source_cv": "썸네일에서 자동 추출",
@@ -467,6 +548,7 @@
   "liveDashboard": {
     "description": "현재 진행중인 총력전 및 대결전의 실시간 통계",
     "hourly_change": "시간당 변화",
+    "clears_by_difficulty": "난이도별 누적 클리어",
     "platinum_tier_distribution": "플레티넘 구간 분포도",
     "ranking_cutoff_fluctuation": "등수 커트라인 변화",
     "highscore_change_by_difficulty": "난이도별 최고기록 변화",
@@ -477,6 +559,8 @@
     "playersPerHourUnit": "명/시간",
     "playersUnit": "명",
     "show_prediction_cutoff": "플래티넘 컷 예측 표시",
+    "tooltip_magnet_on": "자석 켜짐: 데이터 점에 맞춰 표시, 클릭하면 끔",
+    "tooltip_magnet_off": "자석 꺼짐: 점 사이의 값을 예상하여 표시, 클릭하면 켬",
     "prediction_mode_model": "현재 속도 반영",
     "prediction_mode_stats": "평균/최대·최소 범위",
     "prediction_mode_compare": "과거 시즌 비교",
@@ -491,10 +575,9 @@
     "data_unavailable_contact_anon": "익명으로 제보",
     "platinum_cut_est": "플래티넘 컷 예상 (통계 기반)",
     "highest_cleared_difficulty": "최고 클리어 난이도",
-    "video_fallback_note_crawl": "영상 크롤링은 아직 수동이라 최대 1~2일 간격으로 업데이트됩니다.",
-    "video_fallback_note_live_only": "현재 진행 중인 총력전·대결전 영상만 표시됩니다. 더 많은 영상:",
     "score_time_converter_title": "점수·시간 변환기",
     "score_time_converter_placeholder": "점수(예: 41230000) 또는 시간(예: 3:45)을 입력하세요",
+    "score_time_converter_hint": "점수를 입력하면 해당 점수의 클리어 시간을, 시간을 입력하면 난이도별 예상 점수를 보여줍니다.",
     "score_time_converter_error_invalid_time": "시간 형식이 올바르지 않습니다. mm:ss 형식으로 입력하세요 (예: 3:45).",
     "score_time_converter_error_negative_time": "시간은 양수여야 합니다.",
     "score_time_converter_error_no_valid_score": "이 시간에 해당하는 유효한 점수가 없습니다.",
@@ -504,7 +587,7 @@
   },
   "emblemCounter": {
     "title": "인연 칭호 설정 현황",
-    "description": "일본 서버 총력전·대결전 상위 유저들의 인연 칭호 (Lv.50/100) 설정 현황을 집계",
+    "description": "일본 서버 총력전·대결전 상위 선생님들의 인연 칭호 (Lv.50/100) 설정 현황을 집계",
     "go": "칭호 현황 보러가기",
     "dataDate": "데이터 시점",
     "latestData": "2025-10-24",
@@ -555,13 +638,26 @@
       "view-more": "전체 일정 보기"
     },
     "scrollToNow": "현재 시간으로 스크롤",
+    "jumpMonth": "월 이동",
+    "view": {
+      "gantt": "간트",
+      "list": "리스트"
+    },
+    "week": {
+      "current": "이번 주",
+      "plus": "+{{n}}주차",
+      "minus": "-{{n}}주차",
+      "earlier": "이전 {{n}}주 보기",
+      "later": "다음 {{n}}주 보기"
+    },
     "campaign": {
       "hard": "하드",
       "bounty": "현상수배",
       "scrimmage": "학원교류회",
       "normal": "노멀",
       "commission": "특별의뢰",
-      "exp": "경험치"
+      "exp": "경험치",
+      "tacticalrelay": "가상적성시험"
     },
     "story": {
       "mini": "미니스토리: {{title}}"

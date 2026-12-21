@@ -1,4 +1,5 @@
 import { calculateTimeFromScore } from '~/utils/calculateTimeFromScore';
+import { getCombatStyleFormId } from '~/utils/combatStyle';
 import { isTotalAssault } from '../../../utils/raid/report';
 import type { ReportEntryRank, ReportStudentData } from '../../../types/raidReport';
 import { formatTimeToTimestamp } from '~/utils/time';
@@ -6,8 +7,10 @@ import { formatTimeToTimestamp } from '~/utils/time';
 import type { GameServer, RaidInfo } from '~/types/data';
 import { StudentIcon } from '../../../components/student/studentIcon';
 import { getDifficultyFromScoreAndBoss } from '~/components/raid/Difficulty';
-import { Pagination } from '../dashboard/pagination';
+import { Pagination } from '~/components/common/Pagination';
 import React from 'react';
+import { AddToPartyPlanButton } from './AddToPartyPlanButton';
+import { teamsFromReport } from './partyPlanTeams';
 
 export const RankCard: React.FC<{
   entry: ReportEntryRank;
@@ -25,7 +28,7 @@ export const RankCard: React.FC<{
                 flex justify-between items-center pb-3 mb-2 border-b px-3
                 border-neutral-200 dark:border-neutral-700
                 sm:flex-col sm:items-start sm:justify-center sm:border-b-0 sm:border-r
-                sm:pr-2 sm:mr-2 sm:py-0.5 sm:mb-0 sm:self-stretch sm:w-48 sm:shrink-0
+                sm:pr-2 sm:mr-2 sm:py-0.5 sm:mb-0 sm:self-stretch sm:w-48 sm:shrink-0 sm:relative
             "
       >
         {/* <div>
@@ -33,13 +36,24 @@ export const RankCard: React.FC<{
                     <p className="text-m font-bold text-neutral-900 dark:text-white">{entry.typeRanking}</p>
                 </div> */}
         {/* Add margin top on large screens for spacing */}
-        <div className="text-right sm:text-left sm:mt-0.25 grid grid-cols-[auto_1fr] gap-x-3 items-center">
-          <span className="text-neutral-500 dark:text-neutral-400 text-xs pb-0.5">
-            {getDifficultyFromScoreAndBoss(entry.s, server, raid.Id).toUpperCase()}
-            <br />
-            {isTotalAssault(raid) ? '' : ' #' + String(entry.r)}
-          </span>
-          <p className="text-xl font-bold text-neutral-900 dark:text-white">{entry.typeRanking}</p>
+        <div className="flex items-center gap-2 sm:contents">
+          <div className="text-right sm:text-left sm:mt-0.25 grid grid-cols-[auto_1fr] gap-x-3 items-center">
+            <span className="text-neutral-500 dark:text-neutral-400 text-xs pb-0.5">
+              {getDifficultyFromScoreAndBoss(entry.s, server, raid.Id).toUpperCase()}
+              <br />
+              {isTotalAssault(raid) ? '' : ' #' + String(entry.r)}
+            </span>
+            <p className="text-xl font-bold text-neutral-900 dark:text-white">{entry.typeRanking}</p>
+          </div>
+          {/* Beside the rank on small screens; in the column corner on wider ones, out of the flow so it neither changes the card height nor covers the icons */}
+          <div className="sm:absolute sm:right-1 sm:top-1">
+            <AddToPartyPlanButton
+              teams={teamsFromReport(entry.t, isTotalAssault(raid) ? undefined : raid.Type, isTotalAssault(raid) ? undefined : entry.s)}
+              sourceType={isTotalAssault(raid) ? 'raid' : 'eraid'}
+              source={{ raidId: raid.Id, server, armorType: raid.Type, boss: raid.Boss }}
+              meta={{ score: isTotalAssault(raid) ? entry.s : undefined, rank: entry.typeRanking }}
+            />
+          </div>
         </div>
         <div className="text-right sm:text-left sm:mt-0.25 grid grid-cols-[auto_1fr] gap-x-3 items-center">
           {/* <div> */}
@@ -59,11 +73,11 @@ export const RankCard: React.FC<{
         {entry?.t?.map((team, i) => (
           <div key={i} className="flex flex-row items-center justify-center w-full gap-x-2">
             {team.m.map((c, j) => (
-              <StudentIcon key={`${i}-m-${c?.id}-${j}`} character={c} student={studentData[c?.id]} />
+              <StudentIcon key={`${i}-m-${c?.id}-${j}`} character={c} student={studentData[getCombatStyleFormId(c?.id, c?.CombatStyleIndex)]} />
             ))}
-            <div className="shrink-0 text-2xl mx-0 sm:mx-1 text-neutral-400 dark:text-neutral-500">|</div>
+            <div aria-hidden="true" className="h-6 w-[1.5px] shrink-0 mx-0.5 sm:mx-1.5 bg-neutral-400 dark:bg-neutral-500" />
             {team.s.map((c, j) => (
-              <StudentIcon key={`${i}-s-${c?.id}-${j}`} character={c} student={studentData[c?.id]} />
+              <StudentIcon key={`${i}-s-${c?.id}-${j}`} character={c} student={studentData[getCombatStyleFormId(c?.id, c?.CombatStyleIndex)]} />
             ))}
           </div>
         ))}

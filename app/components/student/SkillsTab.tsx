@@ -1,6 +1,7 @@
 // SkillsTab.tsx
 
 import { useTranslation } from 'react-i18next';
+import { LockedValue } from './CurrentLockToggle';
 import { summonsOf, useSummonCatalog } from '~/features/students/data/useSummons';
 import type { Locale } from '~/utils/i18n/config';
 import { FiInfo } from 'react-icons/fi';
@@ -31,10 +32,12 @@ interface SkillsTabProps {
   eventData?: EventData;
   /** Unrecruited plan: `current` is fixed to the recruit baseline. */
   currentLocked?: boolean;
+  /** The current state is locked against edits: its values stay visible but read-only. */
+  currentReadOnly?: boolean;
 }
 
-export const SkillsTab = ({ plan, studentInfo, handlePlanChange, iconData, eventData, currentLocked = false }: SkillsTabProps) => {
-  const { t, i18n } = useTranslation(['planner', 'game', 'students']);
+export const SkillsTab = ({ plan, studentInfo, handlePlanChange, iconData, eventData, currentLocked = false, currentReadOnly = false }: SkillsTabProps) => {
+  const { t, i18n } = useTranslation(['planner', 'game', 'students', 'ui']);
   const summons = summonsOf(studentInfo ?? {}, useSummonCatalog(i18n.language as Locale));
 
   if (!studentInfo) return <div className="text-center p-4 text-xs text-neutral-400">Please select a student.</div>;
@@ -124,15 +127,21 @@ export const SkillsTab = ({ plan, studentInfo, handlePlanChange, iconData, event
               <div className="grid grid-cols-2 gap-3">
                 {/* Current */}
                 <div>
-                  {currentLocked ? (
-                    <p className="mb-0.5 text-[11px] font-bold tracking-tight text-neutral-500 dark:text-neutral-400">Current</p>
+                  {currentLocked || currentReadOnly ? (
+                    <p className="mb-0.5 text-[11px] font-bold tracking-tight text-neutral-500 dark:text-neutral-400">{t('ui:current')}</p>
                   ) : (
-                    <MinMaxControls label="Current" onMin={() => handlePlanChange(`current.${id}`, 1, true)} onMax={() => handlePlanChange(`current.${id}`, maxLevel, true)} />
+                    <MinMaxControls label={t('ui:current')} onMin={() => handlePlanChange(`current.${id}`, 1, true)} onMax={() => handlePlanChange(`current.${id}`, maxLevel, true)} />
                   )}
-                  {currentLocked ? (
-                    <div className="w-full rounded border border-neutral-200 bg-white p-1.5 text-center text-sm text-neutral-400 dark:border-neutral-600 dark:bg-neutral-700 dark:text-neutral-500">
-                      -
-                    </div>
+                  {currentLocked || currentReadOnly ? (
+                    currentLocked ? (
+                      <div className="w-full rounded border border-neutral-200 bg-white p-1.5 text-center text-sm text-neutral-400 dark:border-neutral-600 dark:bg-neutral-700 dark:text-neutral-500">
+                        -
+                      </div>
+                    ) : (
+                      <LockedValue className="block w-full rounded border border-neutral-200 bg-white p-1.5 text-center text-sm text-neutral-400 dark:border-neutral-600 dark:bg-neutral-700 dark:text-neutral-500">
+                        Lv.{plan.current[id]}
+                      </LockedValue>
+                    )
                   ) : (
                     <select
                       value={plan.current[id]}
@@ -150,7 +159,7 @@ export const SkillsTab = ({ plan, studentInfo, handlePlanChange, iconData, event
 
                 {/* Target */}
                 <div>
-                  <MinMaxControls label="Goal" onMin={() => handlePlanChange(`target.${id}`, plan.current[id], true)} onMax={() => handlePlanChange(`target.${id}`, maxLevel, true)} />
+                  <MinMaxControls label={t('ui:target')} onMin={() => handlePlanChange(`target.${id}`, plan.current[id], true)} onMax={() => handlePlanChange(`target.${id}`, maxLevel, true)} />
                   <select
                     value={plan.target[id]}
                     onChange={(e) => handlePlanChange(`target.${id}`, e.target.value, true)}

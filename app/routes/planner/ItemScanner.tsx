@@ -22,7 +22,7 @@ export function headers() {
 }
 
 export function links() {
-  return [...createLinkHreflang(`/scanner/item`)];
+  return [...createLinkHreflang('/scanner/item/legacy')];
 }
 
 export function loader({ context }: LoaderFunctionArgs) {

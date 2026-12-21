@@ -71,6 +71,17 @@ describe('parseAndGroupBanners — explicit free pulls', () => {
   });
 });
 
+describe('parseAndGroupBanners — schedule date validity', () => {
+  // A malformed time (e.g. "10:590") parses to an Invalid Date, which never compares as past,
+  // so an ended banner would stay visible forever and split off from its real group.
+  it.each(['KR', 'JP'] as const)('parses every %s banner start/end time to a valid date', (region) => {
+    for (const b of parseAndGroupBanners(region, null)) {
+      expect(Number.isNaN(new Date(b.startTime).getTime()), `${b.id} startTime`).toBe(false);
+      expect(Number.isNaN(new Date(b.endTime).getTime()), `${b.id} endTime`).toBe(false);
+    }
+  });
+});
+
 describe('withPickupFallbackStudents', () => {
   const makeStudent = (id: number, name: string): Student => ({ id, name, isLimited: false, isFes: false, isRerun: false, isRecall: false });
   const makeBanner = (pickupStudents: Student[]): BannerPeriod => ({

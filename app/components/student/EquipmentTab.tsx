@@ -1,9 +1,9 @@
 // app/components/planner/StudentGrowth/EquipmentTab.tsx
 
-import React, { useState, useEffect } from 'react';
+import { useCurrentLockHint } from './CurrentLockToggle';
+import { EditableLevelDisplay } from './EditableLevelDisplay';
 import { useTranslation } from 'react-i18next';
-import { FiAlertCircle, FiEdit3 } from 'react-icons/fi';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { FiAlertCircle } from 'react-icons/fi';
 import { useGlobalStore, type GrowthPlan } from '~/store/planner/useGlobalStore';
 import type { Student, IconData, EventData } from '~/types/plannerData';
 import { equipmentBlueprintId } from '~/data/growthData';
@@ -26,76 +26,6 @@ const getEquipmentId = (equipType: string, tier: number): string | undefined => 
 };
 
 // --- Sub-components ---
-const EditableLevelDisplay = ({
-  value,
-  max,
-  min = 0,
-  onChange,
-  prefix = '',
-  textClassName = '',
-  disabled = false,
-}: {
-  value: number;
-  max: number;
-  min?: number;
-  onChange: (val: number) => void;
-  prefix?: string;
-  textClassName?: string;
-  disabled?: boolean;
-}) => {
-  const [isEditing, setIsEditing] = useState(false);
-  const [localVal, setLocalVal] = useState(value);
-
-  useEffect(() => {
-    if (!isEditing) setLocalVal(value);
-  }, [value, isEditing]);
-
-  const handleCommit = () => {
-    setIsEditing(false);
-    onChange(localVal);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') handleCommit();
-  };
-
-  if (disabled) {
-    return (
-      <div className={`flex items-center gap-1 px-1 py-0.5 opacity-30 select-none ${textClassName}`}>
-        <span className="font-bold">-</span>
-      </div>
-    );
-  }
-
-  if (isEditing) {
-    return (
-      <CustomNumberInput
-        autoFocus
-        value={localVal}
-        min={min}
-        max={max}
-        onChange={(val) => setLocalVal(Number(val))}
-        onBlur={handleCommit}
-        onKeyDown={handleKeyDown}
-        className="w-10 h-6 text-sm text-center border-2 border-blue-500 rounded p-0 bg-white dark:bg-neutral-800 font-bold font-mono shadow-sm"
-      />
-    );
-  }
-
-  return (
-    <div
-      onClick={() => setIsEditing(true)}
-      className={`group flex items-center gap-1 px-1 py-0.5 rounded cursor-pointer select-none transition-all hover:bg-black/5 dark:hover:bg-white/10 ${textClassName}`}
-      title="Click to edit value"
-    >
-      <span className="border-b border-dashed border-neutral-400/50 group-hover:border-transparent transition-colors font-bold">
-        {prefix}
-        {value}
-      </span>
-      <FiEdit3 className="text-[10px] opacity-0 -translate-x-1 group-hover:opacity-50 group-hover:translate-x-0 transition-all duration-200" />
-    </div>
-  );
-};
 
 // --- Component ---
 interface EquipmentTabProps {
@@ -105,10 +35,14 @@ interface EquipmentTabProps {
   eventData?: EventData;
   /** Unrecruited plan: `current` is fixed to the recruit baseline. */
   currentLocked?: boolean;
+  /** The current state is locked against edits: its values stay visible but read-only. */
+  currentReadOnly?: boolean;
 }
 
-export const EquipmentTab = ({ plan, studentInfo, iconData, eventData, currentLocked = false }: EquipmentTabProps) => {
-  const { t } = useTranslation('planner');
+export const EquipmentTab = ({ plan, studentInfo, iconData, eventData, currentLocked = false, currentReadOnly = false }: EquipmentTabProps) => {
+  // Shown on a slider handle that only the current-state lock holds in place
+  const lockHint = useCurrentLockHint(currentReadOnly);
+  const { t } = useTranslation(['planner', 'game']);
   const { t: tUi } = useTranslation('ui');
   const updateGrowthRange = useGlobalStore((state) => state.updateGrowthRange);
 
@@ -121,7 +55,7 @@ export const EquipmentTab = ({ plan, studentInfo, iconData, eventData, currentLo
     updateGrowthRange(plan.uuid, { kind: 'equipment', index }, value.current, value.target);
   };
 
-  const renderTierInfo = (tier: number, equipType: string, isInvalid: boolean, onChange: (val: number) => void, isTarget = false, disabled = false) => {
+  const renderTierInfo = (tier: number, equipType: string, isInvalid: boolean, onChange: (val: number) => void, isTarget = false, disabled = false, readOnly = false) => {
     const equipId = getEquipmentId(equipType, tier);
     const iconBase64 = equipId && iconData?.Equipment?.[equipId];
     const colorClass = isInvalid
@@ -139,14 +73,14 @@ export const EquipmentTab = ({ plan, studentInfo, iconData, eventData, currentLo
         ) : (
           <div className="w-6 h-6 bg-neutral-200/50 dark:bg-neutral-800/50 rounded-md" />
         )}
-        <EditableLevelDisplay value={tier} max={MAX_TIER} min={0} onChange={onChange} disabled={disabled} prefix="T" textClassName={`font-mono text-sm ${colorClass}`} />
+        <EditableLevelDisplay value={tier} max={MAX_TIER} min={0} onChange={onChange} disabled={disabled} readOnly={readOnly} prefix="T" textClassName={`font-mono text-sm ${colorClass}`} />
       </div>
     );
   };
 
   return (
-    // 3-column layout on desktop (lg:grid-cols-3), with spacing (gap-x-10 gap-y-8)
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-8 font-sans text-neutral-700 dark:text-neutral-200 py-4 px-2 w-full">
+    // 3-column layout on desktop (lg:grid-cols-3), with spacing (gap-x-8 gap-y-5)
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-5 font-sans text-neutral-700 dark:text-neutral-200 py-1 w-full">
       {plan.current.equipment.map((currentTier, index) => {
         const targetTier = plan.target.equipment[index];
         const equipType = studentInfo.Equipment[index];
@@ -161,7 +95,7 @@ export const EquipmentTab = ({ plan, studentInfo, iconData, eventData, currentLo
           <div key={index} className="flex flex-col gap-2">
             {/* Header: Label & Value Display */}
             <div className="flex items-center justify-between">
-              <span className="font-bold text-sm text-neutral-800 dark:text-neutral-100 tracking-wide uppercase">{t(`common.${equipType}`, equipType)}</span>
+              <span className="font-semibold text-sm text-neutral-600 dark:text-neutral-300 tracking-wide">{t(`game:equipments.${equipType.toLowerCase()}`, equipType)}</span>
 
               <div className="flex items-center gap-1">
                 {renderTierInfo(
@@ -171,6 +105,7 @@ export const EquipmentTab = ({ plan, studentInfo, iconData, eventData, currentLo
                   (val) => handleSliderChange(index as 0 | 1 | 2, moveGrowthRange({ current: currentTier, target: targetTier }, 'current', val)),
                   false,
                   currentLocked,
+                  currentReadOnly,
                 )}
 
                 <span className={`text-[10px] px-1 ${hasWarning ? 'text-rose-300' : 'text-neutral-400 dark:text-neutral-500'}`}>➜</span>
@@ -179,7 +114,7 @@ export const EquipmentTab = ({ plan, studentInfo, iconData, eventData, currentLo
                   targetTier,
                   equipType,
                   isTargetInvalid,
-                  (val) => handleSliderChange(index as 0 | 1 | 2, moveGrowthRange({ current: currentTier, target: targetTier }, 'target', val)),
+                  (val) => handleSliderChange(index as 0 | 1 | 2, moveGrowthRange({ current: currentTier, target: targetTier }, 'target', val, currentReadOnly)),
                   true,
                 )}
               </div>
@@ -187,7 +122,7 @@ export const EquipmentTab = ({ plan, studentInfo, iconData, eventData, currentLo
 
             {/* Slider */}
             <GrowthRangeSlider
-              label={t(`common.${equipType}`, equipType)}
+              label={t(`game:equipments.${equipType.toLowerCase()}`, equipType)}
               currentLabel={tUi('current')}
               targetLabel={tUi('target')}
               min={0}
@@ -195,7 +130,8 @@ export const EquipmentTab = ({ plan, studentInfo, iconData, eventData, currentLo
               value={{ current: currentTier, target: targetTier }}
               marks={Array.from({ length: MAX_TIER + 1 }, (_, tier) => ({ value: tier }))}
               invalid={{ current: isCurrentInvalid, target: isTargetInvalid }}
-              disabled={{ current: currentLocked }}
+              disabled={{ current: currentLocked || currentReadOnly }}
+              disabledHint={{ current: currentLocked ? undefined : lockHint }}
               hideCurrent={currentLocked}
               onChange={(value) => handleSliderChange(index as 0 | 1 | 2, value)}
             />

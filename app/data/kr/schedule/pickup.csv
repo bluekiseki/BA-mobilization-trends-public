@@ -535,7 +535,7 @@ studentId,name,startTime,endTime,rerun,limited,fest,bannerType,prediction,freePu
 10101,Saori (Swimsuit),2026-10-27 11:00:00,2026-11-03 10:59:00,true,true,false,
 10102,Hiyori (Swimsuit),2026-10-27 11:00:00,2026-11-03 10:59:00,true,true,false,
 20049,Misaki (Swimsuit),2026-10-27 11:00:00,2026-11-03 10:59:00,true,false,false,
-10033,Wakamo,2026-10-27 11:00,2026-11-03 10:590,true,true,false,recall
+10033,Wakamo,2026-10-27 11:00,2026-11-03 10:59,true,true,false,recall
 10045,Hoshino (Swimsuit),2026-10-27 11:00,2026-11-03 10:59,true,true,false,recall
 10059,Mika,2026-10-27 11:00,2026-11-03 10:59,true,true,false,recall
 10086,Hina (Dress),2026-10-27 11:00,2026-11-03 10:59,true,true,false,recall
@@ -551,12 +551,12 @@ studentId,name,startTime,endTime,rerun,limited,fest,bannerType,prediction,freePu
 20060,Ibuki (Swimsuit),2026-11-17 11:00:00,2026-11-24 10:59:00,false,true,true,
 20041,Rio,2026-11-17 11:00:00,2026-11-24 10:59:00,true,true,true,
 10111,Neru (School Uniform),2026-11-17 11:00:00,2026-11-24 10:59:00,true,true,true,
-10113,Sena (Casual),2026-11-24 11:00:00,2026-12-08 10:59:00,false,false,false,
-10114,Juri (Part-Timer),2026-11-24 11:00:00,2026-12-08 10:59:00,false,false,false,
-10119,Nagusa,2026-11-24 11:00:00,2026-12-08 10:59:00,false,false,false,
-20046,Niya,2026-11-24 11:00:00,2026-12-08 10:59:00,false,false,false,
-10149,Kokoro,2026-12-08 11:00:00,2026-12-22 10:59:00,false,false,false,,true
-10150,Kotone,2026-12-08 11:00:00,2026-12-22 10:59:00,false,false,false,,true
+10113,Sena (Casual),2026-11-24 11:00:00,2026-12-08 10:59:00,true,false,false,
+10114,Juri (Part-Timer),2026-11-24 11:00:00,2026-12-08 10:59:00,true,false,false,
+10119,Nagusa,2026-11-24 11:00:00,2026-12-08 10:59:00,true,false,false,
+20046,Niya,2026-11-24 11:00:00,2026-12-08 10:59:00,true,false,false,
+10149,Kokoro,2026-12-08 16:00:00,2026-12-22 10:59:00,false,false,false,,,
+10150,Kotone,2026-12-08 16:00:00,2026-12-22 10:59:00,false,false,false,,,
 20061,Kasumi (Swimsuit),2026-12-22 11:00:00,2027-01-05 10:59:00,false,false,false,,true
 10123,Seia (Swimsuit),2026-12-22 11:00:00,2027-01-05 10:59:00,true,true,false,,true
 10124,Hasumi (Swimsuit),2026-12-22 11:00:00,2027-01-05 10:59:00,true,true,false,,true
@@ -578,3 +578,22 @@ studentId,name,startTime,endTime,rerun,limited,fest,bannerType,prediction,freePu
 10127,Miyo,2027-02-23 11:00:00,2027-03-02 10:59:00,true,false,false,,true
 10128,Fuyu,2027-02-23 11:00:00,2027-03-02 10:59:00,true,false,false,,true
 20050,Ritsu,2027-02-23 11:00:00,2027-03-02 10:59:00,true,false,false,,true
+20039,Kisaki,2027-03-02 11:00:00,2027-03-09 10:59:00,true,false,false,,true
+10104,Reijo,2027-03-02 11:00:00,2027-03-09 10:59:00,true,false,false,,true
+20027,Shiroko (Swimsuit),2027-03-02 11:00:00,2027-03-09 10:59:00,true,false,false,,true
+10154,Manami,2027-03-09 11:00:00,2027-03-23 10:59:00,false,false,false,,true
+20064,Urara,2027-03-09 11:00:00,2027-03-23 10:59:00,false,false,false,,true
+10155,Shimiko (Magical),2027-03-23 11:00:00,2027-04-06 10:59:00,false,false,false,,true,
+10129,Suzumi (Magical),2027-03-23 11:00:00,2027-04-06 10:59:00,true,true,false,,true,
+20051,Reisa (Magical),2027-03-23 11:00:00,2027-04-06 10:59:00,true,true,false,,true,
+10035,Ui,2027-03-23 11:00:00,2027-04-06 10:59:00,true,false,false,,true,
+10040,Tsukuyo,2027-03-23 11:00:00,2027-04-06 10:59:00,true,false,false,,true,
+20065,Mami,2027-04-06 11:00:00,2027-04-20 10:59:00,false,false,false,,true,
+10156,Ikumi,2027-04-06 11:00:00,2027-04-20 10:59:00,false,false,false,,true,
+10033,Wakamo,2027-04-13 11:00:00,2027-04-20 10:59:00,true,true,false,recall,true,
+10045,Hoshino (Swimsuit),2027-04-13 11:00:00,2027-04-20 10:59:00,true,true,false,recall,true,
+10059,Mika,2027-04-13 11:00:00,2027-04-20 10:59:00,true,true,false,recall,true,
+10074,Hanako (Swimsuit),2027-04-13 11:00:00,2027-04-20 10:59:00,true,true,false,recall,true,
+10086,Hina (Dress),2027-04-13 11:00:00,2027-04-20 10:59:00,true,true,false,recall,true,
+10098,Hoshino (Battle),2027-04-13 11:00:00,2027-04-20 10:59:00,true,true,false,recall,true,
+10100,Shiroko＊Terror,2027-04-13 11:00:00,2027-04-20 10:59:00,true,true,false,recall,true,

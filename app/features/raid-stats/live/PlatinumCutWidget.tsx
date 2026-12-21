@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RaidInfo } from '~/types/data';
 import { getLiveRaidDuration } from '~/data/liveRaid';
-import { getKstTime } from '~/data/globalRaidDates';
+import { getGmt9Time } from '~/data/globalRaidDates';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
 import { type_translation_sorted, typecolor } from '~/components/raid/raidToString';
 
@@ -23,8 +23,8 @@ const TOTAL_CARD_ACCENT = '#7e22ce';
 function formatObservedAtLabel(timestamp: number, raidInfo: RaidInfo): string {
   const raidDateStr = raidInfo.Date.trim().slice(0, 10);
   // Day boundary is the daily reset (04:00 GMT+9).
-  const raidDayStartKst = new Date(`${raidDateStr}T04:00:00+09:00`).getTime();
-  const dayNumber = Math.floor((timestamp - raidDayStartKst) / 86400000) + 1;
+  const raidDayStartGmt9 = new Date(`${raidDateStr}T04:00:00+09:00`).getTime();
+  const dayNumber = Math.floor((timestamp - raidDayStartGmt9) / 86400000) + 1;
   const formattedTime = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Seoul',
     hour: '2-digit',
@@ -48,7 +48,7 @@ function PredictionCard({
   prediction,
   t,
 }: {
-  label: string;
+  label?: string;
   minPct: number;
   maxPct: number;
   avgPct: number;
@@ -65,8 +65,8 @@ function PredictionCard({
   const { t: t_ui } = useTranslation('ui');
 
   return (
-    <div className="space-y-2 border border-neutral-200 p-3 dark:border-neutral-700">
-      <div className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{label}</div>
+    <div className="space-y-2">
+      {label && <div className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{label}</div>}
 
       <div className="flex justify-between text-xs tabular-nums text-neutral-400 dark:text-neutral-500">
         <span>0</span>
@@ -118,23 +118,23 @@ export function PlatinumCutWidget({
     if (statistics.length === 0) return null;
 
     const targetRank = data.target_rank || TOTAL_RANKS;
-    const raidStartKst = getKstTime(raidInfos[0].Date);
-    const raidEndKst = raidStartKst + 3600_000 * 24 * getLiveRaidDuration() - 3600_000 * 7;
+    const raidStartGmt9 = getGmt9Time(raidInfos[0].Date);
+    const raidEndGmt9 = raidStartGmt9 + 3600_000 * 24 * getLiveRaidDuration() - 3600_000 * 7;
     const now = Date.now();
 
-    if (now < raidStartKst) return null;
+    if (now < raidStartGmt9) return null;
 
-    if (now >= raidEndKst) {
+    if (now >= raidEndGmt9) {
       return {
         min: targetRank,
         max: targetRank,
         avg: targetRank,
         hoursRemaining: 0,
-        observedAtLabel: formatObservedAtLabel(raidEndKst, raidInfos[0]),
+        observedAtLabel: formatObservedAtLabel(raidEndGmt9, raidInfos[0]),
       };
     }
 
-    const hoursRemaining = (raidEndKst - now) / 3600_000;
+    const hoursRemaining = (raidEndGmt9 - now) / 3600_000;
 
     const closest = statistics.reduce((prev, curr) => (Math.abs(curr.hour_remaining - hoursRemaining) < Math.abs(prev.hour_remaining - hoursRemaining) ? curr : prev));
 
@@ -168,16 +168,25 @@ export function PlatinumCutWidget({
   return (
     <div className="space-y-2">
       <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between">
-        <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{t('platinum_cut_est')}</span>
+        <h2 className="text-base font-bold">{t('platinum_cut_est')}</h2>
         <span className="text-xs text-neutral-500 dark:text-neutral-400 sm:text-neutral-400 sm:dark:text-neutral-500">
           {prediction.observedAtLabel}(GMT+9) · {prediction.hoursRemaining}
           {t_ui('hour')} {t_ui('remaining')}
         </span>
       </div>
 
-      <div className={isRaid ? 'space-y-2' : 'grid gap-3 md:grid-cols-2 xl:grid-cols-4'}>
+      <div className={isRaid ? 'space-y-2' : 'grid gap-4 md:grid-cols-2 xl:grid-cols-4'}>
         {cards.map((card) => (
-          <PredictionCard key={card.key} label={card.label} minPct={minPct} maxPct={maxPct} avgPct={avgPct} accentColor={card.accentColor} prediction={prediction} t={t} />
+          <PredictionCard
+            key={card.key}
+            label={cards.length > 1 ? card.label : undefined}
+            minPct={minPct}
+            maxPct={maxPct}
+            avgPct={avgPct}
+            accentColor={card.accentColor}
+            prediction={prediction}
+            t={t}
+          />
         ))}
       </div>
     </div>

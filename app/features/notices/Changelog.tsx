@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { needsDocumentLoad } from '~/hooks/isolatedRoutes';
 import { FaExternalLinkAlt } from 'react-icons/fa';
+import { RiArrowRightLine } from 'react-icons/ri';
 import type { Locale } from '~/utils/i18n/config';
 import { localeLink } from '~/utils/localeLink';
+import { FadeScroll } from '~/components/common/FadeScroll';
 import BugReportModal from '~/components/common/BugReportModal';
 import { issuesURL } from '~/data/livedataServer.json';
 import { sortChangelog, type ChangelogEntryData } from '~/utils/changelog';
@@ -90,6 +92,7 @@ interface ChangelogProps {
 
 export function Changelog({ changelogData, moreHref }: ChangelogProps) {
   const { i18n, t } = useTranslation('common');
+  const { t: t_ui } = useTranslation('ui');
   const locale = i18n.language as Locale;
 
   const sortedData = useMemo(() => sortChangelog(changelogData), [changelogData]);
@@ -108,7 +111,7 @@ export function Changelog({ changelogData, moreHref }: ChangelogProps) {
   }, [sortedData]);
 
   return (
-    <section className="bg-white dark:bg-neutral-800 rounded-sm border border-neutral-200 dark:border-neutral-700 p-6 transition-colors">
+    <section className="flex flex-col bg-white dark:bg-neutral-800 rounded-sm border border-neutral-200 dark:border-neutral-700 p-6 transition-colors">
       <div className="flex items-baseline justify-between gap-4 mb-4">
         <h2 className="relative inline-block text-xl font-bold text-neutral-800 dark:text-white">
           {t('changelog.title')}
@@ -121,8 +124,22 @@ export function Changelog({ changelogData, moreHref }: ChangelogProps) {
         )}
       </div>
 
-      <div className="max-h-60 overflow-y-auto pr-2 custom-scrollbar">
-        <ChangelogEntries entries={sortedData} />
+      {/* On wide screens the list fills whatever height the row gives it (absolute, so it never makes the row taller) */}
+      <div className="relative max-h-60 lg:max-h-none lg:min-h-60 lg:flex-1">
+        <FadeScroll className="max-h-60 lg:max-h-none lg:absolute lg:inset-0 pr-2 custom-scrollbar">
+          <div>
+            <ChangelogEntries entries={sortedData} />
+            {moreHref && (
+              <Link
+                to={localeLink(locale, moreHref)}
+                className="group mt-4 flex items-center gap-1 text-sm font-bold text-neutral-400 dark:text-neutral-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              >
+                {t_ui('loadMore')}
+                <RiArrowRightLine size={12} className="transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            )}
+          </div>
+        </FadeScroll>
       </div>
 
       <ChangelogFeedback className="mt-6 pt-6 border-t border-neutral-200 dark:border-neutral-700" />

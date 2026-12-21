@@ -135,7 +135,7 @@ export default function SignupPage() {
             <p className="text-sm text-neutral-500 dark:text-neutral-400 text-center">
               {t('common.haveAccount')}{' '}
               <Link to={localeLink(locale, '/login')} className="text-blue-600 dark:text-blue-400 hover:underline font-medium">
-                {t('common.logIn')}
+                {t('common.goToLogIn')}
               </Link>
             </p>
           </div>

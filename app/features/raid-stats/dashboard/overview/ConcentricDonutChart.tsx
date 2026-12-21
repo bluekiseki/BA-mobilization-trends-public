@@ -7,7 +7,9 @@ import type { PieLabelRenderProps } from 'recharts';
 import { getDifficultyFromScoreAndBoss } from '~/components/raid/Difficulty';
 import { calculateTimeFromScore, getTimeoutFromBoss } from '~/utils/calculateTimeFromScore';
 import type { GameServer } from '~/types/data';
+import { placeBesidePointer } from '~/features/raid-stats/common/tooltipPlacement';
 import ReactDOMServer from 'react-dom/server';
+import { ChartTooltipCard } from '../ChartTooltipCard';
 
 interface PlayerData {
   rank: number;
@@ -123,14 +125,14 @@ const TooltipContent = ({ data, fill }: { data: ChartData; fill: string }) => {
   const { t } = useTranslation('dashboard');
 
   return (
-    <div className="bg-white/80 dark:bg-neutral-800/80 backdrop-blur-sm p-3 border rounded-lg shadow-lg text-sm">
+    <ChartTooltipCard>
       <div className="flex items-center mb-1">
         <div className="w-3 h-3 rounded-full mr-2" style={{ backgroundColor: fill }} />
         <p className="font-bold text-neutral-800 dark:text-neutral-100">{name}</p>
       </div>
       <p className="text-neutral-700 dark:text-neutral-300">{t('tooltipPlayers', { count: value })}</p>
       {percent !== undefined && <p className="text-neutral-600 dark:text-neutral-400">{t('tooltipRatio', { percent: percent.toFixed(1) })}</p>}
-    </div>
+    </ChartTooltipCard>
   );
 };
 
@@ -138,7 +140,7 @@ export function ConcentricDonutChartItem({ boss, server, id, scores, tierCounter
   const [filter, setFilter] = useState<FilterState | null>(null);
   const { t } = useTranslation('dashboard');
   const tooltipRef = useRef<HTMLDivElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const activeSector = useRef<EventTarget | null>(null);
 
   const allPlayers = useMemo(() => {
     if (!scores || !tierCounter) return [];
@@ -200,63 +202,52 @@ export function ConcentricDonutChartItem({ boss, server, id, scores, tierCounter
     else setFilter({ type, value });
   };
 
-  const handleMouseEnter = (data: ChartData, event: React.MouseEvent, fill: string) => {
+  // The tooltip is fixed, so viewport coordinates are used as is; it flips near the screen's edges.
+  const placeTooltip = (clientX: number, clientY: number) => {
     const tooltipNode = tooltipRef.current;
     if (!tooltipNode) return;
+    const { left, top } = placeBesidePointer(clientX, clientY, tooltipNode.offsetWidth, tooltipNode.offsetHeight);
+    tooltipNode.style.transform = `translate(${left}px, ${top}px)`;
+  };
 
-    if (!event.clientX || !event.clientY) return;
+  const hideTooltip = React.useCallback(() => {
+    activeSector.current = null;
+    if (tooltipRef.current) tooltipRef.current.style.opacity = '0';
+  }, []);
 
-    const htmlContent = ReactDOMServer.renderToStaticMarkup(<TooltipContent data={data} fill={fill} />);
-
-    // Insert and display content
-    tooltipNode.innerHTML = htmlContent;
-    tooltipNode.style.opacity = '1';
-    tooltipNode.style.transform = `translate(${event.clientX + 10}px, ${event.clientY + 10}px)`;
+  const showTooltip = (data: ChartData, event: React.MouseEvent | React.TouchEvent, fill: string) => {
+    const pointer = 'touches' in event ? event.touches[0] : event;
+    const node = tooltipRef.current;
+    if (!node || !pointer) return;
+    activeSector.current = event.target;
+    node.innerHTML = ReactDOMServer.renderToStaticMarkup(<TooltipContent data={data} fill={fill} />);
+    node.style.opacity = '1';
+    placeTooltip(pointer.clientX, pointer.clientY);
   };
 
   const handleMouseMove = (event: React.MouseEvent) => {
-    const tooltipNode = tooltipRef.current;
-    if (!tooltipNode) return;
-
-    tooltipNode.style.transform = `translate(${event.clientX + 10}px, ${event.clientY + 10}px)`;
+    if (!activeSector.current) return;
+    if (event.target !== activeSector.current) return hideTooltip();
+    placeTooltip(event.clientX, event.clientY);
   };
 
-  const handleMouseLeave = () => {
-    const tooltipNode = tooltipRef.current;
-    if (!tooltipNode) return;
-
-    // Tooltip hide
-    tooltipNode.style.opacity = '0';
-  };
-
-  const handleTouchStart = (data: ChartData, event: React.TouchEvent, fill: string) => {
-    const touch = event.touches[0];
-    if (!touch) return;
-
-    const tooltipNode = tooltipRef.current;
-    if (!tooltipNode) return;
-
-    const htmlContent = ReactDOMServer.renderToStaticMarkup(<TooltipContent data={data} fill={fill} />);
-    tooltipNode.innerHTML = htmlContent;
-    tooltipNode.style.opacity = '1';
-    tooltipNode.style.transform = `translate(${touch.clientX + 10}px, ${touch.clientY + 10}px)`;
-  };
-
-  // Hide tooltip when tapping outside the chart
   useEffect(() => {
-    const handleOutsidePointer = (e: PointerEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        const tooltipNode = tooltipRef.current;
-        if (tooltipNode) tooltipNode.style.opacity = '0';
-      }
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.target !== activeSector.current) hideTooltip();
     };
-    document.addEventListener('pointerdown', handleOutsidePointer);
-    return () => document.removeEventListener('pointerdown', handleOutsidePointer);
-  }, []);
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    window.addEventListener('scroll', hideTooltip, true);
+    window.addEventListener('blur', hideTooltip);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown, true);
+      window.removeEventListener('scroll', hideTooltip, true);
+      window.removeEventListener('blur', hideTooltip);
+    };
+  }, [hideTooltip]);
 
   return (
-    <div ref={containerRef}>
-      <div className="py-4" style={{ width: '100%', height: 'min(600px, 100vw)' }} onMouseMove={handleMouseMove}>
+    <div>
+      <div className="py-4" style={{ width: '100%', height: 'min(600px, 100vw)' }} onMouseMove={handleMouseMove} onMouseLeave={hideTooltip} onTouchMove={hideTooltip} onTouchCancel={hideTooltip}>
         <ResponsiveContainer>
           <PieChart>
             <text
@@ -294,9 +285,9 @@ export function ConcentricDonutChartItem({ boss, server, id, scores, tierCounter
                     {...props}
                     fill={fill}
                     className={`cursor-pointer transition-opacity ${filter?.type === 'tier' && filter.value !== entry.name ? 'opacity-30' : 'opacity-100'}`}
-                    onMouseEnter={(e) => handleMouseEnter(entry, e, fill)}
-                    onMouseLeave={handleMouseLeave}
-                    onTouchStart={(e) => handleTouchStart(entry, e, fill)}
+                    onMouseEnter={(e) => showTooltip(entry, e, fill)}
+                    onMouseLeave={hideTooltip}
+                    onTouchStart={(e) => showTooltip(entry, e, fill)}
                   />
                 );
               }}
@@ -323,9 +314,9 @@ export function ConcentricDonutChartItem({ boss, server, id, scores, tierCounter
                     {...props}
                     fill={fill}
                     className={`cursor-pointer transition-opacity ${filter?.type === 'difficulty' && filter.value !== entry.name ? 'opacity-30' : 'opacity-100'}`}
-                    onMouseEnter={(e) => handleMouseEnter(entry, e, fill)}
-                    onMouseLeave={handleMouseLeave}
-                    onTouchStart={(e) => handleTouchStart(entry, e, fill)}
+                    onMouseEnter={(e) => showTooltip(entry, e, fill)}
+                    onMouseLeave={hideTooltip}
+                    onTouchStart={(e) => showTooltip(entry, e, fill)}
                   />
                 );
               }}
@@ -349,7 +340,7 @@ export function ConcentricDonutChartItem({ boss, server, id, scores, tierCounter
                 const entry = displayData.timeBin[index];
                 if (!entry) return <Sector {...props} />;
                 const fill = difficultyColors[entry.difficultyName as keyof typeof difficultyColors];
-                return <Sector {...props} fill={fill} onMouseEnter={(e) => handleMouseEnter(entry, e, fill)} onMouseLeave={handleMouseLeave} onTouchStart={(e) => handleTouchStart(entry, e, fill)} />;
+                return <Sector {...props} fill={fill} onMouseEnter={(e) => showTooltip(entry, e, fill)} onMouseLeave={hideTooltip} onTouchStart={(e) => showTooltip(entry, e, fill)} />;
               }}
             />
           </PieChart>
@@ -386,7 +377,7 @@ export function ConcentricDonutChartItem({ boss, server, id, scores, tierCounter
 
       <div
         ref={tooltipRef}
-        className="pointer-events-none transition-opacity duration-200"
+        className="pointer-events-none"
         style={{
           position: 'fixed',
           top: 0,

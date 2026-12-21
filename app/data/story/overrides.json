@@ -8,6 +8,10 @@
     }
   ],
   "nameFixes": {},
+  "characterAliases": {
+    "ミリア": "アキラ",
+    "慈愛の怪盗": "アキラ"
+  },
   "eventIndex": {
     "6": 807
   },

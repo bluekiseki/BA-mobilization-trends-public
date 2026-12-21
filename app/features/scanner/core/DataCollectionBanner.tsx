@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Switch } from '~/components/common/Switch';
+
 interface Props {
+  inline?: { label: string; privacy: string };
   allowDataCollection: boolean;
   onToggle: (allow: boolean) => void;
   translationKeyPrefix?: 'itemScanner' | 'studentScanner';
 }
 
-export function DataCollectionBanner({ allowDataCollection, onToggle, translationKeyPrefix = 'itemScanner' }: Props) {
+export function DataCollectionBanner({ inline, allowDataCollection, onToggle, translationKeyPrefix = 'itemScanner' }: Props) {
   const { t } = useTranslation('planner', { keyPrefix: translationKeyPrefix });
   const { t: tUi } = useTranslation('ui');
   const [showDetails, setShowDetails] = useState(false);
@@ -31,6 +34,26 @@ export function DataCollectionBanner({ allowDataCollection, onToggle, translatio
 
     return () => controller.abort();
   }, []);
+
+  if (inline) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-neutral-600 dark:text-neutral-300">
+        <Switch
+          checked={allowDataCollection}
+          onChange={onToggle}
+          className="min-w-0 shrink! flex-row-reverse text-left"
+          label={<span className="min-w-0 whitespace-normal break-keep">{inline.label}</span>}
+        />
+        <button type="button" aria-expanded={showDetails} className="underline underline-offset-2" onClick={() => setShowDetails(!showDetails)}>
+          {tUi('details')}
+        </button>
+        <p aria-live="polite" className="min-h-4 break-keep text-neutral-500 md:ml-auto dark:text-neutral-400">
+          {contributionCount !== null && t('dataCollectionCount', { count: contributionCount.toLocaleString() })}
+        </p>
+        {showDetails && <p className="w-full break-keep">{inline.privacy}</p>}
+      </div>
+    );
+  }
 
   return (
     <div className="rounded border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800/50 px-3 py-2 mb-3 space-y-2">

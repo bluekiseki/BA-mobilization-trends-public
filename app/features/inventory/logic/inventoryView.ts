@@ -5,6 +5,7 @@ import { calculatedGrowthNeeds } from '~/utils/calculatedGrowthNeeds';
 import { compactPoolNet, compactPoolOwned, compactSubPool, computeSubPoolXp, FUNGIBLE_POOLS, type FungibleSubPool } from '~/utils/groupMaterialNeeds';
 import { applyUniversalBlueprints } from '~/utils/blueprintUtils';
 import { buildUwDemandFromPlans, calcUwMaterialXp } from '~/utils/uwMaterialXp';
+import type { IncomeByKey } from '~/utils/itemOutlook';
 
 export interface DisplayInventoryInput {
   materialInventory: Record<string, number>;
@@ -22,6 +23,25 @@ export function buildDisplayInventory({ materialInventory, ownedGifts, draftInve
     }
   }
   return { ...base, ...draftInventory };
+}
+
+/** Total expected income per item key (every dated source summed). */
+export function sumIncomeByKey(incomeByKey: IncomeByKey): Record<string, number> {
+  const totals: Record<string, number> = {};
+  for (const [key, list] of Object.entries(incomeByKey)) {
+    const total = list.reduce((sum, income) => sum + income.amount, 0);
+    if (total > 0) totals[key] = total;
+  }
+  return totals;
+}
+
+/** `inventory` with `extra` added per key — owned plus expected income, for goal comparison. */
+export function addToInventory(inventory: Record<string, number>, extra: Record<string, number>): Record<string, number> {
+  const keys = Object.keys(extra);
+  if (keys.length === 0) return inventory;
+  const result = { ...inventory };
+  for (const key of keys) result[key] = (result[key] ?? 0) + extra[key];
+  return result;
 }
 
 export interface NeededInput {
@@ -52,7 +72,7 @@ export function calcFungiblePoolData({ showTarget, displayInventory, needed, gro
   const poolVisibleKeys = new Set<string>();
   const summaryPools: SummaryPoolStat[] = [];
 
-  if (!showTarget) return { fungibleDeficitByKey: deficitByKey, fungibleDiffByKey: diffByKey, poolVisibleKeys, goalSummaryPools: summaryPools };
+  if (!showTarget) return { fungibleDeficitByKey: deficitByKey, fungibleDiffByKey: diffByKey, poolVisibleKeys, goalSummaryPools: summaryPools, blueprintSpentByKey: {} };
 
   // Nets one sub-pool's owned XP against its needed XP, keeps all its tiers together in
   // poolVisibleKeys ("Show with 1+ Items"), and records the pool-corrected
@@ -140,9 +160,9 @@ export function calcFungiblePoolData({ showTarget, displayInventory, needed, gro
     });
   }
 
-  applyUniversalBlueprints(displayInventory, needed, deficitByKey, diffByKey);
+  const blueprintSpentByKey = applyUniversalBlueprints(displayInventory, needed, deficitByKey, diffByKey);
 
-  return { fungibleDeficitByKey: deficitByKey, fungibleDiffByKey: diffByKey, poolVisibleKeys, goalSummaryPools: summaryPools };
+  return { fungibleDeficitByKey: deficitByKey, fungibleDiffByKey: diffByKey, poolVisibleKeys, goalSummaryPools: summaryPools, blueprintSpentByKey };
 }
 
 /** Every fungible pool's owned count re-expressed as the fewest highest-denomination items. */

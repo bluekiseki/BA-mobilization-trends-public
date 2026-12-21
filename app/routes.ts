@@ -4,7 +4,7 @@ import { type RouteConfig, route, index } from '@react-router/dev/routes';
 export default [
   // 1. Routes that do not require a locale, such as APIs (placed at the top)
   route('/api/locales/:lng/:ns', 'routes/api/locales.ts'),
-  route('/api/contract', 'routes/api/email.ts'),
+  route('/api/contact', 'routes/api/email.ts'),
   route('/api/calendar/v2', 'routes/api/calendar.v2.ts'),
   route('/api/notices', 'routes/api/notices.ts'),
   route('/api/text/notices', 'routes/api/text/notices.ts'), // public plain-text feed (see workers/textFeedGuard.ts)
@@ -26,6 +26,7 @@ export default [
 
     route('students', 'routes/students/index.tsx'),
     route('students/:studentId', 'routes/students/detail.tsx'),
+    route('students/:studentId/usage-preview', 'routes/students/usage-preview.ts'),
 
     // Charts
     route('charts/:server/heatmap', 'routes/charts/heatmap.tsx'),
@@ -51,7 +52,8 @@ export default [
     route('planner/resources', 'routes/redirects/LegacyResources.tsx'), // Merged into planner/inventory
     route('planner/inventory', 'routes/planner/Inventory.tsx'), // Unified resource dashboard: catalog + balance projection + income/schedule setup
     route('planner/gacha-test', 'routes/debug-gacha.tsx'), // Debug gacha mechanics
-    route('scanner/item', 'routes/planner/ItemScanner.tsx'), // Image-based inventory scanner
+    route('scanner/item', 'routes/planner/ItemScannerV2.tsx'), // Inventory scanner
+    route('scanner/item/legacy', 'routes/planner/ItemScanner.tsx'), // Previous image and video scanner
     route('scanner/student', 'routes/planner/StudentScanner.tsx'), // Video-based student roster scanner
     route('planner/item-scanner', 'routes/redirects/LegacyItemScanner.tsx'),
     route('planner/student-scanner', 'routes/redirects/LegacyStudentScanner.tsx'),

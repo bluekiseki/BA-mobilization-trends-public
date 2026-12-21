@@ -1,3 +1,4 @@
+import { buildGrowthPlanForStudent } from '~/utils/growthPlanFactory';
 import { safeLocalStorage } from '../history/localPersistence';
 // app/store/planner/useGlobalStore.ts
 import { create } from 'zustand';
@@ -48,13 +49,57 @@ export const isLarger = (a: unknown, b: unknown): boolean => {
   return false;
 };
 
+// One field write of updatePlan on a plan the caller already copied; it keeps target >= current for the written field
+function applyPlanField(newPlan: GrowthPlan, field: string, value: unknown): GrowthPlan {
+  const parts = field.split('.');
+  if (parts.length === 2) {
+    const [main, sub] = parts;
+    const obj = newPlan[main as keyof GrowthPlan];
+    if (typeof obj === 'object' && obj !== null) {
+      (obj as Record<string, unknown>)[sub] = value;
+    }
+  } else {
+    (newPlan as Record<string, unknown>)[field] = value;
+    // Reset gear when student changes — new student may not have gear
+    if (field === 'studentId') {
+      newPlan.current.gear = 0;
+      newPlan.target.gear = 0;
+    }
+  }
+  // Ensure target >= current
+  if (parts.length === 2) {
+    const [, sub] = parts;
+    const currentVal = newPlan.current[sub as keyof typeof newPlan.current];
+    const targetVal = newPlan.target[sub as keyof typeof newPlan.target];
+
+    if (isLarger(currentVal, targetVal)) {
+      (newPlan.target as Record<string, unknown>)[sub] = currentVal;
+    } else if (typeof currentVal === 'object' && typeof targetVal === 'object' && isLarger(Object.values(currentVal), Object.values(targetVal))) {
+      (newPlan.target as Record<string, unknown>)[sub] = currentVal;
+    }
+
+    // ★ rank
+    if (sub === 'star' || sub === 'uw') {
+      const currentRank = newPlan.current.uw > 0 ? 5 + newPlan.current.uw : newPlan.current.star;
+      const targetRank = newPlan.target.uw > 0 ? 5 + newPlan.target.uw : newPlan.target.star;
+      if (currentRank > targetRank) {
+        newPlan.target.star = newPlan.current.star;
+        newPlan.target.uw = newPlan.current.uw;
+        newPlan.target.uwLevel = newPlan.current.uwLevel;
+      }
+    }
+  }
+  return newPlan;
+}
+
 interface GlobalState {
   growthPlans: GrowthPlan[];
   ownedGifts: Record<string, number>;
   addPlan: (eventId?: number | null) => string | undefined;
   removePlan: (uuid: string) => void;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  updatePlan: (uuid: string, field: string, value: any) => void;
+  updatePlan: (uuid: string, field: string, value: unknown) => void;
+  /** Several updatePlan writes as one store change (one save, one history step, one render). */
+  updatePlanFields: (uuid: string, fields: readonly (readonly [string, unknown])[]) => void;
   updateGrowthRange: (uuid: string, field: GrowthRangeField, current: number, target: number) => void;
   toggleEventInclusion: (uuid: string, eventId: number) => void;
   setGrowthPlans: (plans: GrowthPlan[]) => void;
@@ -134,32 +179,7 @@ export const useGlobalStore = create<GlobalState>()(
       addPlanForStudent: (studentId, currentStar = 1, targetStar = 5, recruited = true) => {
         const existing = get().growthPlans.find((p) => p.studentId === studentId);
         if (existing) return existing.uuid;
-        const newPlan: GrowthPlan = {
-          uuid: `${Date.now()}-${(Math.random() * 1e9) | 0}`,
-          studentId,
-          current: {
-            level: 1,
-            star: currentStar,
-            uw: 0,
-            uwLevel: 1,
-            ex: 1,
-            normal: 1,
-            passive: 1,
-            sub: 1,
-            eleph: 0,
-            affection: 1,
-            affectionExp: 0,
-            equipment: [0, 0, 0],
-            gear: 0,
-            potential: { hp: 0, atk: 0, heal: 0 },
-          },
-          target: { level: 1, star: targetStar, uw: 0, uwLevel: 1, ex: 1, normal: 1, passive: 1, sub: 1, affection: 1, equipment: [0, 0, 0], gear: 0, potential: { hp: 0, atk: 0, heal: 0 } },
-          includedInEvents: [],
-          useEligmaForStar: false,
-          eligmaInfo: { price: 1, stock: 20 },
-          isSelected: true,
-          ...(recruited ? {} : { recruited: false }),
-        };
+        const newPlan = buildGrowthPlanForStudent(studentId, currentStar, targetStar, recruited, `${Date.now()}-${(Math.random() * 1e9) | 0}`);
         set({ growthPlans: [...get().growthPlans, normalizePlan(newPlan)] });
         return newPlan.uuid;
       },
@@ -179,55 +199,14 @@ export const useGlobalStore = create<GlobalState>()(
           if (field === 'studentId' && typeof value === 'number' && state.growthPlans.some((plan) => plan.uuid !== uuid && plan.studentId === value)) {
             return state;
           }
-          const newGrowthPlans = state.growthPlans.map((p) => {
-            if (p.uuid === uuid) {
-              const newPlan = JSON.parse(JSON.stringify(p)) as GrowthPlan;
-
-              const parts = field.split('.');
-              if (parts.length === 2) {
-                const [main, sub] = parts;
-                const obj = newPlan[main as keyof GrowthPlan];
-                if (typeof obj === 'object' && obj !== null) {
-                  (obj as Record<string, unknown>)[sub] = value;
-                }
-              } else {
-                (newPlan as Record<string, unknown>)[field] = value;
-                // Reset gear when student changes — new student may not have gear
-                if (field === 'studentId') {
-                  newPlan.current.gear = 0;
-                  newPlan.target.gear = 0;
-                }
-              }
-              // Ensure target >= current
-              if (parts.length === 2) {
-                const [, sub] = parts;
-                const currentVal = newPlan.current[sub as keyof typeof newPlan.current];
-                const targetVal = newPlan.target[sub as keyof typeof newPlan.target];
-
-                if (isLarger(currentVal, targetVal)) {
-                  (newPlan.target as Record<string, unknown>)[sub] = currentVal;
-                } else if (typeof currentVal === 'object' && typeof targetVal === 'object' && isLarger(Object.values(currentVal), Object.values(targetVal))) {
-                  (newPlan.target as Record<string, unknown>)[sub] = currentVal;
-                }
-
-                // ★ rank
-                if (sub === 'star' || sub === 'uw') {
-                  const currentRank = newPlan.current.uw > 0 ? 5 + newPlan.current.uw : newPlan.current.star;
-                  const targetRank = newPlan.target.uw > 0 ? 5 + newPlan.target.uw : newPlan.target.star;
-                  if (currentRank > targetRank) {
-                    newPlan.target.star = newPlan.current.star;
-                    newPlan.target.uw = newPlan.current.uw;
-                    newPlan.target.uwLevel = newPlan.current.uwLevel;
-                  }
-                }
-              }
-              return normalizePlan(newPlan);
-            }
-            return p;
-          });
-
-          return { growthPlans: newGrowthPlans };
+          return { growthPlans: state.growthPlans.map((p) => (p.uuid === uuid ? normalizePlan(applyPlanField(structuredClone(p), field, value)) : p)) };
         });
+      },
+      updatePlanFields: (uuid, fields) => {
+        if (fields.length === 0) return;
+        set((state) => ({
+          growthPlans: state.growthPlans.map((p) => (p.uuid === uuid ? normalizePlan(fields.reduce((plan, [field, value]) => applyPlanField(plan, field, value), structuredClone(p))) : p)),
+        }));
       },
       updateGrowthRange: (uuid, field, current, target) => {
         set((state) => ({

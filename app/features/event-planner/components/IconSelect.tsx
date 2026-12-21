@@ -20,10 +20,12 @@ interface IconSelectProps {
   onChange: (value: string) => void;
   groups: IconSelectGroup[];
   className?: string;
+  // Id for the trigger button, so an external <label htmlFor> can name it
+  id?: string;
 }
 
 // Dropdown that can show icons and group headings, which a native <select> cannot.
-export const IconSelect = ({ value, onChange, groups, className = '' }: IconSelectProps) => {
+export const IconSelect = ({ value, onChange, groups, className = '', id }: IconSelectProps) => {
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(-1);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -79,6 +81,7 @@ export const IconSelect = ({ value, onChange, groups, className = '' }: IconSele
   return (
     <div ref={wrapperRef} className={`relative ${className}`} onKeyDown={handleKeyDown}>
       <button
+        id={id}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -120,7 +123,7 @@ export const IconSelect = ({ value, onChange, groups, className = '' }: IconSele
                     className={`flex min-h-9 w-full items-center gap-2 px-2 py-1 text-left text-sm text-neutral-800 dark:text-neutral-100 ${highlighted === optionIndex ? 'bg-neutral-100 dark:bg-neutral-700' : ''} ${isSelected ? 'font-semibold' : ''}`}
                   >
                     {option.icon}
-                    <span className="min-w-0 truncate" title={option.label}>
+                    <span className="min-w-0 wrap-break-word sm:truncate" title={option.label}>
                       {option.label}
                     </span>
                   </button>

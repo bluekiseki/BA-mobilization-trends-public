@@ -1,7 +1,6 @@
 // src/components/event/CardMatchPlanner.tsx
 
-import type { CardMatchResult } from '~/types/minigame/cardMatch';
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { FaFlag } from 'react-icons/fa';
 import { ItemIcon } from '../../../components/item/Icon';
 import { SimRunButton } from '../components/SimRunButton';
@@ -14,10 +13,17 @@ import { useEventSettings } from '~/features/event-planner/useSettingsStore';
 import { type CardMatchSimConifg, defaultCardMatchSimConfig } from '~/types/minigame/cardMatch';
 import type { WithNonNullable } from '~/utils/WithNonNullable';
 import { runAsync } from '~/utils/runAsync';
-import { simulateAverageFlips } from '~/features/event-planner/logic/cardMatchSim';
+import { cardMatchFlipsSim, findPrecomputed, runSimDef } from '~/features/event-planner/sim/simDefs';
+import { buildCardMatchRoundReward, computeCardMatchResult } from '~/features/event-planner/logic/planSources/simMinigames';
+import { useSimBundle, type SimMode, type SimSourceInfo } from '~/features/event-planner/sim/cachedSim';
+import { PrecomputedSwitch, usePrecomputedSwitch } from '../components/PrecomputedSwitch';
 
 export type { CardMatchSimConifg };
 export { defaultCardMatchSimConfig };
+
+// Source of the shown flips figure per event. The plan keeps the result across tab switches but not where its flips came
+// from, so it is remembered here (module-level: survives tab switches, not reloads).
+const flipSourceCache = new Map<number, SimSourceInfo>();
 
 // ----------------------------------------------------------------------
 // Types
@@ -27,7 +33,6 @@ interface CardMatchPlannerProps {
   eventId: number;
   eventData: WithNonNullable<EventData, 'currency' | 'concentration'>;
   iconData: IconData;
-  onCalculate: (result: CardMatchResult | null) => void;
   remainingCurrency: Record<number, number>;
 }
 
@@ -35,7 +40,7 @@ interface CardMatchPlannerProps {
 // Component
 // ----------------------------------------------------------------------
 
-export const CardMatchPlanner = ({ eventId, eventData, iconData, onCalculate, remainingCurrency }: CardMatchPlannerProps) => {
+export const CardMatchPlanner = ({ eventId, eventData, iconData, remainingCurrency }: CardMatchPlannerProps) => {
   const { t } = useTranslation('planner', { keyPrefix: 'cardmatch' });
   const { t: t_ui } = useTranslation('ui');
   const { t: t_planner } = useTranslation('planner');
@@ -58,93 +63,46 @@ export const CardMatchPlanner = ({ eventId, eventData, iconData, onCalculate, re
   const config = cardMatchSimConfig ?? defaultCardMatchSimConfig;
 
   const concentrationData = eventData.concentration;
+  const simBundle = useSimBundle(eventId);
+  const maxOpenCount = concentrationData.info[0].MaxCardOpenCount;
+  const precomputedFlips = findPrecomputed(cardMatchFlipsSim, { maxOpenCount }, simBundle);
+  // Requested source of the flips figure for the next run: set by the run button, the switch and the auto calculators.
+  const flipSourceRef = useRef<SimMode>(flipSourceCache.get(eventId)?.mode ?? 'precomputed');
+  const [flipSource, setFlipSourceState] = useState<SimSourceInfo | null>(() => flipSourceCache.get(eventId) ?? null);
+  const setFlipSource = useCallback(
+    (info: SimSourceInfo) => {
+      flipSourceCache.set(eventId, info);
+      setFlipSourceState(info);
+    },
+    [eventId],
+  );
+  const precomputedSwitch = usePrecomputedSwitch(displayResult ? flipSource : null);
+  // Turning the switch off keeps the shown result; the next run (and the auto calculators) simulate the flips here.
+  const turnOffPrecomputed = () => {
+    flipSourceRef.current = 'local';
+    precomputedSwitch.turnOff();
+  };
+  // Average flips per round: the precomputed figure in that mode, otherwise a local run of `runs` games.
+  const flipsOf = useCallback(
+    (runs: number): { avgFlips: number; stdFlips: number; source: SimSourceInfo } => {
+      if (flipSourceRef.current === 'precomputed' && precomputedFlips) {
+        return { avgFlips: precomputedFlips.output.avg, stdFlips: precomputedFlips.output.stdDev, source: { mode: 'precomputed', runs: precomputedFlips.runs } };
+      }
+      const { avg, stdDev } = runSimDef(cardMatchFlipsSim, { maxOpenCount }, runs).output;
+      return { avgFlips: avg, stdFlips: stdDev, source: { mode: 'local', runs } };
+    },
+    [precomputedFlips, maxOpenCount],
+  );
 
   // ----------------------------------------------------------------------
   // Helpers: Data Processing
   // ----------------------------------------------------------------------
 
-  const deckRarityCounts = useMemo(() => {
-    const counts: Record<number, number> = {};
+  // Every item a round can drop
+  const droppableItemIds = useMemo(() => new Set(concentrationData.reward.flatMap((r) => r.RewardParcelId)), [concentrationData]);
 
-    concentrationData.card.forEach((card) => {
-      if (concentrationData.card.length <= 6) {
-        counts[card.Rarity] = (counts[card.Rarity] || 0) + 1;
-      } else {
-        counts[card.Rarity] = (counts[card.Rarity] || 0) + 0.5;
-      }
-    });
-    return counts;
-  }, [concentrationData]);
-
-  const { rewardsByRound, loopRewards, droppableItemIds } = useMemo(() => {
-    const byRound: Record<number, ConcentrationReward[]> = {};
-    const loop: ConcentrationReward[] = [];
-    const itemIds = new Set<number>();
-
-    concentrationData.reward.forEach((r) => {
-      if (!byRound[r.Round]) byRound[r.Round] = [];
-      byRound[r.Round].push(r);
-      if (r.IsLoop) loop.push(r);
-
-      // Collect all possible drops
-      r.RewardParcelId.forEach((id) => itemIds.add(id));
-    });
-
-    return {
-      rewardsByRound: byRound,
-      loopRewards: loop,
-      droppableItemIds: itemIds,
-    };
-  }, [concentrationData]);
-
-  const calculateRoundReward = useCallback(
-    (round: number, instantClearRound: number) => {
-      const roundTotal: Record<string, number> = {};
-
-      // 1. Calculate PairMatch rewards (defined in Round 0)
-      // Rewards obtained whenever a pair is matched by flipping cards
-      const matchRewards = rewardsByRound[0] || [];
-      matchRewards.forEach((reward) => {
-        if (reward.ConcentrationRewardTypeStr === 'PairMatch') {
-          // Check how many pairs of that Rarity are in the deck (e.g., if 3 SSR pairs, reward is tripled)
-          const pairCount = deckRarityCounts[reward.Rarity] || 0;
-
-          if (pairCount > 0) {
-            reward.RewardParcelId.forEach((pid, idx) => {
-              const key = `${reward.RewardParcelTypeStr[idx]}_${pid}`;
-              const amount = reward.RewardParcelAmount[idx] * pairCount;
-              roundTotal[key] = (roundTotal[key] || 0) + amount;
-            });
-          }
-        }
-      });
-
-      // 2. Calculate RoundRenewal rewards (rewards for finishing specific rounds)
-      const effectiveRound = round >= instantClearRound ? instantClearRound : round;
-      let renewalRewards = rewardsByRound[effectiveRound];
-
-      // If no data for that round (e.g., Loop section), use last clear round or Loop data
-      if (!renewalRewards || renewalRewards.length === 0) {
-        renewalRewards = rewardsByRound[instantClearRound] || loopRewards;
-      }
-
-      if (renewalRewards) {
-        renewalRewards.forEach((reward) => {
-          if (reward.ConcentrationRewardTypeStr === 'RoundRenewal') {
-            // Round completion reward is obtained only once
-            reward.RewardParcelId.forEach((pid, idx) => {
-              const key = `${reward.RewardParcelTypeStr[idx]}_${pid}`;
-              const amount = reward.RewardParcelAmount[idx];
-              roundTotal[key] = (roundTotal[key] || 0) + amount;
-            });
-          }
-        });
-      }
-
-      return roundTotal;
-    },
-    [rewardsByRound, loopRewards, deckRarityCounts],
-  );
+  // Rewards of one cleared round (pair matches plus the round renewal reward)
+  const calculateRoundReward = useMemo(() => buildCardMatchRoundReward(concentrationData), [concentrationData]);
 
   // ----------------------------------------------------------------------
   // Main Logic: Simulation Run
@@ -154,60 +112,39 @@ export const CardMatchPlanner = ({ eventId, eventData, iconData, onCalculate, re
       if (!config) return;
 
       const targetClears = overrideTargetClears ?? config.targetClears;
-      const info = concentrationData.info[0];
-      const costId = info.CostGoods.ConsumeParcelId[0];
-      const costAmount = info.CostGoods.ConsumeParcelAmount[0];
-      const costKey = `Item_${costId}`;
-      const instantClearRound = info.InstantClearRound || 10;
-
-      const avgFlipsPerRound = simulateAverageFlips(config.simIterations, info.MaxCardOpenCount);
-      const totalFlips = avgFlipsPerRound * targetClears;
-      const totalCostAmount = totalFlips * costAmount;
-
-      const totalCosts: Record<string, number> = {
-        [costKey]: totalCostAmount,
-      };
-
-      const totalRewards: Record<string, number> = {};
-
-      for (let i = 0; i < targetClears; i++) {
-        const currentRound = config.startRound + i;
-        const roundRewards = calculateRoundReward(currentRound, instantClearRound);
-
-        Object.entries(roundRewards).forEach(([key, amount]) => {
-          totalRewards[key] = (totalRewards[key] || 0) + amount;
-        });
-      }
-
-      const result: CardMatchResult = {
-        totalCosts,
-        totalRewards,
-        avgFlipsPerRound,
-        targetClears,
-      };
-
-      setDisplayResult(result);
-      onCalculate(result);
+      const flips = flipsOf(config.simIterations);
+      setFlipSource(flips.source);
+      setDisplayResult(computeCardMatchResult(concentrationData, config.startRound, targetClears, flips, calculateRoundReward));
 
       if (overrideTargetClears !== undefined) {
         // setConfig(prev => ({ ...prev, targetClears: overrideTargetClears }));
         setConfig({ ...config, targetClears: overrideTargetClears });
       }
     },
-    [concentrationData, config.targetClears, config.startRound, config.simIterations, calculateRoundReward, onCalculate],
+    [concentrationData, config.targetClears, config.startRound, config.simIterations, calculateRoundReward, flipsOf, setFlipSource],
   );
 
-  const handleRunSimulationButton = useCallback(() => {
-    setIsRunning(true);
-    void runAsync(() => runSimulation()).finally(() => setIsRunning(false));
-  }, [runSimulation]);
+  const handleRunSimulationButton = useCallback(
+    (source: SimMode) => {
+      flipSourceRef.current = source;
+      setIsRunning(true);
+      void runAsync(() => runSimulation()).finally(() => setIsRunning(false));
+    },
+    [runSimulation],
+  );
 
   // ----------------------------------------------------------------------
   // Auto Calculators
   // ----------------------------------------------------------------------
 
+  // The auto calculators follow the switch: precomputed flips while it is on (or before any result), local ones when off.
+  const syncFlipSourceToSwitch = () => {
+    flipSourceRef.current = !displayResult || precomputedSwitch.on ? 'precomputed' : 'local';
+  };
+
   // 1. Consume all entry tickets (Cost Items)
   const handleSetMaxPlayable = () => {
+    syncFlipSourceToSwitch();
     const info = concentrationData.info[0];
     const costId = info.CostGoods.ConsumeParcelId[0];
     const costAmount = info.CostGoods.ConsumeParcelAmount[0];
@@ -221,7 +158,7 @@ export const CardMatchPlanner = ({ eventId, eventData, iconData, onCalculate, re
       return;
     }
 
-    const avgFlips = simulateAverageFlips(500, info.MaxCardOpenCount);
+    const { avgFlips } = flipsOf(500);
     const costPerRound = avgFlips * costAmount;
 
     if (costPerRound <= 0) return;
@@ -232,6 +169,7 @@ export const CardMatchPlanner = ({ eventId, eventData, iconData, onCalculate, re
 
   // 2. Fill in missing reward items (Reward Items)
   const handleSetTargetDeficit = () => {
+    syncFlipSourceToSwitch();
     const info = concentrationData.info[0];
     const instantClearRound = info.InstantClearRound || 10;
 
@@ -318,12 +256,12 @@ export const CardMatchPlanner = ({ eventId, eventData, iconData, onCalculate, re
 
   // Unused: rewardTable grouped by round (kept for reference).
 
-  // Initial run
+  // Initial run, once the precomputed bundle (or its absence) is known
   useEffect(() => {
-    if (!displayResult) {
+    if (!displayResult && simBundle) {
       runSimulation();
     }
-  }, []);
+  }, [simBundle]);
 
   const { matchRewards, roundRewards } = useMemo(() => {
     const matches: ConcentrationReward[] = [];
@@ -410,19 +348,29 @@ export const CardMatchPlanner = ({ eventId, eventData, iconData, onCalculate, re
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-neutral-500 dark:text-neutral-400 mb-1">{t('label.simIterations', 'Sim Iterations')}</label>
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1 text-xs font-bold text-neutral-500 dark:text-neutral-400">
+                      <label>{t('label.simIterations', 'Sim Iterations')}</label>
+                      <PrecomputedSwitch
+                        on={precomputedSwitch.on}
+                        precomputedRuns={precomputedFlips?.runs ?? null}
+                        isRunning={isRunning}
+                        onTurnOn={() => handleRunSimulationButton('precomputed')}
+                        onTurnOff={turnOffPrecomputed}
+                      />
+                    </div>
                     <input
                       type="number"
                       step={100}
                       min={100}
-                      value={config.simIterations}
+                      value={precomputedSwitch.on ? (precomputedFlips?.runs ?? config.simIterations) : config.simIterations}
+                      disabled={precomputedSwitch.on}
                       onChange={(e) =>
                         setConfig({
                           ...config,
                           simIterations: parseInt(e.target.value) || 1000,
                         })
                       }
-                      className="w-full p-2 rounded bg-neutral-50 border dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-100"
+                      className={'w-full p-2 rounded bg-neutral-50 border dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-100 disabled:text-neutral-400 dark:disabled:text-neutral-500'}
                     />
                   </div>
                 </div>
@@ -444,7 +392,7 @@ export const CardMatchPlanner = ({ eventId, eventData, iconData, onCalculate, re
                     />
                     <SimRunButton
                       isRunning={isRunning}
-                      onClick={handleRunSimulationButton}
+                      onClick={() => handleRunSimulationButton(precomputedSwitch.on ? 'precomputed' : 'local')}
                       className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 rounded shadow-sm transition-all active:scale-95"
                     >
                       {t_planner('button.runSimulation')}
@@ -537,6 +485,7 @@ export const CardMatchPlanner = ({ eventId, eventData, iconData, onCalculate, re
                       <span className="font-bold text-red-700 dark:text-red-300">{t('label.estimatedCost', 'Estimated Cost')}</span>
                       <span className="text-xs font-medium text-red-600/70 bg-red-100 dark:bg-red-900/50 px-2 py-0.5 rounded-full">
                         {t('label.avgFlips', 'Avg Flips')}: {displayResult.avgFlipsPerRound.toFixed(2)}
+                        {displayResult.stdFlipsPerRound !== undefined && ` (σ ${displayResult.stdFlipsPerRound.toFixed(2)})`}
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-3">

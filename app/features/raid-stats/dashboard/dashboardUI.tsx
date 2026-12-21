@@ -23,6 +23,7 @@ import { TableFilterPanelComponent } from './teamDetail/tableFilterPanelComponen
 import { RankingsTableComponent } from '../common/rankingsTableComponent';
 import { HiOutlineBars3, HiOutlineChartBar, HiOutlineChartPie, HiOutlineTableCells, HiOutlineUserGroup, HiOutlineUsers, HiOutlineVariable, HiOutlineXMark } from 'react-icons/hi2';
 import { useLocalStorage } from '~/hooks/useLocalStorage';
+import { usePagination } from '~/hooks/usePagination';
 import { localeLink } from '~/utils/localeLink';
 import type { Locale } from '~/utils/i18n/config';
 
@@ -50,8 +51,6 @@ function DashboardUI({ dashboardData: allData, studentData, raidInfo, server }: 
     void loadIndex().then((index) => setNetworkSeasons(buildSeasonItems(index)));
   }, [server]);
 
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
   // const [tableFilters, setTableFilters] = useState<TableFilters>({
   //   includable: [],
   //   excludable: [],
@@ -60,8 +59,6 @@ function DashboardUI({ dashboardData: allData, studentData, raidInfo, server }: 
     includable: [],
     excludable: [],
   });
-
-  const [displayData, setDisplayData] = useState<ReportEntryRank[]>([]);
 
   const { t, i18n } = useTranslation('dashboard');
   const { t: t_network } = useTranslation('network');
@@ -105,7 +102,7 @@ function DashboardUI({ dashboardData: allData, studentData, raidInfo, server }: 
     setCurrentMax(max);
     // If ID is missing, treat as 'custom' or handle logic to maintain current state
     setActiveRangeId(id || 'custom');
-    setCurrentPage(1);
+    resetPage();
   };
 
   const { partyCountMin, partyCountMax } = useMemo(() => {
@@ -120,22 +117,22 @@ function DashboardUI({ dashboardData: allData, studentData, raidInfo, server }: 
     return { partyCountMin: min, partyCountMax: max };
   }, [rankFilteredData]);
 
+  // Rank-filtered data narrowed by the party count filter, shared by the row filter and the star counts.
+  const partyFilteredData = useMemo(() => {
+    if (tableFilters.usePartyCount !== true) return rankFilteredData;
+    const min = tableFilters.minParty ?? partyCountMin;
+    const max = tableFilters.maxParty ?? partyCountMax;
+    return rankFilteredData.filter((entry) => entry.t.length >= min && entry.t.length <= max);
+  }, [rankFilteredData, tableFilters.usePartyCount, tableFilters.minParty, tableFilters.maxParty, partyCountMin, partyCountMax]);
+
   const detailedFilteredData = useMemo(() => {
     const hasStudentFilters = tableFilters.includable.length > 0 || tableFilters.excludable.length > 0;
-    const hasPartyCountFilter = tableFilters.usePartyCount === true;
 
-    if (!hasStudentFilters && !hasPartyCountFilter) {
-      return rankFilteredData;
+    if (!hasStudentFilters) {
+      return partyFilteredData;
     }
 
-    return rankFilteredData.filter((entry) => {
-      if (hasPartyCountFilter) {
-        const min = tableFilters.minParty ?? partyCountMin;
-        const max = tableFilters.maxParty ?? partyCountMax;
-        if (entry.t.length < min || entry.t.length > max) return false;
-      }
-
-      if (!hasStudentFilters) return true;
+    return partyFilteredData.filter((entry) => {
       let assist_brrowed_id: number | null = null;
 
       // 1. O(N) Optimization: Calculate student counts and assists only once using a Map
@@ -217,55 +214,31 @@ function DashboardUI({ dashboardData: allData, studentData, raidInfo, server }: 
       }
       return true;
     });
-  }, [rankFilteredData, tableFilters]);
+  }, [partyFilteredData, tableFilters]);
 
-  const handleItemsPerPageChange = (size: number) => {
-    setItemsPerPage(size);
-  };
-
-  const handleLoadMore = () => {
-    const totalPages = Math.ceil(detailedFilteredData.length / itemsPerPage);
-    if (currentPage >= totalPages) return;
-
-    const nextPage = currentPage + 1;
-    const start = currentPage * itemsPerPage;
-    const end = start + itemsPerPage;
-    const nextData = detailedFilteredData.slice(start, end);
-
-    setDisplayData((prevData) => [...prevData, ...nextData]);
-    setCurrentPage(nextPage);
-  };
-
-  useEffect(() => {
-    console.log('usereffice test');
-    setCurrentPage(1);
-    const firstPageData = detailedFilteredData.slice(0, itemsPerPage);
-    setDisplayData(firstPageData);
-  }, [detailedFilteredData, itemsPerPage]);
+  const {
+    pageItems: displayData,
+    currentPage,
+    pageSize: itemsPerPage,
+    setPageSize: handleItemsPerPageChange,
+    goToPage: handlePageChange,
+    loadMore: handleLoadMore,
+    reset: resetPage,
+  } = usePagination(detailedFilteredData);
 
   const handleTableFilterChange = (filters: TableFilters) => {
     // Prevents screen stuttering by lowering rendering priority.
     startTransition(() => {
       setTableFilters(filters);
-      setCurrentPage(1);
+      resetPage();
     });
-  };
-
-  const handlePageChange = (page: number) => {
-    const totalPages = Math.ceil(detailedFilteredData.length / itemsPerPage);
-    if (page > 0 && page <= totalPages) {
-      const start = (page - 1) * itemsPerPage;
-      const end = start + itemsPerPage;
-      setDisplayData(detailedFilteredData.slice(start, end));
-      setCurrentPage(page);
-    }
   };
 
   const handleScrollToTableArea = () => scrollToSection(tableRef);
 
   const usageStats: UsageStats = useMemo(() => {
     const stats: UsageStats = new Map();
-    rankFilteredData.forEach((entry) => {
+    partyFilteredData.forEach((entry) => {
       const uniqueChars = new Set<Character>();
       entry.t.forEach((team) => [...team.m, ...team.s].forEach((c) => c && uniqueChars.add(c)));
       uniqueChars.forEach((char) => {
@@ -278,7 +251,7 @@ function DashboardUI({ dashboardData: allData, studentData, raidInfo, server }: 
       });
     });
     return stats;
-  }, [rankFilteredData]);
+  }, [partyFilteredData]);
 
   // const isRaid = isTotalAssault(raidInfo);
 
@@ -477,6 +450,7 @@ function DashboardUI({ dashboardData: allData, studentData, raidInfo, server }: 
           <CompositionChart
             data={rankFilteredData}
             detailedData={detailedFilteredData}
+            allData={allData}
             studentData={studentData}
             raidInfo={raidInfo}
             server={server}

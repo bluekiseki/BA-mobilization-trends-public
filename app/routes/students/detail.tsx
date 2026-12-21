@@ -1,15 +1,18 @@
-import { lazy, Suspense, type ReactNode } from 'react';
-import { Link, redirect, useLoaderData, useLocation, useSearchParams } from 'react-router';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Await, Link, redirect, useLoaderData, useLocation, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { HiArrowLeft, HiExternalLink } from 'react-icons/hi';
 import type { Route } from './+types/detail';
 import { getInstance } from '~/middleware/i18next';
 import { getCombatStyleRepresentativeId } from '~/utils/combatStyle';
-import { loadScheduleDataV2 } from '~/utils/calender.data.v2';
-import { loadEventRewards, loadRecruitHistory } from '~/features/students/data/recruitHistory';
+import { recruitTypeLabel, recruitTypeOf } from '~/features/students/logic/recruitType';
 import { StudentArtPanel } from '~/features/students/components/StudentArtPanel';
 import { StudentRecruitHistory } from '~/features/students/components/StudentRecruitHistory';
 import { loadStudentDetail } from '~/features/students/data/student.server';
+import { loadStudentPageExtras, loadStudentUsageHighlight } from '~/features/students/data/studentPageExtras.server';
+import type { StudentPageExtras } from '~/features/students/data/studentPageExtras.server';
+import { loadClientStudentSources } from '~/features/students/data/clientStudentData';
+import { buildStudentDetail } from '~/features/students/data/studentDetail';
 import { useStudentExtras } from '~/features/students/data/studentExtras';
 import { StudentAffectionSection, StudentSkillsSection } from '~/features/students/components/StudentPublicSections';
 import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/components/shell/head';
@@ -17,53 +20,92 @@ import { buildContentItems } from '~/features/students/logic/contentItems';
 import { ClientOnly } from '~/components/common/ClientOnly';
 import { StudentGrowthSection } from '~/features/students/components/StudentGrowthSection';
 import { StudentUsageSection } from '~/features/students/components/StudentUsageSection';
+import { StudentUsageSummary } from '~/features/students/components/StudentUsageSummary';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import { localeLink } from '~/utils/localeLink';
 import { StudentTraits } from '~/features/students/components/StudentTraits';
 import { StudentQuickSearch } from '~/features/students/components/StudentQuickSearch';
 import { BULLET_COLORS } from '~/utils/gameColors';
-import type { Locale } from '~/utils/i18n/config';
-import { rememberStudentTab, studentPath } from '~/features/students/logic/studentTab';
+import { DEFAULT_LOCALE, SUPORTED_LOCALES, type Locale } from '~/utils/i18n/config';
+import { parseStudentTab, rememberStudentTab, studentPath } from '~/features/students/logic/studentTab';
 import { useStudentLink } from '~/features/students/logic/useStudentLink';
+import { useStudentListLink } from '~/features/students/logic/useStudentListLink';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
 import type { AppHandle } from '~/types/link';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
+import i18next from 'i18next';
 
 // Pulls in the story data, so it only loads when the tab is opened
 const StudentScenarioSection = lazy(() => import('~/features/students/components/StudentScenarioSection').then((m) => ({ default: m.StudentScenarioSection })));
 
+// The growth plan and the stories belong to the primary combat style, so the secondary form's tabs open on the primary one
+function representativeRedirect(url: URL, locale: Locale, studentId: string | undefined) {
+  const tab = url.searchParams.get('tab');
+  const requestedId = Number(studentId);
+  if (!Number.isInteger(requestedId) || (tab !== 'growth' && tab !== 'story')) return null;
+  const primaryId = String(getCombatStyleRepresentativeId(requestedId));
+  return primaryId === studentId ? null : redirect(localeLink(locale, `/students/${primaryId}?${url.searchParams.toString()}`));
+}
+
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const i18n = getInstance(context);
   const locale = i18n.language as Locale;
-  // The growth plan and the stories belong to the primary combat style, so the secondary form's tabs open on the primary one
-  const tabParam = new URL(request.url).searchParams.get('tab');
+  const url = new URL(request.url);
+  const moved = representativeRedirect(url, locale, params.studentId);
+  if (moved) throw moved;
+  const tab = parseStudentTab(url.searchParams.get('tab'));
+  // loadStudentDetail rejects every id that is not a positive integer, so the parsed id is the student's Id whenever the page renders
   const requestedId = Number(params.studentId);
-  if (Number.isInteger(requestedId) && (tabParam === 'growth' || tabParam === 'story')) {
-    const primaryId = String(getCombatStyleRepresentativeId(requestedId));
-    if (primaryId !== params.studentId) {
-      const search = new URL(request.url).searchParams;
-      throw redirect(localeLink(locale, `/students/${primaryId}?${search.toString()}`));
-    }
-  }
+  const validId = Number.isSafeInteger(requestedId) && requestedId > 0;
+  const extras = loadStudentPageExtras(locale, requestedId, tab);
+  // Streamed, not awaited: the JP statistics highlight is optional, so a slow statistics read must not hold up the
+  // profile. It starts before the profile is read so both run at the same time. Bots still get it in the HTML,
+  // since their SSR waits for everything.
+  const usageSummary = validId ? loadStudentUsageHighlight(request, locale, requestedId, tab, extras) : null;
   const detail = await loadStudentDetail(request, locale, params.studentId);
-  // Goal deadlines come from the schedules of both servers; only needed by the growth tab.
-  const growthSchedules =
-    new URL(request.url).searchParams.get('tab') === 'growth'
-      ? { kr: loadScheduleDataV2({ server: 'kr', tracksToLoad: ['raid', 'multifloor', 'event'] }), jp: loadScheduleDataV2({ server: 'jp', tracksToLoad: ['raid', 'multifloor', 'event'] }) }
-      : null;
   return {
     ...detail,
-    recruitHistory: loadRecruitHistory(detail.student.Id),
-    eventRewards: loadEventRewards(detail.student.Id, locale),
-    growthSchedules: growthSchedules && {
-      kr: { raid: growthSchedules.kr.tracks.raid, multifloor: growthSchedules.kr.tracks.multifloor, event: growthSchedules.kr.tracks.event },
-      jp: { raid: growthSchedules.jp.tracks.raid, multifloor: growthSchedules.jp.tracks.multifloor, event: growthSchedules.jp.tracks.event },
-    },
+    // A plain value here; a page opened in the browser receives it as a promise (see clientLoader)
+    extras: extras as StudentPageExtras | Promise<StudentPageExtras>,
+    usageSummary,
     locale,
     title: i18n.t('students:title'),
     siteTitle: i18n.t('common:title'),
   };
 }
+
+// Moving to a student inside the site builds the profile from the student files the browser keeps, instead of a server
+// round trip per student. Only the schedules, recruit history and statistics come from the server, and they stream in
+// after the profile is shown. The first visit is rendered on the server as before (no hydrate).
+export async function clientLoader({ request, params, serverLoader }: Route.ClientLoaderArgs) {
+  const url = new URL(request.url);
+  const lang = url.searchParams.get('lang') ?? params.locale;
+  const locale: Locale = lang && SUPORTED_LOCALES.includes(lang as Locale) ? (lang as Locale) : DEFAULT_LOCALE;
+  // A language switch also needs the other locale's translations, which the server load brings along
+  if (locale !== i18next.language) return serverLoader();
+  const moved = representativeRedirect(url, locale, params.studentId);
+  if (moved) throw moved;
+  const tab = parseStudentTab(url.searchParams.get('tab'));
+  let detail: ReturnType<typeof buildStudentDetail>;
+  try {
+    detail = buildStudentDetail(await loadClientStudentSources(locale), params.studentId ?? '');
+  } catch (error) {
+    // An unknown student is the same 404 as on the server; anything else (offline catalog, bad entry) asks the server
+    if (error instanceof Response && error.status === 404) throw error;
+    return serverLoader();
+  }
+  // The schedules, recruit history and statistics stay on the server; its loader answers after the profile is already shown
+  const server = serverLoader();
+  return {
+    ...detail,
+    extras: server.then((data) => data.extras),
+    usageSummary: tab === 'story' ? null : server.then((data) => data.usageSummary),
+    locale,
+    title: i18next.t('students:title'),
+    siteTitle: i18next.t('common:title'),
+  };
+}
+
 export function headers() {
   if (process.env.NODE_ENV === 'production') return { 'Cache-Control': CACHE_CONTROL_CONFIG };
 }
@@ -79,18 +121,43 @@ export function meta({ loaderData: data }: Route.MetaArgs) {
   ];
 }
 
+// The value itself, or what the promise resolves to (null until then and when it fails), without suspending the page
+function useSettled<T>(value: T | Promise<T>): T | null {
+  const [settled, setSettled] = useState<{ source: Promise<T>; value: T } | null>(null);
+  useEffect(() => {
+    if (!(value instanceof Promise)) return;
+    let alive = true;
+    value.then(
+      (resolved) => {
+        if (alive) setSettled({ source: value, value: resolved });
+      },
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [value]);
+  if (!(value instanceof Promise)) return value;
+  return settled?.source === value ? settled.value : null;
+}
+
 // Underline marks the open tab; the -mb-px lets it cover the nav's own bottom border
 const tabClass = (active: boolean) =>
   `-mb-px border-b-2 px-3 py-2.5 ${active ? 'border-neutral-900 font-bold text-neutral-900 dark:border-neutral-100 dark:text-neutral-100' : 'border-transparent text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100'}`;
 
 export default function StudentDetail() {
-  const { student, summons, styles, related, posters, fullArt, growthSchedules, recruitHistory, eventRewards, locale } = useLoaderData<typeof loader>();
+  const data = useLoaderData<typeof clientLoader>();
+  const { student, summons, styles, related, posters, fullArt, usageSummary, locale } = data;
+  // Rendered on the server it is already here; after a move inside the site it arrives just after the profile
+  const extras = useSettled(data.extras);
+  const growthSchedules = extras?.growthSchedules ?? null;
   const { t } = useTranslation('students');
   const [searchParams] = useSearchParams();
   // Filters of the list this page was opened from, so going back keeps them
   const location = useLocation();
   const navState: unknown = location.state;
   const studentLink = useStudentLink(locale);
+  const studentListLink = useStudentListLink(locale);
   const listSearch = (location.state as { listSearch?: unknown } | null)?.listSearch;
   // The tab lives in the URL so it survives reloads and can be linked directly
   const tabParam = searchParams.get('tab');
@@ -102,6 +169,7 @@ export default function StudentDetail() {
   const { memorialRank, bgm, gifts, favorStories } = useStudentExtras(student, locale, { stories: tab === 'info' || tab === 'story', music: tab === 'info', icons: tab === 'info' });
   const { t: club } = useTranslation('club');
   const { t: game } = useTranslation('game');
+  const { t: charts } = useTranslation('charts');
   const { i18n } = useTranslation();
   const today = new Date().toISOString().slice(0, 10);
   const growthContentItems = {
@@ -115,6 +183,28 @@ export default function StudentDetail() {
     </ruby>
   ) : (
     student.FamilyName
+  );
+  const { t: ui } = useTranslation('ui');
+  const unavailableHighlight = <p className="text-sm text-neutral-500 dark:text-neutral-400">{ui('noData')}</p>;
+  const jpHighlight = usageSummary && (
+    <div className="min-h-52 border-b border-neutral-200 dark:border-neutral-700 sm:min-h-36">
+      <Suspense
+        fallback={
+          <section aria-busy="true" className="space-y-3">
+            <h2 className="text-sm font-semibold">{t('usageSummary.title')}</h2>
+            <div aria-hidden="true" className="space-y-2">
+              <div className="h-3 w-4/5 bg-neutral-200 dark:bg-neutral-800" />
+              <div className="h-3 w-11/12 bg-neutral-200 dark:bg-neutral-800" />
+              <div className="h-3 w-2/3 bg-neutral-200 dark:bg-neutral-800" />
+            </div>
+          </section>
+        }
+      >
+        <Await resolve={usageSummary} errorElement={unavailableHighlight}>
+          {(summary) => (summary ? <StudentUsageSummary summary={summary} student={student} summons={summons} locale={locale} framed={false} /> : unavailableHighlight)}
+        </Await>
+      </Suspense>
+    </div>
   );
   const facts: [string, ReactNode][] = [
     [t('school'), club(student.School, { defaultValue: student.School })],
@@ -131,7 +221,7 @@ export default function StudentDetail() {
         <Link
           prefetch="intent"
           className="flex shrink-0 items-center gap-1 text-sm text-blue-600 hover:underline dark:text-blue-400"
-          to={localeLink(locale, `/students${typeof listSearch === 'string' && listSearch ? `?${listSearch}` : ''}`)}
+          to={typeof listSearch === 'string' ? localeLink(locale, listSearch ? `/students?${listSearch}` : '/students') : studentListLink}
         >
           <HiArrowLeft aria-hidden size={14} />
           {t('title')}
@@ -148,8 +238,16 @@ export default function StudentDetail() {
             {student.FamilyName && student.FamilyName !== student.Name && <span className="mr-2 text-neutral-500 dark:text-neutral-400">{familyName}</span>}
             {student.Name}
           </h1>
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">
-            {club(student.School, { defaultValue: student.School })} · {club(student.Club, { defaultValue: student.Club })}
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral-600 dark:text-neutral-400">
+            <span>
+              {club(student.School, { defaultValue: student.School })} · {club(student.Club, { defaultValue: student.Club })}
+            </span>
+            <span
+              title={charts('ranking.control.recruit_type')}
+              className="rounded border border-neutral-300 px-1.5 py-0.5 text-xs font-semibold text-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
+            >
+              {recruitTypeLabel(recruitTypeOf(student.IsLimited), (key) => game(key))}
+            </span>
           </p>
         </div>
         {/* Full width under the icon on phones so the badges do not wrap into a narrow column */}
@@ -161,6 +259,7 @@ export default function StudentDetail() {
               {styles.map((style) => (
                 <Link
                   key={style.Id}
+                  prefetch="intent"
                   replace
                   preventScrollReset
                   state={navState}
@@ -179,6 +278,7 @@ export default function StudentDetail() {
         <Link
           replace
           preventScrollReset
+          prefetch="intent"
           state={navState}
           onClick={() => rememberStudentTab('info')}
           aria-current={tab === 'info' ? 'page' : undefined}
@@ -190,6 +290,7 @@ export default function StudentDetail() {
         <Link
           replace
           preventScrollReset
+          prefetch="intent"
           state={navState}
           onClick={() => rememberStudentTab('stats')}
           aria-current={tab === 'stats' ? 'page' : undefined}
@@ -201,6 +302,7 @@ export default function StudentDetail() {
         <Link
           replace
           preventScrollReset
+          prefetch="intent"
           state={navState}
           onClick={() => rememberStudentTab('growth')}
           aria-current={tab === 'growth' ? 'page' : undefined}
@@ -212,6 +314,7 @@ export default function StudentDetail() {
         <Link
           replace
           preventScrollReset
+          prefetch="intent"
           state={navState}
           onClick={() => rememberStudentTab('story')}
           aria-current={tab === 'story' ? 'page' : undefined}
@@ -221,8 +324,9 @@ export default function StudentDetail() {
           {t('tabScenario')}
         </Link>
       </nav>
+      {(tab === 'info' || tab === 'growth') && jpHighlight}
       {tab === 'stats' ? (
-        <StudentUsageSection studentId={student.Id} />
+        <StudentUsageSection key={student.Id} studentId={student.Id} jpHighlight={jpHighlight} platinumRanks={extras?.platinumRanks ?? null} />
       ) : tab === 'story' ? (
         <ClientOnly>
           <Suspense fallback={null}>
@@ -266,7 +370,7 @@ export default function StudentDetail() {
               <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${hasArt ? 'col-span-2 sm:col-span-1 sm:col-start-1' : ''}`}>
                 <h3 className="text-sm font-semibold">{t('outfits')}</h3>
                 {related.map((alt) => (
-                  <Link key={alt.Id} className="flex items-center gap-2 text-sm hover:underline" to={studentLink(alt.Id)}>
+                  <Link key={alt.Id} prefetch="intent" className="flex items-center gap-2 text-sm hover:underline" to={studentLink(alt.Id)}>
                     <span className="h-8 w-8 shrink-0 overflow-hidden rounded bg-neutral-100 dark:bg-neutral-800">
                       <SheetIcon sheet="student" id={alt.Id} alt="" />
                     </span>
@@ -290,9 +394,7 @@ export default function StudentDetail() {
           <StudentSkillsSection key={`skills-${student.Id}`} student={student} summons={summons} />
           <div className="grid gap-x-10 lg:grid-cols-2">
             <StudentAffectionSection key={`affection-${student.Id}`} student={student} outfits={related} gifts={gifts} memorialRank={memorialRank} bgm={bgm} locale={locale} />
-            <div>
-              <StudentRecruitHistory key={`recruit-${student.Id}`} history={recruitHistory} events={eventRewards} locale={locale} />
-            </div>
+            <div>{extras && <StudentRecruitHistory key={`recruit-${student.Id}`} history={extras.recruitHistory} events={extras.eventRewards} locale={locale} />}</div>
           </div>
         </>
       )}

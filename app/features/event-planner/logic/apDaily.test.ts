@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeDailyAp, buildApTimeline, dateReachingAp } from '~/features/event-planner/logic/apDaily';
+import { addDailyCurvePoints, computeDailyAp, buildApTimeline, dateReachingAp } from '~/features/event-planner/logic/apDaily';
 import type { ApCalculatorConfig } from '~/types/minigame/apCalculator';
 
 // Hand-computed: 2026-01-01 (Thu) 00:00 .. 2026-01-03 (Sat) 00:00, no cafe/gem/hard-mode, bonus 100.
@@ -41,5 +41,23 @@ describe('computeDailyAp', () => {
     expect(dateReachingAp(timeline, 510)).toBe('2026-01-01');
     expect(dateReachingAp(timeline, 511)).toBe('2026-01-02');
     expect(dateReachingAp(timeline, 1291)).toBeNull();
+  });
+});
+
+describe('addDailyCurvePoints', () => {
+  it('adds intermediate day samples, combines dates at the same AP, and skips dates beyond the curve', () => {
+    const curve = [
+      { ap: 0, amount: 0 },
+      { ap: 100, amount: 10 },
+      { ap: 150, amount: null },
+    ];
+    const timeline = [50, 50, 100, 125, 200].map((cumulativeAp, i) => ({ date: `2026-01-0${i + 1}`, dailyAp: 0, cumulativeAp }));
+
+    expect(addDailyCurvePoints(curve, timeline)).toEqual([
+      { ap: 0, amount: 0 },
+      { ap: 50, amount: 5, dates: ['2026-01-01', '2026-01-02'] },
+      { ap: 100, amount: 10, dates: ['2026-01-03'] },
+      { ap: 150, amount: null },
+    ]);
   });
 });

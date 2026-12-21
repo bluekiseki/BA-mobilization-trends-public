@@ -241,7 +241,7 @@ export default function StudentProfileCard() {
             <span className="text-base font-semibold text-neutral-700 dark:text-neutral-200">{t_g('gift')}</span>
             <div className="flex items-center gap-2">
               <Link
-                to={localeLink(locale, '/utils/favor')}
+                to={`${localeLink(locale, '/utils/favor')}#${studentId}`}
                 onClick={(e) => e.stopPropagation()}
                 className="text-xs font-bold text-neutral-400 hover:text-blue-500 transition-colors flex items-center gap-0.5"
               >

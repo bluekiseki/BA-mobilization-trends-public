@@ -1,4 +1,4 @@
-import { useMemo, useEffect } from 'react';
+import { useMemo } from 'react';
 import { MaterialNeedsSection } from '../../../components/student/MaterialNeedsSection';
 import { StudentGrowthPlanCard } from '../../../components/student/StudentGrowthPlanCard';
 import { calculatedGrowthNeeds } from '~/utils/calculatedGrowthNeeds';
@@ -15,10 +15,9 @@ interface StudentGrowthPlannerProps {
   eventData: EventData;
   iconData: IconData;
   allStudents: StudentData;
-  onCalculate: (needs: Record<string, number>) => void;
 }
 
-export const StudentGrowthPlanner = ({ eventId, eventData, iconData, allStudents, onCalculate }: StudentGrowthPlannerProps) => {
+export const StudentGrowthPlanner = ({ eventId, eventData, iconData, allStudents }: StudentGrowthPlannerProps) => {
   // const [isCollapsed, setIsCollapsed] = useState(false);
   const { growthPlans, addPlan, materialInventory } = useGlobalStore();
 
@@ -38,10 +37,6 @@ export const StudentGrowthPlanner = ({ eventId, eventData, iconData, allStudents
     const demand = buildUwDemandFromPlans(plansForThisEvent, allStudents);
     return calcUwMaterialXp(materialInventory, demand);
   }, [plansForThisEvent, allStudents, materialInventory]);
-
-  useEffect(() => {
-    onCalculate(calculatedNeeds);
-  }, [calculatedNeeds]);
 
   const studentOptions = useMemo(() => {
     if (!eventData.bonus || Object.keys(allStudents).length === 0) {

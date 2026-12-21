@@ -1,0 +1,59 @@
+[
+  { "path": "/students", "name": "students:title", "aliases": ["student", "학생", "도감", "growth planner", "학생 성장 플래너"], "sitemap": { "changefreq": "weekly", "priority": "0.8" } },
+  { "path": "/", "name": "common:navigation.home", "aliases": ["main", "메인"], "sitemap": { "changefreq": "daily", "priority": "1.0" } },
+  { "path": "/planner/event", "name": "common:navigation.eventPlanner", "aliases": ["event", "이벤트", "farming"], "sitemap": { "changefreq": "daily", "priority": "0.9" } },
+  { "path": "/calendar", "name": "common:home.schedule", "aliases": ["calendar", "schedule", "달력", "미래시"], "sitemap": { "changefreq": "daily", "priority": "0.9" } },
+  {
+    "path": "/planner/gacha",
+    "name": "common:navigation.gachaPlanner",
+    "aliases": ["gacha", "pyroxene", "recruit", "가챠", "모집", "청휘석"],
+    "sitemap": { "changefreq": "weekly", "priority": "0.8" }
+  },
+  { "path": "/charts/jp/ranking", "name": "charts:ranking.title", "nameSuffix": " (JP)", "aliases": ["ranking", "순위", "jp"], "sitemap": { "changefreq": "daily", "priority": "0.8" } },
+  {
+    "path": "/charts/kr/ranking",
+    "search": false,
+    "name": "charts:ranking.title",
+    "nameSuffix": " (KR)",
+    "aliases": ["ranking", "순위", "kr"],
+    "sitemap": { "changefreq": "daily", "priority": "0.8" }
+  },
+  { "path": "/scanner/item", "name": "common:navigation.itemScanner", "aliases": ["scanner", "item", "스캐너"], "sitemap": { "changefreq": "monthly", "priority": "0.7" } },
+  { "path": "/scanner/student", "name": "common:navigation.studentScanner", "aliases": ["scanner", "student", "스캐너"], "sitemap": { "changefreq": "monthly", "priority": "0.7" } },
+  { "path": "/dashboard/jp", "name": "dashboard:title", "nameSuffix": " (JP)", "aliases": ["dashboard", "raid", "총력전", "대결전", "jp"], "sitemap": { "changefreq": "weekly", "priority": "0.7" } },
+  {
+    "path": "/dashboard/kr",
+    "search": false,
+    "name": "dashboard:title",
+    "nameSuffix": " (KR)",
+    "aliases": ["dashboard", "raid", "총력전", "대결전", "kr"],
+    "sitemap": { "changefreq": "weekly", "priority": "0.7" }
+  },
+  { "path": "/dashboard/jp/videos", "name": "ui:clearVideos", "nameSuffix": " (JP)", "aliases": ["video", "영상", "공략", "jp"], "sitemap": { "changefreq": "weekly", "priority": "0.6" } },
+  {
+    "path": "/dashboard/kr/videos",
+    "search": false,
+    "name": "ui:clearVideos",
+    "nameSuffix": " (KR)",
+    "aliases": ["video", "영상", "공략", "kr"],
+    "sitemap": { "changefreq": "weekly", "priority": "0.6" }
+  },
+  { "path": "/notices", "name": "common:navigation.notices", "aliases": ["notice", "공지"], "sitemap": { "changefreq": "daily", "priority": "0.6" } },
+  { "path": "/changelog", "name": "common:changelog.title", "aliases": ["changelog", "update", "업데이트", "변경"], "sitemap": { "changefreq": "weekly", "priority": "0.4" } },
+  { "path": "/charts/jp/heatmap", "name": "charts:heatmap.title", "nameSuffix": " (JP)", "aliases": ["heatmap", "trend", "동향", "jp"], "sitemap": { "changefreq": "weekly", "priority": "0.6" } },
+  { "path": "/charts/kr/heatmap", "name": "charts:heatmap.title", "nameSuffix": " (KR)", "aliases": ["heatmap", "trend", "동향", "kr"], "sitemap": { "changefreq": "weekly", "priority": "0.6" } },
+  { "path": "/charts/jp/network", "name": "network:title", "nameSuffix": " (JP)", "aliases": ["network", "네트워크", "jp"], "sitemap": { "changefreq": "weekly", "priority": "0.6" } },
+  { "path": "/charts/kr/network", "name": "network:title", "nameSuffix": " (KR)", "aliases": ["network", "네트워크", "kr"], "sitemap": { "changefreq": "weekly", "priority": "0.6" } },
+  { "path": "/charts/favor", "name": "common:navigation.favorStats", "aliases": ["favor", "affection", "bond", "인연", "호감도"], "sitemap": { "changefreq": "weekly", "priority": "0.6" } },
+  { "path": "/utils/jukebox", "name": "common:navigation.jukebox", "aliases": ["bgm", "music", "jukebox", "음악"], "sitemap": { "changefreq": "monthly", "priority": "0.5" } },
+  { "path": "/utils/favor", "name": "common:navigation.favorCalculator", "aliases": ["favor", "affection", "bond", "인연", "호감도"], "sitemap": { "changefreq": "monthly", "priority": "0.5" } },
+  { "path": "/planner/students", "name": "ui:studentGrowthPlannerLegacy", "aliases": ["student", "growth", "학생", "성장"], "sitemap": { "changefreq": "monthly", "priority": "0.5" } },
+  { "path": "/planner/equipment", "name": "common:navigation.equipmentFarmingPlanner", "aliases": ["equipment", "gear", "장비", "파밍"], "sitemap": { "changefreq": "monthly", "priority": "0.5" } },
+  { "path": "/planner/resources", "name": "common:navigation.inventory", "search": false, "aliases": [], "sitemap": { "changefreq": "monthly", "priority": "0.5" } },
+
+  { "path": "/planner/inventory", "name": "common:navigation.inventory", "aliases": ["inventory", "resource", "item", "재화", "아이템", "인벤"] },
+  { "path": "/live", "name": "dashboardIndex:liveBetaTitle", "aliases": ["live", "realtime", "실시간", "총력전", "대결전"] },
+  { "path": "/my/raids", "name": "mypage:raids.title", "aliases": ["record", "history", "기록", "총력전"] },
+  { "path": "/my/gacha", "name": "mypage:gacha.title", "aliases": ["record", "history", "gacha", "기록", "모집"] },
+  { "path": "/settings", "name": "ui:settings", "aliases": ["settings", "account", "계정"] }
+]

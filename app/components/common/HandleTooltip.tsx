@@ -62,9 +62,12 @@ interface TooltipSliderProps extends SliderProps {
   labelMap?: Record<number, React.ReactNode>;
   tipFormatter?: (value: number) => React.ReactNode;
   tipProps?: object;
+  /** Show every handle's tooltip while any handle is dragged, so the other end of a range stays visible. */
+  showAllTipsWhileDragging?: boolean;
 }
 
-const TooltipSlider: React.FC<TooltipSliderProps> = ({ labelMap, tipFormatter: tipFormatterProp, tipProps, ...props }) => {
+const TooltipSlider: React.FC<TooltipSliderProps> = ({ labelMap, tipFormatter: tipFormatterProp, tipProps, showAllTipsWhileDragging = false, ...props }) => {
+  const [dragging, setDragging] = React.useState(false);
   const tipFormatter = React.useCallback(
     (value: number) => {
       if (tipFormatterProp) {
@@ -79,12 +82,45 @@ const TooltipSlider: React.FC<TooltipSliderProps> = ({ labelMap, tipFormatter: t
   );
 
   const tipHandleRender: SliderProps['handleRender'] = (node, handleProps) => (
-    <HandleTooltip value={handleProps.value} visible={handleProps.dragging} tipFormatter={tipFormatter} {...tipProps}>
+    <HandleTooltip
+      value={handleProps.value}
+      visible={handleProps.dragging || (showAllTipsWhileDragging && dragging)}
+      tipFormatter={tipFormatter}
+      // Several tips at once grow away from each other (start leftwards, end rightwards) so they never overlap
+      {...(showAllTipsWhileDragging ? { placement: handleProps.index === 0 ? 'topRight' : 'topLeft' } : {})}
+      {...tipProps}
+    >
       {node}
     </HandleTooltip>
   );
 
-  return <Slider {...props} handleRender={tipHandleRender} />;
+  // A drag always ends with the pointer released, even where rc-slider skips onChangeComplete
+  React.useEffect(() => {
+    if (!dragging) return;
+    const stop = () => setDragging(false);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+    return () => {
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+    };
+  }, [dragging]);
+
+  // Only sliders that show every tip track the drag; the others pass their handlers through untouched
+  const dragHandlers: Pick<SliderProps, 'onChange' | 'onChangeComplete'> = showAllTipsWhileDragging
+    ? {
+        onChange: (value) => {
+          if (!dragging) setDragging(true);
+          props.onChange?.(value);
+        },
+        onChangeComplete: (value) => {
+          setDragging(false);
+          props.onChangeComplete?.(value);
+        },
+      }
+    : {};
+
+  return <Slider {...props} {...dragHandlers} handleRender={tipHandleRender} />;
 };
 
 export default TooltipSlider;

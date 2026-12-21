@@ -15,7 +15,8 @@ interface RawItem {
   Id: number;
   ItemCategory?: number;
   Rarity?: number;
-  LocalizeEtc: { NameEn: string; NameJp: string; NameTw?: string; NameKr?: string };
+  /** Missing on entries that are not items, such as the GachaGroup drop tables. */
+  LocalizeEtc?: { NameEn: string; NameJp: string; NameTw?: string; NameKr?: string };
   TagsStr?: string[];
 }
 
@@ -93,6 +94,9 @@ async function loadIconData(onProgress: (progress: DownloadProgress) => void): P
   for (const [category, items] of Object.entries(_rawIconInfo)) {
     const imgCategory = _rawIconImg[category] ?? {};
     for (const [, item] of Object.entries(items)) {
+      // Only named items can be scanned; drop tables (GachaGroup) have no name or icon.
+      const localizeEtc = item.LocalizeEtc;
+      if (!localizeEtc) continue;
       const id = item.Id;
       const inventoryKey = `${category}_${id}`;
       const isGift = item.ItemCategory === 6;
@@ -101,12 +105,12 @@ async function loadIconData(onProgress: (progress: DownloadProgress) => void): P
 
       icons.push({
         inventoryKey,
-        name: item.LocalizeEtc.NameEn,
+        name: localizeEtc.NameEn,
         localizeEtc: {
-          NameEn: item.LocalizeEtc.NameEn ?? '',
-          NameKr: item.LocalizeEtc.NameKr ?? '',
-          NameJp: item.LocalizeEtc.NameJp ?? '',
-          NameTw: item.LocalizeEtc.NameTw,
+          NameEn: localizeEtc.NameEn ?? '',
+          NameKr: localizeEtc.NameKr ?? '',
+          NameJp: localizeEtc.NameJp ?? '',
+          NameTw: localizeEtc.NameTw,
         },
         dataUrl,
         isGift,

@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { useDataCache } from '../../../../hooks/cache';
 import ChartControls from './ChartControls';
 import ChartDataContainer from './ChartDataContainer';
+import { Open3dButton } from './Open3dButton';
 import type { GameServer, RaidInfo, Student } from '~/types/data';
 import { useTranslation } from 'react-i18next';
 import { useChartControlsStore } from '~/features/raid-stats/charts/chartControlsStore';
@@ -73,6 +74,9 @@ const ClientHeatmapLoader = ({ server }: { server: GameServer }) => {
 
   return (
     <div>
+      <div className="mb-2 flex justify-end">
+        <Open3dButton />
+      </div>
       <ChartControls students={students} />
       <ChartDataContainer server={server} />
       {server == 'jp' && selectedStudentId && (

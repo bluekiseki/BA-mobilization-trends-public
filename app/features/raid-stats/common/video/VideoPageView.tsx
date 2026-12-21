@@ -1,30 +1,29 @@
-import { SheetIcon } from '~/components/common/SheetIcon';
 import React, { useEffect, useRef, useState } from 'react';
-import type { VideoEntry, VideoStudent } from './types';
 import type { ReportStudentData } from '../../../../types/raidReport';
 import type { GameServer, RaidInfo } from '~/types/data';
 import { useTranslation } from 'react-i18next';
-import { StarRating } from '~/components/student/StarRating';
 import { HiOutlineFunnel } from 'react-icons/hi2';
-import Tooltip from 'rc-tooltip';
-import 'rc-tooltip/assets/bootstrap.css';
+import { MdTranslate } from 'react-icons/md';
 import { useStudentFilterSearch } from '../../dashboard/useStudentFilterSearch';
 import { FilterModal } from '~/components/common/FilterModal';
 import { VideoQuickControls, VideoAdvancedFilters } from './VideoFilterControls';
-import { createVideoFilters, getActiveVideoFilterCount, hasVideoPartyInfo, matchesVideoFilters, matchesVideoScore, type VideoFilterState, type VideoSort } from './videoFilters';
+import { createStudentFilter } from '../../dashboard/studentFilter';
+import { createVideoFilters, getActiveVideoFilterCount, getVideoPartyMembers, matchesVideoFilters, matchesVideoScore, type VideoFilterState, type VideoSort } from './videoFilters';
 import type { Locale } from '~/utils/i18n/config';
-import { calculateTimeFromScore } from '~/utils/calculateTimeFromScore';
-import { formatTimeToTimestamp } from '~/utils/time';
-import { InfiniteScrollList } from '~/components/common/InfiniteScrollList';
+import { Pagination } from '~/components/common/Pagination';
+import { usePagination } from '~/hooks/usePagination';
 import { CheckboxSelect } from '~/components/common/CheckboxSelect';
 import { VideoStatsPanel } from './VideoStatsPanel';
-import type { TitleDictionary } from './titleTranslation';
-import { useTitleDictionary, VideoTitle } from './VideoTitle';
-import { VideoDescription } from './VideoDescription';
+import { useTitleDictionary } from './VideoTitle';
 import { loadScheduleDataV2 } from '~/utils/calender.data.v2';
-import { getVideoUploadTiming, type RaidPeriod } from './videoUploadTiming';
+import { type RaidPeriod } from './videoUploadTiming';
 import { useMergedVideos } from './useMergedVideos';
 import { matchesScope, type VideoScope } from './videoMerge';
+import { useJpRankStats } from './useJpRankStats';
+import { VideoCard } from './VideoCard';
+
+// Multiples of 24 fill the 1-4 column grid evenly
+const VIDEO_PAGE_SIZES = [24, 48, 96, 192];
 
 export const VideoPageView: React.FC<{
   raidInfo: RaidInfo;
@@ -58,6 +57,8 @@ export const VideoPageView: React.FC<{
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [translateTitle, setTranslateTitle] = useState(true);
   const titleDict = useTitleDictionary(studentData, locale);
+  // Scores are always placed in JP rankings: this season on the JP page, the linked JP season on the KR page.
+  const { context: rankContext, parties: rankParties } = useJpRankStats(server, raidInfo, activeTab, merged.referenceRaidId, locale);
 
   const videoStudentCounts = React.useMemo(() => {
     if (!videoData) return new Map<number, number>();
@@ -75,6 +76,24 @@ export const VideoPageView: React.FC<{
     }
     return map;
   }, [videoData]);
+
+  // How often each student appears at each star (0 = grade missing), for the filter's star picker.
+  // Counts follow every other active filter and leave out the student filter itself, like the other facet counts.
+  const videoStudentStars = React.useMemo(() => {
+    const stars = new Map<number, Map<number, number>>();
+    const otherFilters = { ...filters, students: createStudentFilter() };
+    for (const video of videoData ?? []) {
+      if (!matchesScope(video, scope) || !matchesVideoFilters(video, otherFilters, activeTab) || !matchesVideoScore(video, otherFilters)) continue;
+      for (const party of getVideoPartyMembers(video)) {
+        for (const member of party) {
+          const counts = stars.get(member.id) ?? new Map<number, number>();
+          counts.set(member.star, (counts.get(member.star) ?? 0) + 1);
+          stars.set(member.id, counts);
+        }
+      }
+    }
+    return stars;
+  }, [videoData, scope, filters, activeTab]);
 
   const { studentNames, searchFn } = useStudentFilterSearch(studentData, locale, videoStudentCounts);
   const updateFilters = (patch: Partial<VideoFilterState>) => setFilters((current) => ({ ...current, ...patch }));
@@ -104,6 +123,18 @@ export const VideoPageView: React.FC<{
   );
   const filteredVideos = React.useMemo(() => videosBeforeScoreFilter.filter((video) => matchesVideoScore(video, filters)), [videosBeforeScoreFilter, filters]);
 
+  // Per-origin facet counts: apply every filter except the scope itself.
+  const scopeCounts = React.useMemo(() => {
+    let current = 0;
+    let reference = 0;
+    for (const video of videoData ?? []) {
+      if (!matchesVideoFilters(video, filters, activeTab) || !matchesVideoScore(video, filters)) continue;
+      if (video.isReference) reference += 1;
+      else current += 1;
+    }
+    return { current, reference };
+  }, [videoData, filters, activeTab]);
+
   // Cross-server videos are never part of this season's statistics.
   const statsVideos = React.useMemo(() => filteredVideos.filter((video) => !video.isReference), [filteredVideos]);
 
@@ -120,6 +151,14 @@ export const VideoPageView: React.FC<{
     });
   }, [filteredVideos, sortBy]);
 
+  // Starts over from the first page whenever the result set (filters, sort) or the page size changes
+  const { pageItems: pageVideos, currentPage, pageSize, setPageSize, goToPage, loadMore } = usePagination(sortedVideos, VIDEO_PAGE_SIZES);
+  const scrollToResults = () => requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ block: 'start' }));
+  const changePage = (next: number) => {
+    goToPage(next);
+    scrollToResults();
+  };
+
   const difficulties = React.useMemo(() => {
     if (!videoData) return ['All'];
     const set = new Set<string>();
@@ -131,22 +170,34 @@ export const VideoPageView: React.FC<{
     return ['All', ...sorted];
   }, [videoData]);
 
+  // Facet counts per difficulty: apply every filter except the difficulty itself.
+  const difficultyCounts = React.useMemo(() => {
+    const map = new Map<string, number>([['All', 0]]);
+    for (const video of videoData ?? []) {
+      if (!matchesScope(video, scope) || !matchesVideoFilters(video, { ...filters, difficulty: 'All' }, activeTab) || !matchesVideoScore(video, filters)) continue;
+      map.set('All', (map.get('All') ?? 0) + 1);
+      if (video.difficulty) map.set(video.difficulty, (map.get(video.difficulty) ?? 0) + 1);
+    }
+    return map;
+  }, [videoData, scope, filters, activeTab]);
+
   const activeFilterCount = getActiveVideoFilterCount(filters) + (scope !== 'all' ? 1 : 0);
   const advancedProps = {
     filters,
     isGrandAssault,
     onChange: updateFilters,
     studentNames,
+    starOptions: videoStudentStars,
     searchFn,
     usageCounts: videoStudentCounts,
     serverControl: merged.referenceRaidId ? (
-      <div className="flex min-h-11 items-center gap-2 text-sm text-neutral-700 dark:text-neutral-200 sm:min-h-7">
+      <div className="flex min-h-9 items-center gap-2 text-sm text-neutral-700 dark:text-neutral-200 sm:min-h-7">
         <span>{t('videos_scope_label')}</span>
         <CheckboxSelect<VideoScope>
           ariaLabel={t('videos_scope_label')}
           options={[
-            { value: server === 'jp' ? 'current' : 'reference', label: 'JP' },
-            { value: server === 'kr' ? 'current' : 'reference', label: 'GL·KR' },
+            { value: server === 'jp' ? 'current' : 'reference', label: 'JP', count: server === 'jp' ? scopeCounts.current : scopeCounts.reference },
+            { value: server === 'kr' ? 'current' : 'reference', label: 'GL·KR', count: server === 'kr' ? scopeCounts.current : scopeCounts.reference },
           ]}
           selectedValues={new Set<VideoScope>(scope === 'all' ? ['current', 'reference'] : scope === 'none' ? [] : [scope])}
           onChange={(values) => {
@@ -155,12 +206,12 @@ export const VideoPageView: React.FC<{
             else if (values.has('reference')) setScope('reference');
             else setScope('none');
           }}
-          buttonClassName="flex min-h-11 min-w-32 items-center justify-between gap-2 border border-neutral-300 bg-white px-2 text-base text-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100 sm:min-h-7 sm:text-sm"
+          buttonClassName="flex min-h-9 min-w-32 items-center justify-between gap-2 border border-neutral-300 bg-white px-2 text-base text-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100 sm:min-h-7 sm:text-sm"
         />
       </div>
     ) : undefined,
   };
-  const quickProps = { difficulty: filters.difficulty, sortBy, difficulties, onDifficultyChange: (difficulty: string) => updateFilters({ difficulty }), onSortChange: setSortBy };
+  const quickProps = { difficulty: filters.difficulty, sortBy, difficulties, difficultyCounts, onDifficultyChange: (difficulty: string) => updateFilters({ difficulty }), onSortChange: setSortBy };
 
   if (isGrandAssault && activeTab === 'All') {
     return (
@@ -192,7 +243,7 @@ export const VideoPageView: React.FC<{
             aria-haspopup="dialog"
             aria-expanded={mobileFiltersOpen}
             onClick={() => setMobileFiltersOpen(true)}
-            className="relative flex h-11 w-11 items-center justify-center bg-ba-btn-gray text-neutral-950 max-[359px]:col-start-2 max-[359px]:row-start-1"
+            className="relative flex h-9 w-9 items-center justify-center bg-ba-btn-gray text-neutral-950 max-[359px]:col-start-2 max-[359px]:row-start-1"
           >
             <HiOutlineFunnel className="h-5 w-5" aria-hidden="true" />
             {activeFilterCount > 0 && (
@@ -224,14 +275,17 @@ export const VideoPageView: React.FC<{
           </span>
           <div className="flex items-center gap-2">
             {activeFilterCount > 0 && (
-              <button type="button" onClick={resetFilters} className="min-h-11 sm:min-h-7 px-2">
+              <button type="button" onClick={resetFilters} className="min-h-9 sm:min-h-7 px-2">
                 {t_ui('resetAll')}
               </button>
             )}
             {titleDict && (
-              <label className="flex min-h-11 sm:min-h-7 cursor-pointer items-center gap-2">
+              <label className="flex min-h-9 sm:min-h-7 cursor-pointer items-center gap-2">
                 <input type="checkbox" className="h-4 w-4" checked={translateTitle} onChange={(event) => setTranslateTitle(event.target.checked)} />
-                {t('videos_translate_title')}
+                <span className="flex items-center gap-1">
+                  <MdTranslate size={14} aria-hidden="true" />
+                  {t('videos_translate_title')}
+                </span>
               </label>
             )}
           </div>
@@ -251,174 +305,47 @@ export const VideoPageView: React.FC<{
         {loading && !videoData ? (
           <div className="py-10 text-sm text-neutral-400 dark:text-neutral-500">Loading</div>
         ) : sortedVideos.length > 0 ? (
-          <InfiniteScrollList
-            items={sortedVideos}
-            as="div"
-            scrollRoot="viewport"
-            rootMargin="1200px 0px"
-            pageSize={24}
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-0 sm:gap-4 divide-y divide-neutral-200 dark:divide-neutral-800 sm:divide-y-0"
-            sentinelClassName="col-span-full h-4"
-            renderItem={(video) => (
-              <VideoCard
-                key={video.url}
-                video={video}
-                studentData={studentData}
-                locale={locale}
-                raidPeriod={video.isReference && video.origin ? referencePeriod(video.origin.raidId, video.origin.server) : raidPeriod}
-                raidInfo={raidInfo}
-                server={server}
-                titleDict={translateTitle ? titleDict : null}
-                descriptionDict={titleDict}
-              />
-            )}
-          />
+          <div className="space-y-4">
+            <Pagination currentPage={currentPage} totalItems={sortedVideos.length} itemsPerPage={pageSize} showmoreBtn={false} className="" onPageChange={changePage} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-0 sm:gap-4 divide-y divide-neutral-300 dark:divide-neutral-600 sm:divide-y-0">
+              {pageVideos.map((video) => (
+                <VideoCard
+                  key={video.url}
+                  video={video}
+                  studentData={studentData}
+                  locale={locale}
+                  raidPeriod={video.isReference && video.origin ? referencePeriod(video.origin.raidId, video.origin.server) : raidPeriod}
+                  raidInfo={raidInfo}
+                  server={server}
+                  titleDict={translateTitle ? titleDict : null}
+                  descriptionDict={titleDict}
+                  rankContext={rankContext}
+                  rankParties={rankParties}
+                />
+              ))}
+            </div>
+            <Pagination
+              currentPage={currentPage}
+              totalItems={sortedVideos.length}
+              itemsPerPage={pageSize}
+              showmoreBtn
+              className=""
+              pageSizeOptions={VIDEO_PAGE_SIZES}
+              onPageChange={changePage}
+              onItemsPerPageChange={setPageSize}
+              onLoadMore={loadMore}
+              onScrollToTop={scrollToResults}
+            />
+          </div>
         ) : (
           <div className="space-y-2 py-12 text-center text-neutral-500 dark:text-neutral-400">
             <p>{t_ui('noResults')}</p>
-            <button type="button" onClick={resetFilters} className="min-h-11 bg-ba-btn-gray px-4 text-neutral-950">
+            <button type="button" onClick={resetFilters} className="min-h-9 bg-ba-btn-gray px-4 text-neutral-950">
               {t_ui('resetAll')}
             </button>
           </div>
         )}
       </>
-    </div>
-  );
-};
-
-const VideoCard: React.FC<{
-  video: VideoEntry;
-  studentData: ReportStudentData;
-  locale: Locale;
-  raidPeriod?: RaidPeriod;
-  raidInfo: RaidInfo;
-  server: GameServer;
-  titleDict: TitleDictionary | null;
-  descriptionDict: TitleDictionary | null;
-}> = ({ video, studentData, locale, raidPeriod, raidInfo, server, titleDict, descriptionDict }) => {
-  const { t } = useTranslation('dashboard');
-  const clearTime = React.useMemo(() => {
-    if (typeof video.score !== 'number') return null;
-    // Score-to-time conversion follows the season the video was played in (JP reference videos use the JP season).
-    const seconds = calculateTimeFromScore(video.score, raidInfo.Boss, video.origin?.server ?? server, video.origin?.raidId ?? raidInfo.Id);
-    return seconds !== undefined && seconds >= 0 ? formatTimeToTimestamp(seconds) : null;
-  }, [video.score, video.origin, raidInfo.Boss, raidInfo.Id, server]);
-
-  const uploadDateTime = React.useMemo(() => {
-    if (!video.timestamp) return '';
-
-    const date = new Date(video.timestamp * 1000);
-    return new Intl.DateTimeFormat(locale, {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      weekday: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(date);
-  }, [locale, video.timestamp]);
-
-  const getYouTubeId = (url: string) => url.match(/[?&]v=([^&]+)/)?.[1] ?? null;
-
-  const uploadTiming = getVideoUploadTiming(video.timestamp, raidPeriod);
-  const raidDayLabel = uploadTiming === 'before' ? t('videos_before_raid') : uploadTiming === 'after' ? t('videos_after_raid') : uploadTiming !== null ? `Day ${uploadTiming}` : null;
-
-  function parseGrade(grade: string | null): { num: number; isUE: boolean } {
-    if (!grade) return { num: 0, isUE: false };
-    if (grade.startsWith('ue')) return { num: Number(grade.slice(2)), isUE: true };
-    const m = grade.match(/^(\d+)/);
-    return { num: m ? Number(m[1]) : Number(grade), isUE: false };
-  }
-
-  const ytId = getYouTubeId(video.url);
-
-  const renderStudent = (student: VideoStudent, sIdx: number) => {
-    const { num, isUE } = parseGrade(student.grade);
-    const name = studentData[student.id]?.Name ?? student.name_en;
-    return (
-      <Tooltip key={sIdx} placement="top" overlay={<span className="text-xs">{name}</span>} mouseEnterDelay={0.05}>
-        <div className="flex w-11 sm:w-10 flex-col items-center">
-          <div className="aspect-square w-full rounded-sm overflow-hidden bg-neutral-200 dark:bg-neutral-700">
-            <SheetIcon sheet="student" id={student.id} alt={name} />
-          </div>
-          {student.grade ? <StarRating n={isUE ? num + 6 : num} /> : <span className="text-[8px] text-neutral-400">?</span>}
-        </div>
-      </Tooltip>
-    );
-  };
-
-  // Left-aligned; wraps if party recognition returns more than a row's worth of students.
-  const partyGrades = (
-    <>
-      {video.extraction_method && (
-        <span
-          title={`Party data source: ${video.extraction_method}`}
-          className="self-start text-[9px] px-1 py-0.5 rounded bg-neutral-200 dark:bg-neutral-700 text-neutral-500 dark:text-neutral-400 font-mono"
-        >
-          {video.extraction_method}
-        </span>
-      )}
-      {video.parties.map((party, pIdx) => (
-        <div key={pIdx} className="flex flex-wrap items-start gap-0.5">
-          {party.map(renderStudent)}
-        </div>
-      ))}
-    </>
-  );
-
-  return (
-    // Mobile: a flat list row (the grid supplies the divider). Desktop: a card in the grid.
-    <div className="flex flex-col h-full py-3 sm:py-0 sm:bg-neutral-50 sm:dark:bg-neutral-900 sm:border sm:border-neutral-200 sm:dark:border-neutral-700 sm:rounded-lg sm:overflow-hidden">
-      <div className="flex gap-2.5 sm:block sm:gap-0">
-        {/* YouTube Thumbnail */}
-        <a href={video.url} target="_blank" rel="noopener noreferrer" aria-label={video.title} className="relative block w-36 shrink-0 self-start sm:w-full hover:opacity-90 transition-opacity">
-          {ytId ? (
-            <div className="relative w-full aspect-video bg-neutral-200 dark:bg-neutral-800">
-              <img src={`https://img.youtube.com/vi/${ytId}/mqdefault.jpg`} alt="" loading="lazy" className="w-full h-full object-cover" />
-              {video.has_tl && <span className="absolute top-1 left-1 bg-blue-500 text-white text-[10px] px-1 py-0.5 rounded font-bold">TL</span>}
-            </div>
-          ) : (
-            <div className="w-full aspect-video bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 text-xs">No Thumbnail</div>
-          )}
-          {(video.origin?.server === 'kr' || raidDayLabel) && (
-            <span className="absolute top-1 right-1 bg-black/60 text-white text-[10px] px-1 py-0.5 rounded font-mono">
-              {[video.origin?.server === 'kr' ? 'GL' : null, raidDayLabel].filter(Boolean).join(' · ')}
-            </span>
-          )}
-        </a>
-
-        <div className="min-w-0 flex-1 flex flex-col gap-1 sm:p-3">
-          {/* Score + Difficulty + Upload Date */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {(video.remoteCandidate || video.basicAnalysis) && video.score != null && (
-              <span className="text-[10px] bg-neutral-200 dark:bg-neutral-700 px-1.5 py-0.5 rounded text-neutral-600 dark:text-neutral-300" title={t('videos_basic_analysis_title')}>
-                {t('videos_basic_analysis')}
-              </span>
-            )}
-            {video.difficulty && <span className="text-[10px] bg-neutral-200 dark:bg-neutral-700 px-1.5 py-0.5 rounded font-mono text-neutral-600 dark:text-neutral-300">{video.difficulty}</span>}
-            <span className="text-xs font-bold text-blue-600 dark:text-blue-400 font-mono">{video.score?.toLocaleString()}</span>
-            {clearTime && <span className="text-[10px] text-neutral-500 dark:text-neutral-400 font-mono">@{clearTime}</span>}
-            {uploadDateTime && <span className="text-[10px] text-neutral-400 dark:text-neutral-500">{uploadDateTime}</span>}
-          </div>
-
-          {/* Title */}
-          <a href={video.url} target="_blank" rel="noopener noreferrer" className="block sm:flex-1">
-            <VideoTitle title={video.title} dict={titleDict} className="line-clamp-2 sm:line-clamp-3" />
-          </a>
-
-          {/* Channel */}
-          <div className="flex min-w-0 items-center justify-between gap-3">
-            <p className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate" title={video.channel_name}>
-              {video.channel_name}
-            </p>
-            <VideoDescription description={video.description} title={video.title} url={video.url} dict={descriptionDict} />
-          </div>
-        </div>
-      </div>
-
-      {/* Student grades — full-width strip (mobile: below thumbnail; desktop: pinned to card bottom) */}
-      {hasVideoPartyInfo(video) && <div className="flex flex-col gap-1.5 mt-2 sm:mt-auto sm:px-3 sm:pb-3 sm:pt-2 sm:border-t sm:border-neutral-200 sm:dark:border-neutral-700">{partyGrades}</div>}
     </div>
   );
 };

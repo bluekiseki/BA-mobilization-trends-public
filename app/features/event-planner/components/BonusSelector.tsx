@@ -1,13 +1,14 @@
 // src/components/BonusSelector.tsx
 
-import type { TotalBonusMap } from '~/features/event-planner/types';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { calculateBonusMap } from '~/features/event-planner/logic/eventBonus';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiTrendingUp } from 'react-icons/fi';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import { CombatStylePortrait } from '~/components/student/CombatStylePortrait';
 import type { EventData, IconData, StudentData } from '~/types/plannerData';
+import type { TotalBonusMap } from '~/features/event-planner/types';
 import type { WithNonNullable } from '~/utils/WithNonNullable';
 
 interface BonusSelectorProps {
@@ -15,7 +16,8 @@ interface BonusSelectorProps {
   eventData: WithNonNullable<EventData, 'currency' | 'bonus'>; //NonNullable<EventData["currency"|"bonus"]>;
   iconData: IconData;
   allStudents: StudentData;
-  onBonusCalculate: (bonusMap: TotalBonusMap) => void;
+  // Bonus of the current selection, computed once by the parent.
+  totalBonus: TotalBonusMap;
 }
 
 type BonusStudent = {
@@ -24,40 +26,9 @@ type BonusStudent = {
   totalBonusValue: number;
 };
 
-const calculateBonusMap = (studentIds: string[], eventData: BonusSelectorProps['eventData'], allStudents: StudentData): TotalBonusMap => {
-  const bonusMap: TotalBonusMap = {};
-
-  eventData.currency.forEach((currency) => {
-    const relevantStudents = studentIds
-      .map((id) => {
-        const bonusInfo = eventData.bonus[id];
-        if (!bonusInfo) return null;
-        const typeIndex = bonusInfo.EventContentItemType.indexOf(currency.EventContentItemType);
-        if (typeIndex === -1) return null;
-        return {
-          squadType: allStudents[Number(id)]?.SquadType || (Number(id) < 20000 ? 'Main' : 'Support'),
-          bonusValue: bonusInfo.BonusPercentage[typeIndex],
-        };
-      })
-      .filter((student): student is NonNullable<typeof student> => student !== null);
-
-    const strikers = relevantStudents
-      .filter((student) => student.squadType === 'Main')
-      .sort((a, b) => b.bonusValue - a.bonusValue)
-      .slice(0, 4);
-    const specials = relevantStudents
-      .filter((student) => student.squadType === 'Support')
-      .sort((a, b) => b.bonusValue - a.bonusValue)
-      .slice(0, 2);
-    bonusMap[currency.ItemUniqueId] = [...strikers, ...specials].reduce((sum, student) => sum + student.bonusValue, 0);
-  });
-
-  return bonusMap;
-};
-
 const EMPTY_SELECTED_STUDENTS: string[] = [];
 
-export const BonusSelector = ({ eventId, eventData, iconData, allStudents, onBonusCalculate }: BonusSelectorProps) => {
+export const BonusSelector = ({ eventId, eventData, iconData, allStudents, totalBonus }: BonusSelectorProps) => {
   const bonusData = eventData.bonus;
   const { plan, setSelectedStudents } = usePlanForEvent(eventId);
   const selectedStudents = plan.selectedStudents ?? EMPTY_SELECTED_STUDENTS;
@@ -107,20 +78,17 @@ export const BonusSelector = ({ eventId, eventData, iconData, allStudents, onBon
     setSelectedStudents([]);
   }, [selectedStudents, onSelectStudent]);
 
-  const totalBonus = useMemo(() => calculateBonusMap(selectedStudents, eventData, allStudents), [selectedStudents, allStudents, eventData]);
-
   const studentsThatIncreaseBonus = useMemo(() => {
-    const currentBonus = calculateBonusMap(selectedStudents, eventData, allStudents);
     return new Set(
       bonusStudents
         .filter((student) => !selectedStudents.includes(student.id))
         .filter((student) => {
           const nextBonus = calculateBonusMap([...selectedStudents, student.id], eventData, allStudents);
-          return eventData.currency.some((currency) => nextBonus[currency.ItemUniqueId] > currentBonus[currency.ItemUniqueId]);
+          return eventData.currency.some((currency) => nextBonus[currency.ItemUniqueId] > totalBonus[currency.ItemUniqueId]);
         })
         .map((student) => student.id),
     );
-  }, [selectedStudents, eventData, allStudents, bonusStudents]);
+  }, [selectedStudents, eventData, allStudents, bonusStudents, totalBonus]);
 
   // 1. Get the list of currencies to use for toggles
   const eventCurrencies = useMemo(() => {
@@ -179,10 +147,6 @@ export const BonusSelector = ({ eventId, eventData, iconData, allStudents, onBon
       specialStudents: filteredBonusStudents.filter((s) => s.id.charAt(0) === '2'),
     };
   }, [filteredBonusStudents]);
-
-  useEffect(() => {
-    onBonusCalculate(totalBonus);
-  }, [totalBonus, onBonusCalculate]);
 
   const renderStudentCard = (student: BonusStudent) => {
     const isSelected = selectedStudents.includes(student.id);

@@ -2,6 +2,7 @@ import * as ort from 'onnxruntime-web';
 import { initClassifier, type EmbeddingsPayload } from '~/features/scanner/core/classifier.client';
 import { loadIcons } from '~/features/scanner/core/iconLoader';
 import { initOCR } from './pipeline/ocr';
+import { initTierCnn } from './pipeline/tierBadge';
 import { loadPortraitHistograms } from './portraitLoader';
 import { loadTacticRoleTemplates } from './pipeline/tactic-role';
 import { cdn } from '~/utils/cdn';
@@ -18,6 +19,7 @@ const DOWNLOAD_ESTIMATES = {
   roleTemplates: 20_000,
   embedModel: 10_000_000,
   ocrModel: 21_300_000,
+  tierModel: 460_000,
   embeddings: 5_700_000,
 } as const;
 
@@ -81,12 +83,13 @@ async function initializeModels(onProgress: (step: string, percent: number) => v
   // Streams every parallel download and maps their combined byte progress into the 0-30% band,
   // so the bar rises steadily instead of sitting at 0 until ~45 MB has finished.
   const tracker = createDownloadTracker(DOWNLOAD_ESTIMATES, 0, 30, (percent) => onProgress(messages.loadingData, percent));
-  const [{ icons }, , , embedModelBytes, ocrModelBytes, embedResp] = await Promise.all([
+  const [{ icons }, , , embedModelBytes, ocrModelBytes, tierModelBytes, embedResp] = await Promise.all([
     loadIcons(tracker.report('icons')),
     loadPortraitHistograms(tracker.report('portraitHistograms')),
     loadTacticRoleTemplates(tracker.report('roleTemplates')),
     fetchWithProgress(cdn('/scanner/models/embed_model.onnx'), tracker.report('embedModel')),
     fetchWithProgress(cdn('/student-scanner/models/PP-OCRv6_rec_small.onnx'), tracker.report('ocrModel')),
+    fetchWithProgress(cdn('/student-scanner/models/tier_cnn.onnx'), tracker.report('tierModel')),
     fetchJsonWithProgress<EmbeddingsPayload>(cdn('/scanner/embeddings.json'), tracker.report('embeddings')),
   ]);
   onLog(`Loaded ${icons.length} icons`);
@@ -103,6 +106,9 @@ async function initializeModels(onProgress: (step: string, percent: number) => v
   onLog('Loading text recognition model…');
   await initOCR(providers, ocrModelBytes);
   onLog('OCR model ready');
+  // Fallback reader for tier badges OCR could not read (small CNN, sequential like the other sessions).
+  await initTierCnn(providers, tierModelBytes);
+  onLog('Tier badge model ready');
 
   loaded = true;
   onProgress(messages.ready, 100);

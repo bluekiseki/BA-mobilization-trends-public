@@ -17,7 +17,6 @@
     "type": "タイプ",
     "rankCutoff": "ランクカットオフ",
     "topRank": "トップ {{value}}",
-    "display": "表示",
     "minEdgeWeight": "最小エッジ重み: {{value}}",
     "maxStudents": "最大生徒数: {{value}}",
     "topNPerNode": "ノードあたりのトップN リンク",

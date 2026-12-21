@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AnalysisWorker from '../../../workers/eraidAnalysis.worker?worker';
 import type { AnalysisFilters, AnalysisHistogramQuery, AnalysisHistogramResult, AnalysisResult, AnalysisWorkerRequest, AnalysisWorkerResponse } from './types/eraidAnalysis';
-import { cdn } from '../../../utils/cdn';
+import { profilesUrl } from './fullData';
 
 interface Options {
   server: 'jp' | 'kr';
@@ -58,7 +58,7 @@ export function useERaidAnalysis({ server, season, scores, tierCounter, enabled,
     const message: AnalysisWorkerRequest = {
       type: 'init',
       requestId: ++requestId.current,
-      url: cdn(`/fulldata/analysis-v1/${server}/${season}.bin`),
+      url: profilesUrl(server, season),
       server,
       season,
       scores: copy,

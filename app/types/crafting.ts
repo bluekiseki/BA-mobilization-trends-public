@@ -6,6 +6,8 @@ export interface CraftingGiftNodeGift {
   itemId: number;
   /** Expected number of this gift produced by one craft of the node. */
   expectedCount: number;
+  /** Fewest / most of this item one craft can yield. */
+  amount?: CraftingGiftCountRange;
 }
 
 export interface CraftingGiftNode {
@@ -22,8 +24,17 @@ export interface CraftingGiftNode {
   targeted: boolean;
   name: Record<'en' | 'ko' | 'ja' | 'zh_Hant', string>;
   gifts: CraftingGiftNodeGift[];
+  /** Fewest / most favor items one craft can yield (null when the node has no favor drops). */
+  count: CraftingGiftCountRange | null;
   /** Present only when the global server's drop table differs from jp. */
   giftsGlobal?: CraftingGiftNodeGift[];
+  /** Present only together with giftsGlobal. */
+  countGlobal?: CraftingGiftCountRange | null;
+}
+
+export interface CraftingGiftCountRange {
+  min: number;
+  max: number;
 }
 
 export interface CraftingGiftNodesData {

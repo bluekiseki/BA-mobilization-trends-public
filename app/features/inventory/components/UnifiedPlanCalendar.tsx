@@ -1,4 +1,7 @@
 import { useState, useEffect, useMemo, useRef, Fragment } from 'react';
+import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
+import { useIsHydrated } from '~/hooks/useIsHydrated';
+import { formatDisplayShortHour } from '~/utils/displayTime';
 import { useTranslation } from 'react-i18next';
 import { isoAddDays } from '~/utils/dateUtils';
 import { normalizeStageLabel } from '~/features/inventory/logic/campaignUtils';
@@ -196,13 +199,6 @@ function buildMonthWeeks(year: number, month: number): WeekRow[] {
   return rows;
 }
 
-/** UTC ms → GMT+9 date string "M/D HH:00" */
-function fmtKST(utcMs: number): string {
-  const gmt_9 = new Date(utcMs + 9 * 3600 * 1000);
-  const h = String(gmt_9.getUTCHours()).padStart(2, '00');
-  return `${gmt_9.getUTCMonth() + 1}/${gmt_9.getUTCDate()} ${h}:00`;
-}
-
 /** UTC ms → YYYY-MM-DD calendar date, treating 04:00 GMT+9 as day boundary */
 function msToGameDate(utcMs: number): string {
   const d = new Date(utcMs + GAME_DAY_OFFSET_MS);
@@ -244,6 +240,10 @@ export default function UnifiedPlanCalendar({
   inlinePanel,
 }: Props) {
   const { t: tCal } = useTranslation('calendar');
+  const forceGmt9 = useAppPreferencesStore((s) => s.forceGmt9);
+  // The server renders UTC+9, so the first client render does too
+  const hydrated = useIsHydrated();
+  const tipGmt9 = forceGmt9 || !hydrated;
   // const [selStart, setSelStart] = useState<string | null>(null);
   const [selEnd, setSelEnd] = useState<string | null>(null);
   // const [committedEnd, setCommittedEnd] = useState<string | null>(null);
@@ -574,7 +574,7 @@ export default function UnifiedPlanCalendar({
                               onMouseLeave={past ? undefined : () => setHoveredDate(null)}
                               className={[
                                 'border-r border-neutral-100 dark:border-neutral-800 last:border-r-0',
-                                'px-0.5 py-1 min-h-[36px]',
+                                'px-0.5 py-1 min-h-9',
                                 past ? 'text-neutral-300 dark:text-neutral-700' : 'cursor-pointer',
                                 sel ? 'bg-blue-500/25 dark:bg-blue-400/20' : !past && hoveredDate === date ? 'bg-neutral-100 dark:bg-neutral-800' : 'bg-white dark:bg-neutral-900',
                               ].join(' ')}
@@ -671,7 +671,7 @@ export default function UnifiedPlanCalendar({
                           {week.bars.map((seg, i) => (
                             <div
                               key={i}
-                              title={`${formatSourceLabel(seg.item.name, tCal as (key: string) => string)}\n${fmtKST(seg.item.startMs)} → ${fmtKST(seg.item.endMs)} GMT+9`}
+                              title={`${formatSourceLabel(seg.item.name, tCal as (key: string) => string)}\n${formatDisplayShortHour(seg.item.startMs, tipGmt9)} → ${formatDisplayShortHour(seg.item.endMs, tipGmt9)}${tipGmt9 ? ' GMT+9' : ''}`}
                               onClick={() => handleBarClick(seg.item)}
                               className={`absolute flex items-center overflow-hidden rounded-sm text-[9px] font-medium px-1 cursor-pointer hover:brightness-110 ${BAR_CLASSES[seg.item.type]}`}
                               style={{

@@ -102,10 +102,10 @@
     "ArmorTypes": ["Unarmed"],
     "Date": "2023-05-03",
     "MaxLv": 90,
-    "Cnt": { "All": 401948, "Torment": 523, "Insane": 27695, "Extreme": 114032, "Hardcore": 172125, "Veryhard": 45908, "Hard": 19767, "Normal": 21898 },
-    "Tier": { "4": 15000, "3": 65000, "2": 100000, "1": 221948 },
+    "Cnt": { "All": 401947, "Torment": 523, "Insane": 27695, "Extreme": 114032, "Hardcore": 172125, "Veryhard": 45908, "Hard": 19767, "Normal": 21897 },
+    "Tier": { "4": 15000, "3": 65000, "2": 100000, "1": 221947 },
     "Platinum": 27529727,
-    "TotalParticipants": 401948
+    "TotalParticipants": 401947
   },
   {
     "Id": "R52",
@@ -114,10 +114,10 @@
     "ArmorTypes": ["LightArmor"],
     "Date": "2023-05-17",
     "MaxLv": 90,
-    "Cnt": { "All": 393513, "Torment": 821, "Insane": 55563, "Extreme": 77374, "Hardcore": 166039, "Veryhard": 54797, "Hard": 23444, "Normal": 15475 },
-    "Tier": { "4": 15000, "3": 65000, "2": 100000, "1": 213513 },
+    "Cnt": { "All": 393512, "Torment": 821, "Insane": 55563, "Extreme": 77374, "Hardcore": 166039, "Veryhard": 54797, "Hard": 23444, "Normal": 15474 },
+    "Tier": { "4": 15000, "3": 65000, "2": 100000, "1": 213512 },
     "Platinum": 25956415,
-    "TotalParticipants": 393513
+    "TotalParticipants": 393512
   },
   {
     "Id": "R53",
@@ -126,10 +126,10 @@
     "ArmorTypes": ["Unarmed"],
     "Date": "2023-05-31",
     "MaxLv": 90,
-    "Cnt": { "All": 367666, "Torment": 560, "Insane": 20689, "Extreme": 95739, "Hardcore": 159470, "Veryhard": 42855, "Hard": 22615, "Normal": 25738 },
-    "Tier": { "4": 15000, "3": 65000, "2": 100000, "1": 187666 },
+    "Cnt": { "All": 367665, "Torment": 560, "Insane": 20689, "Extreme": 95739, "Hardcore": 159470, "Veryhard": 42855, "Hard": 22615, "Normal": 25737 },
+    "Tier": { "4": 15000, "3": 65000, "2": 100000, "1": 187665 },
     "Platinum": 27212863,
-    "TotalParticipants": 367666
+    "TotalParticipants": 367665
   },
   {
     "Id": "R54",
@@ -138,10 +138,10 @@
     "ArmorTypes": ["HeavyArmor"],
     "Date": "2023-06-14",
     "MaxLv": 90,
-    "Cnt": { "All": 372292, "Torment": 2661, "Insane": 73917, "Extreme": 81297, "Hardcore": 120557, "Veryhard": 45569, "Hard": 24899, "Normal": 23392 },
-    "Tier": { "4": 15000, "3": 65000, "2": 100000, "1": 192292 },
+    "Cnt": { "All": 372291, "Torment": 2661, "Insane": 73917, "Extreme": 81297, "Hardcore": 120557, "Veryhard": 45569, "Hard": 24899, "Normal": 23391 },
+    "Tier": { "4": 15000, "3": 65000, "2": 100000, "1": 192291 },
     "Platinum": 27769599,
-    "TotalParticipants": 372292
+    "TotalParticipants": 372291
   },
   {
     "Id": "R55",
@@ -150,10 +150,10 @@
     "ArmorTypes": ["LightArmor"],
     "Date": "2023-07-05",
     "MaxLv": 90,
-    "Cnt": { "All": 392560, "Torment": 262, "Insane": 14959, "Extreme": 78109, "Hardcore": 144542, "Veryhard": 64752, "Hard": 47166, "Normal": 42770 },
-    "Tier": { "4": 15000, "3": 65000, "2": 100000, "1": 212560 },
+    "Cnt": { "All": 392559, "Torment": 262, "Insane": 14959, "Extreme": 78109, "Hardcore": 144542, "Veryhard": 64752, "Hard": 47166, "Normal": 42769 },
+    "Tier": { "4": 15000, "3": 65000, "2": 100000, "1": 212559 },
     "Platinum": 27041406,
-    "TotalParticipants": 392560
+    "TotalParticipants": 392559
   },
   {
     "Id": "R56",
@@ -306,10 +306,10 @@
     "ArmorTypes": ["HeavyArmor"],
     "Date": "2023-11-01",
     "MaxLv": 90,
-    "Cnt": { "All": 458033, "Torment": 11995, "Insane": 65901, "Extreme": 120859, "Hardcore": 146180, "Veryhard": 53789, "Hard": 26499, "Normal": 32810 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 218033 },
+    "Cnt": { "All": 458032, "Torment": 11995, "Insane": 65901, "Extreme": 120859, "Hardcore": 146180, "Veryhard": 53789, "Hard": 26499, "Normal": 32809 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 218032 },
     "Platinum": 27636160,
-    "TotalParticipants": 458033
+    "TotalParticipants": 458032
   },
   {
     "Id": "E4",
@@ -354,10 +354,10 @@
     "ArmorTypes": ["ElasticArmor"],
     "Date": "2023-11-29",
     "MaxLv": 90,
-    "Cnt": { "All": 433304, "Torment": 2478, "Insane": 39940, "Extreme": 117338, "Hardcore": 150487, "Veryhard": 60688, "Hard": 36724, "Normal": 25649 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 193304 },
-    "Platinum": 27577792,
-    "TotalParticipants": 433304
+    "Cnt": { "All": 433297, "Torment": 2478, "Insane": 39933, "Extreme": 117338, "Hardcore": 150487, "Veryhard": 60688, "Hard": 36724, "Normal": 25649 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 193297 },
+    "Platinum": 27577600,
+    "TotalParticipants": 433297
   },
   {
     "Id": "E5",
@@ -594,10 +594,10 @@
     "ArmorTypes": ["HeavyArmor"],
     "Date": "2024-05-01",
     "MaxLv": 90,
-    "Cnt": { "All": 477898, "Torment": 7130, "Insane": 95280, "Extreme": 107753, "Hardcore": 137492, "Veryhard": 60166, "Hard": 32648, "Normal": 37429 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 237898 },
+    "Cnt": { "All": 477882, "Torment": 7114, "Insane": 95280, "Extreme": 107753, "Hardcore": 137492, "Veryhard": 60166, "Hard": 32648, "Normal": 37429 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 237882 },
     "Platinum": 27727552,
-    "TotalParticipants": 477898
+    "TotalParticipants": 477882
   },
   {
     "Id": "E10",
@@ -702,10 +702,10 @@
     "Type": "LightArmor",
     "Date": "2024-07-17",
     "MaxLv": 90,
-    "Cnt": { "All": 380182, "Insane": 91701, "Extreme": 149691, "Hardcore": 100719, "Veryhard": 18702, "Hard": 8823, "Normal": 10546 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 150279 },
+    "Cnt": { "All": 380181, "Insane": 91701, "Extreme": 149691, "Hardcore": 100718, "Veryhard": 18702, "Hard": 8823, "Normal": 10546 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 150278 },
     "Platinum": 82957186,
-    "TotalParticipants": 390279
+    "TotalParticipants": 390278
   },
   {
     "Id": "E12",
@@ -714,10 +714,10 @@
     "Type": "HeavyArmor",
     "Date": "2024-07-17",
     "MaxLv": 90,
-    "Cnt": { "All": 376583, "Torment": 16096, "Insane": 72172, "Extreme": 154874, "Hardcore": 96313, "Veryhard": 18342, "Hard": 8374, "Normal": 10412 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 150279 },
+    "Cnt": { "All": 376582, "Torment": 16096, "Insane": 72172, "Extreme": 154874, "Hardcore": 96312, "Veryhard": 18342, "Hard": 8374, "Normal": 10412 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 150278 },
     "Platinum": 82957186,
-    "TotalParticipants": 390279
+    "TotalParticipants": 390278
   },
   {
     "Id": "E12",
@@ -726,10 +726,10 @@
     "Type": "ElasticArmor",
     "Date": "2024-07-17",
     "MaxLv": 90,
-    "Cnt": { "All": 366297, "Insane": 43443, "Extreme": 135038, "Hardcore": 140295, "Veryhard": 24711, "Hard": 10511, "Normal": 12299 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 150279 },
+    "Cnt": { "All": 366296, "Insane": 43443, "Extreme": 135038, "Hardcore": 140294, "Veryhard": 24711, "Hard": 10511, "Normal": 12299 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 150278 },
     "Platinum": 82957186,
-    "TotalParticipants": 390279
+    "TotalParticipants": 390278
   },
   {
     "Id": "R68",
@@ -798,10 +798,10 @@
     "Type": "ElasticArmor",
     "Date": "2024-09-11",
     "MaxLv": 90,
-    "Cnt": { "All": 334030, "Torment": 19161, "Insane": 52966, "Extreme": 110266, "Hardcore": 111788, "Veryhard": 20560, "Hard": 9744, "Normal": 9545 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 117626 },
-    "Platinum": 82689409,
-    "TotalParticipants": 357626
+    "Cnt": { "All": 334007, "Torment": 19138, "Insane": 52966, "Extreme": 110266, "Hardcore": 111788, "Veryhard": 20560, "Hard": 9744, "Normal": 9545 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 117603 },
+    "Platinum": 82687552,
+    "TotalParticipants": 357603
   },
   {
     "Id": "E14",
@@ -810,10 +810,10 @@
     "Type": "HeavyArmor",
     "Date": "2024-09-11",
     "MaxLv": 90,
-    "Cnt": { "All": 341478, "Insane": 51271, "Extreme": 135587, "Hardcore": 117071, "Veryhard": 18816, "Hard": 8871, "Normal": 9862 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 117626 },
-    "Platinum": 82689409,
-    "TotalParticipants": 357626
+    "Cnt": { "All": 341455, "Insane": 51248, "Extreme": 135587, "Hardcore": 117071, "Veryhard": 18816, "Hard": 8871, "Normal": 9862 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 117603 },
+    "Platinum": 82687552,
+    "TotalParticipants": 357603
   },
   {
     "Id": "E14",
@@ -822,10 +822,10 @@
     "Type": "Unarmed",
     "Date": "2024-09-11",
     "MaxLv": 90,
-    "Cnt": { "All": 346958, "Insane": 87758, "Extreme": 114806, "Hardcore": 107105, "Veryhard": 18308, "Hard": 9043, "Normal": 9938 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 117626 },
-    "Platinum": 82689409,
-    "TotalParticipants": 357626
+    "Cnt": { "All": 346935, "Insane": 87735, "Extreme": 114806, "Hardcore": 107105, "Veryhard": 18308, "Hard": 9043, "Normal": 9938 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 117603 },
+    "Platinum": 82687552,
+    "TotalParticipants": 357603
   },
   {
     "Id": "R70",
@@ -846,10 +846,10 @@
     "Type": "LightArmor",
     "Date": "2024-10-16",
     "MaxLv": 90,
-    "Cnt": { "All": 449635, "Insane": 38553, "Extreme": 114203, "Hardcore": 179654, "Veryhard": 64230, "Hard": 32385, "Normal": 20610 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 241343 },
+    "Cnt": { "All": 345633, "Insane": 38524, "Extreme": 113765, "Hardcore": 134617, "Veryhard": 32201, "Hard": 16203, "Normal": 10323 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 122170 },
     "Platinum": 82932928,
-    "TotalParticipants": 481343
+    "TotalParticipants": 362170
   },
   {
     "Id": "E15",
@@ -858,10 +858,10 @@
     "Type": "ElasticArmor",
     "Date": "2024-10-16",
     "MaxLv": 90,
-    "Cnt": { "All": 433941, "Torment": 18657, "Insane": 38814, "Extreme": 108854, "Hardcore": 154725, "Veryhard": 60616, "Hard": 32256, "Normal": 20019 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 241343 },
+    "Cnt": { "All": 337997, "Torment": 18657, "Insane": 38785, "Extreme": 107766, "Hardcore": 116255, "Veryhard": 30372, "Hard": 16140, "Normal": 10022 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 122170 },
     "Platinum": 82932928,
-    "TotalParticipants": 481343
+    "TotalParticipants": 362170
   },
   {
     "Id": "E15",
@@ -870,10 +870,10 @@
     "Type": "Unarmed",
     "Date": "2024-10-16",
     "MaxLv": 90,
-    "Cnt": { "All": 451091, "Insane": 55546, "Extreme": 105998, "Hardcore": 168997, "Veryhard": 63585, "Hard": 33761, "Normal": 23204 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 241343 },
+    "Cnt": { "All": 346705, "Insane": 55517, "Extreme": 105412, "Hardcore": 125403, "Veryhard": 31864, "Hard": 16894, "Normal": 11615 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 122170 },
     "Platinum": 82932928,
-    "TotalParticipants": 481343
+    "TotalParticipants": 362170
   },
   {
     "Id": "R71",
@@ -894,10 +894,10 @@
     "Type": "ElasticArmor",
     "Date": "2024-11-13",
     "MaxLv": 90,
-    "Cnt": { "All": 318227, "Insane": 73401, "Extreme": 96087, "Hardcore": 108316, "Veryhard": 20817, "Hard": 9685, "Normal": 9921 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 101830 },
+    "Cnt": { "All": 318138, "Insane": 73312, "Extreme": 96087, "Hardcore": 108316, "Veryhard": 20817, "Hard": 9685, "Normal": 9921 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 101741 },
     "Platinum": 94507439,
-    "TotalParticipants": 341830
+    "TotalParticipants": 341741
   },
   {
     "Id": "E16",
@@ -906,10 +906,10 @@
     "Type": "HeavyArmor",
     "Date": "2024-11-13",
     "MaxLv": 90,
-    "Cnt": { "All": 327808, "Insane": 83396, "Extreme": 102026, "Hardcore": 102731, "Veryhard": 19528, "Hard": 9461, "Normal": 10666 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 101830 },
+    "Cnt": { "All": 327719, "Insane": 83307, "Extreme": 102026, "Hardcore": 102731, "Veryhard": 19528, "Hard": 9461, "Normal": 10666 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 101741 },
     "Platinum": 94507439,
-    "TotalParticipants": 341830
+    "TotalParticipants": 341741
   },
   {
     "Id": "E16",
@@ -918,10 +918,10 @@
     "Type": "Unarmed",
     "Date": "2024-11-13",
     "MaxLv": 90,
-    "Cnt": { "All": 326796, "Torment": 26226, "Insane": 56400, "Extreme": 97794, "Hardcore": 105240, "Veryhard": 20172, "Hard": 9799, "Normal": 11165 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 101830 },
+    "Cnt": { "All": 326707, "Torment": 26226, "Insane": 56311, "Extreme": 97794, "Hardcore": 105240, "Veryhard": 20172, "Hard": 9799, "Normal": 11165 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 101741 },
     "Platinum": 94507439,
-    "TotalParticipants": 341830
+    "TotalParticipants": 341741
   },
   {
     "Id": "R72",
@@ -978,10 +978,10 @@
     "ArmorTypes": ["HeavyArmor"],
     "Date": "2025-01-01",
     "MaxLv": 90,
-    "Cnt": { "All": 390390, "Torment": 23113, "Insane": 37912, "Extreme": 114918, "Hardcore": 117110, "Veryhard": 59794, "Hard": 23038, "Normal": 14505 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 150390 },
+    "Cnt": { "All": 390380, "Torment": 23113, "Insane": 37912, "Extreme": 114918, "Hardcore": 117110, "Veryhard": 59794, "Hard": 23038, "Normal": 14495 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 150380 },
     "Platinum": 39252160,
-    "TotalParticipants": 390390
+    "TotalParticipants": 390380
   },
   {
     "Id": "E18",
@@ -1134,10 +1134,10 @@
     "Type": "ElasticArmor",
     "Date": "2025-04-16",
     "MaxLv": 90,
-    "Cnt": { "All": 301713, "Torment": 19142, "Insane": 57332, "Extreme": 89012, "Hardcore": 99541, "Veryhard": 19332, "Hard": 8910, "Normal": 8444 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 86869 },
+    "Cnt": { "All": 301712, "Torment": 19142, "Insane": 57332, "Extreme": 89012, "Hardcore": 99541, "Veryhard": 19331, "Hard": 8910, "Normal": 8444 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 86868 },
     "Platinum": 82944448,
-    "TotalParticipants": 326869
+    "TotalParticipants": 326868
   },
   {
     "Id": "E21",
@@ -1146,10 +1146,10 @@
     "Type": "HeavyArmor",
     "Date": "2025-04-16",
     "MaxLv": 90,
-    "Cnt": { "All": 309386, "Insane": 85750, "Extreme": 93842, "Hardcore": 92355, "Veryhard": 18903, "Hard": 9213, "Normal": 9323 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 86869 },
+    "Cnt": { "All": 309385, "Insane": 85750, "Extreme": 93842, "Hardcore": 92355, "Veryhard": 18902, "Hard": 9213, "Normal": 9323 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 86868 },
     "Platinum": 82944448,
-    "TotalParticipants": 326869
+    "TotalParticipants": 326868
   },
   {
     "Id": "E21",
@@ -1158,10 +1158,10 @@
     "Type": "LightArmor",
     "Date": "2025-04-16",
     "MaxLv": 90,
-    "Cnt": { "All": 314182, "Insane": 87674, "Extreme": 91552, "Hardcore": 93637, "Veryhard": 20481, "Hard": 9712, "Normal": 11126 },
-    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 86869 },
+    "Cnt": { "All": 314181, "Insane": 87674, "Extreme": 91552, "Hardcore": 93636, "Veryhard": 20481, "Hard": 9712, "Normal": 11126 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 86868 },
     "Platinum": 82944448,
-    "TotalParticipants": 326869
+    "TotalParticipants": 326868
   },
   {
     "Id": "R77",
@@ -1990,5 +1990,53 @@
     "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 37717 },
     "Platinum": 39311440,
     "TotalParticipants": 277717
+  },
+  {
+    "Id": "E39",
+    "Boss": "Goz",
+    "Location": "Indoor",
+    "Type": "HeavyArmor",
+    "Date": "2026-11-18",
+    "MaxLv": 90,
+    "Cnt": { "All": 223420, "Torment": 33172, "Insane": 38115, "Extreme": 92568, "Hardcore": 46880, "Veryhard": 7410, "Hard": 2940, "Normal": 2335 },
+    "Tier": { "4": 20000, "3": 100000, "2": 114208 },
+    "Platinum": 108048882,
+    "TotalParticipants": 234208
+  },
+  {
+    "Id": "E39",
+    "Boss": "Goz",
+    "Location": "Indoor",
+    "Type": "LightArmor",
+    "Date": "2026-11-18",
+    "MaxLv": 90,
+    "Cnt": { "All": 226131, "Torment": 34823, "Insane": 43486, "Extreme": 89360, "Hardcore": 45406, "Veryhard": 7169, "Hard": 3023, "Normal": 2864 },
+    "Tier": { "4": 20000, "3": 100000, "2": 114208 },
+    "Platinum": 108048882,
+    "TotalParticipants": 234208
+  },
+  {
+    "Id": "E39",
+    "Boss": "Goz",
+    "Location": "Indoor",
+    "Type": "Unarmed",
+    "Date": "2026-11-18",
+    "MaxLv": 90,
+    "Cnt": { "All": 227304, "Insane": 76126, "Extreme": 91555, "Hardcore": 45608, "Veryhard": 7673, "Hard": 3157, "Normal": 3185 },
+    "Tier": { "4": 20000, "3": 100000, "2": 114208 },
+    "Platinum": 108048882,
+    "TotalParticipants": 234208
+  },
+  {
+    "Id": "R95",
+    "Boss": "HOD",
+    "Location": "Indoor",
+    "ArmorTypes": ["HeavyArmor"],
+    "Date": "2026-12-02",
+    "MaxLv": 90,
+    "Cnt": { "All": 258303, "Lunatic": 13553, "Torment": 25574, "Insane": 69746, "Extreme": 78436, "Hardcore": 48258, "Veryhard": 9330, "Hard": 10413, "Normal": 2993 },
+    "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 18303 },
+    "Platinum": 40012081,
+    "TotalParticipants": 258303
   }
 ]

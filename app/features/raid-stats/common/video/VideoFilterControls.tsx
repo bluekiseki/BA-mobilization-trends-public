@@ -1,22 +1,25 @@
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CustomNumberInput } from '~/components/common/CustomInput';
+import { CheckboxSelect } from '~/components/common/CheckboxSelect';
 import { StudentFilterBar } from '../../dashboard/StudentFilterBar';
 import type { VideoFilterState, VideoSort } from './videoFilters';
 
 const sorts: VideoSort[] = ['score_desc', 'score_asc', 'upload_desc', 'upload_asc'];
-const inputClass = 'min-h-11 sm:min-h-7 sm:text-sm min-w-0 w-full border border-neutral-300 bg-white px-2 text-base text-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100';
+const inputClass = 'min-h-9 sm:min-h-7 sm:text-sm min-w-0 w-full border border-neutral-300 bg-white px-2 text-base text-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100';
 
 export function VideoQuickControls({
   difficulty,
   sortBy,
   difficulties,
+  difficultyCounts,
   onDifficultyChange,
   onSortChange,
 }: {
   difficulty: string;
   sortBy: VideoSort;
   difficulties: string[];
+  difficultyCounts: ReadonlyMap<string, number>;
   onDifficultyChange: (value: string) => void;
   onSortChange: (value: VideoSort) => void;
 }) {
@@ -25,13 +28,16 @@ export function VideoQuickControls({
   const { t: tr } = useTranslation('raidInfo');
   return (
     <>
-      <select aria-label={tg('difficulty')} value={difficulty} onChange={(event) => onDifficultyChange(event.target.value)} className={`${inputClass} sm:w-40`}>
-        {difficulties.map((value) => (
-          <option key={value} value={value}>
-            {value === 'All' ? tr('allDifficulties') : tr(value, value)}
-          </option>
-        ))}
-      </select>
+      <CheckboxSelect<string>
+        single
+        ariaLabel={tg('difficulty')}
+        options={difficulties.filter((value) => value !== 'All').map((value) => ({ value, label: tr(value, value), count: difficultyCounts.get(value) ?? 0 }))}
+        allOption={{ value: 'All', label: tr('allDifficulties'), count: difficultyCounts.get('All') ?? 0 }}
+        selectedValues={new Set([difficulty])}
+        onChange={(values) => onDifficultyChange(values.values().next().value ?? 'All')}
+        className="sm:w-40"
+        buttonClassName={`${inputClass} flex items-center justify-between gap-2`}
+      />
       <select
         aria-label={t('mypage:raids.filters.sort')}
         value={sortBy}
@@ -56,6 +62,7 @@ export function VideoAdvancedFilters({
   isGrandAssault,
   onChange,
   studentNames,
+  starOptions,
   searchFn,
   usageCounts,
   resultsPresentation = 'dropdown',
@@ -66,6 +73,7 @@ export function VideoAdvancedFilters({
   isGrandAssault: boolean;
   onChange: (patch: Partial<VideoFilterState>) => void;
   studentNames: Map<number, string>;
+  starOptions: Map<number, Map<number, number>>;
   searchFn: (query: string, excludedIds: Set<number>) => Array<[number, string]>;
   usageCounts: Map<number, number>;
   resultsPresentation?: 'dropdown' | 'inline';
@@ -113,7 +121,7 @@ export function VideoAdvancedFilters({
           {toggles
             .filter(([key]) => key !== 'targetTypeOnly' || isGrandAssault)
             .map(([key, label]) => (
-              <label key={key} className="flex min-h-11 sm:min-h-7 cursor-pointer items-center gap-2 text-neutral-700 dark:text-neutral-200">
+              <label key={key} className="flex min-h-9 sm:min-h-7 cursor-pointer items-center gap-2 text-neutral-700 dark:text-neutral-200">
                 <input type="checkbox" className="h-4 w-4" checked={filters[key]} onChange={(event) => onChange({ [key]: event.target.checked })} />
                 {t(label)}
               </label>
@@ -125,6 +133,7 @@ export function VideoAdvancedFilters({
           filter={filters.students}
           onChange={(students) => onChange({ students })}
           studentNames={studentNames}
+          starOptions={starOptions}
           searchFn={searchFn}
           usageCounts={usageCounts}
           resultsPresentation={resultsPresentation}

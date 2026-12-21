@@ -1,7 +1,8 @@
 // app/components/planner/inventory/QuantityEditSheet.tsx
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FaChevronLeft, FaChevronRight, FaTimes } from 'react-icons/fa';
+import { FaChevronLeft, FaChevronRight, FaSortAmountDown, FaSortAmountUp, FaTimes } from 'react-icons/fa';
 import { RiHeartLine } from 'react-icons/ri';
 import { CustomNumberInput } from '~/components/common/CustomInput';
 import { GiftAffectionGroups } from '~/components/student/GiftStudentSheet';
@@ -10,9 +11,16 @@ import { StudentAvatar } from '~/features/inventory/components/StudentAvatar';
 
 interface PerStudentNeed {
   studentId: number;
+  planUuid: string;
+  isSelected: boolean;
   name: string;
   amount: number;
+  /** Parts of the amount that are spent on a goal's date; the rest has no date. */
+  dated?: { date: string; label?: string; amount: number }[];
 }
+
+/** What of a student's need has no date: the amount minus the dated steps. */
+const restOf = (need: PerStudentNeed) => need.amount - (need.dated?.reduce((sum, step) => sum + step.amount, 0) ?? 0);
 
 interface QuantityEditSheetProps {
   itemKey: string; // identity of the currently-shown item — used to know when to re-focus the input
@@ -25,8 +33,12 @@ interface QuantityEditSheetProps {
   onClose: () => void;
   onPrev?: () => void;
   onNext: () => void;
-  // Growth-material breakdown; mutually exclusive with giftStudents.
+  // Per-plan breakdown: growth materials, or gift counts (affection EXP deficit) for gifts.
   perStudentNeeds?: PerStudentNeed[];
+  growthPlanLink: (uuid: string) => string;
+  onOpenGrowthPlan: () => void;
+  // Toggles whether a plan counts toward the totals (same state as the plan selection in the filter bar).
+  onTogglePlan: (planUuid: string) => void;
   // All users (Opart/eleph only); hides section if undefined.
   allUsers?: { studentId: number; name: string }[];
   giftStudents?: GiftStudentEntry[];
@@ -43,7 +55,7 @@ interface QuantityEditSheetProps {
   onExpandChange?: (expanded: boolean) => void;
 }
 
-// Mobile: bottom sheet; Desktop: docked sidebar. Tab/buttons navigate between items.
+// Mobile: bottom sheet; Desktop: docked sidebar. Buttons navigate between items.
 export function QuantityEditSheet({
   itemKey,
   label,
@@ -56,6 +68,9 @@ export function QuantityEditSheet({
   onPrev,
   onNext,
   perStudentNeeds = [],
+  growthPlanLink,
+  onOpenGrowthPlan,
+  onTogglePlan,
   allUsers,
   giftStudents,
   projectionSection,
@@ -66,7 +81,25 @@ export function QuantityEditSheet({
 }: QuantityEditSheetProps) {
   const { t } = useTranslation('planner');
   const { t: t_ui } = useTranslation('ui');
+  const { t: t_students } = useTranslation('students');
+  const [sortBy, setSortBy] = useState<'date' | 'amount'>('date');
+  const [sortReversed, setSortReversed] = useState(false);
   const inputId = useId();
+  // By date: students with a dated step come first by their earliest date, then the rest by the largest need. By amount: the largest need first.
+  const sortedNeeds = useMemo(() => {
+    const firstDate = (need: PerStudentNeed) => need.dated?.map((step) => step.date).sort()[0];
+    const sorted = [...perStudentNeeds].sort((a, b) => {
+      if (sortBy === 'date') {
+        const dateA = firstDate(a);
+        const dateB = firstDate(b);
+        if (dateA && dateB && dateA !== dateB) return dateA.localeCompare(dateB);
+        if (dateA && !dateB) return -1;
+        if (!dateA && dateB) return 1;
+      }
+      return b.amount - a.amount || a.name.localeCompare(b.name);
+    });
+    return sortReversed ? sorted.reverse() : sorted;
+  }, [perStudentNeeds, sortBy, sortReversed]);
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -97,13 +130,6 @@ export function QuantityEditSheet({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, expanded, onExpandChange]);
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key !== 'Tab') return;
-    e.preventDefault();
-    if (e.shiftKey) onPrev?.();
-    else onNext();
-  };
-
   if (expanded && expandedContent) {
     return (
       <div className="fixed inset-0 z-[250] bg-black/30 flex items-center justify-center p-0 sm:p-4" onClick={() => onExpandChange?.(false)}>
@@ -133,7 +159,7 @@ export function QuantityEditSheet({
   }
 
   return (
-    <div className="fixed inset-0 z-50 max-sm:z-250 sm:pointer-events-none" onKeyDown={handleKeyDown}>
+    <div className="fixed inset-0 z-50 max-sm:z-250 sm:pointer-events-none">
       <div className="absolute inset-0 bg-black/30 sm:hidden" onClick={onClose} />
       <div className="absolute inset-x-0 bottom-0 sm:inset-x-auto sm:right-0 sm:top-14 sm:bottom-0 flex items-end sm:items-stretch justify-center sm:justify-end">
         <div
@@ -187,10 +213,8 @@ export function QuantityEditSheet({
                 className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400 disabled:opacity-30 px-2 py-1.5 rounded border border-neutral-200 dark:border-neutral-700"
               >
                 <FaChevronLeft size={10} /> {t_ui('previous')}
-                <kbd className="px-1 py-0.5 bg-neutral-100 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-600 rounded text-[9px] font-mono">Shift+Tab</kbd>
               </button>
               <button onClick={onNext} className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400 px-2 py-1.5 rounded border border-neutral-200 dark:border-neutral-700">
-                <kbd className="px-1 py-0.5 bg-neutral-100 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-600 rounded text-[9px] font-mono">Tab</kbd>
                 {t_ui('next')} <FaChevronRight size={10} />
               </button>
             </div>
@@ -208,37 +232,96 @@ export function QuantityEditSheet({
                 <FaChevronRight size={10} />
               </button>
             )}
-            {giftStudents ? (
-              <div className="space-y-3">
-                <div className="flex items-center gap-1 text-[10px] font-bold text-neutral-400 uppercase tracking-wider">
-                  <RiHeartLine size={11} /> {t('affectionTab.giftIndex.studentsWhoLike')} ({giftStudents.length})
-                </div>
-                <GiftAffectionGroups students={giftStudents} emptyMessage={t('affectionTab.giftIndex.noStudents')} />
-              </div>
-            ) : (
-              <div className="space-y-5">
+            <div className="space-y-5">
+              {(!giftStudents || perStudentNeeds.length > 0) && (
                 <div className="space-y-2">
-                  <div className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">{t('inventory.studentNeeds', { count: perStudentNeeds.length })}</div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">{t('inventory.studentNeeds', { count: perStudentNeeds.length })}</div>
+                    {perStudentNeeds.length > 1 && (
+                      <div className="flex shrink-0 items-center gap-2 text-[10px] font-bold">
+                        {(
+                          [
+                            ['date', t_students('scenarioSortDate')],
+                            ['amount', t('equipment.sortByAmount')],
+                          ] as const
+                        ).map(([value, text]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            aria-pressed={sortBy === value}
+                            onClick={() => setSortBy(value)}
+                            className={sortBy === value ? 'text-neutral-700 dark:text-neutral-200' : 'text-neutral-400 hover:text-neutral-600 dark:text-neutral-500 dark:hover:text-neutral-300'}
+                          >
+                            {text}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => setSortReversed((v) => !v)}
+                          title={sortReversed ? t('ui.sortOrderDesc') : t('ui.sortOrderAsc')}
+                          aria-label={sortReversed ? t('ui.sortOrderDesc') : t('ui.sortOrderAsc')}
+                          className="text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200"
+                        >
+                          {sortReversed ? <FaSortAmountUp className="h-3 w-3" /> : <FaSortAmountDown className="h-3 w-3" />}
+                        </button>
+                      </div>
+                    )}
+                  </div>
                   {perStudentNeeds.length === 0 ? (
                     <p className="text-xs text-neutral-400 dark:text-neutral-500">{t('inventory.noActivePlanNeeds')}</p>
                   ) : (
                     <table className="w-full text-xs">
                       <tbody>
-                        {perStudentNeeds.map((s) => (
-                          <tr key={s.studentId} className="border-b border-neutral-50 dark:border-neutral-800/60 last:border-0">
-                            <td className="py-1.5 flex items-center gap-2">
-                              <StudentAvatar name={s.name} studentId={s.studentId} />
-                              <span className="truncate text-neutral-700 dark:text-neutral-200">{s.name}</span>
+                        {sortedNeeds.map((s) => (
+                          <tr key={s.planUuid} className={`border-b border-neutral-50 dark:border-neutral-800/60 last:border-0 ${s.isSelected ? '' : 'opacity-50'}`}>
+                            <td className="py-1.5 pr-2 w-4">
+                              <input type="checkbox" checked={s.isSelected} onChange={() => onTogglePlan(s.planUuid)} className="w-3 h-3 align-middle" aria-label={s.name} />
                             </td>
-                            <td className="py-1.5 text-right font-mono text-neutral-500 dark:text-neutral-400 whitespace-nowrap">{s.amount.toLocaleString()}</td>
+                            <td className="py-1.5">
+                              <Link to={growthPlanLink(s.planUuid)} onClick={onOpenGrowthPlan} className="inline-flex min-w-0 items-center gap-2 rounded hover:underline focus-visible:outline-2">
+                                <span aria-hidden="true">
+                                  <StudentAvatar name={s.name} studentId={s.studentId} />
+                                </span>
+                                <span className="truncate text-neutral-700 dark:text-neutral-200" title={s.name}>
+                                  {s.name}
+                                </span>
+                              </Link>
+                            </td>
+                            {/* The dated steps keep their date and event in one column and the amounts in the next, line for line */}
+                            {s.dated && s.dated.length > 0 && (
+                              <td className="py-1.5 pr-3 text-right text-neutral-400 dark:text-neutral-500 whitespace-nowrap">
+                                {s.dated.map((step) => (
+                                  <div key={step.date}>
+                                    {step.date}
+                                    {step.label ? ` ${step.label}` : ''}
+                                  </div>
+                                ))}
+                                {restOf(s) > 0 && <div>&nbsp;</div>}
+                              </td>
+                            )}
+                            <td colSpan={s.dated && s.dated.length > 0 ? 1 : 2} className="py-1.5 text-right font-mono text-neutral-500 dark:text-neutral-400 whitespace-nowrap">
+                              {s.dated?.map((step) => (
+                                <div key={step.date}>{step.amount.toLocaleString()}</div>
+                              ))}
+                              {(restOf(s) > 0 || !s.dated?.length) && <div>{Math.max(restOf(s), 0).toLocaleString()}</div>}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   )}
                 </div>
+              )}
 
-                {allUsers && (
+              {giftStudents ? (
+                <div className="space-y-3 pt-3 border-t border-neutral-100 dark:border-neutral-800 first:pt-0 first:border-t-0">
+                  <div className="flex items-center gap-1 text-[10px] font-bold text-neutral-400 uppercase tracking-wider">
+                    <RiHeartLine size={11} /> {t('affectionTab.giftIndex.studentsWhoLike')} ({giftStudents.length})
+                  </div>
+                  <GiftAffectionGroups students={giftStudents} emptyMessage={t('affectionTab.giftIndex.noStudents')} />
+                </div>
+              ) : (
+                allUsers && (
                   <div className="space-y-2 pt-3 border-t border-neutral-100 dark:border-neutral-800">
                     <div className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">{t('inventory.allUsersHeading', { count: allUsers.length })}</div>
                     {allUsers.length === 0 ? (
@@ -251,9 +334,9 @@ export function QuantityEditSheet({
                       </div>
                     )}
                   </div>
-                )}
-              </div>
-            )}
+                )
+              )}
+            </div>
           </div>
         </div>
       </div>

@@ -39,7 +39,7 @@ export default function LocaleSwitcher() {
   );
 }
 
-const LOCALES: {
+export const LOCALES: {
   value: Locale;
   label: string;
 }[] = [
@@ -49,20 +49,28 @@ const LOCALES: {
   { value: 'zh-Hant', label: '繁體中文' },
 ];
 
+/** Switches the page language: the same page under the other locale's path. */
+export function useSelectLocale(currentLocale: Locale) {
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  return (val: Locale) => {
+    if (val === currentLocale) return;
+    document.documentElement.lang = val;
+    void navigate(changePathLanguage(currentLocale, val, pathname) + search);
+  };
+}
+
 // Language dropdown
 export const LocaleDropdown = ({ currentLocale }: { currentLocale: Locale }) => {
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const { pathname, search } = useLocation();
   const { t: t_ui } = useTranslation('ui');
-  const navigate = useNavigate();
+  const selectLocale = useSelectLocale(currentLocale);
   useOutsideClick(ref, () => setIsOpen(false));
 
   const handleSelect = (val: Locale) => {
     setIsOpen(false);
-    if (val === currentLocale) return;
-    document.documentElement.lang = val;
-    void navigate(changePathLanguage(currentLocale, val, pathname) + search);
+    selectLocale(val);
   };
 
   return (

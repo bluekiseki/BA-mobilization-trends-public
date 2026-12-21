@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaCompressArrowsAlt, FaExpandArrowsAlt, FaSearch, FaPlus, FaArrowLeft, FaSortAmountDown, FaSortAmountUp, FaTable, FaTh, FaList } from 'react-icons/fa';
-import { data, Link, useLoaderData, useLocation, type LoaderFunctionArgs } from 'react-router';
+import { data, Link, useLoaderData, useLocation, useSearchParams, type LoaderFunctionArgs } from 'react-router';
 
 // Utils & Stores
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
@@ -72,7 +72,7 @@ export const StudentPlannerPage = () => {
 
   // UI State
   const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
-  const [selectedPlanUuid, setSelectedPlanUuid] = useState<string | null>(null);
+  const [localPlanUuid, setSelectedPlanUuid] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [isAdvancedFilterOpen, setIsAdvancedFilterOpen] = useState(false);
   const [advancedFilters, setAdvancedFilters] = useState<StudentAdvancedFilters>({
@@ -94,6 +94,19 @@ export const StudentPlannerPage = () => {
   const [sortReversed, setSortReversed] = useState(false);
   const [showOnlySelected, setShowOnlySelected] = useState(false);
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedPlanUuid = searchParams.get('plan');
+  const selectedPlanUuid = localPlanUuid ?? linkedPlanUuid;
+  const fromItem = searchParams.get('fromItem');
+  const closePlan = () => {
+    setSelectedPlanUuid(null);
+    if (linkedPlanUuid !== null) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('plan');
+      next.delete('fromItem');
+      setSearchParams(next, { replace: true });
+    }
+  };
   // Deep-linked via Link `state={{ view: 'table' }}` (e.g. gacha planner's shortcut) to land on the table view.
   const [viewMode, setViewMode] = useState<'card' | 'table' | 'content'>(() => ((location.state as { view?: string } | null)?.view === 'table' ? 'table' : 'card'));
 
@@ -387,19 +400,26 @@ export const StudentPlannerPage = () => {
     return (
       <div className="bg-neutral-100 dark:bg-neutral-900 min-h-screen p-2 md:p-4">
         <div>
-          <button onClick={() => setSelectedPlanUuid(null)} className="flex items-center gap-2 mb-4 text-neutral-600 dark:text-neutral-300 hover:text-blue-500 transition-colors font-medium">
+          <button onClick={closePlan} className="flex items-center gap-2 mb-4 text-neutral-600 dark:text-neutral-300 hover:text-blue-500 transition-colors font-medium">
             <FaArrowLeft size={14} />
             {t('ui.backToPlanner')}
           </button>
 
+          {linkedPlanUuid === selectedPlanUuid && fromItem && /^(Item|Currency|Equipment|Furniture)_\d+$/.test(fromItem) && (
+            <Link to={localeLink(locale, '/planner/inventory') + '?' + new URLSearchParams({ item: fromItem }).toString()} className="mb-4 inline-block text-sm underline">
+              {t('inventory.backToInventory')}
+            </Link>
+          )}
+
           <StudentGrowthPlanCard
+            key={selectedPlan.uuid}
             plan={selectedPlan}
             allStudents={allStudents}
             studentOptions={studentOptions}
             iconData={iconData}
             eventData={{ icons: iconInfoData } as EventData}
             contentItems={contentItems}
-            onClose={() => setSelectedPlanUuid(null)}
+            onClose={closePlan}
           />
         </div>
       </div>

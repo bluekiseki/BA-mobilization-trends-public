@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
+import { formatDisplayDate } from '~/utils/displayTime';
 import { SearchableDropdown } from '~/components/common/SearchableDropdown';
 import type { Student } from '~/types/plannerData';
 import type { Locale } from '~/utils/i18n/config';
@@ -16,6 +18,7 @@ interface Props {
 
 // Free-text nickname filter with suggestions from saved opponents (avatar, last met, battle count).
 export function ArenaNicknameSearch({ value, onChange, candidates, students, locale }: Props) {
+  const forceGmt9 = useAppPreferencesStore((s) => s.forceGmt9);
   const [open, setOpen] = useState(false);
   // Same locale-aware matcher as the student search (e.g. Hangul initial consonants).
   const matcher = useSearchMatcher(locale as Locale);
@@ -36,7 +39,7 @@ export function ArenaNicknameSearch({ value, onChange, candidates, students, loc
       isOpen={open && options.length > 0}
       onOpenChange={setOpen}
       inputId="arena-opponent-nickname"
-      inputClassName="w-full rounded-lg border border-neutral-300 bg-transparent px-4 py-1 text-base text-neutral-900 outline-none focus:border-transparent focus:ring-2 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white"
+      inputClassName="w-full rounded-lg border border-neutral-300 bg-transparent py-1 pl-4 pr-8 text-base text-neutral-900 outline-none focus:border-transparent focus:ring-2 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white"
       className="relative w-full"
       itemCount={options.length}
       onSelectIndex={(i) => select(options[i].nickname)}
@@ -56,7 +59,7 @@ export function ArenaNicknameSearch({ value, onChange, candidates, students, loc
                 {c.nickname}
               </span>
               <span className="shrink-0 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-                {new Date(c.lastAt).toLocaleDateString(locale)} · {c.battles} {c.battles === 1 ? 'battle' : 'battles'}
+                {formatDisplayDate(new Date(c.lastAt), forceGmt9, false, locale)} · {c.battles} {c.battles === 1 ? 'battle' : 'battles'}
               </span>
             </li>
           ))}

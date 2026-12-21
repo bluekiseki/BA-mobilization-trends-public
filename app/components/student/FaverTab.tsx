@@ -1,11 +1,15 @@
 // app/components/planner/StudentGrowth/FaverTab.tsx
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import type { ReactNode } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useId } from 'react';
+import { HiChevronRight } from 'react-icons/hi2';
+import { LockedValue } from './CurrentLockToggle';
+import { EditableLevelDisplay } from './EditableLevelDisplay';
 import Tooltip from 'rc-tooltip';
 import 'rc-tooltip/assets/bootstrap.css';
 import { useTranslation, Trans } from 'react-i18next';
-import { FiFilter, FiRepeat, FiCoffee, FiCalendar, FiEdit3, FiRotateCcw } from 'react-icons/fi';
-import { RiHeartLine, RiCharacterRecognitionLine, RiKeyboardLine, RiInformationLine } from 'react-icons/ri';
+import { FiFilter, FiRepeat, FiCoffee, FiCalendar, FiRotateCcw } from 'react-icons/fi';
+import { RiCharacterRecognitionLine, RiKeyboardLine, RiInformationLine } from 'react-icons/ri';
 
 import { affectionExpToNextLevel } from '~/data/growthData';
 import { useGlobalStore, type GrowthPlan } from '~/store/planner/useGlobalStore';
@@ -25,6 +29,7 @@ import { getItemName } from '~/utils/locale';
 import { SELECTION_BOX_ID, calculateAffection, getMaxPointsById, isGivenGift, type ConvertMode, type GiftRule } from '../../utils/student/affectionCalc';
 import { useLocation } from 'react-router';
 import { localeLink } from '~/utils/localeLink';
+import { ConfirmDialog } from '~/components/common/ConfirmDialog';
 import type { Locale } from '~/utils/i18n/config';
 
 // --- Types ---
@@ -38,80 +43,20 @@ interface AffectionTabProps {
   allStudents?: StudentData;
   /** Unrecruited plan: `current` is fixed to the recruit baseline. */
   currentLocked?: boolean;
+  /** The current state is locked against edits: the current rank and the owned gifts and stones stay visible but read-only. */
+  currentReadOnly?: boolean;
+  /** Shows the crafting nodes as a short, closed list (inside the growth editor) */
+  compactCraftNodes?: boolean;
+  /** Extra buttons after the scanner and reset buttons of the owned gifts, e.g. the lock toggle on the standalone page */
+  giftActions?: ReactNode;
 }
 
 // --- Sub-components ---
 
-const EditableLevelDisplay = ({
-  value,
-  max,
-  min = 1,
-  onChange,
-  prefix = '',
-  textClassName = '',
-  disabled = false,
-}: {
-  value: number;
-  max: number;
-  min?: number;
-  onChange: (val: number) => void;
-  prefix?: string;
-  textClassName?: string;
-  disabled?: boolean;
-}) => {
-  const [isEditing, setIsEditing] = useState(false);
-  const [localVal, setLocalVal] = useState(value);
-
-  useEffect(() => {
-    if (!isEditing) setLocalVal(value);
-  }, [value, isEditing]);
-
-  const handleCommit = () => {
-    setIsEditing(false);
-    onChange(localVal);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') handleCommit();
-  };
-
-  if (disabled) {
-    return (
-      <div className={`flex items-center gap-1 px-1 py-0.5 opacity-30 select-none ${textClassName}`}>
-        <span className="font-bold">-</span>
-      </div>
-    );
-  }
-
-  if (isEditing) {
-    return (
-      <CustomNumberInput
-        autoFocus
-        value={localVal}
-        min={min}
-        max={max}
-        onChange={(val) => setLocalVal(Number(val))}
-        onBlur={handleCommit}
-        onKeyDown={handleKeyDown}
-        className="w-16 h-6 text-sm text-center border-2 border-blue-500 rounded p-0 bg-white dark:bg-neutral-800 font-bold shadow-sm"
-      />
-    );
-  }
-
-  return (
-    <div
-      onClick={() => setIsEditing(true)}
-      className={`group flex items-center gap-1.5 px-2 py-0.5 rounded cursor-pointer select-none transition-all hover:bg-black/5 dark:hover:bg-white/10 ${textClassName}`}
-      title="Click to edit value"
-    >
-      <span className="border-b border-dashed border-neutral-400/50 group-hover:border-transparent transition-colors">
-        {prefix}
-        {value}
-      </span>
-      <FiEdit3 className="text-[10px] opacity-0 -translate-x-1 group-hover:opacity-50 group-hover:translate-x-0 transition-all duration-200" />
-    </div>
-  );
-};
+// A slider of the current state stays visible while locked; it cannot move, and the wrapper explains why on hover or tap.
+// The disabled input lets pointer events through to the wrapper, which a disabled element would otherwise swallow.
+const LockedRange = ({ locked, className = '', children }: { locked: boolean; className?: string; children: React.ReactNode }) =>
+  locked ? <LockedValue className={`block ${className}`}>{children}</LockedValue> : <div className={className}>{children}</div>;
 
 // --- Inventory GiftItem ---
 
@@ -126,6 +71,7 @@ const GiftItem = React.memo(
     onSelect,
     isSelected,
     skipLabel,
+    readOnly = false,
   }: {
     gift: GiftEntry;
     ownedCount: number;
@@ -137,58 +83,41 @@ const GiftItem = React.memo(
     isSelected?: boolean;
     /** Set when the gift rule withholds this gift; shown dimmed with this label. */
     skipLabel?: string;
+    /** The owned count is shown but cannot be edited (the current state is locked) */
+    readOnly?: boolean;
   }) => {
     const { t } = useTranslation('planner');
     const prefIcon = useMemo(() => getPreferenceIcon(gift.preferenceLevel, gift.rarity), [gift.preferenceLevel, gift.rarity]);
     const neededCount = deficitExp > 0 ? Math.ceil(deficitExp / gift.affectionPoints) : 0;
+    const needLabel = neededCount > 0 ? t('affectionTab.item.need', { counts: neededCount }) : undefined;
+    // Text under the icon; the last element above the input takes mb-auto so inputs line up across a row.
+    const statusLabel = skipLabel ?? needLabel;
 
     return (
-      <div
-        className={`group flex flex-col p-1.5 w-full max-w-27.5 mx-auto bg-white dark:bg-neutral-800 rounded-md transition-colors ${isSelected ? 'ring-2 ring-pink-400 dark:ring-pink-500' : 'hover:bg-neutral-50 dark:hover:bg-neutral-700/50'} ${skipLabel ? 'opacity-50' : ''}`}
-      >
-        <div
+      <div className={`flex flex-col gap-1 w-full ${skipLabel ? 'opacity-50' : ''}`}>
+        <button
+          type="button"
           onClick={onSelect}
-          className="relative w-full aspect-square bg-neutral-50 dark:bg-neutral-900 rounded-sm flex items-center justify-center mb-1 overflow-hidden cursor-pointer"
-          role="button"
+          disabled={!onSelect}
           tabIndex={-1}
-          onKeyDown={(e) => e.key === 'Enter' && onSelect?.()}
+          className={`relative w-14 mx-auto aspect-square [--item-icon-size:100%] ${statusLabel ? '' : 'mb-auto'} rounded-md overflow-hidden transition-opacity ${isSelected ? 'ring-2 ring-blue-500' : onSelect ? 'cursor-pointer hover:opacity-80' : ''}`}
         >
-          <div className="transform transition-transform group-hover:scale-105">
-            <ItemIcon type="Item" itemId={gift.id} amount={0} size={13} eventData={eventData} iconData={iconData} />
+          <ItemIcon type="Item" itemId={gift.id} amount={0} size={13} eventData={eventData} iconData={iconData} />
+          <span className="absolute top-0 left-0 bg-black/70 text-white px-1 py-px rounded-br-sm text-[10px] font-bold leading-none tabular-nums">+{gift.affectionPoints}</span>
+          <img src={prefIcon} alt="Pref" className="absolute bottom-0.5 right-0.5 w-5 h-5 object-cover" />
+        </button>
+        {statusLabel && (
+          <div className={`mb-auto text-right text-[10px] leading-3.5 tabular-nums truncate ${skipLabel ? 'text-neutral-500 dark:text-neutral-400' : 'text-red-500'}`} title={statusLabel}>
+            {statusLabel}
           </div>
-          <div className="absolute top-0 left-0 bg-black/70 text-white px-1 py-px rounded-br-sm text-xs font-mono backdrop-blur-[1px] leading-none">+{gift.affectionPoints}</div>
-          <div className="absolute bottom-0 right-0 p-0.5">
-            <img src={prefIcon} alt="Pref" className="w-6 h-6 object-cover" />
-          </div>
-          {skipLabel && <div className="absolute top-0 right-0 bg-neutral-700 text-white px-1 py-px rounded-bl-sm text-[10px] leading-none">{skipLabel}</div>}
-          {onSelect && (
-            <div className={`absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/10 dark:group-hover:bg-white/5 transition-colors`}>
-              <RiHeartLine className="opacity-0 group-hover:opacity-60 text-white drop-shadow text-lg transition-opacity" />
-            </div>
-          )}
-        </div>
-
-        <div className="mt-auto w-full">
-          <div className="flex justify-end h-3.5 mb-0.5">
-            {neededCount > 0 && <span className="text-[10px] text-red-500 flex items-center gap-1 truncate">{t('affectionTab.item.need', { counts: neededCount })}</span>}
-          </div>
-          <div className={`relative flex items-center bg-neutral-50 dark:bg-neutral-900 rounded-sm overflow-hidden ${neededCount > 0 ? 'ring-1 ring-red-100 dark:ring-red-900/50' : ''}`}>
-            <NumberInput
-              value={ownedCount}
-              onChange={(val) => onUpdate(gift.id, val)}
-              min={0}
-              max={9999}
-              className="w-full text-center h-7 text-base scale-[0.75] font-bold bg-transparent border-none focus:ring-0 px-0 text-neutral-700 dark:text-neutral-200"
-              placeholder="0"
-              narrowButtonType="plus"
-            />
-          </div>
-        </div>
+        )}
+        <GiftCounter value={ownedCount} onChange={(val) => onUpdate(gift.id, val)} readOnly={readOnly} label={t('affectionTab.labels.ownedGifts')} />
       </div>
     );
   },
   (prev, next) =>
     prev.ownedCount === next.ownedCount &&
+    prev.readOnly === next.readOnly &&
     prev.gift.id === next.gift.id &&
     prev.gift.affectionPoints === next.gift.affectionPoints &&
     prev.deficitExp === next.deficitExp &&
@@ -197,19 +126,31 @@ const GiftItem = React.memo(
 );
 GiftItem.displayName = 'GiftItem';
 
+// An owned count under an item tile; while the current state is locked it is plain text with the lock hint
+const GiftCounter = ({ value, onChange, readOnly, label }: { value: number; onChange: (value: number) => void; readOnly: boolean; label: string }) =>
+  readOnly ? (
+    <LockedValue className="flex h-7 items-center justify-center text-xs font-bold tabular-nums text-neutral-700 dark:text-neutral-200">{value}</LockedValue>
+  ) : (
+    <NumberInput compact value={value} onChange={onChange} min={0} max={9999} aria-label={label} />
+  );
+
 // --- Segmented control (one row of mutually exclusive buttons) ---
 
-const SegmentedControl = <T extends string>({ value, onChange, options }: { value: T; onChange: (value: T) => void; options: { value: T; label: string }[] }) => (
-  <div className="flex gap-1">
+// `fill` stretches it across a phone's width, with equal buttons; from sm up it keeps its natural width
+const SegmentedControl = <T extends string>({ value, onChange, options, fill = false }: { value: T; onChange: (value: T) => void; options: { value: T; label: string }[]; fill?: boolean }) => (
+  <div
+    className={`${fill ? 'flex flex-1 sm:inline-flex sm:flex-none' : 'inline-flex shrink-0'} overflow-hidden rounded border border-neutral-200 divide-x divide-neutral-200 dark:border-neutral-700 dark:divide-neutral-700`}
+  >
     {options.map((option) => (
       <button
         key={option.value}
         type="button"
+        aria-pressed={value === option.value}
         onClick={() => onChange(option.value)}
-        className={`px-2.5 py-1 rounded-sm text-xs font-bold transition-all ${
+        className={`h-7 px-2.5 text-xs transition-colors ${fill ? 'flex-1 sm:flex-none' : ''} ${
           value === option.value
-            ? 'bg-neutral-800 text-white dark:bg-white dark:text-black'
-            : 'bg-white text-neutral-500 ring-1 ring-neutral-100 hover:bg-neutral-50 dark:bg-neutral-800 dark:text-neutral-400 dark:ring-neutral-700'
+            ? 'bg-neutral-800 font-bold text-white dark:bg-neutral-100 dark:text-neutral-900'
+            : 'bg-white text-neutral-600 hover:bg-neutral-50 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
         }`}
       >
         {option.label}
@@ -220,14 +161,28 @@ const SegmentedControl = <T extends string>({ value, onChange, options }: { valu
 
 // --- Main Component ---
 
-export const AffectionTab = ({ plan, giftAffectionList, eventData, iconData, handlePlanChange, allStudents, currentLocked = false }: AffectionTabProps) => {
+export const AffectionTab = ({
+  plan,
+  giftAffectionList,
+  eventData,
+  iconData,
+  handlePlanChange,
+  allStudents,
+  currentLocked = false,
+  currentReadOnly = false,
+  giftActions,
+  compactCraftNodes = false,
+}: AffectionTabProps) => {
   const { t, i18n } = useTranslation('planner');
   const { t: t_ui } = useTranslation('ui');
   const locale = i18n.language as Locale;
   const location = useLocation();
   const returnTo = `${location.pathname}${location.search}${location.hash}`;
   const itemScannerLink = `${localeLink(locale, '/scanner/item')}?returnTo=${encodeURIComponent(returnTo)}`;
-  const { ownedGifts, updateOwnedGifts, materialInventory, updateMaterialInventory } = useGlobalStore();
+  const ownedGifts = useGlobalStore((state) => state.ownedGifts);
+  const updateOwnedGifts = useGlobalStore((state) => state.updateOwnedGifts);
+  const materialInventory = useGlobalStore((state) => state.materialInventory);
+  const updateMaterialInventory = useGlobalStore((state) => state.updateMaterialInventory);
 
   const [giftRule, setGiftRule] = useState<GiftRule>('all');
   // Display-only filter; it does not change the calculation (that is what the gift rule is for).
@@ -239,7 +194,10 @@ export const AffectionTab = ({ plan, giftAffectionList, eventData, iconData, han
   const stoneLimit = stoneMode === 'owned' ? ownedStones : null;
   const stoneName = getItemName(CRAFT_STONE_ITEM_KEY, eventData.icons, locale);
   const [selectionBoxCount, setSelectionBoxCount] = useState(0);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const optionsId = useId();
   const [selectedGiftId, setSelectedGiftId] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => {
     if (ownedGifts[SELECTION_BOX_ID] !== undefined) {
@@ -297,6 +255,21 @@ export const AffectionTab = ({ plan, giftAffectionList, eventData, iconData, han
   const displayedGifts = useMemo(() => (hideNonPreferred ? giftAffectionList.filter(isPreferredGift) : giftAffectionList), [giftAffectionList, hideNonPreferred]);
   const skipLabel = convertMode === 'off' ? t('affectionTab.rules.excluded') : t('affectionTab.rules.material');
   const simulateCrafting = convertMode !== 'off';
+  const giftRuleOptions: { value: GiftRule; label: string }[] = [
+    { value: 'all', label: t('affectionTab.rules.all') },
+    { value: 'preferred', label: t('affectionTab.rules.preferred') },
+    { value: 'maxOnly', label: t('affectionTab.rules.maxOnly') },
+  ];
+  const convertOptions: { value: ConvertMode; label: string }[] = [
+    { value: 'off', label: t('affectionTab.rules.convertOff') },
+    { value: 'toTarget', label: t('affectionTab.rules.convertToTarget') },
+    { value: 'all', label: t('affectionTab.rules.all') },
+  ];
+  // What the folded options are set to, so a changed setting is visible without opening them
+  const optionsSummary = [
+    `${t('affectionTab.rules.giftRule')}: ${giftRuleOptions.find((option) => option.value === giftRule)?.label ?? ''}`,
+    `${t('affectionTab.actions.craftingFill')}: ${convertOptions.find((option) => option.value === convertMode)?.label ?? ''}`,
+  ].join(' · ');
 
   return (
     <div className="font-sans text-neutral-700 dark:text-neutral-200 flex flex-col gap-5">
@@ -397,29 +370,35 @@ export const AffectionTab = ({ plan, giftAffectionList, eventData, iconData, han
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-bold text-neutral-500 mb-1">{t('affectionTab.labels.current')}</p>
                 <EditableLevelDisplay
+                  wide
                   value={plan.current.affection}
                   max={100}
                   min={1}
                   prefix="Lv."
                   disabled={currentLocked}
+                  readOnly={currentReadOnly}
                   onChange={(val) => handlePlanChange('current.affection', val, true)}
                   textClassName="text-neutral-800 dark:text-white"
                 />
                 {!currentLocked && (
-                  <input
-                    type="range"
-                    min="1"
-                    max="100"
-                    value={plan.current.affection}
-                    onChange={(e) => handlePlanChange('current.affection', Number(e.target.value), true)}
-                    className="w-full h-1 mt-1 bg-neutral-200 rounded-lg appearance-none cursor-pointer dark:bg-neutral-700 accent-neutral-600"
-                  />
+                  <LockedRange locked={currentReadOnly}>
+                    <input
+                      type="range"
+                      min="1"
+                      max="100"
+                      value={plan.current.affection}
+                      disabled={currentReadOnly}
+                      onChange={(e) => handlePlanChange('current.affection', Number(e.target.value), true)}
+                      className="w-full h-1 mt-1 bg-neutral-200 rounded-lg appearance-none cursor-pointer disabled:pointer-events-none disabled:opacity-50 dark:bg-neutral-700 accent-neutral-600"
+                    />
+                  </LockedRange>
                 )}
               </div>
               {/* Target */}
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-bold text-blue-500 mb-1">{t('affectionTab.labels.target')}</p>
                 <EditableLevelDisplay
+                  wide
                   value={plan.target.affection}
                   max={100}
                   min={1}
@@ -442,23 +421,29 @@ export const AffectionTab = ({ plan, giftAffectionList, eventData, iconData, han
             {!currentLocked && (
               <div className="flex items-center gap-2">
                 <div className="flex items-center text-[10px] font-bold text-neutral-400 whitespace-nowrap gap-1">
+                  <span className="text-xs font-bold text-neutral-500">{t('common.exp')}</span>
                   <EditableLevelDisplay
+                    wide
                     value={plan.current.affectionExp}
                     max={affectionExpToNextLevel[plan.current.affection] || 0}
                     min={0}
+                    readOnly={currentReadOnly}
                     onChange={(val) => handlePlanChange('current.affectionExp', val, true)}
                     textClassName="text-neutral-500 dark:text-neutral-300"
                   />
                   <span>/ {affectionExpToNextLevel[plan.current.affection] || 0}</span>
                 </div>
-                <input
-                  type="range"
-                  min="0"
-                  max={affectionExpToNextLevel[plan.current.affection] || 100}
-                  value={plan.current.affectionExp}
-                  onChange={(e) => handlePlanChange('current.affectionExp', Number(e.target.value), true)}
-                  className="flex-1 h-1 bg-neutral-100 rounded-lg appearance-none cursor-pointer dark:bg-neutral-800 accent-neutral-400"
-                />
+                <LockedRange locked={currentReadOnly} className="flex-1 min-w-0">
+                  <input
+                    type="range"
+                    min="0"
+                    max={affectionExpToNextLevel[plan.current.affection] || 100}
+                    value={plan.current.affectionExp}
+                    disabled={currentReadOnly}
+                    onChange={(e) => handlePlanChange('current.affectionExp', Number(e.target.value), true)}
+                    className="w-full h-1 bg-neutral-100 rounded-lg appearance-none cursor-pointer disabled:pointer-events-none disabled:opacity-50 dark:bg-neutral-800 accent-neutral-400"
+                  />
+                </LockedRange>
               </div>
             )}
           </div>
@@ -466,124 +451,134 @@ export const AffectionTab = ({ plan, giftAffectionList, eventData, iconData, han
 
         {/* --- RIGHT: Inventory --- */}
         <div className="flex-1 min-w-0 flex flex-col gap-3">
-          {/* Toolbar */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Selection box */}
-            <div className="flex items-center gap-1.5">
-              <ItemIcon type="Item" itemId={String(SELECTION_BOX_ID)} amount={0} size={7} eventData={eventData} iconData={iconData} />
-              <span className="text-xs font-bold text-neutral-600 dark:text-neutral-300">{t('affectionTab.labels.choiceBox')}</span>
-              <CustomNumberInput
-                value={selectionBoxCount}
-                onChange={(val) => handleUpdateSelectionBox(Number(val))}
-                min={0}
-                max={9999}
-                className="w-14 h-7 bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-600 rounded text-center font-bold text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent"
-              />
-            </div>
-
-            <div className="flex gap-1 ml-auto">
-              {/* Auto-input via Item Scanner */}
+          {/* Owned gifts: what a visitor fills in first, with the scanner as the quick way to fill it */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h3 className="text-sm font-semibold text-neutral-600 dark:text-neutral-300">{t('affectionTab.labels.ownedGifts')}</h3>
+            <label className="flex items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-300 cursor-pointer select-none">
+              <input type="checkbox" checked={hideNonPreferred} onChange={(e) => setHideNonPreferred(e.target.checked)} className="accent-neutral-700 dark:accent-neutral-300" />
+              {t('affectionTab.actions.showPreferredOnly')}
+            </label>
+            <div className="ml-auto flex items-center gap-1.5">
+              {/* Scanning is a deliberate step, so it stays available under the lock, which only guards against slips */}
               <button
+                type="button"
                 onClick={() => window.location.assign(itemScannerLink)}
-                className="px-2.5 py-1 rounded-sm text-xs font-bold transition-all flex items-center gap-1 bg-white text-neutral-500 ring-1 ring-neutral-100 hover:bg-blue-50 hover:text-blue-600 dark:bg-neutral-800 dark:text-neutral-400 dark:ring-neutral-700 dark:hover:bg-blue-900/20 dark:hover:text-blue-300"
-                title="Scan inventory screenshots to auto-input gift materials"
+                title={t('page.description.itemScanner')}
+                aria-label={t('itemScanner.title')}
+                className="flex h-7 min-w-7 items-center justify-center gap-1 rounded border border-neutral-200 bg-white px-1.5 text-xs sm:px-2 text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-neutral-900 disabled:pointer-events-none disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
               >
-                <RiCharacterRecognitionLine size={11} />
+                <RiCharacterRecognitionLine size={13} aria-hidden />
+                <span className="hidden sm:inline">{t('itemScanner.title')}</span>
               </button>
-              {/* Reset button */}
-              <button
-                onClick={handleResetGifts}
-                className="px-2.5 py-1 rounded-sm text-xs font-bold transition-all flex items-center gap-1 bg-white text-neutral-500 ring-1 ring-neutral-100 hover:bg-neutral-50 hover:text-red-500 dark:bg-neutral-800 dark:text-neutral-400 dark:ring-neutral-700 dark:hover:text-red-400"
-                title={t('affectionTab.actions.reset')}
-              >
-                <FiRotateCcw size={11} />
-              </button>
-              <label className="flex items-center gap-1.5 px-1 text-xs font-bold text-neutral-600 dark:text-neutral-300 cursor-pointer select-none">
-                <input type="checkbox" checked={hideNonPreferred} onChange={(e) => setHideNonPreferred(e.target.checked)} className="accent-neutral-700 dark:accent-neutral-300" />
-                {t('affectionTab.actions.showPreferredOnly')}
-              </label>
+              {currentReadOnly ? (
+                <LockedValue>
+                  <button
+                    type="button"
+                    disabled
+                    aria-label={t_ui('reset')}
+                    className="flex h-7 min-w-7 items-center justify-center gap-1 rounded border border-neutral-200 bg-white px-1.5 text-xs sm:px-2 text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-neutral-900 disabled:pointer-events-none disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                  >
+                    <FiRotateCcw size={12} aria-hidden />
+                    <span className="hidden sm:inline">{t_ui('reset')}</span>
+                  </button>
+                </LockedValue>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(true)}
+                  aria-label={t_ui('reset')}
+                  title={t_ui('reset')}
+                  className="flex h-7 min-w-7 items-center justify-center gap-1 rounded border border-neutral-200 bg-white px-1.5 text-xs sm:px-2 text-neutral-600 transition-colors hover:bg-neutral-50 disabled:pointer-events-none disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 hover:text-red-600 dark:hover:text-red-400"
+                >
+                  <FiRotateCcw size={12} aria-hidden />
+                  <span className="hidden sm:inline">{t_ui('reset')}</span>
+                </button>
+              )}
+              {giftActions}
             </div>
           </div>
-
-          {/* Rules: which gifts to give, and whether to convert spare gifts by crafting */}
-          <div className="flex flex-col gap-2 px-1">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
-              <span className="text-xs font-bold text-neutral-500 sm:w-40 shrink-0">{t('affectionTab.rules.giftRule')}</span>
-              <div className="flex items-center gap-1">
-                <SegmentedControl
-                  value={giftRule}
-                  onChange={setGiftRule}
-                  options={[
-                    { value: 'all', label: t('affectionTab.rules.all') },
-                    { value: 'preferred', label: t('affectionTab.rules.preferred') },
-                    { value: 'maxOnly', label: t('affectionTab.rules.maxOnly') },
-                  ]}
-                />
-                {giftRule === 'maxOnly' && (
-                  <Tooltip placement="top" trigger={['hover', 'click']} overlay={<span className="text-xs">{t('affectionTab.rules.maxOnlyHelp')}</span>}>
-                    <span className="text-neutral-400 cursor-help p-1">
-                      <RiInformationLine size={14} />
-                    </span>
-                  </Tooltip>
-                )}
-              </div>
-            </div>
-            <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
-              <span className="text-xs font-bold text-neutral-500 sm:w-40 shrink-0">{t('affectionTab.actions.craftingFill')}</span>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <SegmentedControl
-                  value={convertMode}
-                  onChange={setConvertMode}
-                  options={[
-                    { value: 'off', label: t('affectionTab.rules.convertOff') },
-                    { value: 'toTarget', label: t('affectionTab.rules.convertToTarget') },
-                    { value: 'all', label: t('affectionTab.rules.all') },
-                  ]}
-                />
-                {simulateCrafting && (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="flex items-center gap-1 text-xs text-neutral-500">
-                      <ItemIcon type="Item" itemId={CRAFT_STONE_ITEM_KEY.slice(CRAFT_STONE_ITEM_KEY.indexOf('_') + 1)} amount={0} size={7} eventData={eventData} iconData={iconData} />
-                      {stoneName}
-                    </span>
-                    <SegmentedControl
-                      value={stoneMode}
-                      onChange={setStoneMode}
-                      options={[
-                        { value: 'unlimited', label: t('affectionTab.rules.unlimited') },
-                        { value: 'owned', label: t('affectionTab.rules.stoneOwnedMode') },
-                      ]}
-                    />
-                    {stoneMode === 'owned' && (
-                      <CustomNumberInput
-                        value={ownedStones}
-                        onChange={(val) => updateMaterialInventory(CRAFT_STONE_ITEM_KEY, val ?? 0)}
-                        min={0}
-                        max={9999999}
-                        className="w-24 h-7 bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-600 rounded text-center font-bold text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent"
-                      />
+          {/* Calculation options sit above the grid, which can run long, and stay folded: the defaults suit most visitors */}
+          <div>
+            <button
+              type="button"
+              aria-expanded={optionsOpen}
+              aria-controls={optionsId}
+              onClick={() => setOptionsOpen(!optionsOpen)}
+              className="flex min-h-7 max-w-full items-center gap-1.5 rounded text-xs text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-neutral-100"
+            >
+              <HiChevronRight className={`h-3.5 w-3.5 shrink-0 text-neutral-400 transition-transform ${optionsOpen ? 'rotate-90' : ''}`} aria-hidden />
+              <span className="shrink-0 font-semibold">{t('affectionTab.labels.calcOptions')}</span>
+              {!optionsOpen && <span className="truncate text-neutral-400 dark:text-neutral-500">{optionsSummary}</span>}
+            </button>
+            {/* Phones stack each label over its control; from sm up the labels get their own column. Either way the stone settings that
+                appear with conversion only lengthen their own row. */}
+            {optionsOpen && (
+              <div id={optionsId} className="mt-1 flex flex-col gap-1 sm:grid sm:grid-cols-[auto_1fr] sm:items-start sm:gap-x-3 sm:gap-y-2 sm:pl-5">
+                <div className="contents">
+                  <span className="text-xs text-neutral-500 sm:leading-7 dark:text-neutral-400">{t('affectionTab.rules.giftRule')}</span>
+                  <div className="flex items-center gap-1">
+                    <SegmentedControl fill value={giftRule} onChange={setGiftRule} options={giftRuleOptions} />
+                    {/* Always shown, so picking an option never shifts the buttons */}
+                    <Tooltip placement="top" trigger={['hover', 'click']} overlay={<span className="text-xs">{t('affectionTab.rules.maxOnlyHelp')}</span>}>
+                      <button
+                        type="button"
+                        aria-label={t('affectionTab.rules.maxOnlyHelp')}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
+                      >
+                        <RiInformationLine size={14} />
+                      </button>
+                    </Tooltip>
+                  </div>
+                </div>
+                <div className="contents">
+                  <span className="mt-2 text-xs text-neutral-500 sm:mt-0 sm:leading-7 dark:text-neutral-400">{t('affectionTab.actions.craftingFill')}</span>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
+                    <SegmentedControl fill value={convertMode} onChange={setConvertMode} options={convertOptions} />
+                    {simulateCrafting && (
+                      <div className="flex items-center gap-2">
+                        <span className="flex min-w-0 items-center gap-1 text-xs text-neutral-500">
+                          <ItemIcon type="Item" itemId={CRAFT_STONE_ITEM_KEY.slice(CRAFT_STONE_ITEM_KEY.indexOf('_') + 1)} amount={0} size={6} eventData={eventData} iconData={iconData} />
+                          <span className="truncate" title={stoneName}>
+                            {stoneName}
+                          </span>
+                        </span>
+                        <SegmentedControl
+                          value={stoneMode}
+                          onChange={setStoneMode}
+                          options={[
+                            { value: 'unlimited', label: t('affectionTab.rules.unlimited') },
+                            { value: 'owned', label: t('affectionTab.rules.stoneOwnedMode') },
+                          ]}
+                        />
+                        {stoneMode === 'owned' && currentReadOnly && <LockedValue className="text-sm font-bold tabular-nums">{ownedStones.toLocaleString()}</LockedValue>}
+                        {stoneMode === 'owned' && !currentReadOnly && (
+                          <CustomNumberInput
+                            value={ownedStones}
+                            onChange={(val) => updateMaterialInventory(CRAFT_STONE_ITEM_KEY, val ?? 0)}
+                            min={0}
+                            max={9999999}
+                            className="w-20 shrink-0 h-7 bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-600 rounded text-center font-bold text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent"
+                          />
+                        )}
+                      </div>
                     )}
                   </div>
-                )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
-
-          <div className="flex justify-end text-[9px] text-neutral-400 dark:text-neutral-500 px-1 pb-1 select-none">
-            <span className="flex items-center gap-1">
-              <RiKeyboardLine className="shrink-0" />
-              <Trans
-                i18nKey="planner:common.tabNavTip"
-                components={{
-                  kbd: <kbd className="px-1 py-0.5 bg-neutral-200 dark:bg-neutral-700 border border-neutral-300 dark:border-neutral-600 rounded text-[0.8em] font-mono" />,
-                }}
-              />
-            </span>
-          </div>
-
           {/* Gift grid */}
-          <div className="pr-1 pb-2">
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(80px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2">
+          <div>
+            <div className="grid grid-cols-[repeat(auto-fill,4.5rem)] justify-between gap-x-2 gap-y-5">
+              {/* The selection box is owned stock like the gifts, so it is entered in the same grid */}
+              <div className="flex w-full flex-col gap-1">
+                <div className="relative mx-auto aspect-square w-14 overflow-hidden rounded-md [--item-icon-size:100%]">
+                  <ItemIcon type="Item" itemId={String(SELECTION_BOX_ID)} amount={0} size={13} eventData={eventData} iconData={iconData} />
+                </div>
+                {/* The full name wraps to two lines rather than being cut off */}
+                <div className="mb-auto line-clamp-2 break-keep text-center text-[10px] leading-3 text-neutral-500 dark:text-neutral-400">{t('affectionTab.labels.choiceBox')}</div>
+                <GiftCounter value={selectionBoxCount} onChange={handleUpdateSelectionBox} readOnly={currentReadOnly} label={t('affectionTab.labels.choiceBox')} />
+              </div>
               {displayedGifts.map((gift) => (
                 <GiftItem
                   key={gift.id}
@@ -596,6 +591,7 @@ export const AffectionTab = ({ plan, giftAffectionList, eventData, iconData, han
                   onSelect={allStudents ? () => setSelectedGiftId(selectedGiftId === gift.id ? null : gift.id) : undefined}
                   isSelected={selectedGiftId === gift.id}
                   skipLabel={skippedIds.has(gift.id) ? skipLabel : undefined}
+                  readOnly={currentReadOnly}
                 />
               ))}
             </div>
@@ -605,6 +601,17 @@ export const AffectionTab = ({ plan, giftAffectionList, eventData, iconData, han
                 <p className="text-sm font-medium">{t('affectionTab.messages.noItems')}</p>
               </div>
             )}
+          </div>
+          <div className="hidden justify-end text-[10px] text-neutral-400 dark:text-neutral-500 select-none sm:flex">
+            <span className="flex items-center gap-1">
+              <RiKeyboardLine className="shrink-0" />
+              <Trans
+                i18nKey="planner:common.tabNavTip"
+                components={{
+                  kbd: <kbd className="px-1 py-0.5 bg-neutral-200 dark:bg-neutral-700 border border-neutral-300 dark:border-neutral-600 rounded text-[0.8em] font-mono" />,
+                }}
+              />
+            </span>
           </div>
         </div>
 
@@ -617,7 +624,19 @@ export const AffectionTab = ({ plan, giftAffectionList, eventData, iconData, han
           })()}
       </div>
 
-      <CraftNodeRecommendations giftAffectionList={giftAffectionList} eventData={eventData} iconData={iconData} locale={locale} simulateCrafting={simulateCrafting} />
+      <ConfirmDialog
+        open={confirmReset}
+        message={t('affectionTab.actions.resetConfirm')}
+        confirmLabel={t('affectionTab.actions.reset')}
+        danger
+        onConfirm={() => {
+          handleResetGifts();
+          setConfirmReset(false);
+        }}
+        onCancel={() => setConfirmReset(false)}
+      />
+
+      <CraftNodeRecommendations giftAffectionList={giftAffectionList} eventData={eventData} iconData={iconData} locale={locale} simulateCrafting={simulateCrafting} compact={compactCraftNodes} />
     </div>
   );
 };

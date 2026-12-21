@@ -101,6 +101,10 @@ const STAT_NAME: Record<string, string> = {
   ReduceWeakDamagedRate: 'ReduceWeakDamagedRate',
   EnhanceBasicsDamageRate: 'EnhanceBasicsDamageRate',
 };
+
+export function skillStatName(stat: string | undefined): string | undefined {
+  return STAT_NAME[stat?.split('_')[0] ?? ''];
+}
 // Listed in display order (most commonly searched first).
 const STAT_ORDER = [
   'ATK',
@@ -200,7 +204,7 @@ function classifyEffect(effect: Skill['Effects'][number]): SkillEffectKey | null
       return 'buff:shield';
     case 'Buff': {
       const category = targetsEnemy(effect.Target) ? 'debuff' : 'buff';
-      const name = STAT_NAME[effect.Stat?.split('_')[0] ?? ''];
+      const name = skillStatName(effect.Stat);
       return `${category}:${includesValue(STAT_ORDER, name) ? name : 'etc'}`;
     }
     case 'DamageDebuff':

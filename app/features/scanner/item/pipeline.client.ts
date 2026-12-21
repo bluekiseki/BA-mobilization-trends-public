@@ -11,6 +11,7 @@ import { loadIcons } from '../core/iconLoader';
 export interface PipelineCallbacks {
   compatPlaybackLabel?: string;
   webCodecsLabel?: string;
+  wasmDecodeLabel?: string;
   onCompatPlayback?: () => void;
   onLog: (msg: string, level?: 'info' | 'warn' | 'error') => void;
   onProgress: (step: string, percent: number) => void;
@@ -55,6 +56,7 @@ async function processVideo(file: File, cb: PipelineCallbacks): Promise<VideoSca
     signal: cb.signal,
     compatPlaybackLabel: cb.compatPlaybackLabel,
     webCodecsLabel: cb.webCodecsLabel,
+    wasmDecodeLabel: cb.wasmDecodeLabel,
     onCompatPlayback: cb.onCompatPlayback,
   });
 

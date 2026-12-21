@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { connectedComponents, median } from './image';
+import { connectedComponents, median, reshapeBox } from './image';
 
 describe('image primitives', () => {
   it('computes odd and even medians like numpy', () => {
@@ -12,5 +12,13 @@ describe('image primitives', () => {
     const components = connectedComponents(mask, 4, 3);
     expect(components).toHaveLength(1);
     expect(components[0]).toMatchObject({ x: 0, y: 0, width: 4, height: 3, area: 6 });
+  });
+
+  it('reshapes a box around its centre to a target aspect', () => {
+    const box = reshapeBox({ x: 10, y: 20, width: 88, height: 90 }, 304 / 240, 1.1);
+    expect(box.height).toBeCloseTo(99);
+    expect(box.width / box.height).toBeCloseTo(304 / 240);
+    expect(box.x + box.width / 2).toBeCloseTo(54);
+    expect(box.y + box.height / 2).toBeCloseTo(65);
   });
 });

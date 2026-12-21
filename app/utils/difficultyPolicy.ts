@@ -36,15 +36,11 @@ export function getDifficultyFromScore(score: number): DifficultyName {
 }
 
 export function getDifficultyFromScoreAndBoss(score: number, server: GameServer, id: string): DifficultyName {
-  const needOldVersion = isNeedOldVersion(server, id);
+  return isNeedOldVersion(server, id) ? getDifficultyFromScore(score) : getCurrentRaidDifficultyFromScore(score);
+}
 
-  for (const diff of needOldVersion ? difficultyInfo : difficultyNewInfo) {
-    if (score >= diff.cut) {
-      return diff.name;
-    }
-  }
-
-  return 'Normal';
+export function getCurrentRaidDifficultyFromScore(score: number): DifficultyName {
+  return difficultyNewInfo.find((diff) => score >= diff.cut)?.name ?? 'Normal';
 }
 
 export function getDifficultyInfoFromScoreAndBoss(server: GameServer, id: string) {

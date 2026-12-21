@@ -1,5 +1,6 @@
-import type { FieldEventTab, FieldEventResult } from '~/types/minigame/fieldEvent';
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import type { FieldEventTab } from '~/types/minigame/fieldEvent';
+import { useState, useMemo, useCallback } from 'react';
+import { computeFieldEventResult, getFieldMaxLevel } from '~/features/event-planner/logic/planSources/minigames';
 import { useTranslation } from 'react-i18next';
 import { FaCheckDouble } from 'react-icons/fa';
 import { ItemIcon } from '../../../components/item/Icon';
@@ -16,7 +17,6 @@ interface FieldEventPlannerProps {
   eventId: number;
   eventData: WithNonNullable<EventData, 'currency' | 'field'>;
   iconData: IconData;
-  onCalculate: (result: FieldEventResult | null) => void;
   remainingCurrency: Record<number, number>;
 }
 
@@ -37,13 +37,13 @@ const getQuestName = (keyData: { Kr: string; Jp: string; NameEn: string; NameTw:
 // FieldDateId = SeasonId * 100 + dayIndex
 const getDayIndex = (fieldDateId: number) => fieldDateId % 100;
 
-export const FieldEventPlanner = ({ eventId, eventData, iconData, onCalculate, remainingCurrency }: FieldEventPlannerProps) => {
+export const FieldEventPlanner = ({ eventId, eventData, iconData, remainingCurrency }: FieldEventPlannerProps) => {
   const { t, i18n } = useTranslation('planner', { keyPrefix: 'field_event' });
   const { t: t_p } = useTranslation('planner');
   const { t: t_ui } = useTranslation('ui');
   const [fromDayValue, setFromDayValue] = useState('');
 
-  const { fieldEventActiveTab: activeTab, setFieldEventActiveTab: setActiveTab, fieldEventDisplayResult: displayResult, setFieldEventDisplayResult: setDisplayResult } = useEventSettings(eventId);
+  const { fieldEventActiveTab: activeTab, setFieldEventActiveTab: setActiveTab } = useEventSettings(eventId);
 
   const { fieldEventConfig, setFieldEventConfig } = usePlanForEvent(eventId);
   const config: FieldEventConfig = fieldEventConfig ?? defaultFieldEventConfig;
@@ -53,10 +53,7 @@ export const FieldEventPlanner = ({ eventId, eventData, iconData, onCalculate, r
 
   const { FieldQuest: quests, FieldMasteryLevel: levels, FieldMasteryManage: masteryManage, FieldContentStageReward: stageRewards } = fieldData;
 
-  const maxLevel = useMemo(() => {
-    const levelsWithReward = levels.filter((l) => l.Reward && l.Reward.length > 0);
-    return levelsWithReward.length > 0 ? Math.max(...levelsWithReward.map((l) => l.Level)) : levels.length;
-  }, [levels]);
+  const maxLevel = useMemo(() => getFieldMaxLevel(levels), [levels]);
 
   const masteryName = useMemo(() => {
     const manage = masteryManage[0];
@@ -84,90 +81,14 @@ export const FieldEventPlanner = ({ eventId, eventData, iconData, onCalculate, r
     return Array.from(map.entries()).sort(([a], [b]) => a - b);
   }, [quests]);
 
-  const calculate = useCallback(
-    (cfg: FieldEventConfig) => {
-      const cost: Record<string, number> = {};
-      const rewards: Record<string, number> = {};
-
-      const addReward = (type: string, id: number, amount: number) => {
-        const key = `${type}_${id}`;
-        rewards[key] = (rewards[key] || 0) + amount;
-      };
-
-      const addCost = (type: string, id: number, amount: number) => {
-        const key = `${type}_${id}`;
-        cost[key] = (cost[key] || 0) + amount;
-      };
-
-      // Quest rewards: completions to be done
-      for (const quest of quests) {
-        const key = String(quest.FieldSeasonId);
-        const toBeDone = cfg.questCompletions[key] ?? 0;
-        if (toBeDone <= 0) continue;
-        for (const r of quest.Reward) {
-          addReward(r.RewardParcelType, r.RewardId, r.RewardAmount * toBeDone);
-        }
-      }
-
-      // Mastery level rewards
-      const start = Math.max(1, cfg.masteryStartLevel);
-      const end = Math.min(maxLevel, cfg.masteryEndLevel);
-      for (const level of levels) {
-        if (level.Level < start || level.Level > end) continue;
-        if (!level.Reward) continue;
-        for (const r of level.Reward) {
-          addReward(r.RewardParcelType, r.RewardId, r.RewardAmount);
-        }
-      }
-
-      // Stage farming rewards and cost
-      if (entryCurrencyId) {
-        for (const [stageId, rewardItems] of stageEntries) {
-          const runs = cfg.stageRunCounts[stageId] ?? 0;
-          const includeFirstClear = cfg.stageFirstClears[stageId] ?? false;
-
-          if (runs > 0) {
-            const stageCost = getStageCost(eventId, stageId) * runs;
-            addCost('Item', entryCurrencyId, stageCost);
-          }
-
-          for (const r of rewardItems) {
-            if (r.RewardProb === 0) continue;
-            const isSpecial = r.RewardTag === 'FirstClear' || r.RewardTag === 'ThreeStar';
-
-            if (isSpecial) {
-              if (includeFirstClear) {
-                addReward(r.RewardParcelType, r.RewardId, r.RewardAmount);
-              }
-            } else {
-              if (runs <= 0) continue;
-              const amount = (r.RewardAmount * r.RewardProb) / 10000;
-              addReward(r.RewardParcelType, r.RewardId, amount * runs);
-            }
-          }
-        }
-      }
-
-      const result: FieldEventResult = { cost, rewards };
-      setDisplayResult(result);
-      onCalculate(result);
-    },
-    [quests, levels, stageEntries, maxLevel, entryCurrencyId, eventId, setDisplayResult, onCalculate],
-  );
-
-  useEffect(() => {
-    if (!displayResult) {
-      calculate(config);
-    }
-  }, []);
+  const displayResult = useMemo(() => computeFieldEventResult(eventData, eventId, config), [eventData, eventId, config]);
 
   const updateConfig = useCallback(
     (patch: Partial<FieldEventConfig>) => {
       const next = { ...config, ...patch };
       setFieldEventConfig(next);
-      calculate(next);
     },
-    [config, setFieldEventConfig, calculate],
+    [config, setFieldEventConfig],
   );
 
   const setQuestCompletion = (fieldSeasonId: number, count: number) => {

@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
+import { HiOutlineArchiveBox } from 'react-icons/hi2';
 import { ItemIcon } from '../item/Icon';
 import { MaterialItemTable } from '../item/MaterialItemTable';
 import { MaterialLevelToggle, type MaterialDetailLevel } from '../item/MaterialLevelToggle';
@@ -12,6 +13,9 @@ import { groupMaterialNeeds, FUNGIBLE_POOLS, computeSubPoolXp, compactSubPool } 
 import { localeLink } from '~/utils/localeLink';
 import type { UwXpResult } from '~/utils/uwMaterialXp';
 import type { EventData, IconData, IconInfos } from '~/types/plannerData';
+
+// The shortfall is shown in full with thousands separators, not abbreviated like the icon amount
+const formatFull = (n: number): string => Math.round(n).toLocaleString('en-US');
 
 interface MaterialNeedsSectionProps {
   calculatedNeeds: Record<string, number>;
@@ -284,7 +288,8 @@ interface NeedsItemProps {
   incomeByKey?: IncomeByKey;
 }
 
-const NeedsItem = ({ itemKey, amount, materialInventory, eventData, iconData, iconSize, incomeByKey }: NeedsItemProps) => {
+// Memoized: an edit usually changes a few amounts, so the other icons of the grid keep their last render
+const NeedsItem = memo(function NeedsItem({ itemKey, amount, materialInventory, eventData, iconData, iconSize, incomeByKey }: NeedsItemProps) {
   const { i18n } = useTranslation('planner');
   const location = useLocation();
   const [type, id] = itemKey.split('_');
@@ -298,7 +303,7 @@ const NeedsItem = ({ itemKey, amount, materialInventory, eventData, iconData, ic
       <ItemIcon type={type} itemId={id} amount={amount} size={iconSize} eventData={eventData} iconData={iconData} />
       {hasInventoryData && (
         <span className={`text-xs font-semibold leading-none ${deficit > 0 ? deficitColor : deficit < 0 ? 'text-green-500' : 'text-neutral-400 dark:text-neutral-500'}`}>
-          {deficit > 0 ? `−${deficit}` : deficit < 0 ? `+${-deficit}` : '✓'}
+          {deficit > 0 ? `−${formatFull(deficit)}` : deficit < 0 ? `+${formatFull(-deficit)}` : '✓'}
         </span>
       )}
     </>
@@ -312,11 +317,11 @@ const NeedsItem = ({ itemKey, amount, materialInventory, eventData, iconData, ic
       {content}
     </Link>
   );
-};
+});
 
 export const MaterialNeedsSection = ({ calculatedNeeds, eventData, iconData, title, uwSummary, incomeByKey }: MaterialNeedsSectionProps) => {
-  const { materialInventory } = useGlobalStore();
-  const { t, i18n } = useTranslation('planner');
+  const materialInventory = useGlobalStore((state) => state.materialInventory);
+  const { t, i18n } = useTranslation(['planner', 'common']);
   const { t: tUi } = useTranslation('ui');
   const location = useLocation();
 
@@ -343,10 +348,10 @@ export const MaterialNeedsSection = ({ calculatedNeeds, eventData, iconData, tit
 
   return (
     <div className="mt-4 space-y-2">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <h3 className="font-bold dark:text-neutral-200">{sectionTitle}</h3>
-        <div className="flex items-center gap-2">
-          <div className="flex text-xs rounded border border-neutral-400 dark:border-neutral-600 overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 whitespace-nowrap text-xs rounded border border-neutral-400 dark:border-neutral-600 overflow-hidden">
             {(
               [
                 ['grid', t('materialTable.view.grid')],
@@ -366,7 +371,7 @@ export const MaterialNeedsSection = ({ calculatedNeeds, eventData, iconData, tit
               </button>
             ))}
           </div>
-          <div className={`flex text-xs rounded border border-neutral-400 dark:border-neutral-600 overflow-hidden ${view === 'table' ? 'hidden' : ''}`}>
+          <div className={`flex shrink-0 whitespace-nowrap text-xs rounded border border-neutral-400 dark:border-neutral-600 overflow-hidden ${view === 'table' ? 'hidden' : ''}`}>
             {(
               [
                 ['id', t('inventory.sortByType')],
@@ -390,9 +395,10 @@ export const MaterialNeedsSection = ({ calculatedNeeds, eventData, iconData, tit
           </div>
           <Link
             to={inventoryLink}
-            className="text-xs px-2 py-1 rounded border transition-colors text-neutral-500 dark:text-neutral-400 border-neutral-400 dark:border-neutral-600 hover:border-blue-400 dark:hover:border-blue-500"
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs px-2 py-1 rounded border transition-colors text-neutral-500 dark:text-neutral-400 border-neutral-400 dark:border-neutral-600 hover:border-blue-400 dark:hover:border-blue-500"
           >
-            {t('ui.ownedInput')}
+            <HiOutlineArchiveBox className="h-3.5 w-3.5" aria-hidden />
+            {t('common:navigation.inventory')}
           </Link>
         </div>
       </div>
@@ -400,7 +406,7 @@ export const MaterialNeedsSection = ({ calculatedNeeds, eventData, iconData, tit
       {view === 'table' ? (
         <div className="space-y-2">
           <MaterialLevelToggle value={level} onChange={setLevel} className="ml-auto w-fit" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 overflow-y-auto max-h-[36rem]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 overflow-y-auto max-h-144">
             {rows.map((row) => (
               <MaterialItemTable key={row.key} row={row} eventData={eventData} iconData={iconData} locale={locale} level={level} />
             ))}

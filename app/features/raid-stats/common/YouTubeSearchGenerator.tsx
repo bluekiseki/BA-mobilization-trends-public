@@ -8,9 +8,10 @@ import bossData from '~/data/bossdata.json';
 import { useTranslation } from 'react-i18next';
 import { isTotalAssault } from '../../../utils/raid/report';
 import { type_translation } from '../../../components/raid/raidToString';
-import { getKstTime } from '~/data/globalRaidDates';
+import { getGmt9Time } from '~/data/globalRaidDates';
 import { cdn } from '~/utils/cdn';
 import { toLocations } from '~/utils/raidLocation';
+import { terrain_translation } from '~/components/raid/teran';
 
 // --- Props ---
 export type DefenseType = 'LightArmor' | 'HeavyArmor' | 'Unarmed' | 'ElasticArmor' | 'CompositeArmor';
@@ -29,11 +30,6 @@ export const raid_translation: Record<string, Record<LocaleShortName, string>> =
   eraid: { en: 'Grand Assault', ko: '대결전', ja: '大決戦', zh_Hant: '大決戰' },
 };
 
-export const terrain_translation: Record<string, Record<LocaleShortName, string>> = {
-  Outdoor: { en: 'Outdoor', ko: '야외', ja: '屋外', zh_Hant: '室外' },
-  Indoor: { en: 'Indoor', ko: '실내', ja: '屋内', zh_Hant: '室內' },
-  Street: { en: 'Street', ko: '시가지', ja: '市街地', zh_Hant: '市區' },
-};
 const defense_type_translation = type_translation;
 
 export const attack_type_translation: Record<string, Record<LocaleShortName, string>> = {
@@ -130,7 +126,7 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds }: 
   const dateRangeStrings = useMemo(() => {
     if (!raidInfo.Date) return null;
     try {
-      const raidStart = !raidInfo.Date.includes(' ') ? new Date(raidInfo.Date + 'T09:00:00') : new Date(getKstTime(raidInfo.Date));
+      const raidStart = !raidInfo.Date.includes(' ') ? new Date(raidInfo.Date + 'T09:00:00') : new Date(getGmt9Time(raidInfo.Date));
       const startDate = new Date(raidStart);
       const endDate = new Date(raidStart);
 

@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getCombatStyleFormId } from '~/utils/combatStyle';
 import type { Character, ReportEntryRank, ReportStudentData } from '../../../../types/raidReport';
 import { StudentIcon } from '../../../../components/student/studentIcon';
 import { useTranslation } from 'react-i18next';
 import { CompositionDetailView } from './compositionDetailView';
-import { InfiniteScrollList } from '~/components/common/InfiniteScrollList';
+import { isValid, processGroup, sortVariants, type AggregatedComp, type TeamSnapshot } from './compositionAggregate';
+import { VariantStats } from './VariantStats';
 import type { GameServer, RaidInfo } from '~/types/data';
 import { RankScatterPlot } from './RankScatterPlot';
 import { FaChevronDown } from 'react-icons/fa6';
@@ -14,40 +16,19 @@ import { CheckboxSelect } from '~/components/common/CheckboxSelect';
 import { matchesScope, type VideoScope } from '../../common/video/videoMerge';
 import { VideoMatchSection } from '../../common/video/VideoMatchSection';
 import { useMergedVideos } from '../../common/video/useMergedVideos';
+import { useJpRankStats } from '../../common/video/useJpRankStats';
+import { compositionKey, videoPartyKeys } from '../../common/video/rankEstimate';
+import { teamIds } from './starDistribution';
+import { PartyIconRow } from '~/components/student/PartyIconRow';
 import { hasVideoPartyInfo } from '../../common/video/videoFilters';
 import type { VideoEntry } from '../../common/video/types';
 import { useStudentFilterSearch } from '../useStudentFilterSearch';
 import { StudentFilterBar } from '../StudentFilterBar';
-import { createStudentFilter, matchesStudentFilter, type StudentFilterState } from '../studentFilter';
+import { createStudentFilter, hasStudentFilter, matchesStudentFilter, type PartyMember, type StudentFilterState } from '../studentFilter';
+import { getCharacterStarValue, isTotalAssault } from '~/utils/raid/report';
 import type { Locale } from '~/utils/i18n/config';
-import { SheetIcon } from '~/components/common/SheetIcon';
-
-// --- Types ---
-interface TeamSnapshot {
-  m: (Character | null)[];
-  s: (Character | null)[];
-}
-
-interface PositionVariant {
-  key: string;
-  teams: TeamSnapshot[];
-  count: number;
-}
-
-interface MulliganVariant {
-  key: string;
-  mulliganIdsByTeam: number[][]; // per-party mulligan IDs; in pick order when hasMulliganOrder
-  count: number;
-}
-
-interface AggregatedComp {
-  key: string;
-  totalCount: number;
-  ranks: number[];
-  posVariants: PositionVariant[];
-  mulVariants: MulliganVariant[];
-  hasMulliganOrder: boolean;
-}
+import { AddToPartyPlanButton } from '../../common/AddToPartyPlanButton';
+import { teamsFromReport } from '../../common/partyPlanTeams';
 
 interface FilterState {
   usePartyCount: boolean;
@@ -60,33 +41,52 @@ interface FilterState {
   onlyWithVideo: boolean;
 }
 
-const MUL_OX_MAX_PER_TEAM = 3;
-
-// --- Helper ---
-const isValid = (c: Character | null): c is Character => c !== null && c !== undefined && Boolean(c.id);
+/** Members of one team with their star on the raid-report scale; assists keep the same star as owned copies. */
+function teamMembers(team: TeamSnapshot): PartyMember[] {
+  return [...team.m, ...team.s].filter(isValid).map((c) => ({ id: c.id, star: Math.abs(getCharacterStarValue(c)) }));
+}
 
 export const CompositionChart: React.FC<{
   data: ReportEntryRank[];
   detailedData?: ReportEntryRank[];
+  // Every ranked record of this season and boss, unfiltered (feeds the video rank estimate)
+  allData?: ReportEntryRank[];
   studentData: ReportStudentData;
   raidInfo: RaidInfo;
   server: GameServer;
   onScrollToFilter?: () => void;
   useDetailed: boolean;
   onUseDetailedChange: (v: boolean) => void;
-}> = React.memo(({ data, detailedData, studentData, raidInfo, server, onScrollToFilter, useDetailed, onUseDetailedChange }) => {
+}> = React.memo(({ data, detailedData, allData, studentData, raidInfo, server, onScrollToFilter, useDetailed, onUseDetailedChange }) => {
   const { t, i18n } = useTranslation('dashboard'); // Translation hook
   const { t: t_ui } = useTranslation('ui');
   const locale = i18n.language as Locale;
   const [analysisUnit, setAnalysisUnit] = useState<'report' | 'team'>('report');
   const [selectedCompKey, setSelectedCompKey] = useState<string | null>(null);
+  // Party slots (of the expanded composition's most common arrangement) the placement stats and videos are narrowed to; empty = all
+  // Selected party keys (sorted student IDs), so a selection keeps pointing at the same party when the arrangement order changes
+  const [partyFilter, setPartyFilter] = useState<string[]>([]);
   const [visibleCount, setVisibleCount] = useState(5);
   const [showIdOrder, setShowIdOrder] = useState(false);
   const [sortBy, setSortBy] = useState<'count' | 'bestRank'>('count');
   const merged = useMergedVideos(server, raidInfo.Id);
   const [videoScope, setVideoScope] = useState<VideoScope>('all');
   const videoData = merged.loaded ? merged.videos : null;
+  // Same JP rank estimate as the videos page; the party file is the one this dashboard already loaded on JP (cached).
+  const { context: rankContext, parties: rankParties } = useJpRankStats(server, raidInfo, raidInfo.Type ?? 'All', merged.referenceRaidId, locale, allData);
   const [studentFilter, setStudentFilter] = useState<StudentFilterState>(createStudentFilter);
+
+  // Only videos with party info can match a composition, so count just those per origin.
+  const videoScopeCounts = useMemo(() => {
+    let current = 0;
+    let reference = 0;
+    for (const video of videoData ?? []) {
+      if (!hasVideoPartyInfo(video)) continue;
+      if (video.isReference) reference += 1;
+      else current += 1;
+    }
+    return { current, reference };
+  }, [videoData]);
 
   const matchingVideos = useMemo(() => {
     if (!videoData) return new Map<string, VideoEntry[]>();
@@ -196,183 +196,142 @@ export const CompositionChart: React.FC<{
   }, [activeData, analysisUnit, filters.usePartyCount, filters.minParty, filters.maxParty, filters.useTeamIndex, filters.teamIndexDir, filters.teamIndexVal]);
 
   // Step 2: Composition generation (including excludeIncomplete filter)
-  const compData = useMemo(() => {
-    const compMap = new Map<string, AggregatedComp>();
-    const isReportMode = analysisUnit === 'report';
-    const excludeIncomplete = filters.excludeIncomplete;
+  // The student filter is applied per team before aggregating, because stars only exist on the raw teams.
+  const buildCompData = useCallback(
+    (studentFilterToApply: StudentFilterState | null) => {
+      const compMap = new Map<string, AggregatedComp>();
+      const isReportMode = analysisUnit === 'report';
+      const excludeIncomplete = filters.excludeIncomplete;
 
-    for (let i = 0; i < filteredData.length; i++) {
-      const { targets, entry } = filteredData[i];
+      for (let i = 0; i < filteredData.length; i++) {
+        const { targets, entry } = filteredData[i];
 
-      if (isReportMode) {
-        processGroup(targets, entry.typeRanking || entry.r, compMap, excludeIncomplete, true);
-      } else {
-        for (let j = 0; j < targets.length; j++) {
-          processGroup([targets[j]], entry.typeRanking || entry.r, compMap, excludeIncomplete, false);
+        if (isReportMode) {
+          processGroup(targets, entry.typeRanking || entry.r, compMap, excludeIncomplete, true);
+        } else {
+          for (let j = 0; j < targets.length; j++) {
+            if (studentFilterToApply && !matchesStudentFilter([teamMembers(targets[j])], studentFilterToApply)) continue;
+            processGroup([targets[j]], entry.typeRanking || entry.r, compMap, excludeIncomplete, false);
+          }
+        }
+      }
+
+      const sorted = Array.from(compMap.values())
+        .map(sortVariants)
+        .sort((a, b) => {
+          if (sortBy === 'bestRank') {
+            return Math.min(...a.ranks) - Math.min(...b.ranks);
+          }
+          return b.totalCount - a.totalCount;
+        });
+
+      if (filters.onlyWithVideo && videoData) {
+        return sorted.filter((comp) => (matchingVideos.get(comp.key)?.length ?? 0) > 0);
+      }
+      return sorted;
+    },
+    [filteredData, analysisUnit, filters.excludeIncomplete, sortBy, filters.onlyWithVideo, matchingVideos, videoData],
+  );
+  // Without the student filter: the total for the filtered count and the base for student search ranking
+  const baseCompData = useMemo(() => buildCompData(null), [buildCompData]);
+  const compData = useMemo(
+    () => (analysisUnit === 'team' && hasStudentFilter(studentFilter) ? buildCompData(studentFilter) : baseCompData),
+    [analysisUnit, studentFilter, buildCompData, baseCompData],
+  );
+
+  // How often each student appears at each star in the teams being analysed, for the filter's star picker
+  const studentStarOptions = useMemo(() => {
+    const stars = new Map<number, Map<number, number>>();
+    if (analysisUnit !== 'team') return stars;
+    for (const { targets } of filteredData) {
+      for (const team of targets) {
+        const members = teamMembers(team);
+        // Same rule as the aggregation: incomplete teams are not counted when they are excluded
+        if (filters.excludeIncomplete && members.length < 6) continue;
+        for (const member of members) {
+          const counts = stars.get(member.id) ?? new Map<number, number>();
+          counts.set(member.star, (counts.get(member.star) ?? 0) + 1);
+          stars.set(member.id, counts);
         }
       }
     }
+    return stars;
+  }, [analysisUnit, filteredData, filters.excludeIncomplete]);
 
-    const sorted = Array.from(compMap.values())
-      .map((g) => {
-        g.posVariants.sort((a, b) => b.count - a.count);
-        g.mulVariants.sort((a, b) => b.count - a.count);
-        return g;
-      })
-      .sort((a, b) => {
-        if (sortBy === 'bestRank') {
-          return Math.min(...a.ranks) - Math.min(...b.ranks);
+  // Records that fielded the composition under the current filters
+  const entriesOfComp = useCallback(
+    (compKey: string) =>
+      activeData.filter((e) => {
+        const tot = e.t.length;
+        if (filters.usePartyCount && (tot < filters.minParty || tot > filters.maxParty)) return false;
+
+        let targets: TeamSnapshot[] = e.t;
+        if (analysisUnit === 'team' && filters.useTeamIndex) {
+          const idx = filters.teamIndexDir === 'start' ? filters.teamIndexVal - 1 : tot - filters.teamIndexVal;
+          targets = e.t[idx] ? [e.t[idx]] : [];
         }
-        return b.totalCount - a.totalCount;
-      });
 
-    if (filters.onlyWithVideo && videoData) {
-      return sorted.filter((comp) => (matchingVideos.get(comp.key)?.length ?? 0) > 0);
+        const iterations = analysisUnit === 'report' ? [targets] : targets.map((t) => [t]);
+        return iterations.some((currentTeams) => {
+          const teams = filters.excludeIncomplete ? currentTeams.filter((t) => [...t.m, ...t.s].filter(isValid).length >= 6) : currentTeams;
+          if (analysisUnit !== 'report' && teams.length < currentTeams.length) return false;
+          const sortedIds = teams.flatMap((t) => [...t.m, ...t.s].filter(isValid).map((c) => c.id));
+          if (sortedIds.length === 0) return false;
+          if (analysisUnit === 'team' && !matchesStudentFilter([teams.flatMap(teamMembers)], studentFilter)) return false;
+          return sortedIds.sort((a, b) => a - b).join(',') === compKey;
+        });
+      }),
+    [activeData, filters, analysisUnit, studentFilter],
+  );
+  // The record with the highest score (hence the highest difficulty) among those that fielded the composition
+  const bestEntryOf = (compKey: string) => entriesOfComp(compKey).reduce<(typeof activeData)[number] | undefined>((best, entry) => (!best || entry.s > best.s ? entry : best), undefined);
+  const isRaid = isTotalAssault(raidInfo);
+  const expandedCompEntries = useMemo(() => (selectedCompKey ? entriesOfComp(selectedCompKey) : []), [selectedCompKey, entriesOfComp]);
+
+  // Party keys of the expanded composition in its most common arrangement (T1, T2, ...); report mode only.
+  const expandedPartyKeys = useMemo(() => {
+    if (analysisUnit !== 'report') return [];
+    const comp = compData.find((c) => c.key === selectedCompKey);
+    return comp?.posVariants[0]?.teams.map((team) => compositionKey(teamIds(team))) ?? [];
+  }, [compData, selectedCompKey, analysisUnit]);
+  // Parties that are no longer in the expanded composition drop out of the filter.
+  const selectedPartyKeys = useMemo(() => partyFilter.filter((key) => expandedPartyKeys.includes(key)), [partyFilter, expandedPartyKeys]);
+
+  // Placement and mulligan variants of just the selected parties, aggregated like the list itself.
+  const partyScopedComp = useMemo(() => {
+    if (selectedPartyKeys.length === 0) return null;
+    const wanted = new Set(selectedPartyKeys);
+    const map = new Map<string, AggregatedComp>();
+    for (const entry of expandedCompEntries) {
+      const teams = entry.t.filter((team) => wanted.has(compositionKey(teamIds(team))));
+      if (teams.length > 0) processGroup(teams, entry.typeRanking || entry.r, map, filters.excludeIncomplete, true);
     }
-    return sorted;
-  }, [filteredData, analysisUnit, filters.excludeIncomplete, sortBy, filters.onlyWithVideo, matchingVideos, videoData]);
+    const comp = map.get(compositionKey(selectedPartyKeys.flatMap((key) => key.split(',').map(Number))));
+    return comp ? sortVariants(comp) : null;
+  }, [selectedPartyKeys, expandedCompEntries, filters.excludeIncomplete]);
 
-  const displayedCompData = useMemo(() => {
-    if (analysisUnit !== 'team') return compData;
-    return compData.filter((comp) => matchesStudentFilter([comp.key.split(',').map(Number)], studentFilter));
-  }, [compData, analysisUnit, studentFilter]);
-
-  const expandedCompEntries = useMemo(() => {
-    if (!selectedCompKey) return [];
-    return activeData.filter((e) => {
-      const tot = e.t.length;
-      if (filters.usePartyCount && (tot < filters.minParty || tot > filters.maxParty)) return false;
-
-      let targets: TeamSnapshot[] = e.t;
-      if (analysisUnit === 'team' && filters.useTeamIndex) {
-        const idx = filters.teamIndexDir === 'start' ? filters.teamIndexVal - 1 : tot - filters.teamIndexVal;
-        targets = e.t[idx] ? [e.t[idx]] : [];
-      }
-
-      const iterations = analysisUnit === 'report' ? [targets] : targets.map((t) => [t]);
-      return iterations.some((currentTeams) => {
-        const teams = filters.excludeIncomplete ? currentTeams.filter((t) => [...t.m, ...t.s].filter(isValid).length >= 6) : currentTeams;
-        if (analysisUnit !== 'report' && teams.length < currentTeams.length) return false;
-        const sortedIds = teams.flatMap((t) => [...t.m, ...t.s].filter(isValid).map((c) => c.id));
-        if (sortedIds.length === 0) return false;
-        if (analysisUnit === 'team' && !matchesStudentFilter([sortedIds], studentFilter)) return false;
-        return sortedIds.sort((a, b) => a - b).join(',') === selectedCompKey;
-      });
+  // Videos that contain every selected party, whatever their other parties are.
+  const partyScopedVideos = useMemo(() => {
+    if (!videoData || selectedPartyKeys.length === 0) return null;
+    return videoData.filter((video) => {
+      if (!hasVideoPartyInfo(video) || !matchesScope(video, videoScope)) return false;
+      const keys = new Set(videoPartyKeys(video).map((party) => party.key));
+      return selectedPartyKeys.every((key) => keys.has(key));
     });
-  }, [selectedCompKey, activeData, filters, analysisUnit, studentFilter]);
+  }, [videoData, selectedPartyKeys, videoScope]);
 
   const studentUsageCounts = useMemo<Map<number, number>>(() => {
     const map = new Map<number, number>();
-    for (const comp of compData) {
+    for (const comp of baseCompData) {
       const ids = comp.key.split(',').map(Number);
       for (const id of ids) {
         map.set(id, (map.get(id) ?? 0) + comp.totalCount);
       }
     }
     return map;
-  }, [compData]);
+  }, [baseCompData]);
 
   const { studentNames, searchFn } = useStudentFilterSearch(studentData, locale, studentUsageCounts);
-
-  function processGroup(currentTeams: TeamSnapshot[], rank: number, compMap: Map<string, AggregatedComp>, excludeIncomplete: boolean, isReportMode: boolean) {
-    const allMemberIds: number[] = [];
-    const mulliganIdsByTeam: number[][] = [];
-    let hasIndexData = false;
-    const sortedCompIds: number[] = [];
-    let hasIncomplete = false;
-
-    const posKeyParts: string[] = [];
-
-    for (const team of currentTeams) {
-      let validCount = 0;
-      const mIds: number[] = [];
-      const teamMemberIds: number[] = [];
-
-      for (const c of team.m) {
-        if (c && c.id) {
-          mIds.push(c.id);
-          teamMemberIds.push(c.id);
-          validCount++;
-        } else {
-          mIds.push(0);
-        }
-      }
-      const sIds: number[] = [];
-      for (const c of team.s) {
-        if (c && c.id) {
-          sIds.push(c.id);
-          teamMemberIds.push(c.id);
-          validCount++;
-        } else {
-          sIds.push(0);
-        }
-      }
-
-      if (excludeIncomplete && validCount < 6) {
-        if (isReportMode) {
-          // report mode: Skip incomplete teams
-          continue;
-        } else {
-          // team mode: Exclude incomplete teams
-          hasIncomplete = true;
-          break;
-        }
-      }
-
-      // Add only verified teams
-      for (const id of teamMemberIds) {
-        allMemberIds.push(id);
-        sortedCompIds.push(id);
-      }
-      const teamMulls = [...team.m, ...team.s].filter((c): c is Character => !!(c && teamMemberIds.includes(c.id) && (c.mulliganIndex !== undefined || c.isMulligan)));
-      if (teamMulls.some((c) => c.mulliganIndex !== undefined)) {
-        hasIndexData = true;
-        teamMulls.sort((a, b) => (a.mulliganIndex ?? 999) - (b.mulliganIndex ?? 999));
-      } else {
-        teamMulls.sort((a, b) => a.id - b.id);
-      }
-      mulliganIdsByTeam.push(teamMulls.map((c) => c.id));
-      posKeyParts.push(`${mIds.join(',')}|${sIds.join(',')}`);
-    }
-
-    if (hasIncomplete || allMemberIds.length === 0) return;
-
-    sortedCompIds.sort((a, b) => a - b);
-    const compKey = sortedCompIds.join(',');
-
-    let group = compMap.get(compKey);
-    if (!group) {
-      group = {
-        key: compKey,
-        totalCount: 0,
-        ranks: [],
-        posVariants: [],
-        mulVariants: [],
-        hasMulliganOrder: false,
-      };
-      compMap.set(compKey, group);
-    }
-    group.totalCount++;
-    group.ranks.push(rank);
-
-    const posKey = posKeyParts.join('_');
-    let posVar = group.posVariants.find((v) => v.key === posKey);
-    if (!posVar) {
-      const teamsForDisplay = excludeIncomplete ? currentTeams.filter((team) => [...team.m, ...team.s].filter(isValid).length >= 6) : currentTeams;
-      posVar = { key: posKey, teams: teamsForDisplay, count: 0 };
-      group.posVariants.push(posVar);
-    }
-    posVar.count++;
-
-    if (hasIndexData) group.hasMulliganOrder = true;
-    const mulKey = mulliganIdsByTeam.map((ids) => ids.join(',')).join('|');
-    let mulVar = group.mulVariants.find((v) => v.key === mulKey);
-    if (!mulVar) {
-      mulVar = { key: mulKey, mulliganIdsByTeam, count: 0 };
-      group.mulVariants.push(mulVar);
-    }
-    mulVar.count++;
-  }
 
   // const handleNumInput = (setter: (v: number) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
   const handleNumInput = (setter: (v: number) => void) => (e: number | null) => {
@@ -484,8 +443,8 @@ export const CompositionChart: React.FC<{
               <CheckboxSelect<VideoScope>
                 ariaLabel={t('videos_scope_label')}
                 options={[
-                  { value: server === 'jp' ? 'current' : 'reference', label: 'JP' },
-                  { value: server === 'kr' ? 'current' : 'reference', label: 'GL·KR' },
+                  { value: server === 'jp' ? 'current' : 'reference', label: 'JP', count: server === 'jp' ? videoScopeCounts.current : videoScopeCounts.reference },
+                  { value: server === 'kr' ? 'current' : 'reference', label: 'GL·KR', count: server === 'kr' ? videoScopeCounts.current : videoScopeCounts.reference },
                 ]}
                 selectedValues={new Set<VideoScope>(videoScope === 'all' ? ['current', 'reference'] : videoScope === 'none' ? [] : [videoScope])}
                 onChange={(values) => {
@@ -547,8 +506,9 @@ export const CompositionChart: React.FC<{
               studentNames={studentNames}
               searchFn={searchFn}
               usageCounts={studentUsageCounts}
-              filteredCount={displayedCompData.length}
-              totalCount={compData.length}
+              filteredCount={compData.length}
+              totalCount={baseCompData.length}
+              starOptions={studentStarOptions}
               compact
             />
           </div>
@@ -556,21 +516,36 @@ export const CompositionChart: React.FC<{
       </div>
 
       {/* --- List Rendering --- */}
-      {displayedCompData.slice(0, visibleCount).map((comp, i) => {
+      {compData.slice(0, visibleCount).map((comp, i) => {
         const topPos = comp.posVariants[0];
         const topMul = comp.mulVariants[0];
         const isExpanded = selectedCompKey === comp.key;
         const videoMatches = matchingVideos.get(comp.key) ?? [];
+        // Rendered in two places: beside the count on small screens, in the card corner on wider ones
+        const planButton = (
+          <AddToPartyPlanButton
+            teams={() => teamsFromReport(topPos.teams, isRaid ? undefined : raidInfo.Type, isRaid ? undefined : bestEntryOf(comp.key)?.s)}
+            meta={() => {
+              const best = bestEntryOf(comp.key);
+              return { score: isRaid ? best?.s : undefined, rank: best ? best.typeRanking || best.r : undefined };
+            }}
+            sourceType={isRaid ? 'raid' : 'eraid'}
+            source={{ raidId: raidInfo.Id, server, armorType: raidInfo.Type, boss: raidInfo.Boss }}
+          />
+        );
 
         return (
           <div
             data-component-name="CompositionChart"
             key={`${comp.key}-${i}`}
-            className={`bg-white dark:bg-neutral-800 p-1 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:border-teal-500 transition-all ${isExpanded ? 'ring-1 ring-teal-500' : ''}`}
+            className={`relative bg-white dark:bg-neutral-800 p-1 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:border-teal-500 transition-all ${isExpanded ? 'ring-1 ring-teal-500' : ''}`}
           >
             <div
               className="group flex flex-col items-center md:flex-row md:items-center gap-4 cursor-pointer p-2 rounded-lg transition-colors "
-              onClick={() => setSelectedCompKey((prev) => (prev === comp.key ? null : comp.key))}
+              onClick={() => {
+                setSelectedCompKey((prev) => (prev === comp.key ? null : comp.key));
+                setPartyFilter([]);
+              }}
             >
               {/* --- Left: Character icon area --- */}
               <div className="flex flex-col gap-2 shrink-0 w-full md:w-auto items-center md:items-start">
@@ -588,7 +563,10 @@ export const CompositionChart: React.FC<{
                           const mulProps = mulIdx >= 0 ? (comp.hasMulliganOrder ? { mulliganIndex: mulIdx } : { isMulligan: true as const }) : {};
                           return (
                             <div key={idx} className="relative w-full">
-                              <StudentIcon character={{ id: char.id, CombatStyleIndex: char.CombatStyleIndex, ...mulProps } as Character} student={studentData[char.id]} />
+                              <StudentIcon
+                                character={{ id: char.id, CombatStyleIndex: char.CombatStyleIndex, ...mulProps } as Character}
+                                student={studentData[getCombatStyleFormId(char.id, char.CombatStyleIndex)]}
+                              />
                             </div>
                           );
                         })}
@@ -601,7 +579,10 @@ export const CompositionChart: React.FC<{
               <div className="flex-1 w-full flex flex-col justify-center shrink-0 min-w-0 text-center md:text-left">
                 <div className="flex justify-between items-baseline mb-0 mx-1.5 px-1">
                   <span className="text-neutral-700 dark:text-neutral-100 text-base font-bold">{((comp.totalCount / activeData.length) * 100).toFixed(1)}%</span>
-                  <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">{comp.totalCount.toLocaleString()}</span>
+                  <span className="flex items-center gap-1">
+                    <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">{comp.totalCount.toLocaleString()}</span>
+                    <span className="md:hidden">{planButton}</span>
+                  </span>
                 </div>
                 {/* {activeData.length}-{activeData[activeData.length - 1].r }-{activeData[0].r}-{console.log(activeData) || '1'} */}
                 <RankScatterPlot
@@ -621,6 +602,8 @@ export const CompositionChart: React.FC<{
                 <FaChevronDown className={`transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''}`} size={16} />
               </div>
             </div>
+
+            <div className="hidden md:block absolute right-1.5 top-1.5">{planButton}</div>
 
             {isExpanded && (
               <div className="mt-4 pt-4 border-t border-dashed border-neutral-200 dark:border-neutral-700 animate-fadeIn">
@@ -657,21 +640,36 @@ export const CompositionChart: React.FC<{
                   />
                 </div> */}
 
-                {videoMatches.length > 0 && (
+                {analysisUnit === 'report' && topPos.teams.length > 1 && (
                   <>
                     <div className="my-4 border-t dark:border-neutral-700"></div>
-                    <VideoMatchSection videos={videoMatches} studentData={studentData} />
+                    <PartySlotToggle parties={topPos.teams.map(teamIds)} studentData={studentData} selected={selectedPartyKeys} onChange={setPartyFilter} />
+                  </>
+                )}
+                {(partyScopedVideos ?? videoMatches).length > 0 && (
+                  <>
+                    <div className="my-4 border-t dark:border-neutral-700"></div>
+                    <VideoMatchSection
+                      videos={partyScopedVideos ?? videoMatches}
+                      studentData={studentData}
+                      raidInfo={raidInfo}
+                      server={server}
+                      rankContext={rankContext}
+                      rankParties={rankParties}
+                      // view=detail lets the videos page link back to this detail view
+                      viewAllPath={`/dashboard/${server}/videos?raid=${raidInfo.Id}${raidInfo.Type ? `&type=${raidInfo.Type}` : ''}&view=detail`}
+                    />
                   </>
                 )}
                 <div className="my-4 border-t dark:border-neutral-700"></div>
-                <VariantStats comp={comp} studentData={studentData} />
+                <VariantStats comp={partyScopedComp ?? comp} studentData={studentData} />
               </div>
             )}
           </div>
         );
       })}
 
-      {visibleCount < displayedCompData.length && (
+      {visibleCount < compData.length && (
         <button onClick={() => setVisibleCount((p) => p + 20)} className="w-full py-2 bg-neutral-200 dark:bg-neutral-700 rounded">
           {t_ui('loadMore')}
         </button>
@@ -680,127 +678,35 @@ export const CompositionChart: React.FC<{
   );
 });
 
-// --- Extracted Component: VariantStats ---
-const VariantStats: React.FC<{
-  comp: AggregatedComp;
+/** Party dropdown: all parties, or any set of them (selecting every party is the same as all). */
+function PartySlotToggle({
+  parties,
+  studentData,
+  selected,
+  onChange,
+}: {
+  // Student IDs per party slot, in the composition's most common arrangement
+  parties: number[][];
   studentData: ReportStudentData;
-}> = ({ comp }) => {
-  const { t } = useTranslation('dashboard');
-  const [mulView, setMulView] = useState<'order' | 'ox'>('order');
-
-  const oxVariants = useMemo(() => {
-    if (!comp.hasMulliganOrder) return comp.mulVariants;
-    const map = new Map<string, MulliganVariant>();
-    for (const v of comp.mulVariants) {
-      const oxIdsByTeam = v.mulliganIdsByTeam.map((ids) => [...ids].slice(0, MUL_OX_MAX_PER_TEAM).sort((a, b) => a - b));
-      const oxKey = oxIdsByTeam.map((ids) => ids.join(',')).join('|');
-      const existing = map.get(oxKey);
-      if (existing) {
-        existing.count += v.count;
-      } else {
-        map.set(oxKey, { key: oxKey, mulliganIdsByTeam: oxIdsByTeam, count: v.count });
-      }
-    }
-    return [...map.values()].sort((a, b) => b.count - a.count);
-  }, [comp.mulVariants, comp.hasMulliganOrder]);
-
-  const displayedMulVariants = !comp.hasMulliganOrder || mulView === 'ox' ? oxVariants : comp.mulVariants;
-
+  // Selected party keys; empty means all
+  selected: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const { t } = useTranslation(['dashboard', 'mypage', 'planner']);
+  const all = { value: 'all', label: t('actualStats.all') };
+  const options = parties.map((ids, slot) => ({ value: compositionKey(ids), label: t('mypage:raids.modal.party', { n: slot + 1 }), icon: <PartyIconRow ids={ids} studentData={studentData} /> }));
   return (
-    <div data-component-name="VariantStats" className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-      <div>
-        <h4 className="font-bold mb-2 text-neutral-600 dark:text-neutral-400">{t('composition.placement_variants')}</h4>
-        <InfiniteScrollList
-          items={comp.posVariants}
-          className="space-y-1 max-h-60 overflow-y-auto custom-scrollbar p-1"
-          renderItem={(v, idx) => (
-            <li key={idx} className="flex items-center justify-between p-2 bg-neutral-50 dark:bg-neutral-900 rounded border border-neutral-100 dark:border-neutral-700">
-              <div className="flex flex-col gap-1">
-                {v.teams.map((team, tIdx) => (
-                  <div key={tIdx} className="flex -space-x-1 scale-90 origin-left">
-                    {[...team.m, ...team.s].map((c, ci) => (
-                      <div key={ci} className="w-11 h-11 rounded-sm border-white dark:border-neutral-600 overflow-hidden">
-                        {c && <SheetIcon sheet="student" id={c.id} alt="" />}
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
-              <span className="text-xs font-mono ml-2 whitespace-nowrap">
-                {v.count} <span className="text-neutral-400">({Math.round((v.count / comp.totalCount) * 100)}%)</span>
-              </span>
-            </li>
-          )}
-        />
-      </div>
-      <div>
-        <div className="flex items-center gap-2 mb-2">
-          <h4 className="font-bold text-neutral-600 dark:text-neutral-400">{t('composition.mulligan_variants')}</h4>
-          {comp.hasMulliganOrder && (
-            <div className="flex border border-neutral-200 dark:border-neutral-600 overflow-hidden text-xs">
-              <button
-                onClick={() => setMulView('order')}
-                className={`px-2 py-0.5 transition-colors ${mulView === 'order' ? 'bg-ba-btn-blue text-black' : 'bg-neutral-50 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-700 cursor-pointer'}`}
-              >
-                {t('composition.mulligan_view_order')}
-              </button>
-              <button
-                onClick={() => setMulView('ox')}
-                className={`px-2 py-0.5 border-l border-neutral-200 dark:border-neutral-600 transition-colors ${mulView === 'ox' ? 'bg-ba-btn-blue text-black' : 'bg-neutral-50 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-700 cursor-pointer'}`}
-              >
-                O/X
-              </button>
-            </div>
-          )}
-        </div>
-        <InfiniteScrollList
-          items={displayedMulVariants}
-          className="space-y-1 max-h-60 overflow-y-auto custom-scrollbar p-1"
-          renderItem={(v, idx) => (
-            <li key={idx} className="flex items-center justify-between p-2 bg-neutral-50 dark:bg-neutral-900 rounded border border-neutral-100 dark:border-neutral-700">
-              <div className="flex flex-col gap-1">
-                {v.mulliganIdsByTeam.map((teamIds, tIdx) => (
-                  <div key={tIdx} className="flex items-center gap-1 flex-wrap">
-                    {teamIds.length === 0 ? (
-                      <span className="text-neutral-400 text-xs">-</span>
-                    ) : (
-                      teamIds.map((id, pickIdx) => (
-                        <div key={id} className="relative">
-                          <div
-                            className={`w-10 h-10 rounded-full overflow-hidden border-2 box-border ${
-                              comp.hasMulliganOrder && mulView === 'order'
-                                ? pickIdx >= 3
-                                  ? 'border-blue-400 dark:border-[#71fdff]'
-                                  : 'border-yellow-500 dark:border-yellow-200'
-                                : 'border-yellow-500 dark:border-yellow-200'
-                            }`}
-                          >
-                            <SheetIcon sheet="student" id={id} alt="" />
-                          </div>
-                          {comp.hasMulliganOrder && mulView === 'order' && (
-                            <div
-                              className="absolute top-0 right-0 z-10 text-[8px] font-bold leading-none px-0.5"
-                              style={{
-                                backgroundColor: pickIdx >= 3 ? '#5cc8fa' : '#fff26a',
-                                color: pickIdx >= 3 ? '#153f5b' : '#80522d',
-                              }}
-                            >
-                              {pickIdx + 1}
-                            </div>
-                          )}
-                        </div>
-                      ))
-                    )}
-                  </div>
-                ))}
-              </div>
-              <span className="text-xs font-mono ml-2 whitespace-nowrap">
-                {v.count} <span className="text-neutral-400">({Math.round((v.count / comp.totalCount) * 100)}%)</span>
-              </span>
-            </li>
-          )}
-        />
-      </div>
-    </div>
+    <CheckboxSelect<string>
+      ariaLabel={t('planner:interactive_world_raid.total_parties')}
+      options={options}
+      allOption={all}
+      className="w-fit"
+      buttonClassName="flex min-h-11 min-w-32 items-center justify-between gap-2 border border-neutral-300 bg-white px-2 text-base text-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100 sm:min-h-7 sm:text-sm"
+      selectedValues={new Set(selected.length === 0 ? [all.value] : selected)}
+      onChange={(values) => {
+        const next = options.map((option) => option.value).filter((value) => values.has(value));
+        onChange(next.length === options.length ? [] : next);
+      }}
+    />
   );
-};
+}

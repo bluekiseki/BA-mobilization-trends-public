@@ -11,6 +11,8 @@ interface NumberInputProps extends Omit<React.InputHTMLAttributes<HTMLInputEleme
   disabled?: boolean;
   // Slim fixed-width 0 / - / + / M buttons at every width; the input flexes to fill the remaining space
   fluidInput?: boolean;
+  // A light, small counter (28px, rounded border, only - and +) for dense grids of item tiles
+  compact?: boolean;
 }
 
 const useLongPress = (/*onShortPress: () => void, */ onLongPress: () => void, disabled: boolean = false, delay: number = 600) => {
@@ -56,7 +58,7 @@ const useLongPress = (/*onShortPress: () => void, */ onLongPress: () => void, di
   };
 };
 
-export const NumberInput = ({ value, onChange, min, max, disabled, narrowButtonType = 'max', fluidInput = false, ...rest }: NumberInputProps) => {
+export const NumberInput = ({ value, onChange, min, max, disabled, narrowButtonType = 'max', fluidInput = false, compact = false, ...rest }: NumberInputProps) => {
   const handleDecrement = () => {
     if (disabled) return;
     onChange(Math.max(min, value - 1));
@@ -95,6 +97,30 @@ export const NumberInput = ({ value, onChange, min, max, disabled, narrowButtonT
 
   const wideClass = (narrow: string) => (fluidInput ? 'w-6 shrink-0' : narrow);
   const hiding_in_narrow_width_class = 'hidden sm:block';
+  const compactStep =
+    'w-5 shrink-0 text-sm leading-none text-neutral-500 transition-colors select-none hover:bg-neutral-100 hover:text-neutral-900 disabled:text-neutral-300 disabled:hover:bg-transparent dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100 dark:disabled:text-neutral-600';
+
+  if (compact) {
+    return (
+      <div className="flex h-7 w-full items-stretch overflow-hidden rounded border border-neutral-300 bg-white focus-within:border-neutral-500 dark:border-neutral-600 dark:bg-neutral-900 dark:focus-within:border-neutral-400">
+        <button {...minusButtonEvents} data-history-repeat type="button" onClick={handleDecrement} disabled={disabled || value <= min} tabIndex={-1} aria-label="-1" className={compactStep}>
+          −
+        </button>
+        <CustomNumberInput
+          value={value}
+          onChange={handleChange}
+          min={min}
+          max={max === Infinity ? undefined : max}
+          disabled={disabled}
+          className="w-0 min-w-0 flex-1 border-0 bg-transparent p-0 text-center text-sm font-bold tabular-nums text-neutral-800 focus:outline-none focus:ring-0 dark:text-neutral-100"
+          {...rest}
+        />
+        <button {...plusButtonEvents} data-history-repeat type="button" onClick={handleIncrement} disabled={disabled || value >= max} tabIndex={-1} aria-label="+1" className={compactStep}>
+          +
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex items-center w-full h-8 border border-neutral-400 dark:border-neutral-600 bg-white dark:bg-neutral-700/50">

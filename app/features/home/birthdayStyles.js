@@ -16,6 +16,7 @@ export function updateBirthdayDates() {
     }
     if (offset === 0) {
       sheet.insertRule(`${selector} [data-birthday-portrait]{border-color:#fbbf24}`, sheet.cssRules.length);
+      sheet.insertRule(`${selector} [data-birthday-hat]{display:block}`, sheet.cssRules.length);
       sheet.insertRule(`${selector} [data-day-label]{font-weight:800}`, sheet.cssRules.length);
     }
   }

@@ -1,3 +1,4 @@
+import { virtualIdStart } from '~/schemas/customBanners';
 // app/utils/gachaEngine.ts
 import type { BannerPeriod, BannerStrategy, Student } from '~/types/gacha';
 import {
@@ -171,6 +172,10 @@ export interface SimState {
   // Persist across every banner of the matching track — reset only on actually obtaining that track's pickup.
   chargeNormal: number;
   chargeLimited: number;
+  /** Recruit count at the end of the last banner. A recall/encore banner whose period overlaps that banner continues from it (the count bonus accumulates); every other banner starts from 0. */
+  recruitCount: number;
+  /** End time (ms) of the banner that `recruitCount` belongs to. */
+  recruitCountEndMs: number;
   /** Term-limited 10-pull ticket batches, spent before pyroxene. Persists across every banner in the strategy (chronological order). */
   ticketPool: TicketPoolEntry[];
   /** Pyroxene-equivalent value of eraid/manual (non-gacha) tickets actually spent so far — NOT tickets that merely expired unused. Running total, only ever increases. */
@@ -195,6 +200,7 @@ interface AggregatedStudentData {
 // ==========================================
 
 const getStudentGrade = (id: number): 1 | 2 | 3 | 0 => {
+  if (id >= virtualIdStart && id < 1000000) return 3;
   const prefix = Math.floor(id / 1000);
   if (prefix === 10 || prefix === 20) return 3;
   if (prefix === 13 || prefix === 23) {
@@ -427,7 +433,6 @@ const EMPTY_TICKET_CONTEXT: TicketSimContext = { consumeExpiringTickets: false }
  */
 export const resolveMaxPull = (strat: BannerStrategy, useChargeSystem: boolean): number => {
   if (strat.maxPull != null) return strat.maxPull;
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- this IS the sanctioned fallback read
   return useChargeSystem ? (strat.maxHalfCharges ?? 2) * 100 : (strat.maxSparks ?? 1) * 200;
 };
 
@@ -449,12 +454,14 @@ export const simulateSingleBannerCharge = (state: SimState, strat: BannerStrateg
   const recruitBonusThreshold = strat.recruitBonusThreshold ?? 10;
   const bannerStartTimeMs = getBannerStartTimeMs(banner.startTime);
   const bannerEndTimeMs = getBannerStartTimeMs(banner.endTime);
+  // A recall/encore banner shares the recruit count with the banner it overlaps; the pull budget (maxPull) still counts this banner only.
+  const recruitCountBase = banner.isRecall && bannerStartTimeMs <= state.recruitCountEndMs ? state.recruitCount : 0;
   const { consumeExpiringTickets } = ticketCtx;
   const spendOrCharge = () => {
     if (!consumeTicketOrPyroxene(state, bannerStartTimeMs)) state.totalCost += PYROXENE_PER_10PULL;
   };
   const earnRecruitBonusReward = () => {
-    const countReward = getRecruitCountReward(pullsThisBanner);
+    const countReward = getRecruitCountReward(recruitCountBase + pullsThisBanner);
     if (countReward.ticket > 0)
       state.ticketPool.push({ pullUnits: countReward.ticket * PULL_UNITS_PER_10PULL, expiresAt: getRecruitBonusTicketExpiry(banner.startTime), availableFrom: 0, fromGacha: true });
     if (countReward.eligma > 0) state.totalEligma += countReward.eligma;
@@ -520,8 +527,9 @@ export const simulateSingleBannerCharge = (state: SimState, strat: BannerStrateg
   // Re-evaluated each iteration: check if near next recruitment bonus milestone (bounded, no infinite loop).
   const isNearRecruitBonus = () => {
     if (!claimRecruitBonus) return false;
-    const next = getNextTicketThreshold(pullsThisBanner);
-    return next !== undefined && next - pullsThisBanner <= recruitBonusThreshold;
+    const recruitCount = recruitCountBase + pullsThisBanner;
+    const next = getNextTicketThreshold(recruitCount);
+    return next !== undefined && next - recruitCount <= recruitBonusThreshold;
   };
   // Drain expiring tickets within this banner's window via extra filler pulls when consumeExpiringTickets is on.
   while (
@@ -543,6 +551,8 @@ export const simulateSingleBannerCharge = (state: SimState, strat: BannerStrateg
   // 3. Spark exchange does not apply under the new system — the 200-count hard pity above already
   // guarantees the pickup automatically as a real roll, so there is nothing left to exchange.
 
+  state.recruitCount = recruitCountBase + pullsThisBanner;
+  state.recruitCountEndMs = bannerEndTimeMs;
   pruneTicketPool(state, bannerStartTimeMs);
 };
 
@@ -971,7 +981,7 @@ export const buildGlobalResultFromRaw = (acc: SimRawAccumulator, simCount: numbe
       if (!banner) return null;
       return {
         bannerId: bid,
-        bannerLabel: banner.pickupStudents.map((s) => s.name).join('/'),
+        bannerLabel: banner.customName ?? banner.pickupStudents.map((s) => s.name).join('/'),
         startTime: banner.startTime,
         avgPulls: simCount > 0 ? acc.bannerStatsSum[bid].pulls / simCount : 0,
         avgCost: simCount > 0 ? acc.bannerStatsSum[bid].cost / simCount : 0,
@@ -1147,6 +1157,8 @@ export const runGlobalSimulation = (
       totalCost: 0,
       chargeNormal: initialCharge.normal,
       chargeLimited: initialCharge.limited,
+      recruitCount: 0,
+      recruitCountEndMs: 0,
       // Deep-copied per sim run since consumeTicketOrPyroxene mutates pullUnits in place.
       ticketPool: initialTicketBatches.map((b) => ({ pullUnits: b.pullUnits, expiresAt: b.expiresAt, availableFrom: b.availableFrom, fromGacha: false })),
       nonGachaTicketValueSpent: 0,

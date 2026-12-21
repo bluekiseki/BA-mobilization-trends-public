@@ -8,7 +8,7 @@ import { formatInTimeZone } from '~/components/common/EventInfo';
 import { getlocaleMethond } from '~/utils/locale';
 import type { EventEntry, EventListData } from '~/types/eventList';
 import { getLiveRaidDuration, getLiveRaidInfo } from '~/data/liveRaid';
-import { getKstTime } from '~/data/globalRaidDates';
+import { getGmt9Time } from '~/data/globalRaidDates';
 import { loadRaidFullInfos } from '~/utils/loadRaidInfo';
 import { parseCsvString, type ScheduleTrack } from '~/utils/calender.data';
 import { loadScheduleDataV2 } from '~/utils/calender.data.v2';
@@ -21,6 +21,7 @@ import { sortChangelog } from '~/utils/changelog';
 import changelogJson from '~/data/changelog.json';
 import { type StatusRaid, getBossName, extractLocations, extractBossKeyAndArmorType } from '~/features/home/homeStatus';
 import { toLocations } from '~/utils/raidLocation';
+import { getEventPickupStudentIds } from '~/features/home/eventPickups';
 
 const eventListJson = eventListJsonRaw as unknown as EventListData;
 // ─── Constants ──────────────────────────────────────────────────────────
@@ -54,11 +55,25 @@ export function loadHomeStatus({ context }: LoaderFunctionArgs) {
 
     const current = events.find((e) => now >= e.openTime && now <= e.closeTime);
     if (current) {
-      jpEvent = { id: current.id % 100000, name: current.name, status: 'active', dateIso: current.closeTime.toISOString(), planable: current.planable };
+      jpEvent = {
+        id: current.id % 100000,
+        name: current.name,
+        status: 'active',
+        dateIso: current.closeTime.toISOString(),
+        planable: current.planable,
+        pickupStudentIds: getEventPickupStudentIds('jp', current.openTime.getTime(), current.closeTime.getTime()),
+      };
     } else {
       const upcoming = events.filter((e) => e.openTime > now).sort((a, b) => a.openTime.getTime() - b.openTime.getTime())[0];
       if (upcoming) {
-        jpEvent = { id: upcoming.id % 100000, name: upcoming.name, status: 'upcoming', dateIso: upcoming.openTime.toISOString(), planable: upcoming.planable };
+        jpEvent = {
+          id: upcoming.id % 100000,
+          name: upcoming.name,
+          status: 'upcoming',
+          dateIso: upcoming.openTime.toISOString(),
+          planable: upcoming.planable,
+          pickupStudentIds: getEventPickupStudentIds('jp', upcoming.openTime.getTime(), upcoming.closeTime.getTime()),
+        };
       }
     }
   }
@@ -72,7 +87,7 @@ export function loadHomeStatus({ context }: LoaderFunctionArgs) {
     // Step 1: Check if liveRaids is in progress
     const liveRaids = getLiveRaidInfo(locale);
     if (liveRaids.length > 0) {
-      const startDate = getKstTime(liveRaids[0].Date);
+      const startDate = getGmt9Time(liveRaids[0].Date);
       const endDate = new Date(startDate + getLiveRaidDuration() * 24 * 60 * 60 * 1000 - (11 - 4) * 60 * 60 * 1000);
       if (endDate.getTime() > nowMs) {
         const isGrand = liveRaids.length > 1;
@@ -95,10 +110,10 @@ export function loadHomeStatus({ context }: LoaderFunctionArgs) {
       const eRaids = parseCsvString<{ season: string; startTime: string; endTime: string; boss1: string; boss2: string; boss3: string }>(jpEraidCsvRaw);
 
       // 2-a: Currently active but no live data (external provider not yet updated)
-      const activeJpRaid = raids.filter((r) => getKstTime(r.startTime) <= nowMs && getKstTime(r.endTime) > nowMs).sort((a, b) => getKstTime(b.startTime) - getKstTime(a.startTime))[0];
-      const activeJpERaid = eRaids.filter((r) => getKstTime(r.startTime) <= nowMs && getKstTime(r.endTime) > nowMs).sort((a, b) => getKstTime(b.startTime) - getKstTime(a.startTime))[0];
+      const activeJpRaid = raids.filter((r) => getGmt9Time(r.startTime) <= nowMs && getGmt9Time(r.endTime) > nowMs).sort((a, b) => getGmt9Time(b.startTime) - getGmt9Time(a.startTime))[0];
+      const activeJpERaid = eRaids.filter((r) => getGmt9Time(r.startTime) <= nowMs && getGmt9Time(r.endTime) > nowMs).sort((a, b) => getGmt9Time(b.startTime) - getGmt9Time(a.startTime))[0];
 
-      const useActiveRaid = activeJpRaid && (!activeJpERaid || getKstTime(activeJpRaid.endTime) <= getKstTime(activeJpERaid.endTime));
+      const useActiveRaid = activeJpRaid && (!activeJpERaid || getGmt9Time(activeJpRaid.endTime) <= getGmt9Time(activeJpERaid.endTime));
       if (useActiveRaid) {
         jpRaid = {
           id: `R${activeJpRaid.season}`,
@@ -107,8 +122,8 @@ export function loadHomeStatus({ context }: LoaderFunctionArgs) {
           isGrand: false,
           status: 'active',
           noLink: true,
-          startDateIso: new Date(getKstTime(activeJpRaid.startTime)).toISOString(),
-          endDateIso: new Date(getKstTime(activeJpRaid.endTime)).toISOString(),
+          startDateIso: new Date(getGmt9Time(activeJpRaid.startTime)).toISOString(),
+          endDateIso: new Date(getGmt9Time(activeJpRaid.endTime)).toISOString(),
         };
       } else if (activeJpERaid) {
         const { bossKey } = extractBossKeyAndArmorType(activeJpERaid.boss1);
@@ -123,18 +138,18 @@ export function loadHomeStatus({ context }: LoaderFunctionArgs) {
           isGrand: true,
           status: 'active',
           noLink: true,
-          startDateIso: new Date(getKstTime(activeJpERaid.startTime)).toISOString(),
-          endDateIso: new Date(getKstTime(activeJpERaid.endTime)).toISOString(),
+          startDateIso: new Date(getGmt9Time(activeJpERaid.startTime)).toISOString(),
+          endDateIso: new Date(getGmt9Time(activeJpERaid.endTime)).toISOString(),
           types: types.length > 0 ? types : undefined,
         };
       }
 
       // 2-b: Upcoming raids (startTime > now)
       if (!jpRaid) {
-        const nextJpRaid = raids.filter((r) => getKstTime(r.startTime) > nowMs).sort((a, b) => getKstTime(a.startTime) - getKstTime(b.startTime))[0];
-        const nextJpERaid = eRaids.filter((r) => getKstTime(r.startTime) > nowMs).sort((a, b) => getKstTime(a.startTime) - getKstTime(b.startTime))[0];
+        const nextJpRaid = raids.filter((r) => getGmt9Time(r.startTime) > nowMs).sort((a, b) => getGmt9Time(a.startTime) - getGmt9Time(b.startTime))[0];
+        const nextJpERaid = eRaids.filter((r) => getGmt9Time(r.startTime) > nowMs).sort((a, b) => getGmt9Time(a.startTime) - getGmt9Time(b.startTime))[0];
 
-        const useRaid = nextJpRaid && (!nextJpERaid || getKstTime(nextJpRaid.startTime) <= getKstTime(nextJpERaid.startTime));
+        const useRaid = nextJpRaid && (!nextJpERaid || getGmt9Time(nextJpRaid.startTime) <= getGmt9Time(nextJpERaid.startTime));
         if (useRaid) {
           jpRaid = {
             id: `R${nextJpRaid.season}`,
@@ -142,8 +157,8 @@ export function loadHomeStatus({ context }: LoaderFunctionArgs) {
             locations: extractLocations(nextJpRaid.boss),
             isGrand: false,
             status: 'upcoming',
-            startDateIso: new Date(getKstTime(nextJpRaid.startTime)).toISOString(),
-            endDateIso: new Date(getKstTime(nextJpRaid.endTime)).toISOString(),
+            startDateIso: new Date(getGmt9Time(nextJpRaid.startTime)).toISOString(),
+            endDateIso: new Date(getGmt9Time(nextJpRaid.endTime)).toISOString(),
           };
         } else if (nextJpERaid) {
           const { bossKey } = extractBossKeyAndArmorType(nextJpERaid.boss1);
@@ -157,7 +172,7 @@ export function loadHomeStatus({ context }: LoaderFunctionArgs) {
             locations: extractLocations(bossKey),
             isGrand: true,
             status: 'upcoming',
-            endDateIso: new Date(getKstTime(nextJpERaid.endTime)).toISOString(),
+            endDateIso: new Date(getGmt9Time(nextJpERaid.endTime)).toISOString(),
             types: types.length > 0 ? types : undefined,
           };
         }
@@ -174,30 +189,30 @@ export function loadHomeStatus({ context }: LoaderFunctionArgs) {
     const jpRaids = loadRaidFullInfos('jp');
 
     // Primary: Total Assault
-    const nextKrRaid = raids.filter((r) => getKstTime(r.endTime) > nowMs).sort((a, b) => getKstTime(a.startTime) - getKstTime(b.startTime))[0];
-    const nextKrERaid = eRaids.filter((r) => getKstTime(r.endTime) > nowMs).sort((a, b) => getKstTime(a.startTime) - getKstTime(b.startTime))[0];
+    const nextKrRaid = raids.filter((r) => getGmt9Time(r.endTime) > nowMs).sort((a, b) => getGmt9Time(a.startTime) - getGmt9Time(b.startTime))[0];
+    const nextKrERaid = eRaids.filter((r) => getGmt9Time(r.endTime) > nowMs).sort((a, b) => getGmt9Time(a.startTime) - getGmt9Time(b.startTime))[0];
 
     // console.log('nextKrRaid',nextKrRaid, nextKrERaid)
-    if (!nextKrERaid || (nextKrRaid && getKstTime(nextKrERaid.endTime) > getKstTime(nextKrRaid.endTime))) {
+    if (!nextKrERaid || (nextKrRaid && getGmt9Time(nextKrERaid.endTime) > getGmt9Time(nextKrRaid.endTime))) {
       const jpId = `R${Number(nextKrRaid.season) + DIFF_ID_GL_JP}`;
       const jpInfo = jpRaids.find((r) => r.Id === jpId);
-      const isActive = getKstTime(nextKrRaid.startTime) <= nowMs;
+      const isActive = getGmt9Time(nextKrRaid.startTime) <= nowMs;
       glRaid = {
         id: jpId,
         bossName: jpInfo ? getBossName(jpInfo.Boss, localeShort) : getBossName(nextKrRaid.boss, localeShort),
         locations: toLocations(jpInfo?.Location),
         isGrand: false,
         status: isActive ? 'active' : 'upcoming',
-        endDateIso: new Date(getKstTime(nextKrRaid.endTime)).toISOString(),
-        startDateIso: new Date(getKstTime(nextKrRaid.startTime)).toISOString(),
+        endDateIso: new Date(getGmt9Time(nextKrRaid.endTime)).toISOString(),
+        startDateIso: new Date(getGmt9Time(nextKrRaid.startTime)).toISOString(),
       };
     } else {
       // Fallback: Grand Assault
-      // const nextKrERaid = eRaids.filter((r) => getKstTime(r.endTime) > nowMs).sort((a, b) => getKstTime(a.startTime) - getKstTime(b.startTime))[0];
+      // const nextKrERaid = eRaids.filter((r) => getGmt9Time(r.endTime) > nowMs).sort((a, b) => getGmt9Time(a.startTime) - getGmt9Time(b.startTime))[0];
       if (nextKrERaid) {
         const jpId = `E${nextKrERaid.season}`;
         const jpInfo = jpRaids.find((r) => r.Id === jpId);
-        const isActive = getKstTime(nextKrERaid.startTime) <= nowMs;
+        const isActive = getGmt9Time(nextKrERaid.startTime) <= nowMs;
         const glETypes = jpRaids
           .filter((r) => r.Id === jpId)
           .map((r) => r.Type)
@@ -208,8 +223,8 @@ export function loadHomeStatus({ context }: LoaderFunctionArgs) {
           locations: toLocations(jpInfo?.Location),
           isGrand: true,
           status: isActive ? 'active' : 'upcoming',
-          endDateIso: new Date(getKstTime(nextKrERaid.endTime)).toISOString(),
-          startDateIso: new Date(getKstTime(nextKrERaid.startTime)).toISOString(),
+          endDateIso: new Date(getGmt9Time(nextKrERaid.endTime)).toISOString(),
+          startDateIso: new Date(getGmt9Time(nextKrERaid.startTime)).toISOString(),
           types: glETypes.length > 0 ? glETypes : undefined,
         };
       }

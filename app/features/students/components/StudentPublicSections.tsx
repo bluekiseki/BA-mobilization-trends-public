@@ -8,8 +8,10 @@ import { skillDescriptionParts } from '../data/publicStudent';
 import { useIconSheet } from '~/components/common/SheetIcon';
 import { iconSheetStyle } from '~/utils/iconSheet';
 import { ItemIconView } from '~/components/item/ItemIconView';
-import { getPreferenceIcon } from '~/components/student/GiftStudentSheet';
-import type { EventData, IconData } from '~/types/plannerData';
+import { getPreferenceIcon, GiftStudentSheet } from '~/components/student/GiftStudentSheet';
+import { buildGiftToStudentsMap } from '~/utils/student/giftStudents';
+import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import type { EventData, IconData, StudentData } from '~/types/plannerData';
 import { cdn } from '~/utils/cdn';
 
 let giftIconRequest: Promise<{ iconData: IconData; eventData: EventData }> | null = null;
@@ -39,6 +41,20 @@ function useGiftIcons(enabled: boolean) {
   return icons;
 }
 
+const studentDataRequests = new Map<string, Promise<StudentData>>();
+
+// The full roster is only needed to list who likes a gift, so it loads on the first gift click.
+function loadAllStudents(locale: string): Promise<StudentData> {
+  const key = getLocaleShortName(locale as Locale);
+  let request = studentDataRequests.get(key);
+  if (!request) {
+    request = fetch(cdn(`/schaledb.com/${key}.students.min.json`)).then((res): Promise<StudentData> => res.json());
+    request.catch(() => studentDataRequests.delete(key));
+    studentDataRequests.set(key, request);
+  }
+  return request;
+}
+
 const inputClass = 'rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100';
 
 function SkillText({ skill, level }: { skill: PublicSkill; level: number }) {
@@ -58,7 +74,7 @@ function SkillText({ skill, level }: { skill: PublicSkill; level: number }) {
         return (
           <span key={index} className="whitespace-nowrap">
             {style && <span role="img" aria-hidden="true" className="mr-0.5 inline-block aspect-[47/54] h-[1.2em] align-text-bottom" style={style} />}
-            <strong className="underline">{stat(part.statKey, { defaultValue: part.name })}</strong>
+            <strong className="underline">{part.label ?? stat(part.statKey, { defaultValue: part.name })}</strong>
           </span>
         );
       })}
@@ -188,6 +204,30 @@ export function StudentAffectionSection({
   // Kept as text while typing so the field can be cleared; the rank is clamped on blur
   const [draft, setDraft] = useState('20');
   const giftIcons = useGiftIcons(gifts.length > 0);
+  const { i18n } = useTranslation();
+  const [openGiftId, setOpenGiftId] = useState<string | null>(null);
+  // The roster is stored with the language it was loaded in, so a roster of another language is never shown
+  const [loadedStudents, setLoadedStudents] = useState<{ language: string; data: StudentData } | null>(null);
+  const language = i18n.language;
+  const allStudents = loadedStudents?.language === language ? loadedStudents.data : null;
+  const isGiftOpen = openGiftId !== null;
+  useEffect(() => {
+    if (!isGiftOpen) return;
+    let active = true;
+    loadAllStudents(language).then(
+      (data) => {
+        if (active) setLoadedStudents({ language, data });
+      },
+      () => {
+        if (active) setOpenGiftId(null);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [isGiftOpen, language]);
+  const openGift = (id: string) => setOpenGiftId(id);
+  const selectedGift = gifts.find((gift) => gift.id === openGiftId);
   // Grouped by what each gift is worth, the best first
   const giftGroups = [...Map.groupBy(gifts, (gift) => gift.points)].sort((a, b) => b[0] - a[0]);
   return (
@@ -232,7 +272,16 @@ export function StudentAffectionSection({
                     <li key={gift.id} className="relative" title={gift.name}>
                       {giftIcons ? (
                         <>
-                          <ItemIconView type="Item" itemId={gift.id} amount={0} size={10} eventData={giftIcons.eventData} iconData={giftIcons.iconData} />
+                          <ItemIconView
+                            type="Item"
+                            itemId={gift.id}
+                            amount={0}
+                            size={10}
+                            eventData={giftIcons.eventData}
+                            iconData={giftIcons.iconData}
+                            interactive
+                            onActivate={() => openGift(gift.id)}
+                          />
                           <img src={getPreferenceIcon(gift.preferenceLevel, gift.rarity)} alt="" className="absolute bottom-0 right-0 h-4 w-4" />
                         </>
                       ) : (
@@ -246,6 +295,15 @@ export function StudentAffectionSection({
             ))}
           </div>
         </div>
+      )}
+      {selectedGift && giftIcons && allStudents && (
+        <GiftStudentSheet
+          gift={{ id: selectedGift.id, type: 'Item', rarity: selectedGift.rarity, affectionPoints: selectedGift.points, preferenceLevel: selectedGift.preferenceLevel }}
+          students={buildGiftToStudentsMap(allStudents, giftIcons.eventData)[selectedGift.id] ?? []}
+          eventData={giftIcons.eventData}
+          iconData={giftIcons.iconData}
+          onClose={() => setOpenGiftId(null)}
+        />
       )}
       <dl className="space-y-3 text-sm">
         <div className="flex flex-wrap gap-x-4">

@@ -1,6 +1,7 @@
 // app/components/planner/minigame/ClueSearchPlanner.tsx
-import type { ClueSearchTab, ClueSearchResult } from '~/types/minigame/clueSearch';
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import type { ClueSearchTab } from '~/types/minigame/clueSearch';
+import { useState, useMemo, useCallback } from 'react';
+import { computeClueSearchResult } from '~/features/event-planner/logic/planSources/minigames';
 import { ItemIcon } from '../../../components/item/Icon';
 import type { EventData, IconData } from '~/types/plannerData';
 import { useEventSettings } from '~/features/event-planner/useSettingsStore';
@@ -23,7 +24,6 @@ interface ClueSearchPlannerProps {
   eventId: number;
   eventData: EventData;
   iconData: IconData;
-  onCalculate: (result: ClueSearchResult | null) => void;
   remainingCurrency: Record<number, number>;
 }
 
@@ -70,13 +70,12 @@ const ClueSearchPlannerContent = ({
   eventId,
   eventData,
   iconData,
-  onCalculate,
 }: ClueSearchPlannerProps & { eventData: ClueSearchPlannerProps['eventData'] & { clue: NonNullable<ClueSearchPlannerProps['eventData']['clue']> } }) => {
   const { t, i18n } = useTranslation('planner', { keyPrefix: 'clue_search' });
   const { t: t_ui } = useTranslation('ui');
   const [activeHint, setActiveHint] = useState<string | null>(null);
 
-  const { clueSearchActiveTab: activeTab, setClueSearchActiveTab: setActiveTab, clueSearchDisplayResult: displayResult, setClueSearchDisplayResult: setDisplayResult } = useEventSettings(eventId);
+  const { clueSearchActiveTab: activeTab, setClueSearchActiveTab: setActiveTab } = useEventSettings(eventId);
 
   const { plan, setClueSearchConfig, setPurchaseCounts } = usePlanForEvent(eventId);
   const { alreadyPurchasedCounts, clueSearchConfig } = plan;
@@ -85,12 +84,6 @@ const ClueSearchPlannerContent = ({
   const clueData = eventData.clue;
 
   // Lookup maps
-  const roundMap = useMemo(() => {
-    const map: Record<number, (typeof clueData.round)[0]> = {};
-    clueData.round.forEach((r) => (map[r.Round] = r));
-    return map;
-  }, [clueData.round]);
-
   const clueMap = useMemo(() => {
     const map: Record<number, (typeof clueData.clue)[0]> = {};
     clueData.clue.forEach((c) => (map[c.ClueId] = c));
@@ -98,13 +91,9 @@ const ClueSearchPlannerContent = ({
   }, [clueData.clue]);
 
   // Last non-loop round (one-time content boundary)
-  const { lastOneTimeRound, loopRound } = useMemo(() => {
+  const lastOneTimeRound = useMemo(() => {
     const nonLoop = clueData.round.filter((r) => !r.IsLoop);
-    const loop = clueData.round.find((r) => r.IsLoop) ?? null;
-    return {
-      lastOneTimeRound: nonLoop.length > 0 ? Math.max(...nonLoop.map((r) => r.Round)) : 0,
-      loopRound: loop,
-    };
+    return nonLoop.length > 0 ? Math.max(...nonLoop.map((r) => r.Round)) : 0;
   }, [clueData.round]);
 
   const searchModel = useMemo(() => getClueSearchCostModel(clueData), [clueData]);
@@ -206,82 +195,16 @@ const ClueSearchPlannerContent = ({
   const allRoundsSelected = selectedRounds.size === selectableRounds.length;
   const toggleAllRounds = () => setSelectedRounds(allRoundsSelected ? new Set() : new Set(selectableRounds));
 
-  const getRoundData = useCallback((round: number) => roundMap[round] ?? loopRound, [roundMap, loopRound]);
-
   const isSearchGuide = eventId === 863 && searchModel !== null;
   const currencyName = searchModel ? getItemName(searchModel.costKey, eventData.icons, i18n.language as Locale) : '';
 
-  const calculate = useCallback(
-    (cfg: ClueSearchConfig) => {
-      const { startRound, endRound } = cfg;
-      if (startRound > endRound) {
-        setDisplayResult(null);
-        onCalculate(null);
-        return;
-      }
-
-      const totalRewards: Record<string, number> = {};
-      const totalCost: Record<string, number> = {};
-      let totalFragments = 0;
-
-      for (let round = startRound; round <= endRound; round++) {
-        const roundData = getRoundData(round);
-        if (!roundData) continue;
-
-        // Round completion rewards
-        roundData.Reward.RewardParcelId.forEach((id, idx) => {
-          const key = `${roundData.Reward.RewardParcelTypeStr[idx]}_${id}`;
-          totalRewards[key] = (totalRewards[key] || 0) + roundData.Reward.RewardParcelAmount[idx];
-        });
-
-        // Per-clue-slot: cost is the actual Clue item; reward is the submission reward × amount
-        roundData.ClueId.forEach((clueId, slotIdx) => {
-          const amount = roundData.ClueCostAmount[slotIdx];
-          totalFragments += amount;
-
-          // Cost: actual clue item required (search-based events pay currency per search instead)
-          if (!searchModel) {
-            const costKey = `Item_${clueId}`;
-            totalCost[costKey] = (totalCost[costKey] || 0) + amount;
-          }
-
-          // Submission reward per fragment
-          const clue = clueMap[clueId];
-          if (clue) {
-            clue.RewardParcelId.forEach((rewardId, rewardIdx) => {
-              const rewardKey = `${clue.RewardParcelTypeStr[rewardIdx]}_${rewardId}`;
-              totalRewards[rewardKey] = (totalRewards[rewardKey] || 0) + clue.RewardParcelAmount[rewardIdx] * amount;
-            });
-          }
-        });
-      }
-
-      let searches: number | undefined;
-      if (searchModel) {
-        searches = searchesForFragments(totalFragments, searchModel.inspirationConvertCount);
-        totalCost[searchModel.costKey] = searches * searchModel.costPerSearch;
-      }
-
-      const result: ClueSearchResult = { cost: totalCost, rewards: totalRewards, searches };
-      setDisplayResult(result);
-      onCalculate(result);
-    },
-    [getRoundData, clueMap, searchModel, setDisplayResult, onCalculate],
-  );
-
-  // Auto-calculate on mount if no cached result
-  useEffect(() => {
-    if (!displayResult) {
-      calculate(config);
-    }
-  }, []);
+  const displayResult = useMemo(() => computeClueSearchResult(eventData, config), [eventData, config]);
 
   const handleChange = (field: keyof ClueSearchConfig, raw: number) => {
     const value = Math.max(1, raw || 1);
     const newConfig: ClueSearchConfig =
       field === 'startRound' ? { startRound: value, endRound: Math.max(value, config.endRound) } : { startRound: Math.min(config.startRound, value), endRound: value };
     setClueSearchConfig(newConfig);
-    calculate(newConfig);
   };
 
   // Shortcut: rounds 1 ~ lastOneTimeRound (max non-repeatable rewards)
@@ -289,7 +212,6 @@ const ClueSearchPlannerContent = ({
     if (lastOneTimeRound < 1) return;
     const newConfig: ClueSearchConfig = { startRound: 1, endRound: lastOneTimeRound };
     setClueSearchConfig(newConfig);
-    calculate(newConfig);
   };
 
   // Shop auto-buy: find shop items that give the needed clue items and set purchase counts

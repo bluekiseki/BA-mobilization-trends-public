@@ -89,7 +89,7 @@ const TIER_NAMES: Record<string, string> = { '4': 'Platinum', '3': 'Gold', '2': 
 const compact = (lines: (string | null)[]): string[] => lines.filter((l): l is string => l !== null);
 
 // "2023-01-11 11:00:00" in JST -> ISO UTC
-export function jstToIso(value: string | undefined): string {
+export function gmt9ToIso(value: string | undefined): string {
   if (!value) return '';
   const d = new Date(`${value.replace(' ', 'T')}+09:00`);
   return Number.isNaN(d.getTime()) ? '' : d.toISOString().replace('.000Z', 'Z');
@@ -333,8 +333,8 @@ export function formatEventList(events: { id: number; season: FeedEventSeason }[
         id,
         getPlannerEventName(eventList, id, lang),
         isRerunEvent(id),
-        jstToIso(season.EventContentOpenTime),
-        jstToIso(season.EventContentCloseTime),
+        gmt9ToIso(season.EventContentOpenTime),
+        gmt9ToIso(season.EventContentCloseTime),
         kr ? isoNoMs(kr.start) : '',
         kr ? isoNoMs(kr.end) : '',
         kr ? kr.prediction : '',
@@ -380,9 +380,9 @@ export function formatEventDetail(
     kv('EventId', eventId),
     kv('Name', name),
     kv('Rerun', isRerunEvent(eventId)),
-    kv('JP Start', jstToIso(season.EventContentOpenTime)),
-    kv('JP End', jstToIso(season.EventContentCloseTime)),
-    kv('JP Extension End', jstToIso(season.ExtensionTime)),
+    kv('JP Start', gmt9ToIso(season.EventContentOpenTime)),
+    kv('JP End', gmt9ToIso(season.EventContentCloseTime)),
+    kv('JP Extension End', gmt9ToIso(season.ExtensionTime)),
     kv('GL Start', data.krDates ? isoNoMs(data.krDates.start) : undefined),
     kv('GL End', data.krDates ? isoNoMs(data.krDates.end) : undefined),
     kv('GL Prediction', data.krDates?.prediction),
@@ -606,11 +606,12 @@ export function formatSchedule(tracks: Record<string, ScheduleItemV2[]>, server:
       d?.jfd3rd ? `3rd=${getMLText(d.jfd3rd, lang) ?? ''}` : null,
       d?.jfd4th ? `4th=${getMLText(d.jfd4th, lang) ?? ''}` : null,
       d?.students?.length
-        ? `students=${d.students.map((s) => `${students[s.id]?.Name ?? s.id}(${s.id}${s.limited ? ',limited' : ''}${s.fest ? ',fes' : ''}${s.rerun ? ',rerun' : ''})`).join(',')}`
+        ? `students=${d.students.map((s) => `${students[s.id]?.Name ?? s.name ?? s.id}(${s.id}${s.limited ? ',limited' : ''}${s.fest ? ',fes' : ''}${s.rerun ? ',rerun' : ''})`).join(',')}`
         : null,
     ]).join('; ');
     // Pickups have no title of their own (the calendar shows portraits); name them after the students.
-    const title = item.type === 'pickup' && d?.students?.length ? `${i18n.t('game:pickup')}: ${d.students.map((s) => students[s.id]?.Name ?? s.id).join(', ')}` : getItemTitle(item, lang, i18n);
+    const title =
+      item.type === 'pickup' && d?.students?.length ? `${i18n.t('game:pickup')}: ${d.students.map((s) => students[s.id]?.Name ?? s.name ?? s.id).join(', ')}` : getItemTitle(item, lang, i18n);
     return [item.type, title, isoNoMs(item.startTime), isoNoMs(item.endTime), d?.prediction ?? false, details];
   });
 

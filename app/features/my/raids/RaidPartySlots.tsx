@@ -85,10 +85,10 @@ function Slot({
 
 export function RaidPartySlots({ m, s, students, teamMemberCount = 6, title, activeSlot, activePicker, onPickSlot, onClearSlot }: RaidPartySlotsProps) {
   return (
-    <div className="space-y-2">
+    <div className="@container space-y-2">
       {title && <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{title}</h3>}
-      {/* Slot row */}
-      <div className="flex items-center gap-1">
+      {/* Keep each role on its own row when the full team cannot fit at 40px per slot. */}
+      <div className={`grid items-center gap-x-1 gap-y-3 ${teamMemberCount === 10 ? 'grid-cols-6 @[29rem]:flex' : 'grid-cols-4 @[18rem]:flex'}`}>
         {m.map((slot, index) => (
           <Slot
             key={`m-${index}`}
@@ -102,7 +102,9 @@ export function RaidPartySlots({ m, s, students, teamMemberCount = 6, title, act
             onClearSlot={onClearSlot}
           />
         ))}
-        <div className="shrink-0 px-0.5 text-lg text-neutral-400 dark:text-neutral-500">|</div>
+        <div aria-hidden className={`hidden shrink-0 px-0.5 text-lg text-neutral-400 dark:text-neutral-500 ${teamMemberCount === 10 ? '@[29rem]:block' : '@[18rem]:block'}`}>
+          |
+        </div>
         {s.map((slot, index) => (
           <Slot
             key={`s-${index}`}

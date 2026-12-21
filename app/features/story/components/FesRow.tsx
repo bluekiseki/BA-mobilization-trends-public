@@ -1,7 +1,7 @@
 import type { FesEvent } from '../logic/fes';
 import type { StoryLang } from '../logic/types';
 import { anniversaryLabel } from '../logic/uiText';
-import { CategoryPill, ReleaseLine } from './StorySections';
+import { CategoryPill, ReleaseLine, storyRowGridClass } from './StorySections';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import { useStudentNames } from './useStoryIndex';
 
@@ -9,8 +9,17 @@ import { useStudentNames } from './useStoryIndex';
 export function FesRow({ event, lang }: { event: FesEvent; lang: StoryLang }) {
   const names = useStudentNames(lang);
   return (
-    <li className="grid gap-2 py-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-6">
-      <span className="flex min-w-0 flex-col gap-2">
+    <li className={`${storyRowGridClass} px-1 py-3`}>
+      <ul className="flex flex-wrap content-start items-start gap-1">
+        {event.students.map((student) => (
+          <li key={student.id}>
+            <span className="block size-8 rounded-full bg-neutral-100 sm:size-10 dark:bg-neutral-800" title={names[student.id] ?? student.name}>
+              <SheetIcon sheet="student" id={student.id} alt="" className="size-8 rounded-full sm:size-10" />
+            </span>
+          </li>
+        ))}
+      </ul>
+      <span className="flex min-w-0 flex-col gap-1">
         <span className="flex items-start gap-2">
           <CategoryPill category="Fes" lang={lang} />
           {event.anniversary !== null && (
@@ -18,19 +27,8 @@ export function FesRow({ event, lang }: { event: FesEvent; lang: StoryLang }) {
           )}
           <span className="text-sm font-semibold leading-relaxed">{event.students.map((student) => names[student.id] ?? student.name).join(', ')}</span>
         </span>
-        <span className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <ReleaseLine releases={event.releases} lang={lang} />
-        </span>
+        <ReleaseLine releases={event.releases} lang={lang} />
       </span>
-      <ul className="flex flex-wrap items-start gap-2">
-        {event.students.map((student) => (
-          <li key={student.id}>
-            <span className="block size-12 rounded-full bg-neutral-100 dark:bg-neutral-800" title={names[student.id] ?? student.name}>
-              <SheetIcon sheet="student" id={student.id} alt="" className="size-12 rounded-full" />
-            </span>
-          </li>
-        ))}
-      </ul>
     </li>
   );
 }

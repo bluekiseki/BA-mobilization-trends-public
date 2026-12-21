@@ -54,9 +54,14 @@ const statStudentSchema = z.object({
 export type StatStudent = z.infer<typeof statStudentSchema>;
 
 /** The catalog entry as far as stats are concerned; null when the entry lacks the fields (older or partial data). */
+// Catalog entries never change once loaded, so each one is validated once instead of on every plan edit
+const parsedStatStudents = new WeakMap<object, StatStudent | null>();
 export function parseStatStudent(raw: unknown): StatStudent | null {
+  if (typeof raw === 'object' && raw !== null && parsedStatStudents.has(raw)) return parsedStatStudents.get(raw) ?? null;
   const parsed = statStudentSchema.safeParse(raw);
-  return parsed.success ? parsed.data : null;
+  const student = parsed.success ? parsed.data : null;
+  if (typeof raw === 'object' && raw !== null) parsedStatStudents.set(raw, student);
+  return student;
 }
 
 type StatBlock = Pick<GrowthPlan['current'], 'level' | 'star' | 'uw' | 'uwLevel' | 'passive' | 'affection' | 'equipment' | 'gear' | 'potential'>;

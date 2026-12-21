@@ -103,6 +103,8 @@ export const getEquipmentType = (id: number): string | null => {
 };
 
 export const normalizeBluprintToEquipment = (id: number): number => {
+  // Universal blueprints are items of their own; mapping them would count them as tier-1 equipment.
+  if (id in blueprintIdToType) return id;
   const type = getEquipmentType(id);
   const tier = getTierFromEquipmentId(id);
 
@@ -130,9 +132,17 @@ export const calculateBlueprintCost = (equipmentTier: number): number => {
  * Universal blueprints are spent first on the gear still missing after the owned copies. Lower tiers come first
  * so the same blueprints close as many items as possible. Only gear a blueprint actually covers gets an override.
  */
-export function applyUniversalBlueprints(displayInventory: Record<string, number>, needed: Record<string, number>, deficitByKey: Record<string, number>, diffByKey: Record<string, number>) {
+export function applyUniversalBlueprints(
+  displayInventory: Record<string, number>,
+  needed: Record<string, number>,
+  deficitByKey: Record<string, number>,
+  diffByKey: Record<string, number>,
+): Record<string, number> {
+  // Universal blueprints spent, by their own key.
+  const spentByKey: Record<string, number> = {};
   for (const [type, ids] of Object.entries(equipmentId)) {
-    let blueprints = displayInventory[`Equipment_${equipmentTypeToBlueprint[type]}`] ?? 0;
+    const blueprintKey = `Equipment_${equipmentTypeToBlueprint[type]}`;
+    let blueprints = displayInventory[blueprintKey] ?? 0;
     if (blueprints <= 0) continue;
     for (const [index, id] of ids.entries()) {
       const key = `Equipment_${id}`;
@@ -143,10 +153,12 @@ export function applyUniversalBlueprints(displayInventory: Record<string, number
       const covered = Math.min(missing, Math.floor(blueprints / cost));
       if (covered <= 0) continue;
       blueprints -= covered * cost;
+      spentByKey[blueprintKey] = (spentByKey[blueprintKey] ?? 0) + covered * cost;
       deficitByKey[key] = missing - covered;
       diffByKey[key] = owned + covered - (needed[key] ?? 0);
     }
   }
+  return spentByKey;
 }
 
 export const getMaxTier = (stage: FarmingStage): number => {

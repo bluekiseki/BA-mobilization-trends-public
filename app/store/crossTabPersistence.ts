@@ -5,6 +5,7 @@ import { useEventPlanStore } from '~/store/planner/useEventPlanStore';
 import { useGachaHistoryStore } from '~/store/planner/useGachaHistoryStore';
 import { useResourcePlanStore } from '~/store/planner/useResourcePlanStore';
 import { useRaidHistoryStore } from '~/store/planner/useRaidHistoryStore';
+import { useRaidPlanStore } from '~/store/planner/useRaidPlanStore';
 import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
 import { useLanguageBannerStore } from '~/store/languageBannerState';
 
@@ -22,6 +23,7 @@ export const SYNC_STORES = {
   gachaHistory: useGachaHistoryStore,
   resourcePlan: useResourcePlanStore,
   raidHistory: useRaidHistoryStore,
+  raidPlans: useRaidPlanStore,
 };
 export const SYNC_TRACKED_STORES = Object.values(SYNC_STORES);
 

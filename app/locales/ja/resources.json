@@ -46,19 +46,20 @@
     "selectStudentHint": "上の追跡アイテムから生徒のエレフを選択して、目標を表示・編集してください。"
   },
   "trackedItems": {
+    "neededMaterials": "必要素材",
     "title": "追跡アイテム",
     "searchPlaceholder": "アイテムまたは生徒のあだ名を検索...",
     "activeTarget": "選択済み",
     "noGoalsSet": "設定されたコンテンツの目標がありません。生徒の目標セクションで目標を追加してください。",
     "displayByGrowthPlan": "育成プラン別に表示",
-    "greyOutUnplannedStudents": "育成プランのない生徒をグレー表示",
+    "greyOutUnplannedStudents": "未所持の生徒を薄く表示",
     "studentCount_one": "人",
     "studentCount_other": "人"
   },
   "income": {
     "sectionTitle": "収入源 · {{section}}",
-    "defaultDailyCoins": "デフォルト日次コイン",
-    "coinsPerDay": "コイン/日",
+    "defaultCoinsPerRun": "デフォルトの1回あたりコイン",
+    "coinsPerRun": "コイン/回(1日3回)",
     "perPeriodOverride": "期間別上書き:",
     "removeOverride": "上書きを削除",
     "override": "上書き",
@@ -104,7 +105,7 @@
     "weekly": "週次:"
   },
   "raid": {
-    "killDifficulty": "撃破難易度",
+    "killDifficulty": "最高難易度",
     "normal": "通常:",
     "premium": "プレミアム:"
   },
@@ -153,12 +154,14 @@
   },
   "assumeAll": {
     "title": "収入の想定",
-    "raid": "総力戦のスコア報酬を全て獲得",
-    "eraid": "大決戦のスコア報酬を全て獲得",
+    "raid": "総力戦の報酬（クリア・累計スコア・順位）",
+    "eraid": "大決戦の報酬（クリア・累計スコア・順位）",
+    "jfd": "合同火力演習の周回報酬を獲得",
     "eventTitle": "イベント収入",
     "eventMode": {
       "planner": "イベントプランナーの結果を使用",
-      "all": "ショップとミッション報酬を全て合算(ステージ周回を除く)"
+      "auto": "資源効率計算機で未計画イベントの収入を計算",
+      "autoAll": "資源効率計算機で全イベントの収入を計算"
     }
   },
   "autoBuy": {

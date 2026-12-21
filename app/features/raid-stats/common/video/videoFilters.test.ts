@@ -41,7 +41,7 @@ describe('video filters', () => {
       tlOnly: true,
       targetTypeOnly: true,
       partyInfoOnly: true,
-      students: { excludeIds: [1, 2], includeIds: [3, 4], allowAssist: true },
+      students: { exclude: [1, 2].map((id) => ({ id, starValues: [] })), include: [3, 4].map((id) => ({ id, starValues: [] })), allowAssist: true },
     };
     expect(
       matchesVideoFilters(
@@ -117,9 +117,23 @@ describe('video filters', () => {
   });
 
   it('counts range bounds as one group and assist as an exclusion modifier', () => {
-    const filters = { ...createVideoFilters(), scoreMin: 1, scoreMax: 2, students: { excludeIds: [1, 2], includeIds: [3], allowAssist: true } };
+    const filters = {
+      ...createVideoFilters(),
+      scoreMin: 1,
+      scoreMax: 2,
+      students: { exclude: [1, 2].map((id) => ({ id, starValues: [] })), include: [3].map((id) => ({ id, starValues: [] })), allowAssist: true },
+    };
     expect(getActiveVideoFilterCount(filters)).toBe(3);
     expect(getActiveVideoFilterCount({ ...filters, partyInfoOnly: true })).toBe(4);
     expect(getActiveVideoFilterCount(createVideoFilters())).toBe(0);
+  });
+  it('filters students by star using the video grade, with a missing grade as unknown', () => {
+    const graded = (grade: string): VideoEntry => ({ ...video([[1]]), parties: [[{ id: 1, name_ja: '', name_en: '', grade }]] });
+    const only = (starValues: number[]) => ({ ...createVideoFilters(), students: { exclude: [], include: [{ id: 1, starValues }], allowAssist: false } });
+    expect(matchesVideoFilters(graded('ue4'), only([10]), 'All')).toBe(true);
+    expect(matchesVideoFilters(graded('4★'), only([10]), 'All')).toBe(false);
+    expect(matchesVideoFilters(graded('5★'), only([5]), 'All')).toBe(true);
+    expect(matchesVideoFilters(graded(''), only([0]), 'All')).toBe(true);
+    expect(matchesVideoFilters(graded(''), only([4]), 'All')).toBe(false);
   });
 });

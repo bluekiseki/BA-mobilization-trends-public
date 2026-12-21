@@ -1,4 +1,5 @@
-import { EditHistoryMenu } from './EditHistoryMenu';
+import { useStudentListLink } from '~/features/students/logic/useStudentListLink';
+import { SettingsMenu } from './SettingsMenu';
 //'use client'
 // app/components/Navigation.tsx
 import { useEffect, useRef, useState } from 'react';
@@ -6,7 +7,7 @@ import { Link, useLocation, useRouteLoaderData } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { issuesURL, loginEnabled } from '~/data/livedataServer.json';
 
-import { HiOutlineQuestionMarkCircle, HiOutlineBars3, HiOutlineXMark, HiOutlineFlag, HiChevronDown, HiOutlineUserCircle } from 'react-icons/hi2';
+import { HiOutlineBars3, HiOutlineXMark, HiChevronDown, HiOutlineUserCircle, HiOutlineMagnifyingGlass } from 'react-icons/hi2';
 
 import { PyroxenesIcon } from '../common/SvgIcons';
 import { localeLink } from '~/utils/localeLink';
@@ -16,8 +17,6 @@ import { type GameServer } from '~/types/data';
 
 import { LanguageBanner } from './LanguageMismatchBanner';
 import { useLanguageBannerStore } from '~/store/languageBannerState';
-import { HiCode, HiOutlineMail } from 'react-icons/hi';
-import ContactButton from './ContactButton';
 import BugReportModal from '../common/BugReportModal';
 import { useOutsideClick } from '~/hooks/useOutsideClick';
 import { ThemeDropdown } from './ThemeToggleButton';
@@ -28,13 +27,14 @@ import { useAuthStore } from '~/store/authStore';
 import { AccountMenu } from './AccountMenu';
 import { AccountPanel } from './AccountPanel';
 import { SyncStatusDot } from './SyncStatusIndicator';
+import { SiteSearch } from './SiteSearch';
 
 // ==========================================
 // 1. Utilities & configuration data
 // ==========================================
 interface NavLink {
   key: string;
-  label: 'dashboard' | 'ranking' | 'heatmap';
+  label: 'dashboard' | 'ranking' | 'students';
   path: (c: string | null) => string;
   regex: RegExp;
 }
@@ -42,7 +42,7 @@ interface NavLink {
 const navLinks: NavLink[] = [
   { key: 'dashboard', label: 'dashboard', path: (c: string | null) => `/dashboard/${c || 'jp'}`, regex: /\/dashboard\/(kr|jp)/ },
   { key: 'ranking', label: 'ranking', path: (c: string | null) => `/charts/${c || 'jp'}/ranking`, regex: /\/charts\/(kr|jp)\/ranking$/ },
-  { key: 'heatmap', label: 'heatmap', path: () => '/students/10000?tab=stats', regex: /\/charts\/(kr|jp)\/heatmap$|\/students\/[^/]+/ },
+  { key: 'heatmap', label: 'students', path: () => '/students/10000?tab=stats', regex: /\/charts\/(kr|jp)\/heatmap$|\/students\/[^/]+/ },
 ];
 
 // ==========================================
@@ -182,70 +182,6 @@ const LanguageBannerController = () => {
   );
 };
 
-export const HelpDropdown = ({ onOpenBugModal }: { onOpenBugModal: () => void }) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  const { t } = useTranslation('common', { keyPrefix: 'navigation' });
-  const { t: t_ui } = useTranslation('ui');
-
-  // Close dropdown on outside click
-  useOutsideClick(ref, () => setIsOpen(false));
-
-  return (
-    <>
-      <div className="relative flex items-center" ref={ref}>
-        {/* 1. Help icon button (opens dropdown on click) */}
-        <button
-          onClick={() => setIsOpen(!isOpen)}
-          title={t('help')}
-          aria-label={t('help')}
-          className="flex items-center text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors"
-        >
-          <HiOutlineQuestionMarkCircle className="text-xl" strokeWidth={1.5} />
-        </button>
-
-        {/* 2. Dropdown menu */}
-        {isOpen && (
-          <div className="absolute right-0 top-full mt-2 w-44 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg shadow-lg py-1 z-50">
-            <button
-              onClick={() => {
-                onOpenBugModal();
-                setIsOpen(false);
-              }}
-              className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white transition-colors text-left"
-            >
-              <HiOutlineFlag className="text-lg" /> {t('reportBug')}
-            </button>
-
-            <ContactButton>
-              <span
-                // href={issuesURL}
-                // target="_blank"
-                // rel="noreferrer"
-                // onClick={() => setIsOpen(false)}
-                className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white transition-colors text-left"
-              >
-                <HiOutlineMail className="text-lg" /> {t_ui('email')}
-              </span>
-            </ContactButton>
-
-            <a
-              href={issuesURL.replace('/issues', '')}
-              target="_blank"
-              rel="noreferrer"
-              onClick={() => setIsOpen(false)}
-              className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white transition-colors text-left"
-            >
-              <HiCode className="text-lg" /> {t('viewCode')}
-            </a>
-          </div>
-        )}
-      </div>
-    </>
-  );
-};
-
 const MoreDropdown = ({ locale, isActive, activeLinkStyle }: { locale: Locale; isActive: boolean; activeLinkStyle: string }) => {
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -306,6 +242,7 @@ const PlannerDropdown = ({ locale, isActive, activeLinkStyle }: { locale: Locale
   const ref = useRef<HTMLDivElement>(null);
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const { t: t_ui } = useTranslation('ui');
+  const studentListLink = useStudentListLink(locale);
   const { t: t_mypage } = useTranslation('mypage');
 
   useOutsideClick(ref, () => setIsOpen(false));
@@ -339,7 +276,7 @@ const PlannerDropdown = ({ locale, isActive, activeLinkStyle }: { locale: Locale
           {plannerItems.map((item) => (
             <Link
               key={item.key}
-              to={localeLink(locale, item.to)}
+              to={item.key === 'students' ? studentListLink : localeLink(locale, item.to)}
               reloadDocument={needsDocumentLoad(item.to)}
               onClick={() => setIsOpen(false)}
               className="flex items-center px-4 py-2.5 text-sm text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white transition-colors"
@@ -356,6 +293,7 @@ const PlannerDropdown = ({ locale, isActive, activeLinkStyle }: { locale: Locale
 const MobilePlannerGroup = ({ locale, pathname, onClose }: { locale: Locale; pathname: string; onClose: () => void }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const { t: t_ui } = useTranslation('ui');
+  const studentListLink = useStudentListLink(locale);
   const { t: t_mypage } = useTranslation('mypage');
   const isPlannerActive = /\/planner\/|\/students$|\/utils\/favor|\/my\/(raids|gacha)/.test(pathname);
 
@@ -380,7 +318,7 @@ const MobilePlannerGroup = ({ locale, pathname, onClose }: { locale: Locale; pat
           return (
             <Link
               key={item.key}
-              to={localeLink(locale, item.to)}
+              to={item.key === 'students' ? studentListLink : localeLink(locale, item.to)}
               reloadDocument={needsDocumentLoad(item.to)}
               onClick={onClose}
               className={`text-sm font-medium transition-colors ${isActive ? 'text-neutral-900 dark:text-white underline decoration-yellow-500 decoration-2 underline-offset-4' : 'text-neutral-500 dark:text-neutral-400'}`}
@@ -443,6 +381,8 @@ export const Navigation = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isBugModalOpen, setIsBugModalOpen] = useState(false);
   const [isAccountDialogOpen, setIsAccountDialogOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const { t, i18n } = useTranslation('common', { keyPrefix: 'navigation' });
   const { t: t_c } = useTranslation('common');
   const { t: t_ui } = useTranslation('ui');
@@ -529,8 +469,7 @@ export const Navigation = () => {
 
             <ThemeDropdown />
             <LocaleDropdown currentLocale={locale} />
-            <EditHistoryMenu />
-            <HelpDropdown onOpenBugModal={() => setIsBugModalOpen(true)} />
+            <SettingsMenu onOpenBugModal={() => setIsBugModalOpen(true)} />
 
             {/* Account menu (desktop) — mobile folds this into the hamburger menu. Hidden entirely when login is not live and no session exists. */}
             {(user || loginEnabled) && (
@@ -552,7 +491,7 @@ export const Navigation = () => {
 
             {/* Mobile hamburger icon */}
             <div className="relative lg:hidden">
-              <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="text-neutral-600 dark:text-neutral-300 mt-2  ml-1">
+              <button ref={mobileMenuButtonRef} onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="text-neutral-600 dark:text-neutral-300 mt-2  ml-1">
                 {isMobileMenuOpen ? <HiOutlineXMark className="text-2xl" strokeWidth={1.5} /> : <HiOutlineBars3 className="text-2xl" strokeWidth={1.5} />}
               </button>
               {user && <SyncStatusDot />}
@@ -564,6 +503,18 @@ export const Navigation = () => {
         {isMobileMenuOpen && (
           <div className="lg:hidden absolute top-14 left-0 w-full max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain bg-white dark:bg-neutral-950 border-b border-neutral-200 dark:border-neutral-800 shadow-xl px-5 py-5 space-y-5 z-10">
             <div className="flex flex-col gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  mobileMenuButtonRef.current?.focus();
+                  setIsMobileMenuOpen(false);
+                  setIsSearchOpen(true);
+                }}
+                className="flex h-9 items-center gap-2 rounded border border-neutral-300 px-2.5 text-left text-sm text-neutral-500 dark:border-neutral-700 dark:text-neutral-400"
+              >
+                <HiOutlineMagnifyingGlass className="shrink-0 text-base" />
+                <span className="truncate">{t_ui('siteSearchPlaceholder')}</span>
+              </button>
               {navLinks.map((link) => {
                 const isActive = link.regex.test(pathname);
                 return (
@@ -639,6 +590,7 @@ export const Navigation = () => {
         )}
       </header>
 
+      <SiteSearch locale={locale} isOpen={isSearchOpen} onOpenChange={setIsSearchOpen} />
       {isBugModalOpen && <BugReportModal onClose={() => setIsBugModalOpen(false)} issuesURL={issuesURL} />}
     </>
   );

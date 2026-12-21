@@ -147,7 +147,6 @@ export function computeAcquiredItems({
   }
 
   if (fortuneGachaResult) {
-    console.log('fortuneGachaResult', fortuneGachaResult);
     record('fortuneGacha_cost', single(fortuneGachaResult.cost), -1);
     record('fortuneGacha_reward', fortuneGachaResult.rewards, 1);
   }

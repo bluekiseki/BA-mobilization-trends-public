@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore, type User } from '~/store/authStore';
-import { PASSWORD_MIN_LENGTH, PASSWORD_MIN_SCORE } from '~/utils/passwordValidate';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PASSWORD_MIN_SCORE } from '~/utils/passwordValidate';
 import { focusField } from '~/features/account/logic/focusField';
 import { PasswordStrengthInput, checkPasswordScore } from './PasswordStrengthInput.client';
 import { UsernameField, useUsernameField } from './UsernameField';
@@ -16,11 +16,11 @@ interface Props {
   requireConsent: (options?: { focus?: boolean }) => boolean;
 }
 
-function getServerErrorKey(message: string): 'common.passwordTooWeak' | 'common.usernameTaken' | 'validation.passwordMinLength' | null {
+function getServerErrorKey(message: string): 'common.passwordTooWeak' | 'common.usernameTaken' | 'validation.passwordMinLength' | 'validation.passwordMaxLength' | null {
   if (message.includes('too weak')) return 'common.passwordTooWeak';
   if (message.toLowerCase().includes('already taken')) return 'common.usernameTaken';
   if (message.toLowerCase().includes('at least') && message.includes('characters')) return 'validation.passwordMinLength';
-  if (message.toLowerCase().includes('at most') && message.includes('characters')) return 'validation.passwordMinLength';
+  if (message.toLowerCase().includes('at most') && message.includes('characters')) return 'validation.passwordMaxLength';
   return null;
 }
 
@@ -71,6 +71,8 @@ export function SignupForm({ consent, requireConsent }: Props) {
     let nextPasswordError = '';
     if (password.length < PASSWORD_MIN_LENGTH) {
       nextPasswordError = t('validation.passwordMinLength');
+    } else if (password.length > PASSWORD_MAX_LENGTH) {
+      nextPasswordError = t('validation.passwordMaxLength', { max: PASSWORD_MAX_LENGTH });
     } else {
       const score = await checkPasswordScore(password, [username]);
       if (score < PASSWORD_MIN_SCORE) nextPasswordError = t('common.passwordTooWeak');
@@ -120,7 +122,7 @@ export function SignupForm({ consent, requireConsent }: Props) {
         const data: SignupResponse = await response.json();
         const rawMsg = data?.message || t('common.signupFailed');
         const key = getServerErrorKey(rawMsg);
-        throw new Error(key ? t(key) : rawMsg);
+        throw new Error(key ? t(key, { max: PASSWORD_MAX_LENGTH }) : rawMsg);
       }
 
       const data: SignupResponse = await response.json();
@@ -131,7 +133,7 @@ export function SignupForm({ consent, requireConsent }: Props) {
     } catch (err) {
       const raw = err instanceof Error ? err.message : t('common.signupFailed');
       const key = getServerErrorKey(raw);
-      const message = key ? t(key) : raw;
+      const message = key ? t(key, { max: PASSWORD_MAX_LENGTH }) : raw;
       setErrorMsg(message);
       setError(message);
       resetTurnstile();
@@ -163,7 +165,7 @@ export function SignupForm({ consent, requireConsent }: Props) {
         userInputs={[username]}
         label={t('common.password')}
         autoComplete="new-password"
-        error={passwordError}
+        error={password.length > PASSWORD_MAX_LENGTH ? t('validation.passwordMaxLength', { max: PASSWORD_MAX_LENGTH }) : passwordError}
         inputRef={passwordRef}
       />
 

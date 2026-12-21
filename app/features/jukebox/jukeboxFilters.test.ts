@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BgmEntry } from '~/features/jukebox/BgmItem';
 import { compareBgmId, filterBgm, parseIdBound, xrefMatchesFilters, type ActiveFilters } from './jukeboxFilters';
+import { eventListId } from './jukeboxMetadata';
 
 const entry = (id: string): BgmEntry => ({ id, youtube_url: `https://www.youtube.com/watch?v=${id}`, xref: [{ type: 'UI', title: 'ui' }] });
 
@@ -84,6 +85,22 @@ describe('filterBgm UI usages of an event', () => {
   it('counts the UI usage as matching that event, so its line is shown', () => {
     expect(xrefMatchesFilters(eventUi[0].xref[0], { ...activeFilters, general: [], eventStories: ['58'] })).toBe(true);
     expect(xrefMatchesFilters(eventUi[0].xref[0], { ...activeFilters, general: [], eventStories: [] })).toBe(false);
+  });
+
+  it('groups event 865 story and UI usages under story number 59', () => {
+    const allBgm: BgmEntry[] = [
+      { id: '198', xref: [{ type: 'Event_Story', title: '59' }] },
+      { id: '322', xref: [{ type: 'UI', event: '857' }] },
+      { id: '380', xref: [{ type: 'UI', event: '59' }] },
+    ];
+
+    expect(eventListId('59')).toBe(865);
+    expect(eventListId('857')).toBe(857);
+    expect(
+      filterBgm({ allBgm, activeFilters: { ...activeFilters, general: [], eventStories: ['59'] }, searchTerm: '', idRange: { min: null, max: null }, sortOrder: 'ascending', matcher }).map(
+        (bgm) => bgm.id,
+      ),
+    ).toEqual(['198', '380']);
   });
 });
 

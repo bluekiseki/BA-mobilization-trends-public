@@ -193,7 +193,7 @@ export function ScanOverlayViewer({ imageScanResults, editedValues, confirmedIte
 
       {/* Media + overlay (image or video), and the per-entry item list. Video lays them out side by side on wide screens. */}
       <div>
-        <div className={['p-2 sm:p-3', current.kind === 'video' ? 'relative sticky top-0 z-10 bg-white dark:bg-neutral-900' : ''].join(' ')}>
+        <div className={['p-2 sm:p-3', current.kind === 'video' ? 'sticky top-0 z-10 bg-white dark:bg-neutral-900' : ''].join(' ')}>
           <p className="text-xs text-neutral-500 font-mono mb-1.5 truncate" title={current.fileName}>
             {current.fileName}
           </p>

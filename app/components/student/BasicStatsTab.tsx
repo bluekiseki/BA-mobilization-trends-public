@@ -1,12 +1,13 @@
 // app/components/planner/StudentGrowth/BasicStatsTab.tsx
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useCallback } from 'react';
+import { useCurrentLockHint } from './CurrentLockToggle';
+import { EditableLevelDisplay } from './EditableLevelDisplay';
 import { useTranslation } from 'react-i18next';
-import { FiCheck, FiStar, FiHeart, FiTrendingUp, FiAlertCircle, FiEdit3 } from 'react-icons/fi';
+import { FiCheck, FiStar, FiHeart, FiTrendingUp, FiAlertCircle } from 'react-icons/fi';
 import { StarRating } from '~/components/student/StarRating';
 import { useGlobalStore, type GrowthPlan } from '~/store/planner/useGlobalStore';
 import type { EventData, IconData, Student } from '~/types/plannerData';
-import { CustomNumberInput } from '~/components/common/CustomInput';
 import { calcGearNeeds, calcLevelNeeds, calcRankNeeds, calcUWLevelNeeds } from '~/utils/calculatedGrowthNeeds';
 import { uwMaxLevelMap } from '../../utils/student/const';
 import { InlineCostHint } from './InlineCostHint';
@@ -25,80 +26,6 @@ const getAffectionLimit = (star: number, uw: number = 0): number => {
 };
 
 // --- Sub-components ---
-const EditableLevelDisplay = ({
-  value,
-  max,
-  min = 1,
-  onChange,
-  prefix = '',
-  textClassName = '',
-  icon,
-  disabled = false,
-}: {
-  value: number;
-  max: number;
-  min?: number;
-  onChange: (val: number) => void;
-  prefix?: string;
-  textClassName?: string;
-  icon?: React.ReactNode;
-  disabled?: boolean;
-}) => {
-  const [isEditing, setIsEditing] = useState(false);
-  const [localVal, setLocalVal] = useState(value);
-
-  useEffect(() => {
-    if (!isEditing) setLocalVal(value);
-  }, [value, isEditing]);
-
-  const handleCommit = () => {
-    setIsEditing(false);
-    onChange(localVal);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') handleCommit();
-  };
-
-  if (disabled) {
-    return (
-      <div className={`flex items-center gap-1 px-1 py-0.5 opacity-30 select-none ${textClassName}`}>
-        {icon && <span className="mr-0.5">{icon}</span>}
-        <span className="font-bold font-mono">-</span>
-      </div>
-    );
-  }
-
-  if (isEditing) {
-    return (
-      <CustomNumberInput
-        autoFocus
-        value={localVal}
-        min={min}
-        max={max}
-        onChange={(val) => setLocalVal(Number(val))}
-        onBlur={handleCommit}
-        onKeyDown={handleKeyDown}
-        className="w-10 h-6 text-sm text-center border-2 border-blue-500 rounded p-0 bg-white dark:bg-neutral-800 font-bold font-mono shadow-sm"
-      />
-    );
-  }
-
-  return (
-    <div
-      onClick={() => setIsEditing(true)}
-      className={`group flex items-center gap-1 px-1 py-0.5 rounded cursor-pointer select-none transition-all hover:bg-black/5 dark:hover:bg-white/10 ${textClassName}`}
-      title="Click to edit value"
-    >
-      {icon && <span className="mr-0.5">{icon}</span>}
-      <span className="border-b border-dashed border-neutral-400/50 group-hover:border-transparent transition-colors font-bold">
-        {prefix}
-        {value}
-      </span>
-      <FiEdit3 className="text-[10px] opacity-0 -translate-x-1 group-hover:opacity-50 group-hover:translate-x-0 transition-all duration-200" />
-    </div>
-  );
-};
 
 // --- Main Component ---
 interface BasicStatsTabProps {
@@ -110,9 +37,13 @@ interface BasicStatsTabProps {
   eventData?: EventData;
   /** Unrecruited plan: `current` is fixed to the recruit baseline, except the acquired star. */
   currentLocked?: boolean;
+  /** The current state is locked against edits: its values stay visible but read-only, the acquired star included. */
+  currentReadOnly?: boolean;
 }
 
-export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions, iconData, eventData, currentLocked = false }: BasicStatsTabProps) => {
+export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions, iconData, eventData, currentLocked = false, currentReadOnly = false }: BasicStatsTabProps) => {
+  // Shown on a slider handle that only the current-state lock holds in place
+  const lockHint = useCurrentLockHint(currentReadOnly);
   const { t } = useTranslation('planner');
   const { t: tUi } = useTranslation('ui');
   const { t: tGame } = useTranslation('game');
@@ -143,19 +74,19 @@ export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions
   else if (isTargetExceeded) warningMsg = t('basicStatsTab.affectionWarning', { limit: targetAffectionLimit });
 
   return (
-    <div className="flex flex-col gap-8 py-4 px-2 w-full font-sans text-neutral-700 dark:text-neutral-200">
+    <div className="flex flex-col gap-5 py-1 w-full font-sans text-neutral-700 dark:text-neutral-200">
       {/* 3 Grid Layout for Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-5">
         {/* 1. Level */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               {iconData ? (
-                <img src={`data:image/webp;base64,${iconData.Item[13]}`} className="w-8 h-8 object-cover" loading="lazy" />
+                <img src={`data:image/webp;base64,${iconData.Item[13]}`} className="h-6 w-6 shrink-0 object-cover" loading="lazy" />
               ) : (
-                <FiTrendingUp className="w-4 h-4 text-neutral-500 dark:text-neutral-400" />
+                <FiTrendingUp className="h-6 w-6 shrink-0 p-1 text-neutral-500 dark:text-neutral-400" />
               )}
-              <span className="font-bold text-sm text-neutral-800 dark:text-neutral-100 uppercase">{t('basicStatsTab.level')}</span>
+              <span className="font-semibold text-sm text-neutral-600 dark:text-neutral-300 uppercase">{t('basicStatsTab.level')}</span>
             </div>
             <div className="flex items-center gap-1">
               <EditableLevelDisplay
@@ -164,6 +95,7 @@ export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions
                 min={1}
                 prefix="Lv."
                 disabled={currentLocked}
+                readOnly={currentReadOnly}
                 onChange={(val) => {
                   const next = moveGrowthRange({ current: plan.current.level, target: plan.target.level }, 'current', val);
                   updateGrowthRange(plan.uuid, { kind: 'scalar', field: 'level' }, next.current, next.target);
@@ -177,7 +109,7 @@ export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions
                 min={1}
                 prefix="Lv."
                 onChange={(val) => {
-                  const next = moveGrowthRange({ current: plan.current.level, target: plan.target.level }, 'target', val);
+                  const next = moveGrowthRange({ current: plan.current.level, target: plan.target.level }, 'target', val, currentReadOnly);
                   updateGrowthRange(plan.uuid, { kind: 'scalar', field: 'level' }, next.current, next.target);
                 }}
                 textClassName="font-mono text-sm text-blue-600 dark:text-blue-400"
@@ -191,7 +123,8 @@ export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions
             min={1}
             max={90}
             value={{ current: plan.current.level, target: plan.target.level }}
-            disabled={{ current: currentLocked }}
+            disabled={{ current: currentLocked || currentReadOnly }}
+            disabledHint={{ current: currentLocked ? undefined : lockHint }}
             hideCurrent={currentLocked}
             onChange={({ current, target }) => updateGrowthRange(plan.uuid, { kind: 'scalar', field: 'level' }, current, target)}
           />
@@ -202,14 +135,14 @@ export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <FiStar className="w-4 h-4 text-amber-400" />
+              <FiStar className="h-6 w-6 shrink-0 p-1 text-amber-400" />
               {/* {
                 iconData ? 
-                <img src={`data:image/webp;base64,${iconData.Item[studentInfo.Id]}`} className="w-8 h-8 object-cover" loading="lazy" />
+                <img src={`data:image/webp;base64,${iconData.Item[studentInfo.Id]}`} className="h-6 w-6 shrink-0 object-cover" loading="lazy" />
                 :
-                <FiStar className="w-4 h-4 text-amber-400" />
+                <FiStar className="h-6 w-6 shrink-0 p-1 text-amber-400" />
               } */}
-              <span className="font-bold text-sm text-neutral-800 dark:text-neutral-100 uppercase">{t('basicStatsTab.rank')}</span>
+              <span className="font-semibold text-sm text-neutral-600 dark:text-neutral-300 uppercase">{t('basicStatsTab.rank')}</span>
             </div>
             <div className="flex items-center gap-1 px-1 py-0.5">
               <div className="scale-75 origin-right">
@@ -237,7 +170,11 @@ export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions
               ),
             }))}
             formatValue={(index) => rankOptions[index]?.label ?? String(index)}
-            onChange={({ current, target }) => updateGrowthRange(plan.uuid, { kind: 'rank' }, currentLocked ? Math.min(current, ACQUIRED_RANK_MAX_INDEX) : current, target)}
+            disabled={{ current: currentReadOnly }}
+            disabledHint={{ current: lockHint }}
+            onChange={({ current, target }) =>
+              updateGrowthRange(plan.uuid, { kind: 'rank' }, currentReadOnly ? currentRankIdx : currentLocked ? Math.min(current, ACQUIRED_RANK_MAX_INDEX) : current, target)
+            }
           />
           <InlineCostHint needs={calcRankNeeds(plan.current.star, plan.target.star, plan.current.uw, plan.target.uw, plan.studentId ?? undefined)} iconData={iconData} eventData={eventData} />
         </div>
@@ -246,8 +183,8 @@ export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <FiHeart className={`w-4 h-4 ${hasAffectionWarning ? 'text-rose-500' : 'text-rose-400'}`} />
-              <span className="font-bold text-sm text-neutral-800 dark:text-neutral-100 uppercase">{t('basicStatsTab.affectionRank')}</span>
+              <FiHeart className={`h-6 w-6 shrink-0 p-1 ${hasAffectionWarning ? 'text-rose-500' : 'text-rose-400'}`} />
+              <span className="font-semibold text-sm text-neutral-600 dark:text-neutral-300 uppercase">{t('basicStatsTab.affectionRank')}</span>
             </div>
             <div className="flex items-center gap-1">
               <EditableLevelDisplay
@@ -255,6 +192,7 @@ export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions
                 max={100}
                 min={1}
                 disabled={currentLocked}
+                readOnly={currentReadOnly}
                 onChange={(val) => {
                   const next = moveGrowthRange({ current: plan.current.affection, target: plan.target.affection }, 'current', val);
                   updateGrowthRange(plan.uuid, { kind: 'scalar', field: 'affection' }, next.current, next.target);
@@ -268,7 +206,7 @@ export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions
                 max={100}
                 min={1}
                 onChange={(val) => {
-                  const next = moveGrowthRange({ current: plan.current.affection, target: plan.target.affection }, 'target', val);
+                  const next = moveGrowthRange({ current: plan.current.affection, target: plan.target.affection }, 'target', val, currentReadOnly);
                   updateGrowthRange(plan.uuid, { kind: 'scalar', field: 'affection' }, next.current, next.target);
                 }}
                 textClassName={`font-mono text-sm ${isTargetExceeded ? 'text-rose-500' : 'text-blue-600 dark:text-blue-400'}`}
@@ -284,7 +222,8 @@ export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions
             max={100}
             value={{ current: plan.current.affection, target: plan.target.affection }}
             invalid={{ current: isCurrentExceeded, target: isTargetExceeded }}
-            disabled={{ current: currentLocked }}
+            disabled={{ current: currentLocked || currentReadOnly }}
+            disabledHint={{ current: currentLocked ? undefined : lockHint }}
             hideCurrent={currentLocked}
             onChange={({ current, target }) => updateGrowthRange(plan.uuid, { kind: 'scalar', field: 'affection' }, current, target)}
           />
@@ -306,8 +245,12 @@ export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    {iconData ? <img src={`data:image/webp;base64,${iconData.Equipment[43]}`} className="w-8 h-8 object-cover" loading="lazy" /> : <FiTrendingUp className="w-4 h-4 text-amber-400" />}
-                    <span className="font-bold text-sm text-neutral-800 dark:text-neutral-100 uppercase">{t('basicStatsTab.uwLevel', 'UW Level')}</span>
+                    {iconData ? (
+                      <img src={`data:image/webp;base64,${iconData.Equipment[43]}`} className="h-6 w-6 shrink-0 object-cover" loading="lazy" />
+                    ) : (
+                      <FiTrendingUp className="h-6 w-6 shrink-0 p-1 text-amber-400" />
+                    )}
+                    <span className="font-semibold text-sm text-neutral-600 dark:text-neutral-300 uppercase">{t('basicStatsTab.uwLevel', 'UW Level')}</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <EditableLevelDisplay
@@ -316,6 +259,7 @@ export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions
                       min={1}
                       prefix="Lv."
                       disabled={currentUwDisabled}
+                      readOnly={currentReadOnly}
                       onChange={(val) => {
                         const next = moveGrowthRange({ current: plan.current.uwLevel, target: plan.target.uwLevel }, 'current', val);
                         updateGrowthRange(plan.uuid, { kind: 'scalar', field: 'uwLevel' }, next.current, next.target);
@@ -330,7 +274,7 @@ export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions
                       prefix="Lv."
                       disabled={targetUwDisabled}
                       onChange={(val) => {
-                        const next = moveGrowthRange({ current: plan.current.uwLevel, target: plan.target.uwLevel }, 'target', val);
+                        const next = moveGrowthRange({ current: plan.current.uwLevel, target: plan.target.uwLevel }, 'target', val, currentReadOnly);
                         updateGrowthRange(plan.uuid, { kind: 'scalar', field: 'uwLevel' }, next.current, next.target);
                       }}
                       textClassName="font-mono text-sm text-blue-600 dark:text-blue-400"
@@ -344,7 +288,8 @@ export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions
                   min={1}
                   max={maxLevel}
                   value={{ current: plan.current.uwLevel, target: plan.target.uwLevel }}
-                  disabled={{ current: currentUwDisabled, target: targetUwDisabled }}
+                  disabled={{ current: currentUwDisabled || currentReadOnly, target: targetUwDisabled }}
+                  disabledHint={{ current: currentUwDisabled ? undefined : lockHint }}
                   onChange={({ current, target }) => updateGrowthRange(plan.uuid, { kind: 'scalar', field: 'uwLevel' }, current, target)}
                 />
                 <InlineCostHint needs={calcUWLevelNeeds(plan.current.uwLevel, plan.target.uwLevel, studentInfo.WeaponType)} iconData={iconData} eventData={eventData} />
@@ -395,8 +340,9 @@ export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions
           return (
             <div className="pt-4 border-t border-dashed border-neutral-200 dark:border-neutral-800">
               <div className="flex items-start justify-between gap-4">
-                <div className="flex items-center gap-2 shrink-0 mt-0.5">
-                  <span className="font-bold text-sm text-neutral-800 dark:text-neutral-100 uppercase">{tGame('gear')}</span>
+                {/* Indented by an icon's width so the label lines up with the labels above */}
+                <div className="flex items-center gap-2 shrink-0 mt-0.5 pl-8">
+                  <span className="font-semibold text-sm text-neutral-600 dark:text-neutral-300 uppercase">{tGame('gear')}</span>
                 </div>
                 <div className="flex flex-col items-end gap-1">
                   <div className="flex items-center gap-2">
@@ -404,6 +350,8 @@ export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions
                     <div className="flex items-center gap-1">
                       {currentLocked ? (
                         <span className="px-2 text-xs font-bold text-neutral-400 dark:text-neutral-500">-</span>
+                      ) : currentReadOnly ? (
+                        <span className="px-2 text-xs font-bold text-neutral-500 dark:text-neutral-400">{tierLabel(currentGear)}</span>
                       ) : (
                         TIERS.filter(showCurrentGearBtn).map((v) => <TierBtn key={v} val={v} selected={currentGear === v} onClick={() => handlePlanChange('current.gear', v, true)} />)
                       )}

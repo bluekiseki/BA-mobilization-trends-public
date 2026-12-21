@@ -2,49 +2,17 @@ import { SheetSvgIcon } from '~/components/common/SheetIcon';
 import React from 'react';
 import type { Student } from '~/types/data';
 import { StarRating } from '../../../../components/student/StarRating';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useIsDarkState } from '~/store/isDarkState';
 import { useTranslation } from 'react-i18next';
 import { CombatStylePortrait } from '~/components/student/CombatStylePortrait';
 import { getCombatStyleGroupRosterIds } from '~/utils/combatStyle';
+import { StudentReviewPanel } from '~/features/students/components/StudentReviewButton';
+import { getBackgroundRatingColor, ratingColors } from '~/utils/raid/report';
+import type { Locale } from '~/utils/i18n/config';
 
 const barHeight = 30;
 const barSpacing = 5;
-
-const ratingColors: { [key: number]: string } = {
-  1: '#D90429',
-  2: '#F46F00',
-  3: '#F7B801',
-  4: '#00A36C',
-  5: '#00829B',
-  6: '#0052A2',
-  7: '#4A4293',
-  8: '#8C008C',
-  9: '#D40078',
-  10: '#E32249',
-};
-
-const getBackgroundRatingColor = (index: number, theme: 'light' | 'dark' | null) => {
-  const color = ratingColors[Math.abs(index)];
-  if (!color) {
-    return 'rgba(0, 0, 0, 0.1)';
-  }
-
-  const isDark = theme == 'dark';
-
-  if (index < 0) {
-    const r = parseInt(color.substring(1, 3), 16);
-    const g = parseInt(color.substring(3, 5), 16);
-    const b = parseInt(color.substring(5, 7), 16);
-    const alpha = 0.3;
-    const alpha_dark = 0.55;
-    const t = (x: number) => (isDark ? x * alpha_dark : 255 - (255 - x) * alpha);
-    // return `rgba(${r}, ${g}, ${b}, 0.15)`;
-    return `rgba(${t(r)}, ${t(g)}, ${t(b)})`;
-  }
-
-  return color;
-};
 
 interface RankingChartProps {
   svgWidth: number;
@@ -70,9 +38,14 @@ interface RankingChartProps {
   }[];
   displayMode: 'average' | 'total';
   isRelativeMode: boolean;
+  /** Clicking a student's face opens the description and evaluation popup used by the recruit planner */
+  studentReview?: boolean;
 }
 
-export const RankingChart = ({ svgWidth, containerRef, processedData, displayMode, isRelativeMode }: RankingChartProps) => {
+const REVIEW_POPUP_WIDTH = 400;
+
+export const RankingChart = ({ svgWidth, containerRef, processedData, displayMode, isRelativeMode, studentReview = false }: RankingChartProps) => {
+  const [review, setReview] = useState<{ id: number; name: string; left: number; top?: number; bottom?: number } | null>(null);
   const [tooltip, setTooltip] = useState<{
     visible: boolean;
     content: React.ReactNode;
@@ -81,6 +54,33 @@ export const RankingChart = ({ svgWidth, containerRef, processedData, displayMod
   }>({ visible: false, content: '', x: 0, y: 0 });
   const { isDark } = useIsDarkState();
   const { t } = useTranslation('charts', { keyPrefix: 'ranking' });
+  const { i18n } = useTranslation();
+
+  const reviewOpen = studentReview && review !== null;
+  // Close on outside click, Escape and scroll (the popup is placed in viewport coordinates)
+  useEffect(() => {
+    if (!reviewOpen) return;
+    const close = () => setReview(null);
+    const onPointerDown = (event: PointerEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest('[data-ranking-review]')) close();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
+    // Scrolling inside the popup itself (long reviews) must not close it
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest('[data-ranking-review]')) return;
+      close();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [reviewOpen]);
 
   const barTooltipHandler = (item: (typeof processedData)[number], rating: number) => (e: React.MouseEvent) => {
     const tooltipContent = (
@@ -187,23 +187,42 @@ export const RankingChart = ({ svgWidth, containerRef, processedData, displayMod
                   width="30"
                   height="30"
                 />
-                {getCombatStyleGroupRosterIds(item.id).length === 2 ? (
-                  <>
-                    <defs>
-                      <clipPath id={`ranking-${item.id}-first`}>
-                        <polygon points="0,0 22,0 22,8 8,22 0,22" />
-                      </clipPath>
-                      <clipPath id={`ranking-${item.id}-second`}>
-                        <polygon points="22,8 30,8 30,30 8,30 8,22" />
-                      </clipPath>
-                    </defs>
-                    <SheetSvgIcon sheet="student" id={getCombatStyleGroupRosterIds(item.id)[0]} x={0} y={0} width={22} height={22} clipPath={`url(#ranking-${item.id}-first)`} />
-                    <SheetSvgIcon sheet="student" id={getCombatStyleGroupRosterIds(item.id)[1]} x={8} y={8} width={22} height={22} clipPath={`url(#ranking-${item.id}-second)`} />
-                    <line x1="30" y1="0" x2="0" y2="30" stroke="white" strokeWidth="1.25" />
-                  </>
-                ) : (
-                  <SheetSvgIcon sheet="student" id={item.id} x={0} y={0} width={30} height={30} />
-                )}
+                <g
+                  className={studentReview ? 'cursor-pointer' : undefined}
+                  onClick={
+                    studentReview
+                      ? (event) => {
+                          // Anchored to the pointer: the icon's own box also covers the clipped part of the sprite sheet
+                          const below = event.clientY < window.innerHeight / 2;
+                          setReview({
+                            id: item.id,
+                            name: item.name,
+                            left: Math.max(8, Math.min(event.clientX, window.innerWidth - REVIEW_POPUP_WIDTH - 8)),
+                            top: below ? event.clientY + 12 : undefined,
+                            bottom: below ? undefined : window.innerHeight - event.clientY + 12,
+                          });
+                        }
+                      : undefined
+                  }
+                >
+                  {getCombatStyleGroupRosterIds(item.id).length === 2 ? (
+                    <>
+                      <defs>
+                        <clipPath id={`ranking-${item.id}-first`}>
+                          <polygon points="0,0 22,0 22,8 8,22 0,22" />
+                        </clipPath>
+                        <clipPath id={`ranking-${item.id}-second`}>
+                          <polygon points="22,8 30,8 30,30 8,30 8,22" />
+                        </clipPath>
+                      </defs>
+                      <SheetSvgIcon sheet="student" id={getCombatStyleGroupRosterIds(item.id)[0]} x={0} y={0} width={22} height={22} clipPath={`url(#ranking-${item.id}-first)`} />
+                      <SheetSvgIcon sheet="student" id={getCombatStyleGroupRosterIds(item.id)[1]} x={8} y={8} width={22} height={22} clipPath={`url(#ranking-${item.id}-second)`} />
+                      <line x1="30" y1="0" x2="0" y2="30" stroke="white" strokeWidth="1.25" />
+                    </>
+                  ) : (
+                    <SheetSvgIcon sheet="student" id={item.id} x={0} y={0} width={30} height={30} />
+                  )}
+                </g>
 
                 {/* Bars and Labels */}
                 {item.processedRatings.map((rating, i) => (
@@ -279,6 +298,15 @@ export const RankingChart = ({ svgWidth, containerRef, processedData, displayMod
           </div>
         ))}
       </div>
+      {studentReview && review && (
+        <div
+          data-ranking-review
+          className="fixed z-50 max-h-[45vh] overflow-auto rounded border border-neutral-300 bg-white p-2 text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+          style={{ left: review.left, top: review.top, bottom: review.bottom }}
+        >
+          <StudentReviewPanel students={[{ id: review.id, name: review.name }]} locale={i18n.language as Locale} />
+        </div>
+      )}
     </>
   );
 };

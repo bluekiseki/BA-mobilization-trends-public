@@ -17,7 +17,6 @@
     "type": "類型",
     "rankCutoff": "排名截斷",
     "topRank": "前 {{value}}",
-    "display": "顯示",
     "minEdgeWeight": "最小邊權重: {{value}}",
     "maxStudents": "最多學生: {{value}}",
     "topNPerNode": "每個節點的前N個鏈接",

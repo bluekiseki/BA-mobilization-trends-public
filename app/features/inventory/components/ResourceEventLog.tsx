@@ -1,5 +1,8 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useGameDay } from '~/utils/displayTime';
+import { StudentAvatar } from './StudentAvatar';
 import { useTranslation } from 'react-i18next';
-import type { TimelineAnnotation } from '~/features/inventory/logic/resourceTimeline';
+import { formatAnnotationAmount, type TimelineAnnotation } from '~/features/inventory/logic/resourceTimeline';
 import { getSourceMeta } from './ResourceTimelineChart';
 
 type RawEntry = TimelineAnnotation & { date: string };
@@ -19,15 +22,11 @@ export interface ResourceEventLogTotals {
   nextDate: string | null;
 }
 
-function fmtD(d: string): string {
-  return `${d.slice(5, 7)}/${d.slice(8, 10)}`;
-}
-
 export function groupTimelineAnnotations(perDate: Record<string, TimelineAnnotation[]>): GroupedResourceEventLogEntry[] {
   const buckets = new Map<string, RawEntry[]>();
   for (const [date, entries] of Object.entries(perDate)) {
     for (const entry of entries) {
-      const key = `${entry.label}::${entry.source}::${entry.delta}`;
+      const key = `${entry.label}::${entry.source}::${entry.delta}::${entry.range?.join(',') ?? ''}`;
       const bucket = buckets.get(key) ?? [];
       bucket.push({ date, ...entry });
       buckets.set(key, bucket);
@@ -78,26 +77,61 @@ export function summarizeGroupedResourceEvents(rows: GroupedResourceEventLogEntr
   return { gain, spend, net: gain - spend, eventCount, nextDate };
 }
 
+/** Identifies a log row across renders, so a chart highlight can follow it. */
+export const eventRowId = (row: GroupedResourceEventLogEntry) => `${row.startDate}::${row.entry.label}::${row.entry.source ?? ''}`;
+
 export function ResourceEventLogList({
   rows,
   maxHeightClass = 'max-h-48',
   resolveItemLabel,
+  activeId,
+  onHoverRow,
+  onSelectRow,
 }: {
   rows: GroupedResourceEventLogEntry[];
   maxHeightClass?: string;
   resolveItemLabel?: (key: string) => string;
+  /** Row shown as active (hovered or pinned); only used together with the handlers. */
+  activeId?: string | null;
+  onHoverRow?: (id: string | null) => void;
+  /** Click/Enter on a row. */
+  onSelectRow?: (id: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // i18next's strictly typed `t` rejects keys built at runtime.
   const tDynamic = t as unknown as (key: string, options?: Record<string, unknown>) => string;
+
+  // Rows hidden below the fold fade out at the bottom edge, so the list reads as scrollable.
+  const listRef = useRef<HTMLDivElement>(null);
+  const gameDay = useGameDay();
+  const fmtD = (d: string) => gameDay(d).slice(5).replace('-', '/');
+  const [hasMoreBelow, setHasMoreBelow] = useState(false);
+  const updateHasMoreBelow = useCallback(() => {
+    const el = listRef.current;
+    if (el) setHasMoreBelow(el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+  }, []);
+  useEffect(() => {
+    updateHasMoreBelow();
+    const el = listRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(updateHasMoreBelow);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [updateHasMoreBelow, rows]);
 
   if (rows.length === 0) return null;
 
   return (
-    <div className={`${maxHeightClass} overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800`}>
-      {rows.map(({ startDate, endDate, count, entry }, i) => {
+    <div
+      ref={listRef}
+      onScroll={updateHasMoreBelow}
+      className={`${maxHeightClass} overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800 [scrollbar-width:thin] ${hasMoreBelow ? '[mask-image:linear-gradient(to_bottom,black_calc(100%-32px),transparent)]' : ''}`}
+    >
+      {rows.map((row, i) => {
+        const { startDate, endDate, count, entry } = row;
+        const id = eventRowId(row);
         const sourceMeta = getSourceMeta(entry.source);
-        const dateLabel = count > 1 ? `${fmtD(startDate)}-${fmtD(endDate)} (${count}d)` : startDate;
+        const dateLabel = count > 1 ? `${fmtD(startDate)}-${fmtD(endDate)} (${count}d)` : gameDay(startDate);
         const totalDelta = entry.delta * count;
         const resolvedParams =
           entry.labelParams && resolveItemLabel && typeof entry.labelParams.itemKey === 'string'
@@ -105,15 +139,35 @@ export function ResourceEventLogList({
             : entry.labelParams;
         const displayLabel = entry.labelKey ? (entry.labelKey.includes(':') ? tDynamic(entry.labelKey, resolvedParams) : (resolveItemLabel?.(entry.labelKey) ?? entry.labelKey)) : entry.label;
         return (
-          <div key={i} className="flex items-center gap-2 py-1 text-xs">
+          <div
+            key={i}
+            className={`flex items-center gap-2 py-1 text-xs ${onSelectRow ? `-mx-1 cursor-pointer rounded px-1 hover:bg-neutral-100 dark:hover:bg-neutral-800 ${activeId === id ? 'bg-neutral-100 dark:bg-neutral-800' : ''}` : ''}`}
+            {...(onSelectRow
+              ? {
+                  role: 'button',
+                  tabIndex: 0,
+                  onClick: () => onSelectRow(id),
+                  onKeyDown: (e: React.KeyboardEvent) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectRow(id);
+                    }
+                  },
+                  onMouseEnter: () => onHoverRow?.(id),
+                  onMouseLeave: () => onHoverRow?.(null),
+                  onFocus: () => onHoverRow?.(id),
+                  onBlur: () => onHoverRow?.(null),
+                }
+              : {})}
+          >
             <span className="inline-block w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: sourceMeta.color }} />
             <span className="font-mono text-neutral-400 dark:text-neutral-500 shrink-0">{dateLabel}</span>
+            {typeof entry.labelParams?.studentId === 'number' && <StudentAvatar name={String(entry.labelParams.students ?? '')} studentId={entry.labelParams.studentId} className="h-5 w-5" />}
             <span className="flex-1 text-neutral-600 dark:text-neutral-300 truncate" title={displayLabel}>
               {displayLabel}
             </span>
             <span className={`font-mono tabular-nums shrink-0 ${totalDelta >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}`}>
-              {totalDelta >= 0 ? '+' : ''}
-              {Math.round(totalDelta).toLocaleString()}
+              {formatAnnotationAmount(entry.delta, entry.range, count, i18n.language)}
             </span>
           </div>
         );

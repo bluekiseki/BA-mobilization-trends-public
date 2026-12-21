@@ -2,6 +2,7 @@ import { getGrowthPlansSyncValue } from '../planner/useGlobalStore';
 import { getEquipmentPlanSyncValue } from '../planner/useEquipmentPlanStore';
 import { getResourcePlanData, useResourcePlanStore } from '../planner/useResourcePlanStore';
 import { getRaidHistorySyncValue } from '../planner/useRaidHistoryStore';
+import { getRaidPlanSyncValue } from '../planner/useRaidPlanStore';
 import { getGachaHistorySyncValue } from '../planner/useGachaHistoryStore';
 import { useEventPlanStore } from '../planner/useEventPlanStore';
 import { safeLocalStorage } from './localPersistence';
@@ -12,6 +13,7 @@ export function readLocalProfile(): Map<string, unknown> {
     ['equipmentPlan', getEquipmentPlanSyncValue()],
     ['resourcePlan', getResourcePlanData(useResourcePlanStore.getState())],
     ['raidHistory', getRaidHistorySyncValue()],
+    ['raidPlans', getRaidPlanSyncValue()],
     ['gachaHistory', getGachaHistorySyncValue()],
     ...Object.entries(useEventPlanStore.getState().plans).map(([id, value]): [string, unknown] => [`eventPlans:${id}`, value]),
   ]);

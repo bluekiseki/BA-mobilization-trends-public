@@ -26,7 +26,10 @@ export const eventPlanSchema = z.object({
   alreadyPurchasedCounts: z.record(z.string(), z.number()),
   runCounts: z.record(z.string(), z.number()),
   firstClears: z.record(z.string(), z.boolean()),
-  // Resource-efficiency tab: stages already cleared (first-clear reward claimed), keyed by "<category>:<stage number>".
+  // Resource-efficiency tab: every stage's first-clear reward is already claimed.
+  allFirstClaimed: z.boolean().optional(),
+  // Deprecated and no longer read or written (replaced by allFirstClaimed); kept so plans saved earlier still validate.
+  // clearedStages: stages already cleared, keyed by "<category>:<stage number>".
   clearedStages: z.record(z.string(), z.boolean()).optional(),
   stagePrio: z.record(z.string(), stagePrioSchema),
   priorityItemId: z.number().nullable().optional(),
@@ -71,6 +74,8 @@ export const eventPlanSchema = z.object({
       gained: z.record(z.string(), z.object({ amount: z.number(), isBonusApplied: z.boolean() })),
       spent: z.record(z.string(), z.object({ amount: z.number(), isBonusApplied: z.boolean() })),
       availableAp: z.number().default(0),
+      // AP the plan's stage runs and first clears use; absent in totals saved before this field existed
+      apUsed: z.number().optional(),
     })
     .optional(),
 });

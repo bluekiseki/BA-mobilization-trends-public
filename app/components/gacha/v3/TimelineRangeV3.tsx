@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useGameDay } from '~/utils/displayTime';
 import { useTranslation } from 'react-i18next';
 import { Area, CartesianGrid, ComposedChart, Label, Line, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { SheetSvgIcon } from '~/components/common/SheetIcon';
 import type { BannerStudentMarker, CustomLineConfig, ProbTimelinePoint } from './timelineTypes';
+
+import { virtualStudentPortrait } from './customBanners';
 
 const criteria = [
   { label: 'P10', key: 'pyroxeneHigh', tickets: 'pyroxeneHighWithTickets' },
@@ -18,27 +21,29 @@ interface MarkerLabelProps {
 }
 
 function MarkerLabel({ marker, lane, viewBox }: MarkerLabelProps) {
+  const gameDay = useGameDay();
   const x = viewBox?.x ?? 0;
   const visibleStudents = marker.students.slice(0, 3);
-  const label = `${marker.date} · ${marker.students.map((student) => student.name).join(' · ')}`;
+  const label = `${gameDay(marker.date)} · ${[...(marker.bannerNames ?? []), ...marker.students.map((student) => student.name)].join(' · ')}`;
   return (
     <g transform={`translate(${x}, ${lane === 0 ? 6 : 36})`} className="v3-banner-marker">
       <title>{label}</title>
       {visibleStudents.map((student, index) => {
         const offset = index * 17 - ((visibleStudents.length - 1) * 17) / 2;
-        const clipId = `v3-marker-${marker.date}-${student.id}`;
+        const portrait = virtualStudentPortrait(student);
+        const clipId = `v3-marker-${marker.date}-${index}`;
         return (
-          <g key={student.id}>
+          <g key={index}>
             <defs>
               <clipPath id={clipId}>
                 <circle cx={offset} cy={12} r={12} />
               </clipPath>
             </defs>
-            <circle cx={offset} cy={12} r={12} fill="var(--color-neutral-200)" />
-            <text x={offset} y={12} textAnchor="middle" dominantBaseline="central" fontSize={8} fontWeight={700} fill="var(--color-neutral-800)">
-              {student.name.slice(0, 2)}
+            <circle cx={offset} cy={12} r={12} fill={portrait?.color ?? 'var(--color-neutral-200)'} />
+            <text x={offset} y={12} textAnchor="middle" dominantBaseline="central" fontSize={8} fontWeight={700} fill={portrait ? 'white' : 'var(--color-neutral-800)'}>
+              {portrait?.initials ?? student.name.slice(0, 2)}
             </text>
-            <SheetSvgIcon sheet="student" id={student.id} x={offset - 12} y={0} width={24} height={24} clipPath={`url(#${clipId})`} />
+            {!portrait && <SheetSvgIcon sheet="student" id={student.id} x={offset - 12} y={0} width={24} height={24} clipPath={`url(#${clipId})`} />}
             <circle cx={offset} cy={12} r={12} fill="none" stroke="var(--v3-ticket)" />
           </g>
         );
@@ -128,6 +133,7 @@ export default function TimelineRangeV3({
   markers: BannerStudentMarker[];
   hasResults: boolean;
 }) {
+  const gameDay = useGameDay();
   const { t: tp } = useTranslation('planner');
   const { t: tGame } = useTranslation('game');
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
@@ -143,11 +149,20 @@ export default function TimelineRangeV3({
     document.addEventListener('pointerdown', dismiss);
     return () => document.removeEventListener('pointerdown', dismiss);
   }, []);
-  const data = useMemo(() => timelineRangesV3(points), [points]);
+  const data = useMemo(
+    () =>
+      timelineRangesV3(points).map((point, i) => ({
+        ...point,
+        cash: points[i].projected ? null : point.pyroxeneAvg,
+        projection: points[i].projected || points[i + 1]?.projected ? point.pyroxeneAvg : null,
+      })),
+    [points],
+  );
   const minimumBalance = useMemo(() => Math.min(0, ...points.map((point) => Math.min(point.pyroxeneWorst, point.pyroxeneWorstWithTickets ?? point.pyroxeneWorst))), [points]);
   const positionedMarkers = useMemo(() => {
     const pointIndex = new Map(points.map((point, index) => [point.date, index]));
-    return [...markers]
+    return markers
+      .filter((marker) => pointIndex.has(marker.date))
       .sort((a, b) => a.date.localeCompare(b.date))
       .map((marker, index, sorted) => {
         const previous = sorted[index - 1];
@@ -198,13 +213,13 @@ export default function TimelineRangeV3({
       >
         {selected && (
           <div className="v3-chart-tooltip" role="status">
-            <p className="mb-1 text-xs">{tp('gacha.v3.range.tooltip_head', { date: selected.date, rate: selected.maxCdf.toFixed(1) })}</p>
+            <p className="mb-1 text-xs">{tp('gacha.v3.range.tooltip_head', { date: gameDay(selected.date), rate: selected.maxCdf.toFixed(1) })}</p>
             <Values point={selected} customLines={customLines} hasResults={hasResults} />
             {positionedMarkers
               .filter(({ marker }) => marker.date === selected.date)
               .map(({ marker }) => (
                 <p key={marker.date} className="mt-2 text-xs">
-                  {marker.date} · {marker.students.map((student) => student.name).join(' · ')}
+                  {gameDay(marker.date)} · {[...(marker.bannerNames ?? []), ...marker.students.map((student) => student.name)].join(' · ')}
                 </p>
               ))}
           </div>
@@ -235,7 +250,7 @@ export default function TimelineRangeV3({
           >
             <Tooltip content={() => null} />
             <CartesianGrid vertical={false} stroke="currentColor" className="text-neutral-200 dark:text-neutral-700" strokeDasharray="3 3" />
-            <XAxis dataKey="date" tickFormatter={(value: string) => value.slice(5).replace('-', '/')} minTickGap={36} tick={{ fontSize: 12, fill: 'var(--v3-muted)' }} axisLine={false} />
+            <XAxis dataKey="date" tickFormatter={(value: string) => gameDay(value).slice(5).replace('-', '/')} minTickGap={36} tick={{ fontSize: 12, fill: 'var(--v3-muted)' }} axisLine={false} />
             <YAxis
               width={46}
               domain={[(value: number) => Math.min(0, value), 'auto']}
@@ -246,7 +261,8 @@ export default function TimelineRangeV3({
             {minimumBalance < 0 && <ReferenceArea y1={minimumBalance} y2={0} fill="#ef4444" fillOpacity={0.06} stroke="none" />}
             {hasResults && <Area type="linear" dataKey="cashRange" stroke="none" fill="var(--v3-cash)" fillOpacity={0.1} isAnimationActive={false} tooltipType="none" />}
             {hasResults && <Line type="linear" dataKey="pyroxeneHigh" stroke="var(--v3-cash)" strokeWidth={1} strokeOpacity={0.45} dot={false} isAnimationActive={false} />}
-            <Line type="linear" dataKey="pyroxeneAvg" stroke="var(--v3-cash)" strokeWidth={2.5} dot={false} isAnimationActive={false} />
+            <Line type="linear" dataKey="projection" strokeDasharray="4 4" stroke="var(--v3-cash)" strokeWidth={2.5} dot={false} isAnimationActive={false} />
+            <Line type="linear" dataKey="cash" stroke="var(--v3-cash)" strokeWidth={2.5} dot={false} isAnimationActive={false} />
             {hasResults && <Line type="linear" dataKey="pyroxeneLow" stroke="var(--v3-cash)" strokeWidth={1} strokeOpacity={0.45} dot={false} isAnimationActive={false} />}
             {hasResults && <Line type="linear" dataKey="pyroxeneWorst" stroke="var(--v3-cash)" strokeWidth={1} strokeOpacity={0.7} strokeDasharray="2 3" dot={false} isAnimationActive={false} />}
             <Line type="linear" dataKey="pyroxeneAvgWithTickets" stroke="var(--v3-ticket)" strokeWidth={2.5} strokeDasharray="5 3" dot={false} isAnimationActive={false} />

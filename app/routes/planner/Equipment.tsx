@@ -609,38 +609,36 @@ export default function EquipmentPlannerV2() {
           </div>
 
           {/* Blueprint panel */}
-          {campaignSource === 'jp' && (
-            <div className="shrink-0 border-b border-neutral-100 dark:border-neutral-800">
-              <PaneHeader>{t('equipment.universalBlueprint')}</PaneHeader>
-              <div className="px-2 py-1 flex flex-wrap gap-1">
-                {(['Hat', 'Gloves', 'Shoes', 'Bag', 'Badge', 'Hairpin', 'Charm', 'Watch', 'Necklace'] as const).map((type) => {
-                  const owned = blueprints[type] || 0;
-                  const used = blueprintsUsed[type] || 0;
-                  const status = used === 0 ? 'none' : owned >= used ? 'full' : 'deficit';
-                  return (
-                    <div
-                      key={type}
-                      className={`flex items-center gap-1 px-1.5 py-0.5 border-l-2 ${
-                        status === 'full' ? 'border-green-400 dark:border-green-500' : status === 'deficit' ? 'border-red-400 dark:border-red-500' : 'border-neutral-200 dark:border-neutral-700'
-                      }`}
-                    >
-                      {equipmentTypeToBlueprint[type] && iconData.Equipment?.[String(equipmentTypeToBlueprint[type])] && (
-                        <img src={`data:image/webp;base64,${iconData.Equipment[String(equipmentTypeToBlueprint[type])]}`} alt={type} className="w-8 h-8 shrink-0" loading="lazy" />
-                      )}
-                      <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400 truncate min-w-12">{t_g(equipmentTypeLabelKey[type])}</span>
-                      <CustomNumberInput
-                        value={owned}
-                        onChange={(e) => setBlueprint(type, Math.max(0, e || 0))}
-                        min={0}
-                        className="w-16 sm:w-14 text-center text-xs font-mono py-0.5 rounded border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-700 dark:text-neutral-200 focus:outline-none focus:ring-1 focus:ring-blue-400"
-                      />
-                      {used > 0 && <span className={`text-xs font-mono shrink-0 ${status === 'full' ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>/{used}</span>}
-                    </div>
-                  );
-                })}
-              </div>
+          <div className="shrink-0 border-b border-neutral-100 dark:border-neutral-800">
+            <PaneHeader>{t('equipment.universalBlueprint')}</PaneHeader>
+            <div className="px-2 py-1 flex flex-wrap gap-1">
+              {(['Hat', 'Gloves', 'Shoes', 'Bag', 'Badge', 'Hairpin', 'Charm', 'Watch', 'Necklace'] as const).map((type) => {
+                const owned = blueprints[type] || 0;
+                const used = blueprintsUsed[type] || 0;
+                const status = used === 0 ? 'none' : owned >= used ? 'full' : 'deficit';
+                return (
+                  <div
+                    key={type}
+                    className={`flex items-center gap-1 px-1.5 py-0.5 border-l-2 ${
+                      status === 'full' ? 'border-green-400 dark:border-green-500' : status === 'deficit' ? 'border-red-400 dark:border-red-500' : 'border-neutral-200 dark:border-neutral-700'
+                    }`}
+                  >
+                    {equipmentTypeToBlueprint[type] && iconData.Equipment?.[String(equipmentTypeToBlueprint[type])] && (
+                      <img src={`data:image/webp;base64,${iconData.Equipment[String(equipmentTypeToBlueprint[type])]}`} alt={type} className="w-8 h-8 shrink-0" loading="lazy" />
+                    )}
+                    <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400 truncate min-w-12">{t_g(equipmentTypeLabelKey[type])}</span>
+                    <CustomNumberInput
+                      value={owned}
+                      onChange={(e) => setBlueprint(type, Math.max(0, e || 0))}
+                      min={0}
+                      className="w-16 sm:w-14 text-center text-xs font-mono py-0.5 rounded border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-700 dark:text-neutral-200 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                    />
+                    {used > 0 && <span className={`text-xs font-mono shrink-0 ${status === 'full' ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>/{used}</span>}
+                  </div>
+                );
+              })}
             </div>
-          )}
+          </div>
         </div>
 
         {/* ═══ CENTER: Stage Pane ═══════════════════════════════════════════════ */}

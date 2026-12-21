@@ -1,7 +1,8 @@
 import type { LocaleShortName } from '~/utils/i18n/config';
 import bossData from '~/data/bossdata.json';
 import { type_translation } from '~/components/raid/raidToString';
-import { attack_type_translation, raid_translation, terrain_translation } from '../YouTubeSearchGenerator';
+import { attack_type_translation, raid_translation } from '../YouTubeSearchGenerator';
+import { terrain_translation } from '~/components/raid/teran';
 
 export type TermLocale = LocaleShortName;
 
@@ -14,6 +15,8 @@ export interface GlossaryConcept {
   label: Record<TermLocale, string>;
   /** Extra surface forms seen in titles, per locale (abbreviations, slang, variants). */
   aliases?: Partial<Record<TermLocale, string[]>>;
+  /** Locales whose label is output only: it is not matched as a source form (too ambiguous, or shared with another concept). */
+  outputOnlyLabels?: TermLocale[];
 }
 
 const difficulty = (name: string, aliases: GlossaryConcept['aliases']): GlossaryConcept => ({ label: { en: name, ko: name, ja: name, zh_Hant: name }, aliases });
@@ -27,10 +30,15 @@ const armor = (key: keyof typeof type_translation, en: string): Record<TermLocal
  * Unverified community slang is excluded.
  */
 export const TITLE_GLOSSARY: Record<string, GlossaryConcept> = {
-  // Game title
+  // Game title: the full name and its short form are separate concepts so each keeps its own register
+  // (the abbreviation stays an abbreviation, the full name stays in full).
   blueArchive: {
     label: { en: 'Blue Archive', ko: '블루 아카이브', ja: 'ブルーアーカイブ', zh_Hant: '蔚藍檔案' },
-    aliases: { en: ['BlueArchive'], ko: ['블루아카이브', '블루아카'], ja: ['ブルアカ'] },
+    aliases: { en: ['BlueArchive'], ko: ['블루아카이브'], ja: ['ブルーアカイブ'] },
+  },
+  blueArchiveShort: {
+    label: { en: 'BA', ko: '블루아카', ja: 'ブルアカ', zh_Hant: '蔚藍檔案' },
+    outputOnlyLabels: ['en', 'zh_Hant'],
   },
 
   // Content modes

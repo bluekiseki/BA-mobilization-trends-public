@@ -1,7 +1,7 @@
 // components/planner/resources/RaidConfigFields.tsx
 import { useTranslation } from 'react-i18next';
 import { calcRaidCoins, RAID_DIFFICULTIES, RAID_TROPHIES } from '~/data/raidCoinData';
-import type { RaidDetailConfig } from '~/data/raidCoinData';
+import type { DifficultyName, RaidDetailConfig } from '~/data/raidCoinData';
 
 const SELECT_CLS =
   'px-2 py-1 text-xs rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-100 focus:outline-none focus:border-blue-400';
@@ -9,13 +9,15 @@ const SELECT_CLS =
 interface RaidConfigFieldsProps {
   config: RaidDetailConfig;
   isRaid: boolean;
+  /** Top difficulty the season (or each Grand Assault boss) opens, for one season's own row; the coins count only that far. */
+  caps?: DifficultyName[];
   onChange: (c: RaidDetailConfig) => void;
 }
 
-export function RaidConfigFields({ config, isRaid, onChange }: RaidConfigFieldsProps) {
+export function RaidConfigFields({ config, isRaid, caps, onChange }: RaidConfigFieldsProps) {
   const { t } = useTranslation('resources');
   const { t: t_g } = useTranslation('game');
-  const { normalCoin, premiumCoin, eligma } = calcRaidCoins(config, isRaid);
+  const { normalCoin, premiumCoin, eligma } = calcRaidCoins(config, isRaid, caps);
 
   return (
     <div className="space-y-2">
@@ -41,22 +43,6 @@ export function RaidConfigFields({ config, isRaid, onChange }: RaidConfigFieldsP
             ))}
           </select>
         </div>
-
-        {isRaid && (
-          <div className="flex gap-3 items-center pb-0.5">
-            {(['m360', 'm400'] as const).map((k) => (
-              <label key={k} className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={config[k]}
-                  onChange={(e) => onChange({ ...config, [k]: e.target.checked })}
-                  className="w-3.5 h-3.5 rounded border-neutral-300 dark:border-neutral-600"
-                />
-                <span className="text-xs text-neutral-600 dark:text-neutral-300">{k === 'm360' ? '360M' : '400M'}</span>
-              </label>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="flex flex-wrap gap-3 text-xs text-neutral-500 dark:text-neutral-400">

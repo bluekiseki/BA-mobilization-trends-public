@@ -5,8 +5,9 @@ import { HiOutlinePlus, HiOutlineArrowUpTray, HiOutlineArrowDownTray } from 'rea
 import { getInstance } from '~/middleware/i18next';
 import { createLinkHreflang, createMetaDescriptor } from '~/components/shell/head';
 import { RaidHistoryFormModal } from '~/features/my/raids/RaidHistoryFormModal';
-import { RaidHistoryTable, type RaidOption } from '~/features/my/raids/RaidHistoryTable';
+import { RaidHistoryTable } from '~/features/my/raids/RaidHistoryTable';
 import { RaidStatsTab } from '~/features/my/raids/RaidStatsTab';
+import { buildRaidOptions } from '~/features/my/raids/raidOptions';
 import { CheckboxSelect, type CheckboxSelectOption } from '~/components/common/CheckboxSelect';
 import { useAuthStore } from '~/store/authStore';
 import { useRaidHistoryStore } from '~/store/planner/useRaidHistoryStore';
@@ -14,8 +15,7 @@ import type { RaidHistoryEntry, RaidHistoryServer, RaidType } from '~/types/raid
 import type { Student, StudentData } from '~/types/plannerData';
 import type { Locale } from '~/utils/i18n/config';
 import { getLocaleShortName } from '~/utils/i18n/config';
-import { loadScheduleDataV2, type ScheduleItemV2 } from '~/utils/calender.data.v2';
-import { getArmorDisplayName, getItemTitle, type I18nInput } from '~/utils/scheduleDisplay';
+import { loadScheduleDataV2 } from '~/utils/calender.data.v2';
 import { cdn } from '~/utils/cdn';
 import { PROFILE_SERVER_OPTIONS } from '~/store/authStore';
 import { localeLink } from '~/utils/localeLink';
@@ -28,72 +28,6 @@ import { studentSheetPreloadLinks } from '~/utils/iconSheet';
 import type { AppHandle } from '~/types/link';
 
 type RaidHistorySort = 'date_desc' | 'date_asc' | 'added_desc' | 'added_asc';
-
-function buildRaidLabel(item: ScheduleItemV2, id: string, locale: Locale, i18n: I18nInput): string {
-  const rawTitle = getItemTitle(item, locale, i18n);
-  const armorLabel = getArmorDisplayName(item.details?.armorType, locale) ?? item.details?.armorType;
-  // JFD's translated title already embeds "#{season}" (e.g. "#55 Shooting Test"), so use a short
-  // "J{season}" display id instead of repeating the season twice. The real `id`/raidId ("JFD{season}")
-  // used for storage/matching is untouched — only this display string is affected.
-  const isJfd = item.type === 'jointFiringDrill' && item.season != null;
-  const displayId = isJfd ? `J${item.season}` : id;
-  const title = isJfd ? rawTitle.replace(`#${item.season} `, '') : rawTitle;
-
-  if ((item.type === 'multifloor' || item.type === 'jointFiringDrill') && armorLabel) {
-    return `${displayId} ${title} (${armorLabel})`;
-  }
-
-  if (item.type === 'eraid' && item.details?.bosses?.length) {
-    const armorLabels = item.details.bosses
-      .map((boss) => getArmorDisplayName(boss.armorType, locale) ?? boss.armorType)
-      .filter((value): value is string => typeof value === 'string' && value.length > 0)
-      .join(' / ');
-
-    if (armorLabels) {
-      return `${displayId} ${title} (${armorLabels})`;
-    }
-  }
-
-  return `${displayId} ${title}`;
-}
-
-function toRaidOption(server: RaidHistoryServer, item: ScheduleItemV2, locale: Locale, i18n: I18nInput): RaidOption | null {
-  if (item.type !== 'raid' && item.type !== 'eraid' && item.type !== 'jointFiringDrill' && item.type !== 'multifloor') return null;
-  const [, season] = item.id.split('-');
-  const type = item.type === 'jointFiringDrill' ? 'jfd' : item.type;
-  const id = `${item.type === 'eraid' ? 'E' : item.type === 'jointFiringDrill' ? 'JFD' : item.type === 'multifloor' ? 'F' : 'R'}${season}`;
-  const boss = getItemTitle(item, locale, i18n);
-  return {
-    id,
-    type,
-    server,
-    startDate: item.startTime.slice(0, 10),
-    endDate: item.endTime.slice(0, 10),
-    boss,
-    label: buildRaidLabel(item, id, locale, i18n),
-    armorTypes:
-      item.type === 'eraid'
-        ? item.details?.bosses
-            ?.map((bossInfo) => {
-              const label = getArmorDisplayName(bossInfo.armorType, locale) ?? bossInfo.armorType;
-              return label ? { value: bossInfo.armorType ?? label, label } : null;
-            })
-            .filter((value): value is { value: string; label: string } => value !== null)
-        : undefined,
-  };
-}
-
-function buildRaidOptions(server: RaidHistoryServer, items: ScheduleItemV2[], locale: Locale, i18n: I18nInput) {
-  const seen = new Set<string>();
-  const options: RaidOption[] = [];
-  for (const item of items) {
-    const option = toRaidOption(server, item, locale, i18n);
-    if (!option || seen.has(option.id)) continue;
-    seen.add(option.id);
-    options.push(option);
-  }
-  return options.sort((a, b) => b.startDate.localeCompare(a.startDate));
-}
 
 function getDefaultServer(locale: Locale): RaidHistoryServer {
   if (locale === 'ko') return 'kr';

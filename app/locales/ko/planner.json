@@ -67,7 +67,7 @@
       "studentGrowthPlanner": "모든 학생의 성장 계획을 한 곳에서 관리하고 필요한 재화를 계산합니다.",
       "equipmentFarmingPlanner": "학생 육성에 필요한 장비를 AP 효율에 맞게 최적화합니다.",
       "favorCalculator": "목표 인연 랭크 도달에 필요한 선물을 계산합니다.",
-      "itemScanner": "인벤토리 스크린샷을 스캔하여 보유 중인 재화를 자동으로 입력합니다.",
+      "itemScanner": "인벤토리 스크린샷, 영상 또는 공유한 게임 화면을 스캔해 보유 아이템을 확인하고 업데이트합니다.",
       "studentScanner": "학생 프로필 화면을 좌우로 넘기며 녹화한 영상으로 학생 성장 정보를 자동으로 입력합니다."
     },
     "farmingPlan": "파밍 계획",
@@ -139,8 +139,10 @@
     "resourceEfficiencyShopLimit": " 최대 {{limit}}회",
     "resourceEfficiencyShopTierPurchase": " {{tier}}구간 · {{from}}~{{to}}번째 구매",
     "resourceEfficiencyShopTier": " {{tier}}구간",
-    "resourceEfficiencyClearedStages": "모든 스테이지 클리어 완료",
-    "resourceEfficiencyClearedStagesHint": "체크하면 스토리를 포함한 모든 스테이지가 클리어되고 초회 보상도 받은 것으로 보고, 클리어 AP와 초회 보상을 계산하지 않습니다. 반복 파밍만 계산합니다.",
+    "resourceEfficiencyClearedStages": "모든 스테이지 초회 보상 이미 획득함",
+    "resourceEfficiencyClearedStagesHint": "체크하면 스토리와 미니게임 스테이지를 포함한 모든 스테이지의 초회 보상을 이미 받은 것으로 보고, 클리어 AP와 초회 보상을 계산하지 않습니다. 반복 파밍만 계산합니다.",
+    "resourceEfficiencyClearedStagesTotal": "스테이지 초회 클리어 보상과 누적 보상을 이미 다 받음",
+    "resourceEfficiencyClearedStagesTotalHint": "체크하면 모든 스테이지의 초회 보상과 이벤트 누적 보상을 이미 받은 것으로 보고, 클리어 AP와 해당 보상을 계산하지 않습니다. 반복 파밍만 계산합니다.",
     "resourceEfficiencyPlanStep": "단계",
     "resourceEfficiencyPlanSpent": "소모 AP",
     "resourceEfficiencyStepRepeat": "반복 {{count}}회",
@@ -203,6 +205,7 @@
     "expandView": "펼치기",
     "inventoryFilterAll": "전체 아이템",
     "inventoryFilterNeeded": "필요한 것만",
+    "inventoryShowAllConfirm": "목표에 필요하지 않은 아이템은 숨겨져 있습니다. '전체 아이템'으로 전환합니다.",
     "sortedByDeficit": "부족한 순으로 정렬 (필요량 우선)",
     "sortLabel": "정렬:",
     "sortByRarity": "희귀도",
@@ -507,7 +510,7 @@
     "fromRound": "부터",
     "toRound": "까지",
     "setToMax": "최대로",
-    "runAvgCalcFirst": "먼저 평균 소모량 계산을 실행하세요",
+    "runAvgCalcFirst": "먼저 평균 소모량 계산을 실행해야 합니다",
     "setMaxRoundsTooltip": "부족한 재화를 모두 채우기 위한 목표 라운드를 설정합니다.",
     "cellsNeededPerRound": "라운드별 필요 탐색 횟수",
     "avgOrModifiedValue": "계산된 평균값이거나 직접 수정한 값입니다.",
@@ -536,6 +539,11 @@
     "approxFallback": "배치 수가 너무 많아 근사값으로 표시합니다",
     "nextBest": "최고 확률",
     "dpAssumption": "판과 맞는 모든 배치를 세어 계산합니다. 모든 배치가 같은 확률이라고 가정합니다. 판 칸 중 비어 있던 곳은 빈 칸으로 표시하고, 보물을 찾으면 모양을 고른 뒤 왼쪽 위 칸을 클릭해 놓습니다. 다시 클릭하면 지워집니다.",
+    "certainOpen": "확정 오픈",
+    "certainOpenHelp": "빈 칸을 1칸 열 때마다 1씩 쌓이고, {{n}}을 소모해 아직 찾지 못한 보물 중 가장 작은 보물의 칸을 1개 엽니다. 판을 갱신하면 초기화됩니다.",
+    "certainOpenNone": "사용 안 함",
+    "certainOpenAsap": "바로 사용",
+    "certainOpenBank": "모아서 한 번에 사용",
     "otherCalculators": "다른 계산기",
     "otherCalculatorsNote": "널리 알려진 보물찾기 시뮬레이터 사이트입니다. 검증된 결과가 필요하다면 아래 사이트를 참고하십시오."
   },
@@ -566,7 +574,7 @@
     "roundBreakdown": "회차별 보상",
     "roundHeader": "회차",
     "roundLabel": "{{round}}회차",
-    "roundLoopLabel": "{{round}}회차~ (반복)"
+    "roundLoopLabel": "{{round}}회차~\n(반복)"
   },
   "dice_race": {
     "title": "주사위 달리기",
@@ -575,6 +583,8 @@
     "nodeLabel": "칸 {{id}}",
     "moveForward": "+{{count}}칸 이동",
     "lapRewards": "완주 보상",
+    "lapLabel": "{{lap}}바퀴",
+    "afterCompletion": "완주 후",
     "lapFinishCount": "{{count}}회 완주",
     "startLap": "시작 회차",
     "startPos": "시작 위치",
@@ -631,7 +641,8 @@
       "skillsCurrent": "스킬 (현재)",
       "skillsTarget": "스킬 (목표)",
       "equipmentCurrent": "장비 (현재)",
-      "equipmentTarget": "장비 (목표)"
+      "equipmentTarget": "장비 (목표)",
+      "basicStats": "기본 스탯"
     },
     "headerField": {
       "focus": "관심",
@@ -689,7 +700,7 @@
   "growthCard": {
     "stats": "기본 정보",
     "recruited": "모집됨",
-    "unrecruited": "미모집",
+    "unrecruited": "모집예정",
     "unrecruitedNote": "모집 전 학생입니다. 현재 값은 모집 직후 상태로 고정되며, 획득 시 성급과 목표만 입력합니다.",
     "unrecruitedConfirm": "미모집으로 바꾸면 입력한 현재 값이 모집 직후 상태로 초기화됩니다. 계속할까요?",
     "includeInEventsQuestion": "선택된 이벤트 플레너에서 계산에 활용됩니다.",
@@ -706,7 +717,9 @@
     "tooltipMaxTargets": "목표 상태만 최대치로",
     "tooltipMaxAll": "모든 상태를 최대치로",
     "globalActions": "빠른 작업",
-    "searchEvents": "이벤트 추가..."
+    "searchEvents": "이벤트 추가...",
+    "goalSchedule": "목표 일정",
+    "noIntermediateGoals": "중간 목표가 없습니다."
   },
   "accordion": {
     "btnMin": "최소",
@@ -738,10 +751,14 @@
     "labels": {
       "current": "현재 레벨",
       "target": "목표 레벨",
-      "choiceBox": "일반 선물 선택권"
+      "choiceBox": "일반 선물 선택 상자",
+      "ownedGifts": "보유 선물",
+      "calcOptions": "계산 옵션"
     },
     "actions": {
       "reset": "모든 선물 초기화",
+      "resetConfirm": "모든 선물 보유량과 일반 선물 선택 상자를 0으로 초기화하시겠습니까?",
+      "clickToEdit": "클릭하여 수정",
       "craftingFill": "선호 선물로 변환",
       "showPreferredOnly": "선호 선물만 보기"
     },
@@ -771,13 +788,23 @@
     },
     "craftNodes": {
       "title": "추천 제조 노드",
+      "tierHeading": "제조 {{tier}}단계",
       "colNode": "노드",
       "colSpawn": "출현",
+      "colGifts": "획득 선물",
       "colExp": "1회 제조 EXP",
       "tierBest": "최선 선택 시 평균",
       "help": "선택 학생 기준, 이 노드를 1회 제조했을 때의 기대 인연 EXP. '선호 선물로 변환' ON이면 변환 가치 반영.",
       "spawnHelp": "제조 시 뜨는 5개 노드에 이 노드가 포함될 확률.",
-      "randomPool": "무작위 선물 풀",
+      "randomPoolNormal": "일반 선물 {{count}}종 중 무작위",
+      "randomPoolNormalWithAmount": "일반 선물 {{count}}종 중 무작위 {{amount}}",
+      "randomPoolPremium": "고급 선물 {{count}}종 중 무작위",
+      "randomPoolPremiumWithAmount": "고급 선물 {{count}}종 중 무작위 {{amount}}",
+      "randomPoolMixed": "일반 {{normal}}종 · 고급 {{premium}}종 중 무작위",
+      "randomPoolMixedWithAmount": "일반 {{normal}}종 · 고급 {{premium}}종 중 무작위 {{amount}}",
+      "amountRange": "{{min}}~{{max}}개",
+      "amountSingle": "{{min}}개",
+      "amountRangeText": "{{min}}~{{max}}",
       "empty": "이 학생이 선호하는 제조 선물이 없습니다"
     },
     "rules": {
@@ -1136,7 +1163,7 @@
     },
     "cardMatch": {
       "algoTitle": "가정",
-      "algoDesc": "플레이어가 뒤집은 모든 카드를 기억한다고 가정합니다. 짝을 알면 즉시 매칭하며, 남은 카드가 4장일 때 아는 카드와 모르는 카드를 섞어 뒤집는 최적화 전략(기대값 이득)을 포함하여 최소 비용을 계산합니다.",
+      "algoDesc": "뒤집은 모든 카드를 기억한다고 가정합니다. 짝을 알면 즉시 매칭하며, 남은 카드가 4장일 때 아는 카드와 모르는 카드를 섞어 뒤집는 최적화 전략(기대값 이득)을 포함하여 최소 비용을 계산합니다.",
       "clearBonus": "클리어 보너스",
       "flipRewardTitle": "카드 매칭 보상",
       "flipRewardDesc": "짝을 맞출 때마다 즉시 획득",
@@ -1381,6 +1408,7 @@
         "footer_ticket_note": "청휘석 + 기간제 티켓(환산 청휘석)"
       },
       "log": {
+        "forecast": "추정 수급",
         "fixed_daily_sunday": "일일/주간/월정액 등 고정 수급",
         "fixed_daily": "일일/월정액 등 고정 수급",
         "monthly_extra": "월간 추가 수급 (월초)",
@@ -1568,7 +1596,8 @@
       "unit_pulls": "뽑",
       "rank_label": "{{priority}}순위",
       "banner_avg_cost": "모집 평균 소비",
-      "free_pulls_label": "무료 {{count}}연"
+      "free_pulls_label": "무료 {{count}}연",
+      "eraid_ticket_hint": "대결전 {{names}} 티켓 사용 권장"
     },
     "pulls": "연차",
     "survival_rate": "생존 확률",
@@ -1607,6 +1636,28 @@
       }
     },
     "v3": {
+      "custom": {
+        "add": "커스텀 배너 추가",
+        "edit": "수정",
+        "confirm": "{{name}} 배너와 모집 전략을 삭제할까요?",
+        "overlap": "다른 모집 일정과 기간이 겹칩니다. 중복으로 계획했는지 확인해 주세요.",
+        "name": "배너 이름",
+        "defaultName": "미공개 페스",
+        "ordinaryName": "미공개 픽업",
+        "kind": "모집 종류",
+        "regular": "일반",
+        "fesLimited": "페스 한정",
+        "days": "기간(일)",
+        "start": "시작일",
+        "free": "무료 모집(회)",
+        "virtual": "미공개 학생",
+        "addVirtual": "+ 가상 학생 ‘{{name}}’ 추가",
+        "search": "학생 이름 검색 또는 입력",
+        "future": "{{date}} 이후 청휘석 자동 수급",
+        "stop": "수급 종료",
+        "trend": "수급 추세 반영 · 하루 {{amount}}개",
+        "forecast": "추정 수급"
+      },
       "page": {
         "loading": "저장된 모집 계획을 불러오는 중…",
         "intro": "재화 수급과 모집 목표를 설정하고, 청휘석 잔액과 모집 결과를 예상해 보세요.",
@@ -1635,6 +1686,9 @@
         "aria_must": "{{name}}, 필수 모집",
         "aria_skip": "{{name}}, 모집 안 함",
         "plan_title": "모집 계획",
+        "student_review": "{{name}} 학생 평가",
+        "student_details": "학생 상세 보기",
+        "student_reviews": "배너 학생 평가",
         "active_count": "활성 {{count}}개",
         "view_aria": "모집 계획 보기",
         "simple_tip": "간략 보기로 배너를 빠르게 선택하세요.",
@@ -1668,6 +1722,7 @@
         "title": "청휘석 타임라인"
       },
       "run": {
+        "active_past_notice": "참여 중인 지난 모집 {{count}}개가 계산에 포함됩니다. 무료 모집, 티켓, 스택이 청휘석 소모에 영향을 줄 수 있습니다.",
         "err_finish": "시뮬레이션을 완료하지 못했습니다. 다시 실행하거나 JS 엔진을 선택해 주세요.",
         "err_start": "시뮬레이션을 시작하지 못했습니다. 다시 실행하거나 JS 엔진을 선택해 주세요.",
         "recalc": "다시 계산",
@@ -1790,7 +1845,7 @@
   "itemScanner": {
     "title": "아이템 스캐너",
     "beta": "Beta",
-    "description": "인벤토리 스크린샷이나 스크롤 녹화 영상을 스캔하여 보유 재화를 업데이트합니다",
+    "description": "인벤토리 스크린샷, 영상 또는 공유한 게임 화면을 스캔해 보유 아이템을 확인하고 업데이트합니다.",
     "modelInfo": "아이콘 데이터, AI 모델, 실행 파일을 합쳐 약 {{size}}MB를 다운로드합니다. 일부는 첫 스캔 시 받으며, 다운로드한 파일은 브라우저에 캐시됩니다.",
     "processingLocal": "모든 처리는 전적으로 사용자의 기기에서 이루어집니다",
     "noServerData": "어떤 이미지나 데이터도 서버로 전송되지 않습니다. 이로 인해 인식 실패 사례를 개발자가 확인할 수 없으므로, 인식이 잘 안 되는 스크린샷이 있다면 첨부하여 제보해 주세요:",
@@ -1852,6 +1907,7 @@
     "belowThreshold": "(임계값 미만)",
     "backButton": "뒤로가기",
     "fastDecodeMode": "고속 디코딩(WebCodecs)",
+    "wasmDecodeMode": "WASM 호환 모드",
     "compatPlaybackMode": "호환 재생 모드",
     "compatPlaybackWarning": "호환 재생 모드에서는 일부 프레임이 누락되어 인식 정확도가 떨어지고 처리 속도가 느려질 수 있습니다. 인식 결과를 확인하고, 다른 브라우저에서도 시도해 보세요.",
     "videoPreview": "영상 미리보기",
@@ -1974,7 +2030,7 @@
     "title": "학생 육성 스캐너",
     "description": "학생 프로필 화면을 좌우로 넘기며 녹화한 영상으로 학생 성장 정보를 자동으로 입력합니다.",
     "modelInfo": "학생 육성 스캐너는 온디바이스 AI 모델을 사용합니다 (약 {{size}}MB, 최초 다운로드 후 캐시됨).",
-    "technicalInfo": "WebCodecs 비디오 디코딩 · PP-OCR 텍스트 인식 · MobileNetV4 임베딩·색상 특징 기반 장비 매칭 · 인물 히스토그램 매칭 ·",
+    "technicalInfo": "{{decoder}} 비디오 디코딩 · PP-OCR 텍스트 인식 · MobileNetV4 임베딩·색상 특징 기반 장비 매칭 · 인물 히스토그램 매칭 ·",
     "loadingEquipmentClassifier": "장비 분류기 로드 중…",
     "loadingTextRecognitionModel": "텍스트 인식 모델 로드 중…",
     "devicePerformanceNotice": "비디오 디코딩은 서버 업로드 없이 기기에서 직접 처리됩니다. 저사양·모바일 기기에서는 훨씬 느리거나 메모리가 부족할 수 있습니다.",
@@ -2002,6 +2058,17 @@
     "reviewListLabel": "인식된 학생 목록",
     "newStudent": "신규",
     "changedOnly": "변경된 학생만",
+    "filter": "필터",
+    "filterSearchPlaceholder": "학생 이름 검색",
+    "filterClear": "필터 초기화",
+    "filterKind": {
+      "new": "신규",
+      "changed": "변경됨",
+      "unconfirmed": "미확인",
+      "excluded": "제외됨",
+      "unrecognized": "인식되지 않음"
+    },
+    "confirmShortcutHint": "단축키: Shift+Enter",
     "expandList": "목록 펼치기",
     "collapseList": "목록 접기",
     "notRecognized": "인식되지 않음",
@@ -2009,12 +2076,15 @@
     "confirmNext": "확인하고 다음"
   },
   "inventory": {
-    "title": "아이템 관리",
-    "description": "보유 중인 모든 재화를 한눈에 보고, 성장 계획 대비 부족량을 확인하세요.",
+    "backToInventory": "인벤토리로 돌아가기",
+    "title": "인벤토리",
+    "description": "보유 중인 모든 재화를 한눈에 보고, 앞으로의 재화 수급 예상과 성장 계획 대비 부족량을 확인하세요.",
     "sortByType": "유형+ID",
     "toggleAdvancedFilters": "고급 필터",
     "targetComparison": "목표 대비 표시",
     "onlyOwned": "1개 이상 표시",
+    "includeExpectedIncome": "예정 수입 포함",
+    "includeExpectedIncomeTooltip": "보유량에 미래시 끝까지의 예정 수입(이벤트·총력전·대결전 등)을 더해 차이·부족량을 계산합니다. 수입 설정은 아이템 상세에서 바꿀 수 있습니다.",
     "selectPlans": "관심 학생 ({{selected}}/{{total}})",
     "noResourcesToShow": "표시할 재화가 없습니다.",
     "studentNeeds": "학생별 필요량 ({{count}})",
@@ -2029,8 +2099,34 @@
       "deficit": "부족량"
     },
     "emptyMessage": "관심 학생의 계획 중 필요한 재화가 없습니다.",
+    "combinedShortage": "관심 학생 합산 {{amount}}개 부족",
+    "incomeSummary": {
+      "planner": "플래너",
+      "auto": "자동 (플랜 없는 것)",
+      "autoAll": "자동 (전체)",
+      "destAuto": "2배 우선"
+    },
     "helperShowOwned": "보유 {{owned}} / 필요 {{needed}}",
-    "uwSummaryTooltip": "무기 유형 보너스 포함 · 모든 등급 합산"
+    "uwSummaryTooltip": "무기 유형 보너스 포함 · 모든 등급 합산",
+    "autoIncome": {
+      "open": "이벤트 자동 계산",
+      "title": "이벤트 수입 자동 계산",
+      "trialNote": "시험 기능입니다. 설정은 저장되지 않으며 새로고침하면 초기화됩니다.",
+      "fixedOnly": "상점만",
+      "empty": "자동 계산할 예정 이벤트가 없습니다.",
+      "error": "계산 실패",
+      "overBudget": "이벤트 기간 AP {{budget}} 초과",
+      "bonus": "보너스: 육성 계획에 있는 학생 + 이벤트 시작 전에 열리는 배너에서 가챠 계획에 넣은 학생 (뽑을 확률과 관계없이 포함)",
+      "premiumGift": "고급 선물",
+      "pyroRefills": "청휘석 충전",
+      "defaultsNote": "청휘석 충전·전술대항전 횟수는 이벤트가 열리는 주의 수급 예상 주간 설정을 따르며, 위 값은 기본값입니다.",
+      "fixedOnlyNote": "상점만: 체크한 상점 아이템을 가장 적은 AP로 사고 빠집니다. 남은 AP는 캠페인 2배에 쓰는 것으로 봅니다.",
+      "strategyNote": "배포 학생이 있는 이벤트는 반복 파밍, 나머지는 상점만이 기본 전략입니다. 반복 파밍의 목표 재화는 이벤트 플래너와 같은 기본값(학생 엘레프 → 엘리그마 → 학생)입니다.",
+      "boughtOut": "구매 완료",
+      "runningNote": "진행 중인 이벤트: 오늘부터의 AP만 계산합니다",
+      "intro": "체크한 이벤트의 수입을 이벤트 플래너의 재화 효율 계산기로 계산해 예상 수입에 더합니다. 이벤트 플래너에 플랜을 저장한 이벤트는 체크하지 않으면 그 플랜의 결과를, 체크하면 이 표의 설정으로 계산한 결과를 씁니다."
+    },
+    "groupByType": "종류별"
   },
   "minigame_tank": {
     "upgrade": "전차 강화",
@@ -2050,21 +2146,120 @@
     "no_rewards": "계산된 보상이 없습니다"
   },
   "itemOutlook": {
-    "dropSources": "드랍처",
+    "dropSources": "획득처",
     "legendCovered": "주황 = 예정 수입으로 충족"
   },
   "materialTable": {
     "obtainable": "수급가능량",
     "deficit": "부족분",
+    "optionalBuy": "계획 외 코인 상점·하드 소탕 시 최대 +{{amount}}",
+    "optionalBuyStep": "{{item}} 상점 구매 가능",
+    "optionalBuyStepHard": "하드 소탕으로 획득 가능",
+    "coveredByPurchase": "계획에 없는 구매·하드 소탕으로 충족 가능",
+    "coveredByIncome": "예정 수입으로 충족",
     "view": {
-      "grid": "격자"
+      "grid": "격자",
+      "matrix": "매트릭스"
     },
     "level": {
       "split": "나누기"
     },
     "kind": {
-      "eventFixed": "이벤트 상점·미션",
-      "coinShop": "코인 상점"
+      "coinShop": "코인 상점",
+      "eventAuto": "이벤트 (자동 계산)"
     }
+  },
+  "outlook": {
+    "title": "수급 예상",
+    "eventBatch": "이벤트 일괄 설정",
+    "defaultDest": "남은 AP 사용처",
+    "dest": {
+      "auto": "2배 우선 (없으면 노멀)",
+      "normal": "노멀",
+      "hard": "하드",
+      "credit": "특별의뢰 크레딧",
+      "report": "특별의뢰 보고서",
+      "none": "사용 안 함"
+    },
+    "supply": "AP 공급",
+    "eventAp": "이벤트",
+    "shortfall": "AP {{ap}} 부족",
+    "carry": "AP {{ap}} 남음",
+    "pvpBuy": "전술대항전 AP 구매",
+    "coins": "획득 {{income}} · 사용 {{spend}}",
+    "noIncome": "이 주에 예상되는 수입이 없습니다.",
+    "weekNote": "주는 점검일부터 시작합니다. 오늘 AP는 현재 시각부터 남은 시간에 비례해 추정합니다. 이벤트 AP를 먼저 빼고 남은 AP로 파밍하며, 부족분은 다음 주로 넘어갑니다. 캠페인 2·3배를 반영합니다.",
+    "itemKinds": "{{count}}종",
+    "itemKindsOf": "{{count}}/{{total}}종",
+    "totalIn": "{{range}} · {{week}} 주에 합산",
+    "raidUnplanned": "인벤토리에서 계획하지 않은 모드입니다. 인벤토리 총력전·대결전 설정에서 기본값을 정하면 바꿀 수 있습니다.",
+    "monthlyPass": "월정액",
+    "monthlyPassHint": "현상수배·교류회 티켓 하루 +6장, 교류회 입장 AP −10",
+    "halfPass": "반정액",
+    "halfPassHint": "현상수배·교류회 티켓 하루 +3장, 교류회 입장 AP −5",
+    "dungeonMode": {
+      "off": "사용 안 함",
+      "even": "균등 배분",
+      "shortage": "부족한 것 우선"
+    },
+    "dungeonHint": "매일 티켓을 최고 난이도에 모두 씁니다. 균등 배분은 종류마다 같은 수로 나누고, 부족한 것 우선은 목표에 모자란 드롭이 가장 많은 종류에 그날 티켓을 몰아줍니다. 한국 서버는 일본 서버에서 바뀐 드롭을 그때 열린 이벤트가 한국에 열리는 날부터 반영합니다.",
+    "tickets": "티켓 {{count}}장",
+    "ticketsPerDay": "티켓 하루 {{count}}장"
+  },
+  "itemScannerV2": {
+    "legacy": "이전 버전",
+    "intro": "인벤토리를 스캔해 수량을 검토하고 반영합니다.",
+    "guide": "아이템 수량이 보이도록 인벤토리를 천천히 스크롤합니다.",
+    "type": "아이템 유형",
+    "files": "이미지·영상 추가",
+    "uploadTitle": "인벤토리 스크린샷 또는 녹화 영상",
+    "drop": "여러 파일을 끌어 놓거나 붙여 넣을 수 있습니다.",
+    "dropHint": "여러 파일을 끌어 놓거나 클립보드에서 붙여 넣을 수 있습니다.",
+    "share": "화면 공유 시작",
+    "shareName": "화면 공유",
+    "sharing": "화면을 공유한 뒤 인벤토리를 천천히 스크롤하면 아이템을 인식합니다.",
+    "shareHint": "게임 창을 공유하고 인벤토리를 천천히 스크롤합니다.",
+    "unsupported": "이 브라우저에서는 화면 공유를 지원하지 않습니다.",
+    "stopShare": "공유 종료",
+    "stop": "스캔 중지",
+    "clear": "전체 초기화",
+    "queue": "입력 목록",
+    "scanning": "스캔 중",
+    "done": "완료",
+    "pending": "대기 중",
+    "error": "실패",
+    "stopped": "중지됨",
+    "elapsed": "소요",
+    "eta": "남은 시간",
+    "speed": "속도",
+    "review": "인식 결과 검토",
+    "visible": "표시 항목 선택",
+    "empty": "인식된 아이템이 없습니다. 선명한 인벤토리 화면이 필요합니다.",
+    "all": "전체",
+    "uncertain": "확인 필요",
+    "changed": "수량 변경",
+    "search": "아이템 검색",
+    "selectAll": "전체 선택",
+    "current": "보유",
+    "quantity": "반영 수량",
+    "apply": "선택한 {{count}}개 반영",
+    "applied": "아이템 {{count}}개를 반영했습니다.",
+    "none": "조건에 맞는 아이템이 없습니다.",
+    "capture": "캡처 원본",
+    "close": "닫기",
+    "inventory": "인벤토리 보기",
+    "loading": "스캐너 준비 중",
+    "resetPrompt": "입력 목록과 검토 중인 결과를 모두 지웁니다.",
+    "local": "모든 인식 데이터는 이 기기에서 처리되며, 사파리나 모바일 등 일부 환경에서는 성능이 제한될 수 있습니다.",
+    "optIn": "이후 업로드하는 사진·영상을 스캐너 개선을 위해 익명으로 공유합니다.",
+    "privacy": "동의한 뒤 추가한 사진·영상 원본만 개발자에게 전송합니다. 화면 공유 내용은 전송하지 않습니다.",
+    "contribution": "스캐너 개선 참여",
+    "liveItems": "최근 인식한 아이템",
+    "waiting": "아이템 인식 대기 중",
+    "item": "아이템",
+    "failed": "스캔을 시작할 수 없습니다. 파일 형식이나 화면 공유 권한 확인이 필요합니다.",
+    "iconError": "아이템 정보를 불러오지 못했습니다. 페이지를 새로고침하면 다시 시도합니다.",
+    "compat": "WASM 호환 모드",
+    "threads": "{{count}}스레드"
   }
 }

@@ -1,6 +1,6 @@
 import { useState, type ReactElement } from 'react';
 
-interface ContractResponse {
+interface ContactResponse {
   data?: string;
 }
 
@@ -11,8 +11,8 @@ export default function ContactButton({ children }: { children: ReactElement | s
     try {
       setLoading(true);
 
-      const response = await fetch('/api/contract');
-      const json: ContractResponse = await response.json();
+      const response = await fetch('/api/contact');
+      const json: ContactResponse = await response.json();
 
       if (!json?.data) throw new Error('Error');
 

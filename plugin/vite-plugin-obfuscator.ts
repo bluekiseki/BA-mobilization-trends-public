@@ -24,6 +24,11 @@ export default function vitePluginObfuscator(options?: VitePluginObfuscatorOptio
   return {
     name: 'vite-plugin-obfuscator',
 
+    // Only obfuscate the browser bundle. The Cloudflare plugin builds the client and the
+    // SSR Worker in one `vite build` pass (Environment API), so the `isSsrBuild` flag in
+    // vite.config.ts stays false for every environment and cannot exclude the Worker.
+    applyToEnvironment: (environment) => environment.name === 'client',
+
     // This hook is called after bundling is complete
     generateBundle(_outputOptions, bundle) {
       for (const fileName in bundle) {

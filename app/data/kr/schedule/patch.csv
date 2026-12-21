@@ -28,8 +28,9 @@ startTime,titleEn,titleKo,titleJa,prediction
 2026-11-10 11:00:00,Total and Grand Assault Ranking Search / Room Reset / Retry Features Added,총력전 및 대결전 순위 검색·룸 초기화·리트라이 기능 추가,総力戦・大決戦ランキング検索・ルーム初期化・リトライ機能追加
 2026-11-10 11:00:00,Bulk Gift Giving Added,선물 일괄 선물 기능 추가,プレゼント一括贈呈機能追加
 2026-11-10 11:00:00,Lobby Attendant Random Toggle Added,로비 당번 랜덤 전환 기능 추가,当番ランダム切替機能追加
+2026-12-08 16:00:00,Bounty Improvements,현상수배 개편,指名手配改善,
+2026-12-08 16:00:00,Support Students Added,협력 학생 기능 추가,「お助け生徒機能」追加,
 2026-12-29 11:00:00,Say-Bing! (Permanent),Say-Bing! 상시화,Say-Bing! 常設化,true
-2027-01-05 11:00:00,Bounty Improvements,지명수배 개선,指名手配改善,true
 2027-01-05 11:00:00,"Bond Gear Added: Karin, Eri, Shimiko","카린, 에리, 시미코 애용품 추가","カリン、エリ、シミコの愛用品追加",true
 2027-01-05 11:00:00,PC Shortcut Key Settings and Controller Support Added,PC 단축키 설정 및 컨트롤러 기능 추가,PC版ショートカットキー設定およびコントローラー機能追加,true
 2027-01-19 11:00:00,Group Story Added: Occult Research Club (Dorm 4 Room 404),그룹 스토리 「오컬트 연구회(제4기숙사 404호)」 추가,グループストーリー「オカルト研究会(第4寮404号室)」追加,true
@@ -40,3 +41,10 @@ startTime,titleEn,titleKo,titleJa,prediction
 2027-02-09 11:00:00,Buzzer Beater Feature Added to Total Assault,총력전 버저비터 기능 추가,総力戦に「ブザービート機能」追加,true
 2027-02-09 11:00:00,Recommended Formation Improved,추천 편성 기능 개선,「おすすめ編成機能」改善,true
 2027-03-02 11:00:00,Five Dust Descent (Permanent),오진강림 상시화,五塵来降 常設化,true
+2027-03-09 11:00:00,Minigames (Permanent),미니게임 상시화,ミニゲーム 常設化,true
+2027-04-06 11:00:00,Virtual Aptitude Test (Official Update),가상적성시험 정식 업데이트,仮想適性試験 正式アップデート,true
+2027-04-06 11:00:00,Deep Consultation Added,심층 상담 추가,「深層相談」実装,true
+2027-04-06 11:00:00,"MomoCall Feature Added (Tsurugi, Hifumi, Aru, Iori, Hina, Shiroko, Hoshino, Karin, Neru, Hasumi, Kayoko, Mutsuki, Ayane, Serika, Nonomi, Akane, Yuuka, Suzumi, Chinatsu, Haruka, Asuna)","모모콜 기능 추가 (츠루기, 히후미, 아루, 이오리, 히나, 시로코, 호시노, 카린, 네루, 하스미, 카요코, 무츠키, 아야네, 세리카, 노노미, 아카네, 유우카, 스즈미, 치나츠, 하루카, 아스나)","「モモコール」機能実装（ツルギ、ヒフミ、アル、イオリ、ヒナ、シロコ、ホシノ、カリン、ネル、ハスミ、カヨコ、ムツキ、アヤネ、セリカ、ノノミ、アカネ、ユウカ、スズミ、チナツ、ハルカ、アスナ）",true
+2027-04-07 04:00:00,"Daily Mission Changed: Defeat 20 Small Enemies → Defeat 20 Enemies","일일 미션 변경: 소형 적 20회 처치 → 적 20회 처치","デイリーミッション変更：小型の敵を20回倒す → 敵を20回倒す",true
+2027-04-06 11:00:00,"Bond Gear Added: Mashiro (Swimsuit), Shigure, Kirino","애용품 추가 (마시로(수영복), 시구레, 키리노)","生徒の愛用品追加（マシロ(水着)、シグレ、キリノ）",true
+2027-04-06 11:00:00,"Total/Grand Assault Participation Achievements Count Lower Difficulties","총력전·대결전 난이도별 참여 업적에 하위 난이도 포함","総力戦・大決戦の難易度別参加ミッションが下位難易度も達成扱いに",true

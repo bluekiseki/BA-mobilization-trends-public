@@ -1,5 +1,5 @@
 // app/components/planner/FarmingPlanner.tsx
-import { useMemo, useCallback, useEffect } from 'react';
+import { useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EventData, IconData, Mission, Stage } from '~/types/plannerData';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
@@ -12,7 +12,7 @@ import { CustomCheckbox } from '../../../components/common/CustomCheckbox';
 import { FaRedo, FaRedoAlt, FaRegStar } from 'react-icons/fa';
 import type { IconType } from 'react-icons/lib';
 import type { StagePrio } from '~/types/eventPlan';
-import type { FarmingTab, FarmingResult } from './FarmingPlannerTypes';
+import type { FarmingTab } from './FarmingPlannerTypes';
 import { RepeatableTab } from './RepeatableTab';
 import { OnetimeTab } from './OnetimeTab';
 import type { WithNonNullable } from '~/utils/WithNonNullable';
@@ -30,10 +30,9 @@ interface FarmingPlannerProps {
   setAvailableAp: (ap: number) => void;
   neededItems: Record<number, number>;
   totalBonus: Record<number, number>;
-  onCalculate: (result: FarmingResult | null) => void;
 }
 
-export const FarmingPlanner = ({ eventId, eventData, iconData, allStages, availableAp, setAvailableAp, neededItems, totalBonus, onCalculate }: FarmingPlannerProps) => {
+export const FarmingPlanner = ({ eventId, eventData, iconData, allStages, availableAp, setAvailableAp, neededItems, totalBonus }: FarmingPlannerProps) => {
   const { runCounts, firstClears, stagePrio, priorityItemId, setRunCounts, setFirstClears, setStagePrio, setPriorityItemId } = usePlanForEvent(eventId);
   const farmingStages = useMemo(() => allStages.filter((s) => s.type === 'stage'), [allStages]);
   const oneTimeStages = useMemo(() => allStages.filter((s) => s.type === 'story' || s.type === 'challenge'), [allStages]);
@@ -69,50 +68,6 @@ export const FarmingPlanner = ({ eventId, eventData, iconData, allStages, availa
   }, [runCounts, allStages]);
 
   const isApExceeded = totalApUsed > availableAp;
-
-  const farmingCalculationResult = useMemo(() => {
-    const totalItems: Record<string, { amount: number; isBonusApplied: boolean }> = {};
-    let totalApUsed = 0;
-    if (!eventData) return { totalItems, totalApUsed };
-    const eventItemIds = eventData.currency.map((c) => c.ItemUniqueId);
-    allStages.forEach((stage) => {
-      const runs = runCounts?.[stage.Id] || 0;
-      const isFirstClearedInCalc = firstClears?.[stage.Id];
-      if (runs > 0) totalApUsed += runs * stage.StageEnterCostAmount;
-      if (stage.type === 'stage' && isFirstClearedInCalc && runs === 0) totalApUsed += stage.StageEnterCostAmount;
-      stage.EventContentStageReward.forEach((reward) => {
-        const key = `${reward.RewardParcelTypeStr}_${reward.RewardId}`;
-        let amount = 0;
-        let isBonusApplied = false;
-        const baseAmountPerRun = reward.RewardAmount * (reward.RewardProb / 10000);
-        if (['Event', 'Default', 'Rare'].includes(reward.RewardTagStr) && runs > 0) {
-          if (eventItemIds.includes(reward.RewardId) && stage.type == 'stage') {
-            const bonusPercent = totalBonus[reward.RewardId] || 0;
-            amount += applyRepeatableEventBonus(baseAmountPerRun, bonusPercent) * runs;
-            isBonusApplied = true;
-          } else {
-            amount += baseAmountPerRun * runs;
-          }
-        }
-        if (!['Event', 'Default', 'Rare'].includes(reward.RewardTagStr)) {
-          if ((stage.type === 'stage' && isFirstClearedInCalc) || (stage.type !== 'stage' && runs > 0)) {
-            amount += reward.RewardAmount * (reward.RewardProb / 10000);
-          }
-        }
-        if (amount > 0) {
-          totalItems[key] = {
-            amount: (totalItems[key]?.amount || 0) + amount,
-            isBonusApplied: totalItems[key]?.isBonusApplied || false || isBonusApplied,
-          };
-        }
-      });
-    });
-    return { totalItems, totalApUsed: Math.round(totalApUsed) };
-  }, [runCounts, firstClears, allStages, totalBonus, eventData]);
-
-  useEffect(() => {
-    onCalculate(farmingCalculationResult);
-  }, [farmingCalculationResult]);
 
   const handleStagePrioChange = useCallback(
     (stageId: number) => {

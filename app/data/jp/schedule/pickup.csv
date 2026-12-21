@@ -571,3 +571,22 @@ studentId,name,startTime,endTime,rerun,limited,fest,bannerType,prediction,freePu
 10127,Miyo,2026-11-11 11:00,2026-11-18 10:59,true,false,false
 10128,Fuyu,2026-11-11 11:00,2026-11-18 10:59,true,false,false
 20050,Ritsu,2026-11-11 11:00,2026-11-18 10:59,true,false,false
+20039,Kisaki,2026-11-18 11:00,2026-11-25 10:59,true,false,false
+10104,Reijo,2026-11-18 11:00,2026-11-25 10:59,true,false,false
+20027,Shiroko (Swimsuit),2026-11-18 11:00,2026-11-25 10:59,true,false,false
+10154,Manami,2026-11-25 11:00,2026-12-09 10:59,false,false,false
+20064,Urara,2026-11-25 11:00,2026-12-09 10:59,false,false,false
+10155,Shimiko (Magical),2026-12-09 11:00,2026-12-23 10:59,false,false,false
+10129,Suzumi (Magical),2026-12-09 11:00,2026-12-23 10:59,true,true,false
+20051,Reisa (Magical),2026-12-09 11:00,2026-12-23 10:59,true,true,false
+10035,Ui,2026-12-09 11:00,2026-12-23 10:59,true,false,false,,,
+10040,Tsukuyo,2026-12-09 11:00,2026-12-23 10:59,true,false,false,,,
+20065,Mami,2026-12-23 11:00,2027-01-06 10:59,false,false,false
+10156,Ikumi,2026-12-23 11:00,2027-01-06 10:59,false,false,false
+10033,Wakamo,2026-12-30 11:00,2027-01-06 10:59,true,true,false,recall
+10045,Hoshino (Swimsuit),2026-12-30 11:00,2027-01-06 10:59,true,true,false,recall
+10059,Mika,2026-12-30 11:00,2027-01-06 10:59,true,true,false,recall
+10074,Hanako (Swimsuit),2026-12-30 11:00,2027-01-06 10:59,true,true,false,recall
+10086,Hina (Dress),2026-12-30 11:00,2027-01-06 10:59,true,true,false,recall
+10098,Hoshino (Battle),2026-12-30 11:00,2027-01-06 10:59,true,true,false,recall
+10100,Shiroko＊Terror,2026-12-30 11:00,2027-01-06 10:59,true,true,false,recall

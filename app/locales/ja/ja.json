@@ -39,6 +39,7 @@
     "currentLocale": "ja",
     "navigation": {
       "heatmap": "トレンド",
+      "students": "生徒",
       "home": "ホーム",
       "dashboard": "ボード",
       "planner": "プランナー",
@@ -119,6 +120,14 @@
     "startsInHours": "{{hour}}時間後に開始",
     "remainingMinutes": "残り{{min}}分",
     "startsInMinutes": "{{min}}分後に開始",
+    "remainingDHM": "残り{{day}}日{{hour}}時間{{min}}分",
+    "remainingHM": "残り{{hour}}時間{{min}}分",
+    "remainingHMS": "残り{{hour}}時間{{min}}分{{sec}}秒",
+    "remainingMS": "残り{{min}}分{{sec}}秒",
+    "startsInDHM": "{{day}}日{{hour}}時間{{min}}分後に開始",
+    "startsInHM": "{{hour}}時間{{min}}分後に開始",
+    "startsInHMS": "{{hour}}時間{{min}}分{{sec}}秒後に開始",
+    "startsInMS": "{{min}}分{{sec}}秒後に開始",
     "status": {
       "live": "LIVE",
       "recent": "最近",
@@ -136,7 +145,16 @@
       "kivotosPeace": "キヴォトスは現在平和な状態です",
       "noEvent": "現在イベントはありません。",
       "monthEndReset": "ショップ月末リセット",
-      "loginAvailable": "ログインするとデータを端末間で同期できます。"
+      "loginAvailable": "ログインするとデータを端末間で同期できます。",
+      "intro": {
+        "greeting": "こんにちは、先生！",
+        "greetingNamed": "こんにちは、{{name}}先生！",
+        "greetingMorning": "おはようございます、先生！",
+        "greetingNamedMorning": "おはようございます、{{name}}先生！",
+        "body": "<strong>ユズ Trends</strong>は、NEXON Gamesが開発したゲーム『ブルーアーカイブ』の攻略のための非公式ファンサイトです。",
+        "support": "ボス攻略から生徒の募集・育成まで、先生を精一杯サポートします！",
+        "feedback": "不便な点や改善点を<feedback>サイトの報告機能</feedback>・<email>メール</email>・<github>GitHub</github>からお寄せいただけると、開発にとても役立ちます。"
+      }
     },
     "scroll_to_first_page": "最初のページ",
     "scroll_to_prev_page": "前のページ",
@@ -148,9 +166,20 @@
   },
   "charts": {
     "ranking": {
+      "rankDataUnavailable": "選択した順位上限の出撃データを取得できません。",
+      "rankDataPartial": "選択した順位上限の出撃データがない総力戦・大決戦 {{count}} 件は除外しています。",
       "title": "生徒の出撃回数ランキング",
-      "description1": "総力戦・大決戦でプラチナトロフィーを獲得した編成における、生徒の出撃回数をレアリティ別に表示します。",
+      "description1": "総力戦・大決戦で選択した順位範囲の生徒の出撃回数を、レアリティ別に表示します。",
       "control": {
+        "more": "もっと見る",
+        "less": "閉じる",
+        "raid_kind": "種類:",
+        "grand_weight": "大決戦を1/3で加重",
+        "grand_weight_desc": "大決戦はボスが3種類の防御タイプで出撃し、総力戦よりボスの種類が3倍多いため、これを補正するべく大決戦の回数を1/3に減らして計算します。",
+        "latest_only": "同じボス・地形は最新回のみ",
+        "student_review": "生徒クリックで説明・評価を表示",
+        "latest_only_basis": "{{kept}}回を反映（{{dropped}}回を除外）",
+        "latest_only_table": { "boss": "ボス", "terrain": "地形", "armor": "属性", "kept": "反映する回", "dropped": "除外した回" },
         "bar_option": {
           "name": "バーの長さ",
           "absolute": "比例"
@@ -194,6 +223,10 @@
           "heatmap": "ヒートマップ：",
           "histograms": "ヒストグラム：",
           "rankWidth": "順位の集計単位：",
+          "rankLimit": "表示する最大順位",
+          "rankPlatinum": "プラチナ全順位",
+          "rankTop": "上位{{rank}}位",
+          "rankCustom": "順位を指定",
           "X-Threshold": "総力戦・大決戦の表示省略する条件："
         },
         "combatStyleView": {
@@ -218,7 +251,36 @@
           "absolute": "回"
         },
         "rank": "順位：",
-        "desp_chart": "グラフにカーソルを合わせると詳細が表示されます。"
+        "desp_chart": "セルにカーソルを合わせるかタップすると詳細を表示します。",
+        "selectedUsage": "選択した星の出撃率",
+        "selectedGradeShare": "選択した星の割合",
+        "cellUsage": "出撃率",
+        "cellShare": "割合",
+        "fold": {
+          "show": "ヒートマップを表示",
+          "hide": "ヒートマップを閉じる"
+        },
+        "totalCount": "合計",
+        "rankChartStyle": {
+          "title": "順位別合計",
+          "desc": "順位帯ごとに星数別の出撃を合計して比較します。",
+          "area": "面",
+          "line": "線",
+          "bar": "棒"
+        },
+        "view3d": {
+          "open": "3Dで見る",
+          "title": "3D積み上げグラフ",
+          "layers": "表示する星",
+          "axisLabels": "軸ラベル",
+          "hint": "ドラッグ: 回転 · 右ドラッグ/Shift/2本指: 移動 · ホイール/ピンチ: 拡大・縮小 · WASD/左下のスティック: 移動 · Q/E: 左右に回転 · R/F: 上/下 · 棒をタップで詳細 · 総力戦・大決戦の名前をタップで非表示/表示",
+          "exitHint": "Escキーか右上の閉じるボタンで終了できます。",
+          "help": "ヘルプ",
+          "raidChart": "総力戦・大決戦別の採用率",
+          "resetView": "視点をリセット",
+          "loading": "3Dエンジンを読み込み中...",
+          "loadFailed": "3Dエンジンを読み込めませんでした。"
+        }
       }
     }
   },
@@ -322,6 +384,9 @@
     "actualCombination": "実際の組み合わせ",
     "scoreCutBracket": "スコアで分割",
     "viewAll": "← 全体表示",
+    "observedScoreRange": "記録されたスコア: {{range}}",
+    "observedTimeRange": "記録されたタイム: {{range}}",
+    "singleHistogramValue": "{{value}} （単一）",
     "tooltipScore": "スコア: {{name}}",
     "tooltipPlayers": "人数: {{count}}名",
     "tooltipAvgBracket": "難易度: {{bracket}}",
@@ -406,7 +471,6 @@
       "specific_team": "特定の部隊",
       "from_start": "先頭から",
       "from_end": "末尾から",
-      "usage_count": "{{counts}}回",
       "click_to_collapse": "閉じる",
       "click_for_details": "詳細を表示",
       "sort_count": "出撃数順",
@@ -442,15 +506,32 @@
     "videos_filter_tl": "TLのみ",
     "videos_translate_title": "翻訳",
     "videos_description": "概要欄",
+    "videos_description_short": "概要欄",
     "videos_copy_link": "リンクをコピー",
     "videos_copy_failed": "コピーできませんでした。リンクを長押しするか、選択してコピーしてください。",
     "videos_view_original": "原文を見る",
     "videos_view_translation": "翻訳を見る",
     "videos_description_translation_note": "生徒名・ボス名・ゲーム用語を翻訳しています。",
+    "videos_rank_stats": "順位統計 (JPサーバー)",
+    "videos_same_lineup": "同じ編成（全パーティー）",
+    "videos_used_by": "{{count}}人 / 収集{{total}}人（{{percent}}%）",
+    "videos_rank_platinum_line": "プラチナボーダー：{{rank}}位・{{score}}点",
+    "videos_rank_platinum_cut": "プラチナボーダー",
+    "videos_rank_this_video": "この動画",
+    "videos_rank_tab_variants": "配置・初手",
+    "videos_rank_range": "範囲",
+    "videos_rank_range_all": "収集分すべて",
+    "videos_rank_everyone": "全記録",
+    "videos_rank_tab_lineup": "同じ編成の記録",
+    "videos_rank_tab_party": "パーティ{{n}}の記録",
+    "videos_rank_load_failed": "編成データを読み込めませんでした。",
     "videos_before_raid": "開催前",
     "videos_after_raid": "終了後",
     "videos_filter_target_type": "ターゲットタイプのみ",
     "videos_missing_note": "自動処理のため、一部の動画が欠けている場合があります。",
+    "videos_experimental": "(試験的機能)",
+    "videos_select_raid": "総力戦・大決戦を選択:",
+    "videos_select_raid_placeholder": "-- 総力戦・大決戦を選択 --",
     "videos_view_all": "収録した全動画を確認",
     "videos_external_sites": "参考になる外部サイト：",
     "video_source_cv": "サムネイルから自動抽出",
@@ -467,6 +548,7 @@
   "liveDashboard": {
     "description": "現在開催中の総力戦・大決戦のリアルタイムボーダー",
     "hourly_change": "時間毎の変化",
+    "clears_by_difficulty": "難易度別 累計クリア",
     "platinum_tier_distribution": "プラチナランク分布図",
     "ranking_cutoff_fluctuation": "ランキングカットラインの変動",
     "highscore_change_by_difficulty": "難易度別ハイスコアの変動",
@@ -477,6 +559,8 @@
     "playersPerHourUnit": "人/時間",
     "playersUnit": "人",
     "show_prediction_cutoff": "プラチナボーダー予測を表示",
+    "tooltip_magnet_on": "マグネット オン: データ点に吸着。クリックでオフ",
+    "tooltip_magnet_off": "マグネット オフ: 点の間の値を推定表示。クリックでオン",
     "prediction_mode_model": "現在のペースを反映",
     "prediction_mode_stats": "平均/最大・最小範囲",
     "prediction_mode_compare": "過去シーズン比較",
@@ -491,10 +575,9 @@
     "data_unavailable_contact_anon": "匿名で連絡",
     "platinum_cut_est": "プラチナボーダー予測（統計ベース）",
     "highest_cleared_difficulty": "最高クリア難易度",
-    "video_fallback_note_crawl": "動画のクロールはまだ手動のため、最大1〜2日間隔で更新されます。",
-    "video_fallback_note_live_only": "現在開催中の総力戦・大決戦の動画のみ表示されます。さらに表示：",
     "score_time_converter_title": "スコア・タイム変換",
     "score_time_converter_placeholder": "スコア（例: 41230000）またはタイム（例: 3:45）を入力してください",
+    "score_time_converter_hint": "スコアを入力するとクリアタイムを、タイムを入力すると難易度別の予想スコアを表示します。",
     "score_time_converter_error_invalid_time": "タイムの形式が正しくありません。mm:ss形式で入力してください（例: 3:45）。",
     "score_time_converter_error_negative_time": "タイムは正の値である必要があります。",
     "score_time_converter_error_no_valid_score": "このタイムに該当する有効なスコアがありません。",
@@ -504,7 +587,7 @@
   },
   "emblemCounter": {
     "title": "絆ランク称号の設定状況",
-    "description": "総力戦/大決戦の上位プレイヤーにおける絆ランク称号（Lv.50/100）設定状況を集計します。",
+    "description": "総力戦/大決戦の上位先生における絆ランク称号（Lv.50/100）設定状況を集計します。",
     "go": "設定状況を見る",
     "dataDate": "データ時点",
     "latestData": "2025-10-24",
@@ -555,13 +638,26 @@
       "view-more": "全スケジュール表示"
     },
     "scrollToNow": "現在時刻へスクロール",
+    "jumpMonth": "月を選択",
+    "view": {
+      "gantt": "ガント",
+      "list": "リスト"
+    },
+    "week": {
+      "current": "今週",
+      "plus": "+{{n}}週目",
+      "minus": "-{{n}}週目",
+      "earlier": "前の{{n}}週を表示",
+      "later": "次の{{n}}週を表示"
+    },
     "campaign": {
       "hard": "ハード",
       "bounty": "指名手配",
       "scrimmage": "学園交流会",
       "normal": "ノーマル",
       "commission": "依頼",
-      "exp": "経験値"
+      "exp": "経験値",
+      "tacticalrelay": "仮想適性試験"
     },
     "story": {
       "mini": "ミニストーリー: {{title}}"

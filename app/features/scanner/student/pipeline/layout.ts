@@ -1,5 +1,6 @@
 import { connectedComponents, median } from './image';
 import type { Anchors, Box, Circle, FixedLayout } from '../types';
+import { getSections } from './sections';
 
 const BADGE_RGB = ['930008', '226f9d', '396d99', '137974', 'be8801', '9b46a9'].map((hex) => [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4), 16)]);
 
@@ -179,6 +180,8 @@ export const voteFixedLayout = (samples: ImageData[], minVotes = 3): FixedLayout
   const anchorVotes = detections.map((entry) => entry.anchors).filter((anchors): anchors is Anchors => anchors !== null);
   const borderVotes = detections.map((entry) => entry.borders).filter((borders): borders is [number, number] => borders !== null);
   if (anchorVotes.length < minVotes || borderVotes.length < minVotes) return null;
+  const panelBorders: [number, number] = [Math.trunc(median(borderVotes.map((borders) => borders[0]))), Math.trunc(median(borderVotes.map((borders) => borders[1])))];
+  const equipmentBox = medianBox(samples.map((image) => getSections(image, panelBorders[0], panelBorders[1]).equipment));
   const damageBadge = medianBox(anchorVotes.map((anchors) => anchors.damageBadge));
   const armorBadge = medianBox(anchorVotes.map((anchors) => anchors.armorBadge));
   return {
@@ -191,7 +194,8 @@ export const voteFixedLayout = (samples: ImageData[], minVotes = 3): FixedLayout
         radius: median(anchorVotes.map((anchors) => anchors.moodCircles[index].radius)),
       })),
     },
-    panelBorders: [Math.trunc(median(borderVotes.map((borders) => borders[0]))), Math.trunc(median(borderVotes.map((borders) => borders[1])))],
+    panelBorders,
+    equipmentBox,
     votes: Math.min(anchorVotes.length, borderVotes.length),
   };
 };

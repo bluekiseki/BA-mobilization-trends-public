@@ -1,14 +1,15 @@
 import { MAX_VIDEO_DURATION_SECONDS, VideoTooLongError, VideoUnsupportedError } from './errors';
 import { capturePlayback, FramePipeline } from './playbackCapture';
 import type { WorkerRequest, WorkerResponse } from './protocol';
-import type { PreviewFrame, VideoLogLevel, VideoScanOutput } from './types';
+import type { PreviewFrame, VideoDecoderKind, VideoLogLevel, VideoScanOutput } from './types';
 
 export interface VideoScanCallbacks {
   compatPlaybackLabel?: string;
   webCodecsLabel?: string;
+  wasmDecodeLabel?: string;
   onCompatPlayback?: () => void;
   onLog: (message: string, level?: VideoLogLevel) => void;
-  onProgress: (step: string, percent: number) => void;
+  onProgress: (step: string, percent: number, decoder?: VideoDecoderKind) => void;
   onPreview?: (frame: PreviewFrame) => void;
   signal?: AbortSignal;
 }
@@ -46,7 +47,7 @@ function getWorker(): Worker {
     }
     if ('event' in message) {
       if (message.event === 'log') entry.callbacks.onLog(message.message, message.level);
-      else if (message.event === 'progress') entry.callbacks.onProgress(message.step, message.percent);
+      else if (message.event === 'progress') entry.callbacks.onProgress(message.step, message.percent, message.decoder);
       else if (entry.callbacks.onPreview) entry.callbacks.onPreview(message.frame);
       else message.frame.bitmap.close();
       return;
@@ -212,7 +213,11 @@ export async function scanVideo(file: File, callbacks: VideoScanCallbacks): Prom
         { action: 'video', file },
         {
           ...measuredCallbacks,
-          onProgress: (step, percent) => measuredCallbacks.onProgress(`${callbacks.webCodecsLabel ?? 'Fast decoding (WebCodecs)'} · ${step}`, percent),
+          onProgress: (step, percent, decoder) => {
+            // Label the decoder that is actually running; libav.js takes over when WebCodecs cannot decode the codec.
+            const label = decoder === 'wasm' ? (callbacks.wasmDecodeLabel ?? 'Software decoding (WASM)') : (callbacks.webCodecsLabel ?? 'Fast decoding (WebCodecs)');
+            measuredCallbacks.onProgress(`${label} · ${step}`, percent);
+          },
         },
       );
       if (!output) throw new Error('The video scan returned no result.');

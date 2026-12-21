@@ -4,7 +4,7 @@ import { parseCsvString } from '~/utils/calender.data';
 
 const DIFF_ID_GL_JP = 3;
 
-export const getKstTime = (dateString: string, timeZoneString = '+09:00') => {
+export const getGmt9Time = (dateString: string, timeZoneString = '+09:00') => {
   // Convert to ISO 8601 format by replacing spaces with 'T' and appending '+09:00' for browser compatibility.
   const isoString = dateString.trim().replace(' ', 'T') + timeZoneString; //'+09:00';
   return new Date(isoString).getTime();
@@ -41,22 +41,22 @@ export function getCurrentGlobalraid(): string[] {
 
   // 3. Find the nearest Total Assault that is ongoing or scheduled
   // Filter items where endTime is in the future based on GMT+9, and sort in ascending order
-  const nextRaid = raids.filter((r) => getKstTime(r.endTime) > now).sort((a, b) => getKstTime(a.startTime) - getKstTime(b.startTime))[0];
+  const nextRaid = raids.filter((r) => getGmt9Time(r.endTime) > now).sort((a, b) => getGmt9Time(a.startTime) - getGmt9Time(b.startTime))[0];
 
   if (nextRaid) {
     upcomingEvents.push({
       id: `R${nextRaid.season + DIFF_ID_GL_JP}`,
-      startTime: getKstTime(nextRaid.startTime),
+      startTime: getGmt9Time(nextRaid.startTime),
     });
   }
 
   // 4. Find the nearest Elimination Raid that is ongoing or scheduled
-  const nextERaid = eRaids.filter((r) => getKstTime(r.endTime) > now).sort((a, b) => getKstTime(a.startTime) - getKstTime(b.startTime))[0];
+  const nextERaid = eRaids.filter((r) => getGmt9Time(r.endTime) > now).sort((a, b) => getGmt9Time(a.startTime) - getGmt9Time(b.startTime))[0];
 
   if (nextERaid) {
     upcomingEvents.push({
       id: `E${nextERaid.season}`,
-      startTime: getKstTime(nextERaid.startTime),
+      startTime: getGmt9Time(nextERaid.startTime),
     });
   }
 

@@ -1,8 +1,12 @@
 import { SERVERS, type Server } from './releaseDates';
 
+// How thumbnails and summaries are shown: masked, masked until the pointer rests on them, or shown.
+export const SPOILER_MODES = ['hide', 'hover', 'show'] as const;
+export type SpoilerMode = (typeof SPOILER_MODES)[number];
+
 export interface StorySettings {
   server: Server; // server whose release dates are shown first
-  spoilers: boolean; // show thumbnails and summaries
+  spoilers: SpoilerMode; // thumbnails and summaries
   episodeTotals: boolean; // show how many episodes a story has (ranges, totals); off by default because it hints at the plot's length
 }
 
@@ -24,7 +28,9 @@ function read(): StorySettings | null {
     const parsed: unknown = raw ? JSON.parse(raw) : null;
     if (typeof parsed === 'object' && parsed !== null && 'server' in parsed && 'spoilers' in parsed) {
       const server = SERVERS.find((candidate) => candidate === parsed.server) ?? 'jp';
-      if (typeof parsed.spoilers === 'boolean') value = { server, spoilers: parsed.spoilers, episodeTotals: 'episodeTotals' in parsed && parsed.episodeTotals === true };
+      // Saved before the hover mode existed, the choice was a boolean.
+      const spoilers = typeof parsed.spoilers === 'boolean' ? (parsed.spoilers ? 'show' : 'hide') : SPOILER_MODES.find((mode) => mode === parsed.spoilers);
+      if (spoilers) value = { server, spoilers, episodeTotals: 'episodeTotals' in parsed && parsed.episodeTotals === true };
     }
   } catch {
     value = null;

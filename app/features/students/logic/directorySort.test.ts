@@ -19,6 +19,7 @@ const base = {
   MaxHP100: 0,
   DefensePower100: 0,
   HealPower100: 0,
+  IsLimited: [],
 };
 const list = [
   { ...base, Id: 3, Name: 'C', DefaultOrder: 0, BirthDay: '', CharHeightMetric: '' },
@@ -34,6 +35,13 @@ describe('directory sort', () => {
     const planOf = (id: number) => (id === 1 ? plan(80) : id === 2 ? plan(50) : undefined);
     expect(sortDirectory(list, 'planCurrentLevel', false, planOf).map((s) => s.Id)).toEqual([2, 1, 3]);
     expect(sortDirectory(list, 'planCurrentLevel', true, planOf).map((s) => s.Id)).toEqual([1, 2, 3]);
+  });
+  it('sorts by the current and target bond rank of the plan', () => {
+    const bond = (current: number, target: number) => ({ current: { affection: current }, target: { affection: target } }) as unknown as import('~/types/growthPlan').GrowthPlan;
+    const planOf = (id: number) => (id === 1 ? bond(20, 50) : id === 2 ? bond(40, 30) : undefined);
+    expect(sortDirectory(list, 'planCurrentAffection', false, planOf).map((s) => s.Id)).toEqual([1, 2, 3]);
+    expect(sortDirectory(list, 'planTargetAffection', false, planOf).map((s) => s.Id)).toEqual([2, 1, 3]);
+    expect(parseDirectorySort('planTargetAffection')).toBe('planTargetAffection');
   });
   it('sorts by a stat worked out from the plan and leaves students without a value last', () => {
     const values: Record<number, number | null> = { 1: 500, 2: 900, 3: null };

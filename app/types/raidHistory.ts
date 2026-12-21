@@ -12,6 +12,10 @@ export interface RaidHistoryStudent {
   level?: number;
   equipment?: [number, number, number];
   skills?: { ex: number; normal: number; passive: number; sub: number };
+  /** Bond rank, summed over the student's other outfits like the growth plan's. */
+  affection?: number;
+  /** Potential (ability release) level of each stat. */
+  potential?: { hp: number; atk: number; heal: number };
   notes?: string;
 }
 

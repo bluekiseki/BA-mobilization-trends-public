@@ -19,6 +19,8 @@ export const DIRECTORY_SORTS = [
   'planTargetLevel',
   'planCurrentStar',
   'planTargetStar',
+  'planCurrentAffection',
+  'planTargetAffection',
   'planAcquired',
   'planCurrentAttack',
   'planTargetAttack',
@@ -32,7 +34,7 @@ export const DIRECTORY_SORTS = [
 export type DirectorySort = (typeof DIRECTORY_SORTS)[number];
 
 /** Sorts that read the reader's own growth plan; students without a plan have no value and end up last. */
-export const PLAN_SORTS: readonly DirectorySort[] = ['planCurrentLevel', 'planTargetLevel', 'planCurrentStar', 'planTargetStar', 'planAcquired'];
+export const PLAN_SORTS: readonly DirectorySort[] = ['planCurrentLevel', 'planTargetLevel', 'planCurrentStar', 'planTargetStar', 'planCurrentAffection', 'planTargetAffection', 'planAcquired'];
 
 /** Sorts on a stat worked out from the plan; they also need the full student catalog to be calculated. */
 export const PLAN_STAT_SORTS: Partial<Record<DirectorySort, { side: 'current' | 'target'; stat: PlanStatKey }>> = {
@@ -69,6 +71,10 @@ function key(student: Summary, sort: DirectorySort, planOf?: PlanOf, statOf?: Pl
       return plan ? plan.current.star + plan.current.uw : null;
     case 'planTargetStar':
       return plan ? plan.target.star + plan.target.uw : null;
+    case 'planCurrentAffection':
+      return plan?.current.affection ?? null;
+    case 'planTargetAffection':
+      return plan?.target.affection ?? null;
     case 'planAcquired':
       return plan?.acquiredDate || null;
     case 'name':

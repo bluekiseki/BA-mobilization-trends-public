@@ -46,19 +46,20 @@
     "selectStudentHint": "Select a student's eleph from the tracked items above to view and edit goals."
   },
   "trackedItems": {
+    "neededMaterials": "Materials needed",
     "title": "Tracked Items",
     "searchPlaceholder": "Search items or student aliases...",
     "activeTarget": "Active target",
     "noGoalsSet": "No content goals set. Add goals via Student Goals below.",
     "displayByGrowthPlan": "Display by growth plan",
-    "greyOutUnplannedStudents": "Gray out students without growth plans",
+    "greyOutUnplannedStudents": "Dim unrecruited students",
     "studentCount_one": "student",
     "studentCount_other": "students"
   },
   "income": {
     "sectionTitle": "Income sources · {{section}}",
-    "defaultDailyCoins": "Default daily coins",
-    "coinsPerDay": "coins/day",
+    "defaultCoinsPerRun": "Default coins per run",
+    "coinsPerRun": "coins/run (3 runs a day)",
     "perPeriodOverride": "Per-period override:",
     "removeOverride": "Remove override",
     "override": "Override",
@@ -104,7 +105,7 @@
     "weekly": "Weekly:"
   },
   "raid": {
-    "killDifficulty": "Kill difficulty",
+    "killDifficulty": "Max difficulty",
     "normal": "Normal:",
     "premium": "Premium:"
   },
@@ -153,12 +154,14 @@
   },
   "assumeAll": {
     "title": "Assumed income",
-    "raid": "Collect all Total Assault score rewards",
-    "eraid": "Collect all Grand Assault score rewards",
+    "raid": "Total Assault rewards (clears, cumulative score, ranking)",
+    "eraid": "Grand Assault rewards (clears, cumulative score, ranking)",
+    "jfd": "Collect Joint Firing Drill run rewards",
     "eventTitle": "Event income",
     "eventMode": {
       "planner": "Use event planner results",
-      "all": "Sum all shop and mission rewards (no stage farming)"
+      "auto": "Estimate unplanned events with the resource efficiency calculator",
+      "autoAll": "Estimate every event with the resource efficiency calculator"
     }
   },
   "autoBuy": {

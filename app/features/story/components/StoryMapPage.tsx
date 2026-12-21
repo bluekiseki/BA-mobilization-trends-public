@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useScheduleDay } from '~/utils/displayTime';
 import { NavigationType, useLocation, useNavigationType, useSearchParams } from 'react-router';
 import { buildStoryAtlas, type AtlasBranch } from '../logic/storyAtlas';
 import { buildStoryFlow, type FlowEdge, type FlowNode, type FlowStage } from '../logic/storyFlow';
@@ -110,6 +111,7 @@ function Portal({ node, context, point }: { node: FlowNode; context: AtlasContex
 }
 
 function Station({ node, context, localKeys }: { node: FlowNode; context: AtlasContext; localKeys: Set<string> }) {
+  const day = useScheduleDay();
   const { index, lang, query, ids, edges, byKey, selected } = context;
   const { title } = splitSeriesTitle(node.group.label, node.main);
   const incoming = edges.filter((edge) => edge.to === node.key && !localKeys.has(edge.from) && !context.suppressIncoming?.has(edge.to));
@@ -143,7 +145,7 @@ function Station({ node, context, localKeys }: { node: FlowNode; context: AtlasC
             {!node.main && <span>{categoryLabel(node.group.category, lang)}</span>}
             {node.group.date && (
               <time dateTime={node.group.date.slice(0, 10)} className="tabular-nums">
-                {node.group.date.slice(0, 10).replaceAll('-', '.')}
+                {day(node.group.date).replaceAll('-', '.')}
               </time>
             )}
           </span>

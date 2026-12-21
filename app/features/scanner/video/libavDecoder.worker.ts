@@ -8,6 +8,8 @@ import { ALL_FORMATS, BlobSource, EncodedPacketSink, Input, VideoSample, type Vi
 import type { LibAVDecodedFrame, LibAVDecoderRequest, LibAVDecoderResponse, LibAVInstance, LibAVModule, LibAVPacketIn, LibAVPlaneLayout } from './libavProtocol';
 
 import { packLibAVPlanes } from './libavPlanes';
+import { packetsForKeyframeRange } from './libavPacketRange';
+import { calculateFrameQueueLimit } from './libavQueue';
 
 const AV_PKT_FLAG_KEY = 1;
 const TIME_BASE: [number, number] = [1, 1_000_000];
@@ -106,7 +108,7 @@ async function run(request: Extract<LibAVDecoderRequest, { type: 'start' }>): Pr
     let peakQueuedFrames = 0;
     let peakQueuedBytes = 0;
     let frameBytes = Math.ceil(codedWidth * codedHeight * 1.5);
-    const frameLimit = () => Math.max(request.minQueuedFrames, Math.min(request.maxQueuedFrames, Math.floor(request.maxQueuedBytes / frameBytes)));
+    const frameLimit = () => calculateFrameQueueLimit(request.maxQueuedBytes, request.minQueuedFrames, request.maxQueuedFrames, frameBytes);
 
     const enqueue = (frames: LibAVDecodedFrame[]) => {
       for (const out of frames) {
@@ -190,7 +192,8 @@ async function run(request: Extract<LibAVDecoderRequest, { type: 'start' }>): Pr
       wakeDecoder();
     };
 
-    const packets = new EncodedPacketSink(track).packets();
+    const packetSink = new EncodedPacketSink(track);
+    const packets = await packetsForKeyframeRange(packetSink, request.range);
     let demuxStarted = performance.now();
     for await (const packet of packets) {
       demuxMs += performance.now() - demuxStarted;

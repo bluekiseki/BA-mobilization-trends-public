@@ -80,6 +80,8 @@ Student object schema:
 - level: optional integer 1-90.
 - equipment: optional tuple of exactly three integers, each 0-10.
 - skills: optional object with exactly these integer fields: ex 1-5, normal 0-10, passive 0-10, sub 0-10.
+- affection: optional integer 1-100.
+- potential: optional object with exactly these integer fields: hp 0-25, atk 0-25, heal 0-25.
 - notes: optional string, max 200 characters.`;
 
 export const GACHA_HISTORY_EXTERNAL_EDIT_PROMPT = `Yuzu Trends Blue Archive recruitment-history JSON format:

@@ -21,6 +21,19 @@ export interface CheckboxSelectOption<T extends string> {
 const DEFAULT_BUTTON_CLASS =
   'flex w-full min-w-32 items-center justify-between gap-2 rounded-md border border-neutral-300 bg-transparent p-1 text-left text-sm text-neutral-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white';
 
+/**
+ * The menu is as wide as its longest label, so near a screen edge it can run past the viewport. When it opens, it is
+ * shifted sideways just enough to stay on screen. Module-level, so the ref callback runs once per opening.
+ */
+const keepMenuOnScreen = (menu: HTMLDivElement | null) => {
+  if (!menu) return;
+  const margin = 8;
+  const viewport = document.documentElement.clientWidth;
+  const { left, right } = menu.getBoundingClientRect();
+  const shift = right > viewport - margin ? Math.max(margin - left, viewport - margin - right) : left < margin ? margin - left : 0;
+  if (shift !== 0) menu.style.translate = `${shift}px 0`;
+};
+
 interface CheckboxSelectProps<T extends string> {
   ariaLabel: string;
   options: readonly CheckboxSelectOption<T>[];
@@ -32,9 +45,24 @@ interface CheckboxSelectProps<T extends string> {
   buttonClassName?: string;
   /** Set to false to keep the joined label text on the trigger even when every selected option has a color. Defaults to true. */
   colorDotsInTrigger?: boolean;
+  /** Single-choice mode: radio inputs, picking an option replaces the selection and closes the dropdown. */
+  single?: boolean;
+  /** Edge of the trigger the menu lines up with. A menu that would still leave the screen is shifted back onto it. */
+  menuAlign?: 'left' | 'right';
 }
 
-export function CheckboxSelect<T extends string>({ ariaLabel, options, selectedValues, onChange, allOption, className, buttonClassName, colorDotsInTrigger = true }: CheckboxSelectProps<T>) {
+export function CheckboxSelect<T extends string>({
+  ariaLabel,
+  options,
+  selectedValues,
+  onChange,
+  allOption,
+  className,
+  buttonClassName,
+  colorDotsInTrigger = true,
+  single = false,
+  menuAlign = 'left',
+}: CheckboxSelectProps<T>) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const isAllSelected = allOption !== undefined && selectedValues.has(allOption.value);
@@ -49,6 +77,11 @@ export function CheckboxSelect<T extends string>({ ariaLabel, options, selectedV
   }, [isOpen]);
 
   const updateSelection = (value: T) => {
+    if (single) {
+      onChange(new Set([value]));
+      setIsOpen(false);
+      return;
+    }
     if (allOption && value === allOption.value) {
       onChange(isAllSelected ? new Set() : new Set([allOption.value]));
       return;
@@ -63,6 +96,10 @@ export function CheckboxSelect<T extends string>({ ariaLabel, options, selectedV
 
   // Double-click selects only that option (ignores the preceding single-click toggles).
   const selectOnly = (value: T) => {
+    if (single) {
+      updateSelection(value);
+      return;
+    }
     if (allOption && value === allOption.value) {
       onChange(new Set([allOption.value]));
       return;
@@ -96,10 +133,23 @@ export function CheckboxSelect<T extends string>({ ariaLabel, options, selectedV
         <ChevronIcon className={`h-3! w-3! shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>
       {isOpen && (
-        <div className="absolute left-0 top-full z-10 mt-1 min-w-40 rounded-md border border-neutral-300 bg-white p-2 dark:border-neutral-600 dark:bg-neutral-700">
-          {allOption && <CheckboxSelectItem option={allOption} checked={isAllSelected} onChange={updateSelection} onSelectOnly={selectOnly} />}
+        <div
+          ref={keepMenuOnScreen}
+          className={`absolute ${menuAlign === 'right' ? 'right-0' : 'left-0'} top-full z-10 mt-1 w-max min-w-40 max-w-[calc(100vw-2rem)] rounded-md border border-neutral-300 bg-white p-2 dark:border-neutral-600 dark:bg-neutral-700`}
+        >
+          {allOption && (
+            <CheckboxSelectItem option={allOption} checked={isAllSelected} onChange={updateSelection} onSelectOnly={selectOnly} single={single} onPick={() => single && setIsOpen(false)} />
+          )}
           {options.map((option) => (
-            <CheckboxSelectItem key={option.value} option={option} checked={!isAllSelected && selectedValues.has(option.value)} onChange={updateSelection} onSelectOnly={selectOnly} />
+            <CheckboxSelectItem
+              key={option.value}
+              option={option}
+              checked={!isAllSelected && selectedValues.has(option.value)}
+              onChange={updateSelection}
+              onSelectOnly={selectOnly}
+              single={single}
+              onPick={() => single && setIsOpen(false)}
+            />
           ))}
         </div>
       )}
@@ -112,21 +162,32 @@ function CheckboxSelectItem<T extends string>({
   checked,
   onChange,
   onSelectOnly,
+  single,
+  onPick,
 }: {
+  single: boolean;
+  /** Single mode only: called when the already checked option is clicked again, which fires no input change. */
+  onPick: () => void;
   option: CheckboxSelectOption<T>;
   checked: boolean;
   onChange: (value: T) => void;
   onSelectOnly: (value: T) => void;
 }) {
   return (
-    <label className="flex cursor-pointer select-none items-center gap-2 rounded p-1 hover:bg-neutral-100 dark:hover:bg-neutral-600" onDoubleClick={() => onSelectOnly(option.value)}>
-      <input type="checkbox" checked={checked} onChange={() => onChange(option.value)} className="h-4 w-4 rounded border-neutral-300 dark:border-neutral-600" />
+    <label
+      className="flex cursor-pointer select-none items-center gap-2 rounded p-1 hover:bg-neutral-100 dark:hover:bg-neutral-600"
+      onClick={single && checked ? onPick : undefined}
+      onDoubleClick={() => onSelectOnly(option.value)}
+    >
+      <input type={single ? 'radio' : 'checkbox'} checked={checked} onChange={() => onChange(option.value)} className="h-4 w-4 rounded border-neutral-300 dark:border-neutral-600" />
       {option.colorClassName ? (
         <span aria-hidden="true" className={`h-3 w-3 shrink-0 rounded-full ${option.colorClassName}`} />
       ) : (
         option.color && <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: option.color }} />
       )}
+      {option.icon}
       <span className="text-sm text-neutral-700 dark:text-neutral-300">{option.label}</span>
+      {option.count !== undefined && <span className="ml-auto pl-2 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">{option.count}</span>}
     </label>
   );
 }

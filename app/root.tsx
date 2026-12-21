@@ -29,6 +29,7 @@ import { applySession, type SessionPayload } from './store/applySession';
 import { useSyncWatcher } from './store/planner/useSyncWatcher';
 import { SyncConflictModal } from './features/account/components/SyncConflictModal';
 import { useCrossTabSync } from './hooks/useCrossTabSync';
+import { JukeboxPlayerProvider } from './features/jukebox/JukeboxPlayerProvider';
 
 // useLayoutEffect warns when it runs during SSR (it never actually runs server-side); fall back to
 // useEffect there so this hook can be used in SSR routes without console noise.
@@ -266,7 +267,11 @@ export default function App({ loaderData: { locale } }: Route.ComponentProps) {
   useSyncWatcher();
   useCrossTabSync();
 
-  return <Outlet />;
+  return (
+    <JukeboxPlayerProvider>
+      <Outlet />
+    </JukeboxPlayerProvider>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

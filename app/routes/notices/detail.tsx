@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTimeZoneOption } from '~/utils/displayTime';
 import { type LoaderFunctionArgs } from 'react-router';
 import { useLoaderData, useSearchParams, Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -226,6 +227,7 @@ function DiffLines({ rows }: { rows: DiffRow[] }) {
 }
 
 export default function NoticeDetail() {
+  const zone = useTimeZoneOption();
   const { currentPost, history, listParams, titleDiff, contentDiff } = useLoaderData<typeof loader>();
   const { t, i18n } = useTranslation('notices');
   const { t: t_ui } = useTranslation('ui');
@@ -318,7 +320,7 @@ export default function NoticeDetail() {
               ].map(({ label, value }) => (
                 <div key={label} className="bg-neutral-50 dark:bg-neutral-900 rounded-xl px-4 py-3">
                   <p className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider mb-1">{label}</p>
-                  <p className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">{new Date(value).toLocaleString(locale)}</p>
+                  <p className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">{new Date(value).toLocaleString(locale, zone)}</p>
                 </div>
               ))}
             </div>
@@ -360,11 +362,9 @@ export default function NoticeDetail() {
         {youtubeVideoId && (
           <div className="aspect-video w-full border-b border-neutral-100 dark:border-neutral-900 bg-black">
             <iframe
-              className="w-full h-full"
+              className="w-full h-full border-0"
               src={`https://www.youtube.com/embed/${youtubeVideoId}`}
               title="YouTube video player"
-              // eslint-disable-next-line @typescript-eslint/no-deprecated
-              frameBorder="0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen
             />
@@ -467,7 +467,9 @@ export default function NoticeDetail() {
                   >
                     <div className="flex items-start justify-between gap-3 mb-1.5">
                       <p className="text-sm font-semibold text-neutral-800 dark:text-neutral-200 leading-snug line-clamp-2">{version.title}</p>
-                      <span className="shrink-0 text-[10px] font-bold text-neutral-400 dark:text-neutral-500 tabular-nums mt-0.5">{new Date(version.api_modify_date).toLocaleString(locale)}</span>
+                      <span className="shrink-0 text-[10px] font-bold text-neutral-400 dark:text-neutral-500 tabular-nums mt-0.5">
+                        {new Date(version.api_modify_date).toLocaleString(locale, zone)}
+                      </span>
                     </div>
 
                     <div className="flex items-center gap-2">

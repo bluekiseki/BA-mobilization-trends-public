@@ -1,7 +1,9 @@
 // app/components/live/RankScatterChart.tsx
-import { Scatter, XAxis, YAxis, ZAxis, Tooltip, ResponsiveContainer, Line, ComposedChart, ReferenceArea, ReferenceLine } from 'recharts';
+import { BossTabButton, tabTrackClass } from './bossTabs';
+import { Scatter, XAxis, YAxis, ZAxis, Tooltip, ResponsiveContainer, Line, ComposedChart, ReferenceArea, ReferenceLine, ReferenceDot, usePlotArea, useXAxisInverseScale } from 'recharts';
 import React, { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiRefreshCcw } from 'react-icons/fi';
+import { LuMagnet } from 'react-icons/lu';
 import 'rc-slider/assets/index.css';
 import TooltipSlider from '~/components/common/HandleTooltip';
 import { difficultyInfo, generateScoreBrackets, getDifficultyFromScoreAndBoss, type DifficultyName } from '~/components/raid/Difficulty';
@@ -21,8 +23,12 @@ import { useDataCache } from '~/hooks/cache'; // Updated import path
 import { cdn } from '~/utils/cdn'; // Updated import path
 
 import { getLiveRaidDuration } from '~/data/liveRaid';
-import { getKstTime } from '~/data/globalRaidDates';
+import { getGmt9Time } from '~/data/globalRaidDates';
 import { DifficultySelector } from './DifficultySelector';
+import { interpolateAtRank } from './interpolateAtRank';
+import { useLocalStorage } from '~/hooks/useLocalStorage';
+import { useChartDensity } from './useChartDensity';
+import { createSharedState } from './sharedState';
 
 interface RankScatterChartProps {
   readonly isRaid: boolean;
@@ -39,6 +45,7 @@ interface RankScatterChartProps {
   readonly totalAssaultModel: ScoreModel | null;
   readonly eliminationRaidModel: EliminationScoreModels | null;
   readonly timelineData: TimelineData;
+  readonly compact?: boolean;
 }
 type ChartTab = 'total' | 'boss1' | 'boss2' | 'boss3';
 interface RemappedDataPoint {
@@ -121,6 +128,66 @@ const buildPanelGeometry = (list: YPanel[]): PanelGeometry => {
       return panel.minScore + frac * (panel.maxScore - panel.minScore);
     },
   };
+};
+
+interface HoverState {
+  readonly rank: number;
+  // Pointer position relative to the chart container, for placing the tooltip box.
+  readonly left: number;
+  readonly top: number;
+}
+
+// Transparent overlay over the plot area used when the magnet is off: converts the pointer's X
+// position into a rank (continuous, not snapped to a data point) and reports it to the parent.
+// Mouse: the readout follows the pointer and clears when it leaves. Touch/pen: a tap pins the
+// readout (lifting the finger fires pointerleave, which must not clear it, or the user has to
+// long-press to read it); a tap anywhere outside the plot clears it, like the magnet-on tooltip.
+const FreeCursorProbe: FC<{ readonly onHover: (hover: HoverState | null) => void }> = ({ onHover }) => {
+  const plotArea = usePlotArea();
+  const inverseScale = useXAxisInverseScale();
+  const rectRef = useRef<SVGRectElement>(null);
+  const lastPointerType = useRef<string>('mouse');
+  useEffect(() => {
+    const handleOutside = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') return;
+      if (rectRef.current && e.target instanceof Node && rectRef.current.contains(e.target)) return;
+      onHover(null);
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    return () => document.removeEventListener('pointerdown', handleOutside);
+  }, [onHover]);
+  if (!plotArea || !inverseScale) return null;
+  const handleMove = (e: React.PointerEvent<SVGRectElement>) => {
+    lastPointerType.current = e.pointerType;
+    const svg = e.currentTarget.ownerSVGElement;
+    if (!svg) return;
+    const box = svg.getBoundingClientRect();
+    const left = e.clientX - box.left;
+    const rank = inverseScale(left);
+    if (typeof rank !== 'number' || !Number.isFinite(rank)) return;
+    onHover({ rank: Math.round(rank), left, top: e.clientY - box.top });
+  };
+  const handleLeave = (e: React.PointerEvent<SVGRectElement>) => {
+    if (e.pointerType === 'mouse') onHover(null);
+  };
+  return (
+    <rect
+      ref={rectRef}
+      x={plotArea.x}
+      y={plotArea.y}
+      width={plotArea.width}
+      height={plotArea.height}
+      fill="transparent"
+      // Suppress the long-press callout / text selection on touch devices.
+      style={{ touchAction: 'pan-y', WebkitTouchCallout: 'none', userSelect: 'none' }}
+      onPointerDown={handleMove}
+      onPointerMove={handleMove}
+      onPointerLeave={handleLeave}
+      onContextMenu={(e) => {
+        if (lastPointerType.current !== 'mouse') e.preventDefault();
+      }}
+    />
+  );
 };
 
 interface SplitYTickProps {
@@ -255,6 +322,11 @@ const RankZoomSlider: FC<RankZoomSliderProps> = React.memo(({ min, max, value, o
 });
 RankZoomSlider.displayName = 'RankZoomSlider';
 
+const useScatterTab = createSharedState<ChartTab>('total');
+const useScatterAxis = createSharedState<'score' | 'time'>('score');
+const useScatterDiffs = createSharedState<string[] | null>(null);
+const useScatterBrackets = createSharedState<Set<string>>(new Set());
+
 export const RankScatterChart: FC<RankScatterChartProps> = ({
   isRaid,
   lastData,
@@ -266,21 +338,32 @@ export const RankScatterChart: FC<RankScatterChartProps> = ({
   totalAssaultModel,
   eliminationRaidModel,
   timelineData,
+  compact = false,
 }) => {
-  // console.log('[RankScatterChart]', { isRaid, lastData, raidInfos, server });
-  const [activeTab, setActiveTab] = useState<ChartTab>('total');
-  const [axisType, setAxisType] = useState<'score' | 'time'>('score');
+  const density = useChartDensity(compact, 360);
+  const [pickedTab, setActiveTab] = useScatterTab();
+  // The shared pick can come from another raid; a single-boss raid only has the total tab.
+  const activeTab: ChartTab = isRaid ? 'total' : pickedTab;
+  const [pickedAxis, setAxisType] = useScatterAxis();
+  const axisType = pickedAxis;
   // Difficulty-name tabs have their own filter, independent of the other live charts; null = nothing
   // picked yet, so every available difficulty is shown. The grand-assault "total" tab groups by
   // score bracket instead, so it keeps its own local visibility set + pill legend.
-  const [pickedDiffs, setSelectedDiffs] = useState<string[] | null>(null);
-  const [bracketVisible, setBracketVisible] = useState<Set<string>>(new Set());
+  const [pickedDiffs, setSelectedDiffs] = useScatterDiffs();
+  const [bracketVisible, setBracketVisible] = useScatterBrackets();
   // Manual rank-axis zoom window [minRank, maxRank]. null = full (follow the visible-difficulty
   // range). Mid-drag thumb state lives in <RankZoomSlider>; only the committed window lands here.
   const [rankWindow, setRankWindow] = useState<[number, number] | null>(null);
   // True while the zoom slider is being dragged — series animation is suppressed so the
   // per-commit re-render doesn't fight the drag for the main thread.
   const [isZooming, setIsZooming] = useState(false);
+  // Magnet on: tooltip snaps to real data points. Off: the cursor reads an interpolated value at any rank.
+  const [magnet, setMagnet] = useLocalStorage<boolean>('live_chart_magnet', true);
+  const [hover, setHover] = useState<HoverState | null>(null);
+  // The magnet can also be switched from the card header, outside this component.
+  useEffect(() => {
+    setHover(null);
+  }, [magnet]);
 
   // At most one mode is active; null means the prediction cutoff is hidden
   const [predictionMode, setPredictionMode] = useState<'model' | 'stats' | 'compare' | null>('model');
@@ -413,8 +496,8 @@ export const RankScatterChart: FC<RankScatterChartProps> = ({
   const fusedPrediction = useMemo(() => {
     const scoreModel = activeScoreModel;
     if (predictionMode !== 'model' || !scoreModel) return null;
-    const endMs = getKstTime(raidInfos[0].Date) + 3600_000 * 24 * getLiveRaidDuration() - 3600_000 * 7;
-    const hoursAt = (time: string) => (endMs - getKstTime(time, '+00:00')) / 3600_000;
+    const endMs = getGmt9Time(raidInfos[0].Date) + 3600_000 * 24 * getLiveRaidDuration() - 3600_000 * 7;
+    const hoursAt = (time: string) => (endMs - getGmt9Time(time, '+00:00')) / 3600_000;
     const hours = hoursAt(lastData.time);
     if (!(hours > 0)) return null;
 
@@ -458,10 +541,10 @@ export const RankScatterChart: FC<RankScatterChartProps> = ({
     const targetRank = predictionData.target_rank || 20000;
 
     const raidInfoAny = raidInfos?.[0];
-    const endTimeStr = getKstTime(raidInfoAny.Date) + 3600_000 * 24 * getLiveRaidDuration() - 3600_000 * 7;
+    const endTimeStr = getGmt9Time(raidInfoAny.Date) + 3600_000 * 24 * getLiveRaidDuration() - 3600_000 * 7;
     const endDt = endTimeStr ? endTimeStr : Date.now();
 
-    const currentDt = getKstTime(lastData.time, '+00:00') || Date.now();
+    const currentDt = getGmt9Time(lastData.time, '+00:00') || Date.now();
     const hoursRemaining = Math.max(0, (endDt - currentDt) / 3600000) + 0;
 
     if (hoursRemaining === 0) {
@@ -765,6 +848,12 @@ export const RankScatterChart: FC<RankScatterChartProps> = ({
     return Array.from(dataMap.values()).sort((a, b) => a.rank - b.rank);
   }, [chartData, legendPayload]);
 
+  const hoverPoints = useMemo(() => {
+    if (magnet || !hover) return [];
+    const visible = legendPayload.map((p) => p.value).filter((d) => visibleDifficulties.has(d));
+    return interpolateAtRank(pivotedData, hover.rank, visible);
+  }, [magnet, hover, pivotedData, legendPayload, visibleDifficulties]);
+
   // Alternating background bands, one per party count — Time axis only. Party count is purely a
   // function of total clear time: parties = ceil(totalTime / battleCap), where battleCap is the
   // fixed per-boss single-battle limit (3 / 4 / 4.5 min) — a run over k battle caps needed at
@@ -890,6 +979,46 @@ export const RankScatterChart: FC<RankScatterChartProps> = ({
     [legendPayload, visibleDifficulties, animateSeries],
   );
 
+  // Shared tooltip body for both modes (magnet on: real data point, off: interpolated cursor
+  // position) so the two always look identical. `approx` marks interpolated scores with "≈".
+  const renderTooltipBody = useCallback(
+    (rank: number, rows: readonly { difficulty: string; color?: string; score: number }[], approx: boolean) => {
+      const id = activeRaidInfo?.Id ?? '';
+      const boss = activeRaidInfo?.Boss ?? '';
+      return (
+        <div className="p-2 bg-white/90 dark:bg-black/90 backdrop-blur-sm rounded-md border dark:border-neutral-700 text-sm whitespace-nowrap">
+          <p>
+            <strong>{t_dash('byRank')}:</strong> {rank.toLocaleString()}
+          </p>
+          {rows.map((row) => {
+            const score = Math.round(row.score);
+            const clearSec = calculateTimeFromScore(score, boss, server, id) || 0;
+            // Party count = ceil(total clear time / per-boss battle cap), time-only (see partyBands).
+            const parties = clearSec > 0 ? Math.max(1, Math.ceil(clearSec / (getTimeoutFromBoss(boss) * 60))) : 0;
+            return (
+              <div key={row.difficulty} className="mt-1 pt-1 border-t border-neutral-200 dark:border-neutral-700 first:mt-0 first:pt-0 first:border-t-0">
+                <p>
+                  <strong>{t_dash('byScore')}:</strong> {approx ? '≈ ' : ''}
+                  {score.toLocaleString()}
+                </p>
+                {!isTotalChart && (
+                  <p>
+                    <strong>{t_ui('time')}:</strong> {formatTimeToTimestamp(clearSec)}
+                    {parties > 1 && <span className="text-neutral-500 dark:text-neutral-400"> ({t_dash('nPartyCount', { n: parties })})</span>}
+                  </p>
+                )}
+                <p>
+                  <strong>{t_game('difficulty')}:</strong> <span style={{ color: row.color }}>{row.difficulty}</span>
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      );
+    },
+    [activeRaidInfo, server, isTotalChart, t_dash, t_ui, t_game],
+  );
+
   const renderTooltip = useCallback(
     ({ active, payload }: { active?: boolean; payload?: readonly { dataKey?: string | number; payload?: unknown; color?: string }[] }) => {
       if (!active || !payload || !payload.length) return null;
@@ -906,36 +1035,9 @@ export const RankScatterChart: FC<RankScatterChartProps> = ({
       const fullDataPoint = hoveredSeries.payload as PivotedDataEntry | undefined;
       if (!fullDataPoint) return null;
 
-      const originalScore = fullDataPoint.originalScores[dataKey] ?? 0;
-      const rank = fullDataPoint.rank;
-      const id = activeRaidInfo?.Id ?? '';
-      const boss = activeRaidInfo?.Boss ?? '';
-      const clearSec = calculateTimeFromScore(originalScore, boss, server, id) || 0;
-      const time = formatTimeToTimestamp(clearSec);
-      // Party count = ceil(total clear time / per-boss battle cap), time-only (see partyBands).
-      const parties = clearSec > 0 ? Math.max(1, Math.ceil(clearSec / (getTimeoutFromBoss(boss) * 60))) : 0;
-
-      return (
-        <div className="p-2 bg-white/90 dark:bg-black/90 backdrop-blur-sm rounded-md border dark:border-neutral-700 text-sm shadow-md">
-          <p>
-            <strong>{t_dash('byRank')}:</strong> {rank.toLocaleString()}
-          </p>
-          <p>
-            <strong>{t_dash('byScore')}:</strong> {originalScore.toLocaleString()}
-          </p>
-          {!isTotalChart && (
-            <p>
-              <strong>{t_ui('time')}:</strong> {time}
-              {parties > 1 && <span className="text-neutral-500 dark:text-neutral-400"> ({t_dash('nPartyCount', { n: parties })})</span>}
-            </p>
-          )}
-          <p>
-            <strong>{t_game('difficulty')}:</strong> <span style={{ color: hoveredSeries.color }}>{dataKey}</span>
-          </p>
-        </div>
-      );
+      return renderTooltipBody(fullDataPoint.rank, [{ difficulty: dataKey, color: hoveredSeries.color, score: fullDataPoint.originalScores[dataKey] ?? 0 }], false);
     },
-    [activeRaidInfo, server, isTotalChart, t_dash, t_ui, t_game],
+    [renderTooltipBody],
   );
 
   return (
@@ -944,361 +1046,443 @@ export const RankScatterChart: FC<RankScatterChartProps> = ({
       <style>{`
         @keyframes rsc-prediction-in { from { opacity: 0; } to { opacity: 1; } }
         .rsc-prediction-marker { animation: rsc-prediction-in 0.4s ease-out both; }
+        /* Reference areas/lines/dots are drawn above the free-cursor probe; without this they swallow
+           the pointer (no hover over prediction zones, and the cursor line under the pointer ends the hover). */
+        .rsc-chart .recharts-reference-area,
+        .rsc-chart .recharts-reference-line,
+        .rsc-chart .recharts-reference-dot { pointer-events: none; }
       `}</style>
 
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-4 bg-purple-50 dark:bg-neutral-800 p-3 sm:p-4 rounded-lg border border-purple-200 dark:border-neutral-700">
-        <span className="font-bold text-sm text-purple-700 dark:text-purple-400 shrink-0">{t('show_prediction_cutoff')}</span>
+      {!compact && (
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-4 bg-purple-50 dark:bg-neutral-800 p-3 sm:p-4 rounded-lg border border-purple-200 dark:border-neutral-700">
+          <span className="font-bold text-sm text-purple-700 dark:text-purple-400 shrink-0">{t('show_prediction_cutoff')}</span>
 
-        {/* Mode checkboxes behave like a radio group that can also be cleared */}
-        {/* Checkbox & Select Container: Vertical (flex-col) on mobile, horizontal (sm:flex-row) from tablet. min-w-0 required */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 text-sm font-medium w-full md:w-auto min-w-0">
-          {/* Mode checkbox group: wraps onto a second line on narrow screens instead of overflowing */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0">
-            {activeScoreModel && (
+          {/* Mode checkboxes behave like a radio group that can also be cleared */}
+          {/* Checkbox & Select Container: Vertical (flex-col) on mobile, horizontal (sm:flex-row) from tablet. min-w-0 required */}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 text-sm font-medium w-full md:w-auto min-w-0">
+            {/* Mode checkbox group: wraps onto a second line on narrow screens instead of overflowing */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0">
+              {activeScoreModel && (
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" checked={effectiveMode === 'model'} onChange={(e) => setPredictionMode(e.target.checked ? 'model' : null)} />
+                  <span className="whitespace-nowrap">{t('prediction_mode_model')}</span>
+                </label>
+              )}
               <label className="flex items-center gap-1.5 cursor-pointer">
-                <input type="checkbox" checked={effectiveMode === 'model'} onChange={(e) => setPredictionMode(e.target.checked ? 'model' : null)} />
-                <span className="whitespace-nowrap">{t('prediction_mode_model')}</span>
+                <input type="checkbox" checked={effectiveMode === 'stats'} onChange={(e) => setPredictionMode(e.target.checked ? 'stats' : null)} />
+                <span className="whitespace-nowrap">{t('prediction_mode_stats')}</span>
               </label>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" checked={effectiveMode === 'compare'} onChange={(e) => setPredictionMode(e.target.checked ? 'compare' : null)} />
+                <span className="whitespace-nowrap">{t('prediction_mode_compare')}</span>
+              </label>
+            </div>
+
+            {/* 3. Select Area: w-full for full-width on mobile; appropriate max-width with truncation from sm onwards */}
+            {effectiveMode === 'compare' && (
+              <div className="w-full sm:w-auto min-w-0 flex-1">
+                <select
+                  className="w-full sm:max-w-50 lg:max-w-62.5 px-2 py-1.5 border rounded-md bg-white dark:bg-neutral-700 dark:border-neutral-600 outline-none truncate"
+                  value={compareRaidId}
+                  onChange={(e) => setCompareRaidId(e.target.value)}
+                  // Added title attribute to allow viewing full text on hover when truncated
+                  title={compareOptions.find((opt) => opt.value === compareRaidId)?.label || ''}
+                >
+                  {compareOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
-            <label className="flex items-center gap-1.5 cursor-pointer">
-              <input type="checkbox" checked={effectiveMode === 'stats'} onChange={(e) => setPredictionMode(e.target.checked ? 'stats' : null)} />
-              <span className="whitespace-nowrap">{t('prediction_mode_stats')}</span>
-            </label>
-            <label className="flex items-center gap-1.5 cursor-pointer">
-              <input type="checkbox" checked={effectiveMode === 'compare'} onChange={(e) => setPredictionMode(e.target.checked ? 'compare' : null)} />
-              <span className="whitespace-nowrap">{t('prediction_mode_compare')}</span>
-            </label>
           </div>
-
-          {/* 3. Select Area: w-full for full-width on mobile; appropriate max-width with truncation from sm onwards */}
-          {effectiveMode === 'compare' && (
-            <div className="w-full sm:w-auto min-w-0 flex-1">
-              <select
-                className="w-full sm:max-w-50 lg:max-w-62.5 px-2 py-1.5 border rounded-md bg-white dark:bg-neutral-700 dark:border-neutral-600 outline-none truncate"
-                value={compareRaidId}
-                onChange={(e) => setCompareRaidId(e.target.value)}
-                // Added title attribute to allow viewing full text on hover when truncated
-                title={compareOptions.find((opt) => opt.value === compareRaidId)?.label || ''}
-              >
-                {compareOptions.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="flex justify-between items-center mb-4 pb-3 border-b border-neutral-200 dark:border-neutral-700">
-        <nav className="flex flex-wrap gap-2">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-3 py-1.5 text-sm font-semibold rounded-md transition-colors ${activeTab === tab.id ? 'bg-blue-600 text-white' : 'bg-neutral-100 dark:bg-neutral-700 hover:bg-neutral-200 dark:hover:bg-neutral-600'}`}
-            >
-              {tab.name}
-            </button>
-          ))}
-        </nav>
-        <div className="flex items-center gap-2">
-          {isZoomed && (
-            <button
-              onClick={resetZoom}
-              className="flex items-center gap-1 px-2 py-1 text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700 rounded-md transition-colors"
-            >
-              <FiRefreshCcw size={12} />
-              {t_ui('reset')}
-            </button>
-          )}
-          {(isRaid || activeTab !== 'total') && (
-            <div className="flex gap-1 rounded-lg bg-neutral-200 dark:bg-neutral-700 p-1 text-xs font-semibold">
-              <button onClick={() => setAxisType('score')} className={`px-3 py-1 rounded-md transition-colors ${axisType === 'score' ? 'bg-white dark:bg-neutral-900 shadow-sm' : ''}`}>
-                {t_dash('byScore')}
-              </button>
-              <button onClick={() => setAxisType('time')} className={`px-3 py-1 rounded-md transition-colors ${axisType === 'time' ? 'bg-white dark:bg-neutral-900 shadow-sm' : ''}`}>
-                {t_ui('time')}
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {isTotalChart ? (
-        <div className="flex justify-center items-center flex-wrap gap-2 mb-4">
-          {legendPayload.map((p) => (
-            <button
-              key={p.value}
-              onClick={() => handleBracketToggle(p.value)}
-              className={`px-3 py-1 text-xs font-semibold rounded-full transition-all duration-200 flex items-center gap-2 ${visibleDifficulties.has(p.value) ? 'opacity-100' : 'opacity-40 hover:opacity-100'}`}
-              style={{ backgroundColor: `${p.color}20`, color: p.color }}
-            >
-              <div style={{ width: 8, height: 8, backgroundColor: p.color, borderRadius: '50%' }} />
-              {p.value}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="mb-4">
-          <DifficultySelector availableDifficulties={availableGroups} selectedDiffs={selectedDiffs} setSelectedDiffs={setSelectedDiffs} />
         </div>
       )}
 
-      <ResponsiveContainer width="100%" height={500}>
-        {/* right margin: only the last X tick label needs the gap — a wide number ("3,000") when
+      <div className={`flex justify-between items-center ${compact ? 'mb-2' : 'mb-4 pb-3 border-b border-neutral-200 dark:border-neutral-700'}`}>
+        <nav className={`${tabTrackClass} ${compact && TABS.length < 2 ? 'hidden' : ''}`}>
+          {TABS.map((tab) => (
+            <BossTabButton key={tab.id} active={activeTab === tab.id} raidInfos={raidInfos} id={tab.id} name={tab.name} onClick={() => setActiveTab(tab.id)} />
+          ))}
+        </nav>
+        {!compact && (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                setMagnet(!magnet);
+                setHover(null);
+              }}
+              aria-pressed={magnet}
+              title={magnet ? t('tooltip_magnet_on') : t('tooltip_magnet_off')}
+              className={`p-1.5 rounded-md transition-colors ${magnet ? 'bg-neutral-200 dark:bg-neutral-700' : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-700'}`}
+            >
+              <LuMagnet size={14} />
+            </button>
+            {isZoomed && (
+              <button
+                onClick={resetZoom}
+                className="flex items-center gap-1 px-2 py-1 text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700 rounded-md transition-colors"
+              >
+                <FiRefreshCcw size={12} />
+                {t_ui('reset')}
+              </button>
+            )}
+            {(isRaid || activeTab !== 'total') && (
+              <div className="flex gap-1 rounded-lg bg-neutral-200 dark:bg-neutral-700 p-1 text-xs font-semibold">
+                <button onClick={() => setAxisType('score')} className={`px-3 py-1 rounded-md transition-colors ${axisType === 'score' ? 'bg-white dark:bg-neutral-900 shadow-sm' : ''}`}>
+                  {t_dash('byScore')}
+                </button>
+                <button onClick={() => setAxisType('time')} className={`px-3 py-1 rounded-md transition-colors ${axisType === 'time' ? 'bg-white dark:bg-neutral-900 shadow-sm' : ''}`}>
+                  {t_ui('time')}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {!compact && (
+        <>
+          {isTotalChart ? (
+            <div className="flex justify-center items-center flex-wrap gap-2 mb-4">
+              {legendPayload.map((p) => (
+                <button
+                  key={p.value}
+                  onClick={() => handleBracketToggle(p.value)}
+                  className={`px-3 py-1 text-xs font-semibold rounded-full transition-all duration-200 flex items-center gap-2 ${visibleDifficulties.has(p.value) ? 'opacity-100' : 'opacity-40 hover:opacity-100'}`}
+                  style={{ backgroundColor: `${p.color}20`, color: p.color }}
+                >
+                  <div style={{ width: 8, height: 8, backgroundColor: p.color, borderRadius: '50%' }} />
+                  {p.value}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="mb-4">
+              <DifficultySelector availableDifficulties={availableGroups} selectedDiffs={selectedDiffs} setSelectedDiffs={setSelectedDiffs} />
+            </div>
+          )}
+        </>
+      )}
+
+      <div className="relative rsc-chart">
+        <ResponsiveContainer width="100%" height={density?.height ?? 500}>
+          {/* right margin: only the last X tick label needs the gap — a wide number ("3,000") when
             zoomed, just "1" at full view — so trim it when not zoomed. */}
-        <ComposedChart data={pivotedData} margin={{ top: 20, right: isZoomed ? 20 : 8, bottom: 20, left: 20 }}>
-          {/* allowDataOverflow whenever the rank axis is constrained (slider zoom OR difficulty
+          <ComposedChart data={pivotedData} margin={density ? { ...density.margin, top: 24, right: 28, bottom: 8 } : { top: 20, right: isZoomed ? 20 : 8, bottom: 20, left: 20 }}>
+            {/* allowDataOverflow whenever the rank axis is constrained (slider zoom OR difficulty
               subset): it's what turns on the series clip and makes Recharts honour a clipping
               domain. At the true full view every point is already inside the domain, so the clip
               is off and can't slice the rank-1 marker on the right edge. */}
-          <XAxis type="number" dataKey="rank" fontSize={14} reversed={true} domain={xAxisDomain} allowDataOverflow={isRankConstrained} tickFormatter={(r: number) => r.toLocaleString()} />
-          <YAxis
-            domain={visibleYDomain ?? xDomain}
-            allowDataOverflow={!!visibleYDomain}
-            width={35}
-            fontSize={14}
-            ticks={visibleYDomain ? undefined : customTicks?.map((t) => t.value)}
-            tick={twoLineY && panels ? <SplitYTick toScore={panels.yToScore} /> : undefined}
-            tickFormatter={(value: number) => {
-              if (axisType === 'score' || (!isRaid && activeTab === 'total')) {
-                // Full view: exact panel-boundary labels. Zoomed (auto ticks): convert Y -> score.
-                return customTicks?.find((t) => t.value === value)?.label ?? (panels ? formatScoreM(panels.yToScore(value)) : '');
-              }
-              return formatTimeToTimestamp(value).split('.')[0];
-            }}
-          />
-          {/* Fixed, small marker size (default area is 64px^2 ~ r4.5; 14px^2 ~ r2.1) */}
-          <ZAxis range={[14, 14]} />
-          <Tooltip cursor={{ strokeDasharray: '3 3' }} content={renderTooltip as React.ComponentProps<typeof Tooltip>['content']} />
+            <XAxis
+              type="number"
+              dataKey="rank"
+              fontSize={density?.fontSize ?? 14}
+              reversed={true}
+              domain={xAxisDomain}
+              allowDataOverflow={isRankConstrained}
+              tickFormatter={(r: number) => r.toLocaleString()}
+            />
+            <YAxis
+              domain={visibleYDomain ?? (customTicks ? xDomain : [(min: number) => Math.max(0, min), 'dataMax'])}
+              allowDataOverflow={!!visibleYDomain}
+              width={density ? 56 : 35}
+              fontSize={density?.fontSize ?? 14}
+              ticks={visibleYDomain ? undefined : customTicks?.map((t) => t.value)}
+              tick={twoLineY && panels ? <SplitYTick toScore={panels.yToScore} /> : undefined}
+              tickFormatter={(value: number) => {
+                if (axisType === 'score' || (!isRaid && activeTab === 'total')) {
+                  // Full view: exact panel-boundary labels. Zoomed (auto ticks): convert Y -> score.
+                  return customTicks?.find((t) => t.value === value)?.label ?? (panels ? formatScoreM(panels.yToScore(value)) : '');
+                }
+                // Nice-tick rounding can land slightly below 0; a negative duration is meaningless.
+                return formatTimeToTimestamp(Math.max(0, value)).split('.')[0];
+              }}
+            />
+            {/* Fixed, small marker size (default area is 64px^2 ~ r4.5; 14px^2 ~ r2.1) */}
+            <ZAxis range={[14, 14]} />
+            <Tooltip active={magnet ? undefined : false} isAnimationActive={false} cursor={{ strokeDasharray: '3 3' }} content={renderTooltip as React.ComponentProps<typeof Tooltip>['content']} />
 
-          {/* Party-count zones (behind everything, unlabelled). Even counts get a faint shade so
+            {/* Party-count zones (behind everything, unlabelled). Even counts get a faint shade so
               the zones read as a staircase; the exact count is in the tooltip on hover. */}
-          {partyBands.map((band) => (
-            <ReferenceArea key={band.key} y1={band.y1} y2={band.y2} fill="#808080" fillOpacity={band.n % 2 === 0 ? 0.1 : 0} stroke="none" ifOverflow="hidden" />
-          ))}
+            {partyBands.map((band) => (
+              <ReferenceArea key={band.key} y1={band.y1} y2={band.y2} fill="#808080" fillOpacity={band.n % 2 === 0 ? 0.1 : 0} stroke="none" ifOverflow="hidden" />
+            ))}
 
-          {currentPrediction && currentPrediction.mode === 'stats' && (
-            <>
-              <ReferenceArea
-                key={`pred-band-${currentPrediction.min}-${currentPrediction.max}`}
-                className="rsc-prediction-marker"
-                x1={currentPrediction.min}
-                x2={currentPrediction.max}
-                fill="#a855f7"
-                fillOpacity={0.15}
-                ifOverflow="hidden"
-              />
-              {currentPrediction.q1 !== undefined && currentPrediction.q3 !== undefined && (
+            {currentPrediction && currentPrediction.mode === 'stats' && (
+              <>
                 <ReferenceArea
-                  key={`pred-iqr-${currentPrediction.q1}-${currentPrediction.q3}`}
+                  key={`pred-band-${currentPrediction.min}-${currentPrediction.max}`}
                   className="rsc-prediction-marker"
-                  x1={currentPrediction.q1}
-                  x2={currentPrediction.q3}
+                  x1={currentPrediction.min}
+                  x2={currentPrediction.max}
                   fill="#a855f7"
-                  fillOpacity={0.12}
+                  fillOpacity={0.15}
                   ifOverflow="hidden"
                 />
-              )}
+                {currentPrediction.q1 !== undefined && currentPrediction.q3 !== undefined && (
+                  <ReferenceArea
+                    key={`pred-iqr-${currentPrediction.q1}-${currentPrediction.q3}`}
+                    className="rsc-prediction-marker"
+                    x1={currentPrediction.q1}
+                    x2={currentPrediction.q3}
+                    fill="#a855f7"
+                    fillOpacity={0.12}
+                    ifOverflow="hidden"
+                  />
+                )}
+                <ReferenceLine
+                  key={`pred-avg-${currentPrediction.avg}`}
+                  className="rsc-prediction-marker"
+                  x={currentPrediction.avg}
+                  stroke="#9333ea"
+                  strokeWidth={2}
+                  strokeDasharray="5 5"
+                  ifOverflow="hidden"
+                  label={{
+                    position: 'top',
+                    value: t('platinum_prediction_avg', { rank: Math.round(currentPrediction.avg).toLocaleString() }), // Applied localization (i18n)
+                    fill: '#9333ea',
+                    fontSize: 12,
+                    fontWeight: 'bold',
+                  }}
+                />
+              </>
+            )}
+
+            {currentPrediction && currentPrediction.mode === 'compare' && (
               <ReferenceLine
-                key={`pred-avg-${currentPrediction.avg}`}
+                key={`pred-compare-${currentPrediction.rank}`}
                 className="rsc-prediction-marker"
-                x={currentPrediction.avg}
+                x={currentPrediction.rank}
                 stroke="#9333ea"
                 strokeWidth={2}
                 strokeDasharray="5 5"
                 ifOverflow="hidden"
                 label={{
                   position: 'top',
-                  value: t('platinum_prediction_avg', { rank: Math.round(currentPrediction.avg).toLocaleString() }), // Applied localization (i18n)
+                  // value: t('compare_cutoff', { name: compareDisplayName, rank: Math.round(currentPrediction.rank).toLocaleString() }), // Applied localization (i18n)
+                  value: t('platinum_prediction_avg', { rank: Math.round(currentPrediction.rank).toLocaleString() }), // Applied localization (i18n)
                   fill: '#9333ea',
                   fontSize: 12,
                   fontWeight: 'bold',
                 }}
               />
-            </>
-          )}
+            )}
 
-          {currentPrediction && currentPrediction.mode === 'compare' && (
-            <ReferenceLine
-              key={`pred-compare-${currentPrediction.rank}`}
-              className="rsc-prediction-marker"
-              x={currentPrediction.rank}
-              stroke="#9333ea"
-              strokeWidth={2}
-              strokeDasharray="5 5"
-              ifOverflow="hidden"
-              label={{
-                position: 'top',
-                // value: t('compare_cutoff', { name: compareDisplayName, rank: Math.round(currentPrediction.rank).toLocaleString() }), // Applied localization (i18n)
-                value: t('platinum_prediction_avg', { rank: Math.round(currentPrediction.rank).toLocaleString() }), // Applied localization (i18n)
-                fill: '#9333ea',
-                fontSize: 12,
-                fontWeight: 'bold',
-              }}
-            />
-          )}
+            {fusedPrediction && fusedPrediction.bandLow !== null && fusedPrediction.bandHigh !== null && (
+              <ReferenceArea
+                key={`pred-fused-band-x-${fusedPrediction.bandLow}-${fusedPrediction.bandHigh}`}
+                className="rsc-prediction-marker"
+                x1={fusedPrediction.bandLow}
+                x2={fusedPrediction.bandHigh}
+                fill="#a855f7"
+                fillOpacity={0.15}
+                ifOverflow="hidden"
+              />
+            )}
+            {predictionIntersection?.fusedLow && predictionIntersection.fusedHigh && (
+              <ReferenceArea
+                key={`pred-fused-band-y-${predictionIntersection.fusedLow.yValue}-${predictionIntersection.fusedHigh.yValue}`}
+                className="rsc-prediction-marker"
+                y1={predictionIntersection.fusedLow.yValue}
+                y2={predictionIntersection.fusedHigh.yValue}
+                fill="#a855f7"
+                fillOpacity={0.15}
+                ifOverflow="hidden"
+              />
+            )}
+            {fusedPrediction && (
+              <ReferenceLine
+                key={`pred-fused-${fusedPrediction.rank}`}
+                className="rsc-prediction-marker"
+                x={fusedPrediction.rank}
+                stroke="#9333ea"
+                strokeWidth={2}
+                strokeDasharray="5 5"
+                ifOverflow="hidden"
+                label={{
+                  position: 'top',
+                  value: t('platinum_prediction_avg', { rank: Math.round(fusedPrediction.rank).toLocaleString() }),
+                  fill: '#9333ea',
+                  fontSize: 12,
+                  fontWeight: 'bold',
+                }}
+              />
+            )}
+            {fusedPrediction && predictionIntersection?.fused && (
+              <ReferenceLine
+                key={`pred-fused-y-${predictionIntersection.fused.yValue}`}
+                className="rsc-prediction-marker"
+                y={predictionIntersection.fused.yValue}
+                stroke="#9333ea"
+                strokeWidth={2}
+                strokeDasharray="5 5"
+                ifOverflow="hidden"
+                label={{
+                  position: 'insideBottomLeft',
+                  value: predictionIntersection.fusedLow
+                    ? t('prediction_fused_score', {
+                        score: Math.round(fusedPrediction.score).toLocaleString(),
+                        low: formatScoreM(Math.min(predictionIntersection.fusedLow.score, predictionIntersection.fusedHigh?.score ?? Infinity)),
+                        high: formatScoreM(Math.max(predictionIntersection.fusedLow.score, predictionIntersection.fusedHigh?.score ?? -Infinity)),
+                      })
+                    : t('predicted_score', { score: Math.round(fusedPrediction.score).toLocaleString() }),
+                  fill: '#9333ea',
+                  fontSize: 12,
+                  fontWeight: 'bold',
+                }}
+              />
+            )}
 
-          {fusedPrediction && fusedPrediction.bandLow !== null && fusedPrediction.bandHigh !== null && (
-            <ReferenceArea
-              key={`pred-fused-band-x-${fusedPrediction.bandLow}-${fusedPrediction.bandHigh}`}
-              className="rsc-prediction-marker"
-              x1={fusedPrediction.bandLow}
-              x2={fusedPrediction.bandHigh}
-              fill="#a855f7"
-              fillOpacity={0.15}
-              ifOverflow="hidden"
-            />
-          )}
-          {predictionIntersection?.fusedLow && predictionIntersection.fusedHigh && (
-            <ReferenceArea
-              key={`pred-fused-band-y-${predictionIntersection.fusedLow.yValue}-${predictionIntersection.fusedHigh.yValue}`}
-              className="rsc-prediction-marker"
-              y1={predictionIntersection.fusedLow.yValue}
-              y2={predictionIntersection.fusedHigh.yValue}
-              fill="#a855f7"
-              fillOpacity={0.15}
-              ifOverflow="hidden"
-            />
-          )}
-          {fusedPrediction && (
-            <ReferenceLine
-              key={`pred-fused-${fusedPrediction.rank}`}
-              className="rsc-prediction-marker"
-              x={fusedPrediction.rank}
-              stroke="#9333ea"
-              strokeWidth={2}
-              strokeDasharray="5 5"
-              ifOverflow="hidden"
-              label={{
-                position: 'top',
-                value: t('platinum_prediction_avg', { rank: Math.round(fusedPrediction.rank).toLocaleString() }),
-                fill: '#9333ea',
-                fontSize: 12,
-                fontWeight: 'bold',
-              }}
-            />
-          )}
-          {fusedPrediction && predictionIntersection?.fused && (
-            <ReferenceLine
-              key={`pred-fused-y-${predictionIntersection.fused.yValue}`}
-              className="rsc-prediction-marker"
-              y={predictionIntersection.fused.yValue}
-              stroke="#9333ea"
-              strokeWidth={2}
-              strokeDasharray="5 5"
-              ifOverflow="hidden"
-              label={{
-                position: 'insideBottomLeft',
-                value: predictionIntersection.fusedLow
-                  ? t('prediction_fused_score', {
-                      score: Math.round(fusedPrediction.score).toLocaleString(),
-                      low: formatScoreM(Math.min(predictionIntersection.fusedLow.score, predictionIntersection.fusedHigh?.score ?? Infinity)),
-                      high: formatScoreM(Math.max(predictionIntersection.fusedLow.score, predictionIntersection.fusedHigh?.score ?? -Infinity)),
-                    })
-                  : t('predicted_score', { score: Math.round(fusedPrediction.score).toLocaleString() }),
-                fill: '#9333ea',
-                fontSize: 12,
-                fontWeight: 'bold',
-              }}
-            />
-          )}
+            {/* Display prediction data (Crosshair style) */}
+            {currentPrediction && predictionIntersection && (
+              <>
+                {/* Vertical line: Predicted cutoff rank */}
+                {predictionIntersection.avg && (
+                  <ReferenceLine
+                    key={`pred-cross-x-${predictionIntersection.avg.rank}`}
+                    className="rsc-prediction-marker"
+                    x={predictionIntersection.avg.rank}
+                    stroke="#d8b4fe"
+                    strokeWidth={1}
+                    strokeDasharray="3 3"
+                    opacity={0.6}
+                    ifOverflow="hidden"
+                  />
+                )}
 
-          {/* Display prediction data (Crosshair style) */}
-          {currentPrediction && predictionIntersection && (
-            <>
-              {/* Vertical line: Predicted cutoff rank */}
-              {predictionIntersection.avg && (
-                <ReferenceLine
-                  key={`pred-cross-x-${predictionIntersection.avg.rank}`}
-                  className="rsc-prediction-marker"
-                  x={predictionIntersection.avg.rank}
-                  stroke="#d8b4fe"
-                  strokeWidth={1}
-                  strokeDasharray="3 3"
-                  opacity={0.6}
-                  ifOverflow="hidden"
-                />
-              )}
+                {currentPrediction.mode === 'stats' && (
+                  <>
+                    {predictionIntersection.min && predictionIntersection.max && (
+                      <ReferenceArea
+                        key={`pred-cross-band-${predictionIntersection.min.yValue}-${predictionIntersection.max.yValue}`}
+                        className="rsc-prediction-marker"
+                        y1={predictionIntersection.min.yValue}
+                        y2={predictionIntersection.max.yValue}
+                        fill="#a855f7"
+                        fillOpacity={0.15}
+                        ifOverflow="hidden"
+                      />
+                    )}
+                    {predictionIntersection.q1 && predictionIntersection.q3 && (
+                      <ReferenceArea
+                        key={`pred-cross-iqr-${predictionIntersection.q1.yValue}-${predictionIntersection.q3.yValue}`}
+                        className="rsc-prediction-marker"
+                        y1={predictionIntersection.q1.yValue}
+                        y2={predictionIntersection.q3.yValue}
+                        fill="#a855f7"
+                        fillOpacity={0.12}
+                        ifOverflow="hidden"
+                      />
+                    )}
+                    {/* Horizontal line: Intersection point on the curve (Y-axis) */}
+                    {predictionIntersection.avg && (
+                      <ReferenceLine
+                        key={`pred-cross-y-${predictionIntersection.avg.yValue}`}
+                        className="rsc-prediction-marker"
+                        y={predictionIntersection.avg.yValue}
+                        stroke="#9333ea"
+                        strokeWidth={2}
+                        strokeDasharray="5 5"
+                        ifOverflow="hidden"
+                        label={{
+                          position: 'insideBottomLeft',
+                          // Display the 'actual score' at the intersection
+                          value: t('predicted_score', { score: predictionIntersection.avg.score.toLocaleString() }),
+                          fill: '#9333ea',
+                          fontSize: 12,
+                          fontWeight: 'bold',
+                        }}
+                      />
+                    )}
+                  </>
+                )}
 
-              {currentPrediction.mode === 'stats' && (
-                <>
-                  {predictionIntersection.min && predictionIntersection.max && (
-                    <ReferenceArea
-                      key={`pred-cross-band-${predictionIntersection.min.yValue}-${predictionIntersection.max.yValue}`}
-                      className="rsc-prediction-marker"
-                      y1={predictionIntersection.min.yValue}
-                      y2={predictionIntersection.max.yValue}
-                      fill="#a855f7"
-                      fillOpacity={0.15}
-                      ifOverflow="hidden"
-                    />
-                  )}
-                  {predictionIntersection.q1 && predictionIntersection.q3 && (
-                    <ReferenceArea
-                      key={`pred-cross-iqr-${predictionIntersection.q1.yValue}-${predictionIntersection.q3.yValue}`}
-                      className="rsc-prediction-marker"
-                      y1={predictionIntersection.q1.yValue}
-                      y2={predictionIntersection.q3.yValue}
-                      fill="#a855f7"
-                      fillOpacity={0.12}
-                      ifOverflow="hidden"
-                    />
-                  )}
-                  {/* Horizontal line: Intersection point on the curve (Y-axis) */}
-                  {predictionIntersection.avg && (
-                    <ReferenceLine
-                      key={`pred-cross-y-${predictionIntersection.avg.yValue}`}
-                      className="rsc-prediction-marker"
-                      y={predictionIntersection.avg.yValue}
-                      stroke="#9333ea"
-                      strokeWidth={2}
-                      strokeDasharray="5 5"
-                      ifOverflow="hidden"
-                      label={{
-                        position: 'insideBottomLeft',
-                        // Display the 'actual score' at the intersection
-                        value: t('predicted_score', { score: predictionIntersection.avg.score.toLocaleString() }),
-                        fill: '#9333ea',
-                        fontSize: 12,
-                        fontWeight: 'bold',
-                      }}
-                    />
-                  )}
-                </>
-              )}
+                {currentPrediction.mode === 'compare' && predictionIntersection.compare && (
+                  <ReferenceLine
+                    key={`pred-cross-y-cmp-${predictionIntersection.compare.yValue}`}
+                    className="rsc-prediction-marker"
+                    y={predictionIntersection.compare.yValue}
+                    stroke="#9333ea"
+                    strokeWidth={2}
+                    strokeDasharray="5 5"
+                    ifOverflow="hidden"
+                    label={{
+                      position: 'insideBottomLeft',
+                      // Display the 'actual score' at the intersection
+                      value: t('predicted_score', { score: predictionIntersection.compare.score.toLocaleString() }),
+                      // value: t('compare_cutoff', { name: compareDisplayName, score: predictionIntersection.compare.score.toLocaleString() }),
+                      fill: '#9333ea',
+                      fontSize: 12,
+                      fontWeight: 'bold',
+                    }}
+                  />
+                )}
+              </>
+            )}
 
-              {currentPrediction.mode === 'compare' && predictionIntersection.compare && (
-                <ReferenceLine
-                  key={`pred-cross-y-cmp-${predictionIntersection.compare.yValue}`}
-                  className="rsc-prediction-marker"
-                  y={predictionIntersection.compare.yValue}
-                  stroke="#9333ea"
-                  strokeWidth={2}
-                  strokeDasharray="5 5"
-                  ifOverflow="hidden"
-                  label={{
-                    position: 'insideBottomLeft',
-                    // Display the 'actual score' at the intersection
-                    value: t('predicted_score', { score: predictionIntersection.compare.score.toLocaleString() }),
-                    // value: t('compare_cutoff', { name: compareDisplayName, score: predictionIntersection.compare.score.toLocaleString() }),
-                    fill: '#9333ea',
-                    fontSize: 12,
-                    fontWeight: 'bold',
-                  }}
-                />
-              )}
-            </>
-          )}
+            {seriesElements}
 
-          {seriesElements}
-        </ComposedChart>
-      </ResponsiveContainer>
+            {!magnet && hoverPoints.length > 0 && hover && (
+              <>
+                <ReferenceLine x={hover.rank} stroke="#808080" strokeDasharray="3 3" ifOverflow="hidden" />
+                {hoverPoints.map((p) => (
+                  <ReferenceDot key={p.difficulty} x={hover.rank} y={p.yValue} r={4} fill={legendPayload.find((l) => l.value === p.difficulty)?.color} stroke="#fff" ifOverflow="hidden" />
+                ))}
+              </>
+            )}
+            {!magnet && <FreeCursorProbe onHover={setHover} />}
+          </ComposedChart>
+        </ResponsiveContainer>
+        {!magnet && hover && hoverPoints.length > 0 && (
+          <div className="pointer-events-none absolute z-10" style={{ left: hover.left, top: hover.top, transform: `translate(${hover.left > 220 ? 'calc(-100% - 12px)' : '12px'}, -50%)` }}>
+            {renderTooltipBody(
+              hover.rank,
+              hoverPoints.map((p) => ({ difficulty: p.difficulty, color: legendPayload.find((l) => l.value === p.difficulty)?.color, score: p.score })),
+              true,
+            )}
+          </div>
+        )}
+      </div>
 
-      {pivotedData.length > 2 && <RankZoomSlider min={visibleRankRange[0]} max={visibleRankRange[1]} value={rankDomain} onCommit={setRankWindow} onDraggingChange={setIsZooming} />}
+      {!compact && pivotedData.length > 2 && <RankZoomSlider min={visibleRankRange[0]} max={visibleRankRange[1]} value={rankDomain} onCommit={setRankWindow} onDraggingChange={setIsZooming} />}
     </>
+  );
+};
+
+/** Tooltip-snap and score/time switches shown in the card header while the chart is small. */
+export const ScatterHeaderActions: FC<{ isRaid: boolean }> = ({ isRaid }) => {
+  const { t } = useTranslation('liveDashboard');
+  const { t: t_ui } = useTranslation('ui');
+  const { t: t_dash } = useTranslation('dashboard');
+  const [magnet, setMagnet] = useLocalStorage<boolean>('live_chart_magnet', true);
+  const [axisType, setAxisType] = useScatterAxis();
+  const [tab] = useScatterTab();
+  // Combined scores cannot be converted to a clear time, so the total tab of an elimination raid is score-only.
+  const showAxis = isRaid || tab !== 'total';
+  return (
+    <div className="flex items-center gap-0.5">
+      <button
+        type="button"
+        onClick={() => setMagnet(!magnet)}
+        aria-pressed={magnet}
+        title={magnet ? t('tooltip_magnet_on') : t('tooltip_magnet_off')}
+        className={`rounded p-1 ${magnet ? 'bg-neutral-200 dark:bg-neutral-700' : 'text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}`}
+      >
+        <LuMagnet size={14} />
+      </button>
+      {showAxis && (
+        <div className="flex gap-0.5 rounded-md bg-neutral-100 p-0.5 dark:bg-neutral-700">
+          {(['score', 'time'] as const).map((type) => (
+            <button key={type} type="button" onClick={() => setAxisType(type)} className={`rounded px-1.5 py-0.5 text-xs font-semibold ${axisType === type ? 'bg-white dark:bg-neutral-900' : ''}`}>
+              {type === 'score' ? t_dash('byScore') : t_ui('time')}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 };
 

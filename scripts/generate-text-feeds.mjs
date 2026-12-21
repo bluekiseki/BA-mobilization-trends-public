@@ -10,7 +10,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runnerImport } from 'vite';
 import i18next from 'i18next';
-import xz from 'xz-decompress';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
@@ -61,10 +60,10 @@ async function main() {
     const data = await readPublic(rel);
     return data ? JSON.parse(data.toString('utf8')) : null;
   };
-  const { processStream } = await load('app/utils/xorProcess.ts');
+  const { gzipDecodeStream } = await load('app/utils/xorProcess.ts');
   const decodeBin = async (rel) => {
     const data = await readPublic(rel);
-    return data ? new Response(new xz.XzReadableStream(processStream(new Response(data).body))).json() : null;
+    return data ? new Response(gzipDecodeStream(new Response(data).body)).json() : null;
   };
 
   const ctx = { baseUrl: siteConfig.productionUrl };
@@ -92,9 +91,9 @@ async function main() {
     for (const { id, data } of batch) if (data?.season) events.push({ id, season: data.season, data });
   }
 
-  // Student raid usage (JP only): the same XOR + xz encoded files the ranking chart reads.
+  // Student raid usage (JP only): the same XOR + gzip encoded files the ranking chart reads.
   const RAID_USAGE_SEASONS = 10;
-  const playRate = await decodeBin('w/jp/play_rate_rank.bin').catch((error) => {
+  const playRate = await decodeBin('w/v2/jp/play_rate_rank.bin').catch((error) => {
     console.warn(`[text-feeds] raid usage skipped: ${error.message}`);
     return null;
   });
@@ -124,7 +123,7 @@ async function main() {
     if (students && globalIcons && favorStories) {
       // Raid index and sample size come from the raid_info shipped with play_rate_rank (team-data
       // sample), not app/data's raid_info.json (overall participant counts).
-      const raids = playRate ? await decodeBin(`w/jp/${short}.raid_info.bin`).catch(() => null) : null;
+      const raids = playRate ? await decodeBin(`w/v2/jp/${short}.raid_info.bin`).catch(() => null) : null;
       const usage = playRate && raids ? feeds.buildRaidUsage(playRate, raids, 'jp', RAID_USAGE_SEASONS) : new Map();
 
       await write(`${lang}/students.txt`, feeds.formatStudentList(students, lang, ctx));

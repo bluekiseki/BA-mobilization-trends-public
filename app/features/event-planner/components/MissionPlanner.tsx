@@ -1,5 +1,5 @@
-import type { MissionResult } from '~/features/event-planner/types';
-import { useCallback, useMemo, useEffect } from 'react';
+import { useCallback, useMemo } from 'react';
+import { getMissionTypes } from '~/features/event-planner/logic/planSources/goals';
 import { ItemIcon } from '../../../components/item/Icon';
 import type { EventData, IconData } from '~/types/plannerData';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
@@ -12,12 +12,9 @@ interface MissionPlannerProps {
   eventId: number;
   eventData: EventData;
   iconData: IconData;
-  onCalculate: (result: MissionResult | null) => void;
 }
 
-type MissionType = 'DailyMission' | 'Achievement';
-
-export const MissionPlanner = ({ eventId, eventData, iconData, onCalculate }: MissionPlannerProps) => {
+export const MissionPlanner = ({ eventId, eventData, iconData }: MissionPlannerProps) => {
   const { completedMissions, durationDays, setCompletedMissions, setDurationDays } = usePlanForEvent(eventId);
 
   const { t, i18n } = useTranslation('planner');
@@ -28,45 +25,7 @@ export const MissionPlanner = ({ eventId, eventData, iconData, onCalculate }: Mi
   const missionStages = useMemo(() => getMissionStages(eventData), [eventData]);
   const itemName = useCallback((id: number) => getLocalizeEtcName(eventData.icons.Item[id]?.LocalizeEtc, locale) ?? undefined, [eventData, locale]);
 
-  const missionTypes = useMemo(() => {
-    const types: Record<number, MissionType> = {};
-    missionData.forEach((mission) => {
-      if (mission.CategoryStr === 'Daily') {
-        types[mission.Id] = 'DailyMission';
-      } else if (mission.CategoryStr === 'EventAchievement') {
-        types[mission.Id] = 'Achievement';
-      } else if (mission.CategoryStr === 'EventFixed') {
-        const dependencies = mission.CompleteConditionParameter.filter((p) => Number(p) > 20000);
-        if (dependencies.length > 0 && dependencies.every((depId) => missionData.find((m) => m.Id === depId)?.CategoryStr === 'Daily')) {
-          types[mission.Id] = 'DailyMission'; // If all sub missions are "Daily Mission", this is also "Daily Mission"
-        } else {
-          types[mission.Id] = 'Achievement';
-        }
-      } else {
-        types[mission.Id] = 'Achievement';
-      }
-    });
-    return types;
-  }, [missionData]);
-
-  // Transfer results to the calculation results
-  useEffect(() => {
-    const rewards: Record<string, number> = {};
-    completedMissions?.forEach((missionId) => {
-      const mission = missionData.find((m) => m.Id === missionId);
-      if (!mission) return;
-
-      const missionType = missionTypes[missionId];
-      const multiplier = missionType === 'DailyMission' ? durationDays || 0 : 1;
-
-      mission.MissionRewardParcelId.forEach((rewardId, index) => {
-        const key = `${mission.MissionRewardParcelTypeStr[index]}_${rewardId}`;
-        const amount = mission.MissionRewardAmount[index];
-        rewards[key] = (rewards[key] || 0) + amount * multiplier;
-      });
-    });
-    onCalculate({ rewards });
-  }, [completedMissions, durationDays, missionData, missionTypes, onCalculate]);
+  const missionTypes = useMemo(() => getMissionTypes(missionData), [missionData]);
 
   const handleToggleMission = useCallback(
     (missionId: number) => {

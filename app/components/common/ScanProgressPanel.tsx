@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 
 interface Props {
   step: string;
-  percent: number;
+  percent: number | null;
+  compact?: boolean;
   /** When set, a cancel button is shown (used by long-running video scans). */
   onCancel?: () => void;
   cancelLabel?: string;
@@ -10,15 +11,15 @@ interface Props {
   children?: ReactNode;
 }
 
-export function ScanProgressPanel({ step, percent, onCancel, cancelLabel, children }: Props) {
+export function ScanProgressPanel({ step, percent, onCancel, cancelLabel, children, compact }: Props) {
   return (
-    <div className="border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800/50 p-2.5 sm:p-4 mb-3">
-      <div className="flex justify-between items-center gap-2 text-sm text-neutral-700 dark:text-neutral-300 mb-2">
+    <div className={compact ? 'space-y-1' : 'border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800/50 p-2.5 sm:p-4 mb-3'}>
+      <div className={`flex justify-between items-center gap-2 text-neutral-700 dark:text-neutral-300 ${compact ? 'text-xs' : 'text-sm mb-2'}`}>
         <span className="truncate" title={step}>
           {step}
         </span>
         <span className="flex items-center gap-2 shrink-0">
-          {percent}%
+          {percent != null && `${percent}%`}
           {onCancel && (
             <button
               onClick={onCancel}
@@ -29,11 +30,16 @@ export function ScanProgressPanel({ step, percent, onCancel, cancelLabel, childr
           )}
         </span>
       </div>
-      <div className="h-2 rounded-full bg-neutral-200 dark:bg-neutral-700 overflow-hidden">
+      <div
+        role="progressbar"
+        aria-label={step}
+        aria-valuenow={percent ?? undefined}
+        className={`bg-neutral-200 dark:bg-neutral-700 overflow-hidden ${compact ? 'h-1 rounded-sm' : 'h-2 rounded-full'}`}
+      >
         <div
-          className="h-full rounded-full transition-all duration-300"
+          className={`h-full transition-all duration-300 ${compact ? '' : 'rounded-full'} ${percent == null ? 'animate-pulse' : ''}`}
           style={{
-            width: `${percent}%`,
+            width: `${percent ?? 100}%`,
             backgroundColor: 'var(--color-ba-btn-blue)',
           }}
         />

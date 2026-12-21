@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useIsHydrated } from '~/hooks/useIsHydrated';
+import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import Tooltip from 'rc-tooltip';
@@ -7,7 +9,7 @@ import { FaShield } from 'react-icons/fa6';
 import { FiSearch } from 'react-icons/fi';
 import { MdLooks3, MdLooks4 } from 'react-icons/md';
 
-import { TerrainIconGameStyle, type Terrain } from '~/components/raid/teran';
+import { getTerrainLabel, TerrainIconGameStyle, type Terrain } from '~/components/raid/teran';
 import type { PickupStudentInfo } from '~/utils/calender.data';
 import type { ScheduleItemV2, ScheduleItemDetailsV2 } from '~/utils/calender.data.v2';
 import type { Student } from '~/types/plannerData';
@@ -18,6 +20,9 @@ import { getMLText, getArmorDisplayName, getItemTitle, getItemLabel } from '~/ut
 import { TRACK_COLORS, CAMPAIGN_COLORS, STRIPE_PATTERN_STYLE } from './constants';
 import { MS_PER_HOUR } from '../../../utils/time';
 import { SheetIcon } from '~/components/common/SheetIcon';
+
+// rc-tooltip's default export is wrapped in `{ default }` under some bundler interop paths
+const TooltipComponent = ((Tooltip as unknown as Record<string, unknown>).default as typeof Tooltip) || Tooltip;
 
 // --- Types ---
 type CalcLeftFunc = (start: string) => number;
@@ -58,17 +63,12 @@ const ARMOR_COLORS: Record<string, string> = {
   Structure: '#22c55e', // Green-500
 };
 
-const subscribeToHydration = () => () => {};
+const GMT9_MS = 9 * 3600_000;
 
-const useIsHydrated = () =>
-  useSyncExternalStore(
-    subscribeToHydration,
-    () => true,
-    () => false,
-  );
-
-const formatDateTimeShort = (dateStr: string, useLocalTime: boolean) => {
-  const d = new Date(dateStr);
+const formatDateTimeShort = (dateStr: string, useLocalTime: boolean, forceGmt9 = false) => {
+  // Forced UTC+9: shift the instant and read it with the UTC getters
+  const d = new Date(forceGmt9 ? new Date(dateStr).getTime() + GMT9_MS : dateStr);
+  if (forceGmt9) useLocalTime = false;
   const month = useLocalTime ? d.getMonth() : d.getUTCMonth();
   const date = useLocalTime ? d.getDate() : d.getUTCDate();
   const hours = useLocalTime ? d.getHours() : d.getUTCHours();
@@ -96,10 +96,20 @@ const getDynamicStyle = (id: string) => {
   };
 };
 
-function ArmorIcon({ armorType, difficulty, armorName }: { armorType: string | undefined; difficulty?: string | null; armorName?: string }) {
+// The inline terrain tooltip is trapped in the item's stacking context (covered by the category tag and neighboring items), so use a portal tooltip
+export function GanttTerrainIcon({ terrain, locale }: { terrain: Terrain; locale: Locale }) {
+  return (
+    <TooltipComponent placement="top" overlay={<span className="text-xs">{getTerrainLabel(terrain, locale)}</span>} mouseEnterDelay={0.05}>
+      <span className="inline-flex">
+        <TerrainIconGameStyle terrain={terrain} size="0.7em" inlineTooltip={false} />
+      </span>
+    </TooltipComponent>
+  );
+}
+
+export function ArmorIcon({ armorType, difficulty, armorName }: { armorType: string | undefined; difficulty?: string | null; armorName?: string }) {
   const color = (armorType && ARMOR_COLORS[armorType]) || '#94a3b8';
   const difficultyInitial = difficulty ? difficulty.substring(0, 1).toUpperCase() : null;
-  const TooltipComponent = ((Tooltip as unknown as Record<string, unknown>).default as typeof Tooltip) || Tooltip;
 
   return (
     <TooltipComponent placement="top" overlay={<span className="text-xs">{armorName}</span>} mouseEnterDelay={0.05}>
@@ -213,6 +223,7 @@ export function GanttBar({ item, calculateLeftPx, calculateWidthPx, lane, laneHe
   const { t: t_c, i18n } = useTranslation(['common', 'game']);
   const locale = i18n.language as Locale;
   const isHydrated = useIsHydrated();
+  const forceGmt9 = useAppPreferencesStore((s) => s.forceGmt9) && isHydrated;
 
   const width = Math.max(calculateWidthPx(item.startTime, item.endTime), 2);
   const left = calculateLeftPx(item.startTime);
@@ -232,10 +243,8 @@ export function GanttBar({ item, calculateLeftPx, calculateWidthPx, lane, laneHe
   const label = getItemLabel(item, i18n);
 
   const showTime = ['raid', 'eraid', 'event', 'jointFiringDrill', 'multifloor'].includes(item.type);
-  const timeRangeStr = showTime ? `${formatDateTimeShort(item.startTime, isHydrated)} ~ ${formatDateTimeShort(item.endTime, isHydrated)}` : null;
+  const timeRangeStr = showTime ? `${formatDateTimeShort(item.startTime, isHydrated, forceGmt9)} ~ ${formatDateTimeShort(item.endTime, isHydrated, forceGmt9)}` : null;
   const isEraid = item.type === 'eraid' && item.details?.bosses && item.details.bosses.length > 0;
-
-  const TooltipComponent = ((Tooltip as unknown as Record<string, unknown>).default as typeof Tooltip) || Tooltip;
 
   const containerStyle = `
     absolute z-10 transition-all hover:z-30 hover:shadow-md rounded-[2px] group overflow-visible
@@ -250,7 +259,7 @@ export function GanttBar({ item, calculateLeftPx, calculateWidthPx, lane, laneHe
       <div className={backgroundLayerStyle} style={dynamicStyles} />
 
       {/* 2. Hatched pattern layer (Rendered only for Prediction) */}
-      {isPrediction && <div className="absolute inset-0 z-1 rounded-[2px] pointer-events-none" style={STRIPE_PATTERN_STYLE} />}
+      {isPrediction && <div className="absolute inset-0 z-1 rounded-xs pointer-events-none" style={STRIPE_PATTERN_STYLE} />}
 
       {}
       <div className="relative z-10 h-full w-full text-white">
@@ -259,7 +268,7 @@ export function GanttBar({ item, calculateLeftPx, calculateWidthPx, lane, laneHe
           {label && (
             <div
               className={`
-                absolute top-[-14px] left-0 h-[14px] px-2 flex items-center justify-center whitespace-nowrap
+                absolute -top-3.5 left-0 h-3.5 px-2 flex items-center justify-center whitespace-nowrap
                 text-[9px] font-black uppercase tracking-wider
                 rounded-t-[3px] border-b-0 shadow-sm z-50 pointer-events-none
                 ${bgClass} text-white
@@ -308,7 +317,7 @@ export function GanttBar({ item, calculateLeftPx, calculateWidthPx, lane, laneHe
 
               {(item.details?.terrain || item.details?.armorType) && !isEraid && (
                 <div className="flex items-center gap-0.5 opacity-90">
-                  {item.details?.terrain && [item.details.terrain].flat().map((terrain) => <TerrainIconGameStyle key={terrain} terrain={terrain as Terrain} size="0.7em" />)}
+                  {item.details?.terrain && [item.details.terrain].flat().map((terrain) => <GanttTerrainIcon key={terrain} terrain={terrain as Terrain} locale={locale} />)}
                   {item.details?.armorType && <ArmorIcon armorType={item.details.armorType} difficulty={item.details?.maxDifficulty} armorName={getArmorDisplayName(item.details.armorType, locale)} />}
                   {item.details?.jfd3rd && (
                     <TooltipComponent placement="top" overlay={<span className="text-xs">{getMLText(item.details.jfd3rd, locale)}</span>} mouseEnterDelay={0.05}>
@@ -328,7 +337,7 @@ export function GanttBar({ item, calculateLeftPx, calculateWidthPx, lane, laneHe
               )}
               {isEraid && (
                 <div className="flex items-center gap-1">
-                  {item.details?.terrain && <TerrainIconGameStyle terrain={item.details.terrain as Terrain} size="0.7em" />}
+                  {item.details?.terrain && <GanttTerrainIcon terrain={item.details.terrain as Terrain} locale={locale} />}
                   {item.details?.bosses?.map((boss, idx) => (
                     <div key={idx} className="flex items-center scale-90">
                       <ArmorIcon armorType={boss.armorType} difficulty={boss.difficulty} armorName={getArmorDisplayName(boss.armorType, locale)} />
@@ -338,7 +347,7 @@ export function GanttBar({ item, calculateLeftPx, calculateWidthPx, lane, laneHe
               )}
             </div>
             {timeRangeStr && (
-              <span className="text-[8px] leading-none opacity-80 font-mono my-[2px] tracking-tight whitespace-nowrap" title={timeRangeStr}>
+              <span className="text-[8px] leading-none opacity-80 font-mono my-0.5 tracking-tight whitespace-nowrap" title={timeRangeStr}>
                 {timeRangeStr}
               </span>
             )}
@@ -363,6 +372,7 @@ const PickupStudentItem = ({
   index,
   studentId,
   studentName,
+  hasStudentData,
   laneHeight,
   TooltipComponent,
 }: {
@@ -370,6 +380,7 @@ const PickupStudentItem = ({
   index: number;
   studentId: number;
   studentName: string;
+  hasStudentData: boolean;
   laneHeight: number;
   TooltipComponent: typeof Tooltip;
 }) => {
@@ -377,8 +388,6 @@ const PickupStudentItem = ({
   const [tappedOnce, setTappedOnce] = useState(false); // State for checking mobile double-tap
   const { t: t_c, i18n } = useTranslation(['common', 'game']);
   const locale = i18n.language as Locale; // Need to verify Locale type definition
-
-  const isInvalidId = /ID: \d+/.test(studentName);
 
   // Reset tap state when hover is lost (e.g., touching elsewhere on mobile)
   useEffect(() => {
@@ -388,13 +397,6 @@ const PickupStudentItem = ({
   }, [isHovered]);
 
   const handleLinkClick = (e: React.MouseEvent) => {
-    // 1. Completely ignore clicks if the student ID is invalid
-    if (isInvalidId) {
-      e.preventDefault();
-      return;
-    }
-
-    // 2. Check if the device is touch-based
     const isTouchDevice = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
 
     if (isTouchDevice) {
@@ -406,6 +408,31 @@ const PickupStudentItem = ({
       // On the second tap (tappedOnce === true), navigation occurs normally as preventDefault() is not called
     }
   };
+
+  const portraitClassName = 'relative w-full h-full flex items-center justify-center transition-transform origin-bottom';
+  const portrait = (
+    <>
+      <SheetIcon
+        sheet="student"
+        id={studentId}
+        className="h-[140%] aspect-square max-w-none rounded-xl translate-y-[5%]"
+        alt={studentName}
+        fallback={
+          <span className="max-w-full truncate text-xs font-medium text-white" title={studentName}>
+            {studentName}
+          </span>
+        }
+        style={{ maskImage: 'linear-gradient(to bottom, black 85%, transparent 100%)' }}
+      />
+      <div className="absolute -top-1 left-0 right-0 flex justify-between w-full px-0 pointer-events-none opacity-90 group-hover:opacity-100">
+        {student.rerun ? <span className="bg-blue-600/90 text-white text-[7px] font-black px-1 rounded-sm backdrop-blur-[1px] whitespace-nowrap">{t_c('game:rerun')}</span> : <span />}
+        <div className="flex gap-px whitespace-nowrap">
+          {student.fest && <span className="bg-ba-btn-blue/90 text-[#06262f] text-[7px] font-black px-1 rounded-sm">{t_c('game:fest')}</span>}
+          {!student.fest && student.limited && <span className="bg-ba-btn-yellow/90 text-[#3a3304] text-[7px] font-black px-1 rounded-sm">{t_c('game:limitedShort')}</span>}
+        </div>
+      </div>
+    </>
+  );
 
   return (
     <TooltipComponent placement="top" overlay={<span className="text-xs font-bold">{studentName}</span>} mouseEnterDelay={0.05}>
@@ -420,29 +447,13 @@ const PickupStudentItem = ({
           marginLeft: index === 0 ? 0 : '0px',
         }}
       >
-        {/* <div className="relative w-full h-full flex items-center justify-center transition-transform hover:scale-125 origin-bottom"> */}
-        <Link
-          to={localeLink(locale, `/students/${student.id}?tab=stats`)}
-          onClick={handleLinkClick}
-          className={`relative w-full h-full flex items-center justify-center transition-transform origin-bottom 
-            ${isInvalidId ? 'cursor-default' : 'hover:scale-125 cursor-pointer'}
-          `}
-        >
-          <SheetIcon
-            sheet="student"
-            id={studentId}
-            className="h-[140%] aspect-square max-w-none rounded-xl drop-shadow-md translate-y-[5%]"
-            alt={studentName}
-            style={{ maskImage: 'linear-gradient(to bottom, black 85%, transparent 100%)' }}
-          />
-          <div className="absolute top-[-4px] left-0 right-0 flex justify-between w-full px-0 pointer-events-none opacity-90 group-hover:opacity-100">
-            {student.rerun ? <span className="bg-blue-600/90 text-white text-[7px] font-black px-1 rounded-sm backdrop-blur-[1px] whitespace-nowrap">{t_c('game:rerun')}</span> : <span />}
-            <div className="flex gap-px whitespace-nowrap">
-              {student.fest && <span className="bg-ba-btn-blue/90 text-[#06262f] text-[7px] font-black px-1 rounded-sm">{t_c('game:fest')}</span>}
-              {!student.fest && student.limited && <span className="bg-ba-btn-yellow/90 text-[#3a3304] text-[7px] font-black px-1 rounded-sm">{t_c('game:limitedShort')}</span>}
-            </div>
-          </div>
-        </Link>
+        {hasStudentData ? (
+          <Link to={localeLink(locale, `/students/${student.id}?tab=stats`)} onClick={handleLinkClick} aria-label={studentName} className={`${portraitClassName} hover:scale-125 cursor-pointer`}>
+            {portrait}
+          </Link>
+        ) : (
+          <span className={portraitClassName}>{portrait}</span>
+        )}
       </div>
     </TooltipComponent>
   );
@@ -450,10 +461,10 @@ const PickupStudentItem = ({
 
 export function GanttPickupBar({ item, calculateLeftPx, calculateWidthPx, studentData, lane, laneHeight }: GanttRenderProps) {
   const isHydrated = useIsHydrated();
+  const forceGmt9 = useAppPreferencesStore((s) => s.forceGmt9) && isHydrated;
   const width = Math.max(calculateWidthPx(item.startTime, item.endTime), 2);
   const left = calculateLeftPx(item.startTime);
   const isPrediction = item.details?.prediction === true;
-  const TooltipComponent = ((Tooltip as unknown as Record<string, unknown>).default as typeof Tooltip) || Tooltip;
   const students = item.details?.students || [];
 
   const containerStyle = `
@@ -463,7 +474,7 @@ export function GanttPickupBar({ item, calculateLeftPx, calculateWidthPx, studen
 
   const backgroundLayerStyle = `absolute inset-0 z-0 rounded-[2px] ${TRACK_COLORS.pickup} border-l-[0px] border-black/20`;
   const dynamicStyles = getDynamicStyle(item.id);
-  const timeRangeStr = `${formatDateTimeShort(item.startTime, isHydrated)} — ${formatDateTimeShort(item.endTime, isHydrated)}`;
+  const timeRangeStr = `${formatDateTimeShort(item.startTime, isHydrated, forceGmt9)} — ${formatDateTimeShort(item.endTime, isHydrated, forceGmt9)}`;
 
   return (
     <div style={{ left, width, top: lane * laneHeight + 2, height: laneHeight - 4 }} className={containerStyle}>
@@ -471,7 +482,7 @@ export function GanttPickupBar({ item, calculateLeftPx, calculateWidthPx, studen
       <div className={backgroundLayerStyle} style={dynamicStyles} />
 
       {/* 2. Hatched pattern layer */}
-      {isPrediction && <div className="absolute inset-0 z-1 rounded-[2px] pointer-events-none" style={STRIPE_PATTERN_STYLE} />}
+      {isPrediction && <div className="absolute inset-0 z-1 rounded-xs pointer-events-none" style={STRIPE_PATTERN_STYLE} />}
 
       {}
       <div className="relative z-10 w-full h-full flex items-center">
@@ -479,10 +490,20 @@ export function GanttPickupBar({ item, calculateLeftPx, calculateWidthPx, studen
         <div className="sticky left-0 z-20 flex items-center h-full w-fit pl-3 pr-1">
           <div className="flex items-center -space-x-2 h-full">
             {students.map((s, idx) => {
-              const studentName = studentData?.[s.id]?.Name || `ID: ${s.id}`;
-
               if (!s.id) return null;
-              return <PickupStudentItem key={s.id} student={s} index={idx} studentId={s.id} studentName={studentName} laneHeight={laneHeight} TooltipComponent={TooltipComponent} />;
+              const studentName = studentData?.[s.id]?.Name;
+              return (
+                <PickupStudentItem
+                  key={s.id}
+                  student={s}
+                  index={idx}
+                  studentId={s.id}
+                  studentName={studentName ?? (s.name || `ID: ${s.id}`)}
+                  hasStudentData={Boolean(studentName)}
+                  laneHeight={laneHeight}
+                  TooltipComponent={TooltipComponent}
+                />
+              );
             })}
           </div>
         </div>
@@ -513,14 +534,14 @@ export function GanttMarker({ item, calculateLeftPx, lane, laneHeight, studentDa
     <div className="absolute z-20 flex flex-col items-center group -translate-x-1/2 pointer-events-none hover:pointer-events-auto" style={{ left, top: lane * laneHeight, height: laneHeight }}>
       <div
         className={`
-          px-1.5 py-0.5 rounded-[2px] text-[10px] font-bold shadow-sm whitespace-nowrap mb-0.5
+          px-1.5 py-0.5 rounded-xs text-[10px] font-bold shadow-sm whitespace-nowrap mb-0.5
           ${bgColorClass} ${textColorClass}
         `}
       >
         {displayText}
       </div>
 
-      <div className={`w-[2px] grow ${bgColorClass} opacity-60 group-hover:opacity-100 transition-opacity`} />
+      <div className={`w-0.5 grow ${bgColorClass} opacity-60 group-hover:opacity-100 transition-opacity`} />
       <div className={`w-1.5 h-1.5 rounded-full ${bgColorClass} mt-auto`} />
     </div>
   );

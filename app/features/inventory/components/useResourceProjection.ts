@@ -9,7 +9,7 @@
 // schedule tracks; the hook does no fetching and reads no stores itself.
 import { useCallback, useMemo, useDeferredValue } from 'react';
 import { useExpectedIncome } from '~/hooks/useExpectedIncome';
-import type { IncomeByKey } from '~/utils/itemOutlook';
+import { mergeIncome, type IncomeByKey } from '~/utils/itemOutlook';
 import { useTranslation } from 'react-i18next';
 import {
   buildResourceTimelines,
@@ -28,14 +28,13 @@ import {
   eventsFromEventEleph,
   eventsFromHardStage,
   eventsFromPvpIncome,
-  eventsFromJfdCoins,
   eventsFromRaidRewards,
   eventsFromExpertPermit,
   mergeResourceEvents,
   MULTIFLOOR_WB_KEYS,
 } from '~/features/inventory/logic/resourceEventAdapters';
 import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
-import { getItemTitle, type I18nLike } from '~/utils/scheduleDisplay';
+import { getItemTitle } from '~/utils/scheduleDisplay';
 import { getItemName } from '~/utils/locale';
 import { calcElephNeeded, calcEligmaCostForEleph, type PercentileBand } from '~/utils/elephEligmaCalc';
 import { asSimMetricAccumulator, type GlobalAggregatedResult, type DistributionData } from '~/utils/gachaEngine';
@@ -44,16 +43,17 @@ import type { EventPlan } from '~/types/eventPlan';
 import type { Student } from '~/types/data';
 import type { Locale } from '~/utils/i18n/config';
 import type { CampaignData, IconInfo, IconInfos } from '~/types/plannerData';
-import type { ResourcePlanData, StudentTargetGoal } from '~/types/resourcePlan';
+import type { ResourcePlanData } from '~/types/resourcePlan';
+import { calculatedGrowthNeeds } from '~/utils/calculatedGrowthNeeds';
+import { maxPotential, uwLevelForStar, type PlanTargetGoal } from '~/utils/raidPlanGoals';
+import type { StudentData } from '~/types/plannerData';
 import { splitItemKey } from '~/utils/itemType';
-import { todayISODate } from '~/features/inventory/logic/plannerDate';
+import { todayGmt9Date } from '~/features/inventory/logic/plannerDate';
 import type { StudentGoalStatus, TacticalCoinStatus } from './GoalStatusSummary';
 
 // ── Constants (moved from Resources.tsx) ─────────────────────────────────────
 
-export const HORIZON_OPTIONS = [{ days: 31 }, { days: 92 }, { days: 122 }, { days: 183 }, { days: 365 }] as const;
-
-const COIN_KEYS = ['Item_7', 'Item_8', 'Item_9', 'Item_60', 'Item_70', 'Item_71'] as const;
+const COIN_KEYS = ['Item_7', 'Item_8', 'Item_9', 'Item_60', 'Item_61', 'Item_70', 'Item_71'] as const;
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -90,10 +90,17 @@ type ResourcePlanSlice = Pick<
 >;
 
 export interface UseResourceProjectionOptions extends ResourcePlanSlice {
+  /** Goals may carry the level, equipment and skills a party plan asks for. */
+  targetGoals: Record<number, PlanTargetGoal[]>;
   /** Skip projection work while its detail UI is closed or its schedule is unavailable. */
   enabled?: boolean;
   /** Projection window start (YYYY-MM-DD). Defaults to today; pass a memoised value for stable identity. */
   startDate?: string;
+  autoIncomeToday?: string;
+  /** The current moment: events, raids and floors whose end time has passed no longer pay out. */
+  autoIncomeNow?: number;
+  /** Income computed outside the expected income (the supply outlook's campaign farming); pass a memoised value. */
+  extraIncome?: IncomeByKey;
   /** Projection horizon in days. */
   days: number;
 
@@ -114,6 +121,8 @@ export interface UseResourceProjectionOptions extends ResourcePlanSlice {
   campaigns: { jp: CampaignData; kr: CampaignData } | null;
   /** Only `.Name` is read — widened key type so `Record<string, Student>` passes without a cast. */
   studentsRecord: Record<PropertyKey, Student>;
+  /** The same students in the planner's data shape, for the growth material costs. */
+  studentData: StudentData;
   itemIconInfo: IconInfos | null;
 
   /** Global-store slices. */
@@ -137,6 +146,10 @@ export interface ResourceProjection {
   // Consumed by <ResourceTimelinePanel>
   trackingItems: TrackingItem[];
   allEvents: ResourceEvent[];
+  /** Per item: what the party plans' dated goals already spend on the graph, so the undated target line leaves it out. */
+  datedMaterialSpend: Record<string, number>;
+  /** Per item and student: the dated steps the party plans spend, for the per-student list of the item sheet. */
+  datedMaterialByStudent: Record<string, Record<number, { date: string; at: string; label?: string; amount: number }[]>>;
   timelines: Record<string, ResourceBandPoint[]>;
   annotations: Record<string, Record<string, TimelineAnnotation[]>>;
   planningTimelines: Record<string, ResourceBandPoint[]>;
@@ -175,6 +188,7 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
     jpCampaign,
     campaigns,
     studentsRecord,
+    studentData,
     itemIconInfo,
     growthPlans,
     materialInventory,
@@ -208,9 +222,11 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
   const deferredMaterialInventory = useDeferredValue(materialInventory);
 
   const { i18n } = useTranslation();
-  const getScheduleTitle = useCallback((item: ScheduleItemV2) => getItemTitle(item, locale, i18n as I18nLike), [locale, i18n]);
+  // i18next's strictly typed `t` rejects keys passed as plain strings
+  const tGame = useCallback((key: string) => (i18n.getFixedT(null, 'game') as unknown as (key: string) => string)(key), [i18n]);
+  const getScheduleTitle = useCallback((item: ScheduleItemV2) => getItemTitle(item, locale, i18n), [locale, i18n]);
 
-  const fallbackStart = useMemo(() => todayISODate(), []);
+  const fallbackStart = useMemo(() => todayGmt9Date(), []);
   const startDate = options.startDate ?? fallbackStart;
 
   // ── Schedule selection ────────────────────────────────────────────────────
@@ -257,24 +273,26 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
   }, [enabled, eventPlans, eventScheduleMap]);
 
   // ── Goal resolution ──────────────────────────────────────────────────────
-  const resolvedGoalsByStudent = useMemo((): Record<number, Array<StudentTargetGoal & { resolvedDate: string | undefined }>> => {
+  const resolvedGoalsByStudent = useMemo((): Record<number, Array<PlanTargetGoal & { resolvedDate: string | undefined; resolvedAt: string | undefined; resolvedLabel: string | undefined }>> => {
     if (!enabled) return {};
-    const result: Record<number, Array<StudentTargetGoal & { resolvedDate: string | undefined }>> = {};
-    const resolveDate = (g: { date?: string; contentRef?: { id: string; timing?: 'start' | 'end' } }): string | null => {
+    const result: Record<number, Array<PlanTargetGoal & { resolvedDate: string | undefined; resolvedAt: string | undefined; resolvedLabel: string | undefined }>> = {};
+    const scheduleItemOf = (g: { contentRef?: { id: string } }) => (g.contentRef ? allScheduleItems.find((i) => i.id === g.contentRef?.id) : undefined);
+    // The schedule time of a goal (kept for showing the viewer's local day) and its KST day (used for every comparison)
+    const resolveTime = (g: { date?: string; contentRef?: { id: string; timing?: 'start' | 'end' } }): string | null => {
       if (g.contentRef) {
         const sched = allScheduleItems.find((i) => i.id === g.contentRef?.id);
         if (!sched) return null;
-        const useEnd = g.contentRef.timing === 'end';
-        const isoStr = useEnd ? (sched.endTime ?? sched.startTime) : sched.startTime;
-        return isoStr.slice(0, 10);
+        return g.contentRef.timing === 'end' ? (sched.endTime ?? sched.startTime) : sched.startTime;
       }
       return g.date ?? null;
     };
+    const resolveDate = (g: { date?: string; contentRef?: { id: string; timing?: 'start' | 'end' } }): string | null => resolveTime(g)?.slice(0, 10) ?? null;
     for (const [idStr, goals] of Object.entries(targetGoals)) {
       const resolved = goals.flatMap((g) => {
         const date = resolveDate(g);
+        const item = scheduleItemOf(g);
         if (date !== null && date <= startDate) return []; // dated goal in the past
-        return [{ ...g, resolvedDate: date ?? undefined }];
+        return [{ ...g, resolvedDate: date ?? undefined, resolvedAt: resolveTime(g) ?? undefined, resolvedLabel: item ? getScheduleTitle(item) : undefined }];
       });
       if (resolved.length > 0) result[Number(idStr)] = resolved;
     }
@@ -287,7 +305,7 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
       });
     }
     return result;
-  }, [enabled, targetGoals, allScheduleItems, startDate]);
+  }, [enabled, targetGoals, allScheduleItems, startDate, getScheduleTitle]);
 
   const activePlans = useMemo(
     () =>
@@ -427,9 +445,84 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
     return { elephEventsByStudent, eligmaByDate, studentGoalSummaries };
   }, [enabled, activePlans, resolvedGoalsByStudent, deferredMaterialInventory, purchaseEvents, gachaResult, eventPlans, eventScheduleMap, startDate, studentsRecord]);
 
+  // The level, equipment and skills a party plan asks for are spent on the goal's date, like the pieces of a star goal.
+  // Pieces and eligma are left to the star logic above; a goal without such targets spends nothing here.
+  const { materialSpendEvents, datedMaterialByStudent } = useMemo(() => {
+    const events: ResourceEvent[] = [];
+    const byStudent: Record<string, Record<number, { date: string; at: string; label?: string; amount: number }[]>> = {};
+    if (!enabled) return { materialSpendEvents: events, datedMaterialByStudent: byStudent };
+    for (const plan of growthPlans) {
+      if (plan.studentId == null) continue;
+      const pieceKey = `Item_${plan.studentId}`;
+      const { star, uw } = plan.current;
+      let { level, equipment, ex, normal, passive, sub, affection, potential, uwLevel } = plan.current;
+      for (const goal of resolvedGoalsByStudent[plan.studentId] ?? []) {
+        const nextLevel = Math.max(level, goal.targetLevel ?? 0);
+        const nextEquipment = equipment.map((tier, index) => Math.max(tier, goal.targetEquipment?.[index] ?? 0)) as [number, number, number];
+        const skills = {
+          ex: Math.max(ex, goal.targetSkills?.ex ?? 0),
+          normal: Math.max(normal, goal.targetSkills?.normal ?? 0),
+          passive: Math.max(passive, goal.targetSkills?.passive ?? 0),
+          sub: Math.max(sub, goal.targetSkills?.sub ?? 0),
+        };
+        const nextUwLevel = uwLevelForStar(Math.max(uw, goal.targetUw), uwLevel);
+        const nextAffection = Math.max(affection, goal.targetAffection ?? 0);
+        const nextPotential = maxPotential(potential, goal.targetPotential) ?? potential;
+        const step: GrowthPlan = {
+          ...plan,
+          current: { ...plan.current, star, uw, uwLevel, level, equipment, ex, normal, passive, sub, affection, potential },
+          target: { ...plan.current, star, uw, uwLevel: nextUwLevel, level: nextLevel, equipment: nextEquipment, ...skills, affection: nextAffection, potential: nextPotential },
+        };
+        // What this goal raises, named in the log row so it is clear where the spend comes from
+        const raised = [
+          nextLevel > level ? tGame('level') : null,
+          nextEquipment.some((tier, index) => tier > equipment[index]) ? tGame('equipment') : null,
+          skills.ex > ex || skills.normal > normal || skills.passive > passive || skills.sub > sub ? tGame('skills') : null,
+          nextAffection > affection ? tGame('affection') : null,
+          nextPotential.hp > potential.hp || nextPotential.atk > potential.atk || nextPotential.heal > potential.heal ? tGame('potential') : null,
+        ]
+          .filter((name): name is string => name !== null)
+          .join(' · ');
+        ({ level, equipment, ex, normal, passive, sub, affection, potential, uwLevel } = {
+          uwLevel: nextUwLevel,
+          level: nextLevel,
+          equipment: nextEquipment,
+          ...skills,
+          affection: nextAffection,
+          potential: nextPotential,
+        });
+        if (!goal.resolvedDate) continue;
+        for (const [itemKey, amount] of Object.entries(calculatedGrowthNeeds([step], studentData))) {
+          if (amount <= 0 || itemKey === pieceKey || itemKey === 'Item_23') continue;
+          events.push({
+            itemKey,
+            delta: -amount,
+            date: goal.resolvedDate,
+            source: 'growth_spend',
+            labelKey: 'resources:eventLabels.growthSpendStudent',
+            // The student and the goal the spend belongs to; the id lets the log show the student's icon
+            labelParams: {
+              students: goal.resolvedLabel ? `${studentsRecord[plan.studentId]?.Name ?? `#${plan.studentId}`} · ${goal.resolvedLabel}` : (studentsRecord[plan.studentId]?.Name ?? `#${plan.studentId}`),
+              item: raised,
+              studentId: plan.studentId,
+            },
+          });
+          ((byStudent[itemKey] ??= {})[plan.studentId] ??= []).push({ date: goal.resolvedDate, at: goal.resolvedAt ?? goal.resolvedDate, label: goal.resolvedLabel, amount });
+        }
+      }
+    }
+    return { materialSpendEvents: events, datedMaterialByStudent: byStudent };
+  }, [enabled, growthPlans, resolvedGoalsByStudent, studentData, studentsRecord, tGame]);
+
+  const datedMaterialSpend = useMemo(() => {
+    const spend: Record<string, number> = {};
+    for (const event of materialSpendEvents) spend[event.itemKey] = (spend[event.itemKey] ?? 0) - (event.delta ?? 0);
+    return spend;
+  }, [materialSpendEvents]);
+
   const growthSpendEvents = useMemo((): ResourceEvent[] => {
     if (!enabled) return [];
-    const events: ResourceEvent[] = [];
+    const events: ResourceEvent[] = [...materialSpendEvents];
     const byDate: Record<string, string[]> = {};
     for (const { date, eligmaCost, studentName } of growthPlanDeductions.studentGoalSummaries) if (date && eligmaCost > 0) (byDate[date] ??= []).push(studentName);
     const eligmaName = getItemName('Item_23', itemIconInfo, locale);
@@ -455,20 +548,20 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
     }
     if (campaigns && Object.keys(stageFarmingPlans).length > 0) events.push(...eventsFromHardStage(stageFarmingPlans, campaigns, startDate, { kr: krCampaign, jp: jpCampaign }));
     return events;
-  }, [enabled, growthPlanDeductions, startDate, stageFarmingPlans, campaigns, itemIconInfo, locale, krCampaign, jpCampaign]);
+  }, [enabled, growthPlanDeductions, materialSpendEvents, startDate, stageFarmingPlans, campaigns, itemIconInfo, locale, krCampaign, jpCampaign]);
 
   const extraCoinEvents = useMemo(
     (): ResourceEvent[] =>
       enabled
         ? mergeResourceEvents(
             eventsFromPvpIncome(pvpAverageRank, pvpDailyDefenseWins, pvpExtraWeeklyIncome, startDate, days),
-            eventsFromJfdCoins(
-              raidSchedule.filter((i) => i.id.startsWith('jfd-')),
-              jfdDefaultDailyCoins,
-              jfdPerPeriodCoins,
+            eventsFromRaidRewards(
+              raidSchedule,
+              { raidGlobalConfig, eraidGlobalConfig, raidDetailConfigs, jfdDefaultDailyCoins, jfdPerPeriodCoins },
               startDate,
+              getScheduleTitle,
+              options.autoIncomeNow,
             ),
-            eventsFromRaidRewards(raidSchedule, raidGlobalConfig, eraidGlobalConfig, raidDetailConfigs, startDate, getScheduleTitle),
             eventsFromExpertPermit(expertPermitMode, expertPermitWeeklyMax, expertPermitDailyAmounts, startDate, days),
           )
         : [],
@@ -498,15 +591,19 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
   // ── Expected income (event plans + assumed shop/raid/multifloor rewards) ──
   // Items an adapter above already models are skipped so the same reward is not counted twice.
   const modeledItemKeys = useMemo(() => new Set(extraCoinEvents.map((event) => event.itemKey)), [extraCoinEvents]);
-  const expectedIncome = useExpectedIncome({
+  const plannedIncome = useExpectedIncome({
     server,
     events: server === 'kr' ? krEvents : jpEvents,
     raidItems: raidSchedule,
     multifloorItems: mfSchedule,
     today: startDate,
+    now: options.autoIncomeNow,
+    autoToday: options.autoIncomeToday,
     getTitle: getScheduleTitle,
     skipKeys: modeledItemKeys,
   });
+  const { extraIncome } = options;
+  const expectedIncome = useMemo(() => (extraIncome && Object.keys(extraIncome).length > 0 ? mergeIncome(plannedIncome, extraIncome) : plannedIncome), [plannedIncome, extraIncome]);
   const expectedIncomeEvents = useMemo(() => eventsFromExpectedIncome(expectedIncome), [expectedIncome]);
 
   // ── Tracking items ───────────────────────────────────────────────────────
@@ -532,9 +629,9 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
   const timelineKeys = useMemo(() => {
     if (!enabled) return new Set<string>();
     const keys = new Set(itemSearchExtraKeys ?? []);
-    if (selectedItemKey && (trackingItems.some((item) => item.key === selectedItemKey) || expectedIncome[selectedItemKey]?.length)) keys.add(selectedItemKey);
+    if (selectedItemKey) keys.add(selectedItemKey);
     return keys;
-  }, [enabled, selectedItemKey, itemSearchExtraKeys, trackingItems, expectedIncome]);
+  }, [enabled, selectedItemKey, itemSearchExtraKeys]);
 
   const allEvents = useMemo(
     () =>
@@ -699,6 +796,8 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
     trackingStudentIds,
     activePlans,
     growthSpendEvents,
+    datedMaterialSpend,
+    datedMaterialByStudent,
     extraCoinEvents,
     expectedIncome,
     studentGoalStatuses,

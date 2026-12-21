@@ -2,14 +2,16 @@
 // Logic: Monte Carlo Simulation
 // ----------------------------------------------------------------------
 
-function shuffleArray(array: number[]) {
+function shuffleArray(array: number[], rng: () => number) {
   for (let i = array.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [array[i], array[j]] = [array[j], array[i]];
   }
 }
-export const simulateAverageFlips = (simCount: number, maxOpenCount: number): number => {
+/** Flips per round: mean and standard deviation over `simCount` rounds. */
+export const simulateAverageFlips = (simCount: number, maxOpenCount: number, rng: () => number = Math.random): { avg: number; stdDev: number } => {
   let totalFlips = 0;
+  let totalFlipsSq = 0;
 
   for (let i = 0; i < simCount; i++) {
     // 1. Initialize deck (2 copies each of cards 0-5, total 12)
@@ -18,7 +20,7 @@ export const simulateAverageFlips = (simCount: number, maxOpenCount: number): nu
       deck[j * 2] = j;
       deck[j * 2 + 1] = j;
     }
-    shuffleArray(deck);
+    shuffleArray(deck, rng);
 
     // 2. State variables
     const knownLocations: Record<number, number> = {};
@@ -82,12 +84,12 @@ export const simulateAverageFlips = (simCount: number, maxOpenCount: number): nu
       // General search (open 2 unknown cards simultaneously)
       if (unknownPool.length < 2) break; // Exception handling
 
-      const idx1Index = Math.floor(Math.random() * unknownPool.length);
+      const idx1Index = Math.floor(rng() * unknownPool.length);
       const idx1 = unknownPool[idx1Index];
       unknownPool.splice(idx1Index, 1);
       const val1 = deck[idx1];
 
-      const idx2Index = Math.floor(Math.random() * unknownPool.length);
+      const idx2Index = Math.floor(rng() * unknownPool.length);
       const idx2 = unknownPool[idx2Index];
       unknownPool.splice(idx2Index, 1);
       const val2 = deck[idx2];
@@ -112,6 +114,9 @@ export const simulateAverageFlips = (simCount: number, maxOpenCount: number): nu
       }
     }
     totalFlips += attempts;
+    totalFlipsSq += attempts * attempts;
   }
-  return totalFlips / simCount;
+  if (simCount <= 0) return { avg: 0, stdDev: 0 };
+  const avg = totalFlips / simCount;
+  return { avg, stdDev: Math.sqrt(Math.max(0, totalFlipsSq / simCount - avg * avg)) };
 };

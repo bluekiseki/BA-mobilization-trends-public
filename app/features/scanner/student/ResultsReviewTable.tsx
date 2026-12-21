@@ -1,12 +1,14 @@
 import { SheetIcon } from '~/components/common/SheetIcon';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FiChevronDown, FiChevronLeft, FiFilter, FiRotateCcw } from 'react-icons/fi';
+import { FiCheck, FiChevronDown, FiChevronLeft, FiRotateCcw } from 'react-icons/fi';
 import type { StudentReviewRow } from '~/features/scanner/student/reviewTypes';
 import { projectReviewRow, reviewRowChangeKind, type ReviewImpactItem, type ReviewImpactKey } from '~/features/scanner/student/reviewImpact';
 import type { ReviewOverlayField, StudentCurrent } from '~/features/scanner/student/types';
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import { ReviewInputCell } from './ReviewInputCell';
+import { ReviewFilterMenu } from './ReviewFilterMenu';
+import { EMPTY_REVIEW_FILTER, REVIEW_FILTER_KEYS, rowMatchesFilter, rowMatchesKind, type ReviewFilter, type ReviewFilterKey } from './reviewFilter';
 import { getCombatStylePlanGroupId } from '~/utils/combatStyle';
 import { isUnrecruited } from '~/utils/student/recruitState';
 import { StarRating } from '~/components/student/StarRating';
@@ -178,6 +180,7 @@ function ReviewCard({
   previousDisabled,
   confirmDisabled,
   confirmLabel,
+  confirmShortcutHint,
   onPrevious,
   onConfirm,
   onToggleApply,
@@ -194,6 +197,7 @@ function ReviewCard({
   previousDisabled: boolean;
   confirmDisabled: boolean;
   confirmLabel: string;
+  confirmShortcutHint: string;
   onPrevious: () => void;
   onConfirm: () => void;
 }) {
@@ -385,8 +389,11 @@ function ReviewCard({
                 onClick={() => onToggleApply(index)}
                 disabled={row.studentId === null}
                 aria-pressed={row.apply}
-                className={`border px-2 py-1 text-xs font-semibold text-neutral-900 disabled:opacity-40 ${row.apply ? 'border-ba-btn-blue bg-ba-btn-blue hover:bg-ba-btn-blue-dark' : 'border-ba-btn-gray bg-ba-btn-gray hover:brightness-95'}`}
+                className={`inline-flex items-center gap-1 whitespace-nowrap border px-1.5 py-1 text-xs font-semibold text-neutral-900 disabled:opacity-40 ${row.apply ? 'border-ba-btn-blue bg-ba-btn-blue hover:bg-ba-btn-blue-dark' : 'border-ba-btn-gray bg-ba-btn-gray hover:brightness-95'}`}
               >
+                <span aria-hidden className="flex h-3.5 w-3.5 shrink-0 items-center justify-center border border-neutral-900 bg-white">
+                  {row.apply && <FiCheck className="h-3 w-3" strokeWidth={3} />}
+                </span>
                 {row.apply ? tPlanner('common.include') : tPlanner('common.exclude')}
               </button>
               <button
@@ -413,6 +420,7 @@ function ReviewCard({
                 type="button"
                 onClick={onConfirm}
                 disabled={confirmDisabled}
+                title={confirmShortcutHint}
                 className="inline-flex items-center gap-1.5 whitespace-nowrap bg-ba-btn-blue px-2 py-1.5 text-xs font-semibold text-neutral-900 hover:bg-ba-btn-blue-dark disabled:opacity-40"
               >
                 {isApplying && <span className="inline-block h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-neutral-900/30 border-t-neutral-900" />}
@@ -510,7 +518,7 @@ export function ResultsReviewTable({ rows, onToggleApply, onEditField, onEditSta
   const { t: tPlanner } = useTranslation('planner');
   const [activeIndex, setActiveIndex] = useState(0);
   const [listExpanded, setListExpanded] = useState(false);
-  const [changedOnly, setChangedOnly] = useState(false);
+  const [filter, setFilter] = useState<ReviewFilter>(EMPTY_REVIEW_FILTER);
   const [confirmed, setConfirmed] = useState<ReadonlySet<number>>(new Set());
   const growthPlans = useGlobalStore((s) => s.growthPlans);
   // New and changed students stay flagged with a colored dot until the user confirms them.
@@ -524,50 +532,69 @@ export function ResultsReviewTable({ rows, onToggleApply, onEditField, onEditSta
     [rows, growthPlans],
   );
   const applyCount = rows.filter((row) => row.apply).length;
+  const filterCounts = useMemo(
+    () =>
+      Object.fromEntries(REVIEW_FILTER_KEYS.map((key) => [key, rows.filter((row, index) => rowMatchesKind(key, row, pendingReview[index], confirmed.has(index))).length])) as Record<
+        ReviewFilterKey,
+        number
+      >,
+    [rows, pendingReview, confirmed],
+  );
   const activeRow = rows[activeIndex];
-  useEffect(() => setActiveIndex((index) => Math.min(index, Math.max(0, rows.length - 1))), [rows.length]);
-  if (!activeRow) return null;
   const isLast = activeIndex === rows.length - 1;
   const confirm = () => {
     setConfirmed((prev) => new Set(prev).add(activeIndex));
     if (isLast) onApply();
     else setActiveIndex((index) => index + 1);
   };
+  const confirmDisabled = (isLast && applyCount === 0) || isApplying;
+  // Shift+Enter confirms the active student. The listener is registered once and reads the latest
+  // confirm action through a ref that is synced after each render (never during render).
+  const confirmRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    confirmRef.current = confirmDisabled ? null : confirm;
+  });
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || !event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+      // Free-text fields (the filter search box, textareas) keep Shift+Enter for themselves.
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.type === 'search'))) return;
+      if (!confirmRef.current) return;
+      event.preventDefault();
+      confirmRef.current();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, []);
+  useEffect(() => setActiveIndex((index) => Math.min(index, Math.max(0, rows.length - 1))), [rows.length]);
+  if (!activeRow) return null;
+  const studentButtons = rows.map((row, index) =>
+    index !== activeIndex && !rowMatchesFilter(filter, row, pendingReview[index], confirmed.has(index)) ? null : (
+      <button
+        key={`${row.studentId ?? 'unknown'}-${index}`}
+        onClick={() => setActiveIndex(index)}
+        title={`${row.name || tPlanner('growthCard.selectStudentPrompt')} · ${row.apply ? tPlanner('common.include') : tPlanner('common.exclude')}`}
+        aria-current={index === activeIndex ? 'step' : undefined}
+        className={`relative h-8 w-8 shrink-0 overflow-hidden border ${index === activeIndex ? 'border-blue-600 dark:border-blue-400' : 'border-neutral-200 dark:border-neutral-700'} ${row.apply ? '' : 'bg-neutral-200 grayscale dark:bg-neutral-800'}`}
+      >
+        {row.studentId !== null ? (
+          <SheetIcon sheet="student" id={row.studentId} alt="" className={`h-full w-full ${row.apply ? '' : 'opacity-40'}`} />
+        ) : (
+          <span className={`text-xs ${row.apply ? '' : 'opacity-40'}`}>{index + 1}</span>
+        )}
+        {pendingReview[index] && !confirmed.has(index) && <span aria-hidden className={`absolute right-0 top-0 h-1.5 w-1.5 ${pendingReview[index] === 'new' ? 'bg-blue-500' : 'bg-[#febc15]'}`} />}
+        {!row.apply && <span aria-hidden className="absolute left-1/2 top-[-20%] h-[140%] w-px -rotate-45 bg-neutral-500 dark:bg-neutral-400" />}
+      </button>
+    ),
+  );
   return (
     <div className="space-y-1">
       <div className="flex items-start gap-1">
         <nav aria-label={t('reviewListLabel')} className={`flex flex-1 gap-1 py-0.5 ${listExpanded ? 'flex-wrap' : 'overflow-x-auto'}`}>
-          {rows.map((row, index) =>
-            changedOnly && !pendingReview[index] && index !== activeIndex ? null : (
-              <button
-                key={`${row.studentId ?? 'unknown'}-${index}`}
-                onClick={() => setActiveIndex(index)}
-                title={`${row.name || tPlanner('growthCard.selectStudentPrompt')} · ${row.apply ? tPlanner('common.include') : tPlanner('common.exclude')}`}
-                aria-current={index === activeIndex ? 'step' : undefined}
-                className={`relative h-8 w-8 shrink-0 overflow-hidden border ${index === activeIndex ? 'border-blue-600 dark:border-blue-400' : 'border-neutral-200 dark:border-neutral-700'} ${row.apply ? '' : 'bg-neutral-200 grayscale dark:bg-neutral-800'}`}
-              >
-                {row.studentId !== null ? (
-                  <SheetIcon sheet="student" id={row.studentId} alt="" className={`h-full w-full ${row.apply ? '' : 'opacity-40'}`} />
-                ) : (
-                  <span className={`text-xs ${row.apply ? '' : 'opacity-40'}`}>{index + 1}</span>
-                )}
-                {pendingReview[index] && !confirmed.has(index) && (
-                  <span aria-hidden className={`absolute right-0 top-0 h-1.5 w-1.5 ${pendingReview[index] === 'new' ? 'bg-blue-500' : 'bg-[#febc15]'}`} />
-                )}
-                {!row.apply && <span aria-hidden className="absolute left-1/2 top-[-20%] h-[140%] w-px -rotate-45 bg-neutral-500 dark:bg-neutral-400" />}
-              </button>
-            ),
-          )}
+          {studentButtons}
         </nav>
-        <button
-          onClick={() => setChangedOnly((value) => !value)}
-          aria-pressed={changedOnly}
-          title={t('changedOnly')}
-          aria-label={t('changedOnly')}
-          className={`shrink-0 border p-1.5 ${changedOnly ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400' : 'border-neutral-200 text-neutral-500 hover:text-neutral-700 dark:border-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200'}`}
-        >
-          <FiFilter />
-        </button>
+        <ReviewFilterMenu filter={filter} onChange={setFilter} counts={filterCounts} />
         <button
           onClick={() => setListExpanded((value) => !value)}
           title={listExpanded ? t('collapseList') : t('expandList')}
@@ -582,8 +609,9 @@ export function ResultsReviewTable({ rows, onToggleApply, onEditField, onEditSta
         index={activeIndex}
         positionLabel={`${activeIndex + 1}/${rows.length}`}
         previousDisabled={activeIndex === 0}
-        confirmDisabled={(isLast && applyCount === 0) || isApplying}
+        confirmDisabled={confirmDisabled}
         confirmLabel={isLast ? `${tPlanner('dataExchange.applyData')} ${applyCount}` : t('confirmNext')}
+        confirmShortcutHint={t('confirmShortcutHint')}
         onPrevious={() => setActiveIndex((value) => Math.max(0, value - 1))}
         onConfirm={confirm}
         onToggleApply={onToggleApply}

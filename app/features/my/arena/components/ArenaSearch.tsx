@@ -1,6 +1,8 @@
 // Team lookup in one panel. The in-game opponent list shows only the nickname and defense slots 1, 5 and 6; after one battle
 // the whole team is known. Any subset of the six slots (plus nickname) can be entered, on either side (opponent / mine) and
 // for either battle type (my attack / my defense). Matching teams are listed with the teams they faced and my results.
+import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
+import { formatDisplayDate } from '~/utils/displayTime';
 import { useMemo, useState } from 'react';
 import { HiOutlineXMark } from 'react-icons/hi2';
 import StudentSearchDropdown from '~/components/student/StudentSearchDropdown';
@@ -163,7 +165,8 @@ export function ArenaSearch({ records, search, onSearchChange, students, locale 
   const counters = useMemo(() => rankCounters(matchups, sort, search.ordered), [matchups, sort, search.ordered]);
   const layout = queriedRole(search.side, search.battle);
   const labels = teamLabels(search.side, search.battle);
-  const formatDate = (ms: number) => new Date(ms).toLocaleDateString(locale);
+  const forceGmt9 = useAppPreferencesStore((s) => s.forceGmt9);
+  const formatDate = (ms: number) => formatDisplayDate(new Date(ms), forceGmt9, false, locale);
   const queriedCount = present(query.strikerSlots).length + query.specials.length;
 
   const isStrikerSlot = active < 4;
@@ -253,7 +256,7 @@ export function ArenaSearch({ records, search, onSearchChange, students, locale 
       </div>
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-        <div className="flex w-full items-end gap-1.5 sm:gap-2 lg:w-auto lg:min-w-[30rem]">
+        <div className="flex w-full items-end gap-1.5 sm:gap-2 lg:w-auto lg:min-w-120">
           {[0, 1, 2, 3].map(tile)}
           <div className="w-1 shrink-0" />
           {[4, 5].map(tile)}

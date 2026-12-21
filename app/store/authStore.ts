@@ -10,13 +10,15 @@ export interface UserProfile {
   sortOrder: number;
   /** Blue Archive student id used as the profile avatar; null = not set (UI falls back to a default). */
   avatarStudentId: number | null;
+  /** In-game nickname from the profile's gameInfo data; null = not set. */
+  nickname?: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
 export type { ProfileServer } from '~/utils/profileServer';
 
-/** Raw shape returned by the `/__internal/session` endpoint (D1 row column names). */
+/** Raw shape returned by the `/__internal/session` endpoint (D1 row column names, plus the gameInfo nickname). */
 export interface RawProfileRow {
   id: string;
   name: string;
@@ -26,6 +28,7 @@ export interface RawProfileRow {
   avatar_student_id: number | null;
   created_at: number;
   updated_at: number;
+  nickname?: string | null;
 }
 
 export function mapRawProfile(row: RawProfileRow): UserProfile {
@@ -36,6 +39,7 @@ export function mapRawProfile(row: RawProfileRow): UserProfile {
     isDefault: row.is_default === 1,
     sortOrder: row.sort_order,
     avatarStudentId: row.avatar_student_id ?? null,
+    nickname: row.nickname ?? null,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };

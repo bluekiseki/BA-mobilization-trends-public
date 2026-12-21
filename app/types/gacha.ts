@@ -63,12 +63,12 @@ export const bannerStrategySchema = z.object({
    */
   maxPull: z.number().optional(),
   /**
-   * @deprecated Replaced by `maxPull`. Kept optional for backward-compat with old saved data only —
+   * Deprecated: replaced by `maxPull`. Kept optional for backward-compat with old saved data only —
    * read exclusively by `resolveMaxPull` as a fallback (×200 pulls). Legacy spark-point system.
    */
   maxSparks: z.number().optional(),
   /**
-   * @deprecated Replaced by `maxPull`. Kept optional for backward-compat with old saved data only —
+   * Deprecated: replaced by `maxPull`. Kept optional for backward-compat with old saved data only —
    * read exclusively by `resolveMaxPull` as a fallback (×100 pulls). New "recruit charge" system.
    */
   maxHalfCharges: z.number().optional(),
@@ -87,7 +87,7 @@ export const bannerStrategySchema = z.object({
    */
   studentConfigs: z.record(z.string(), studentStrategyConfigSchema),
   // Global banner settings
-  /** @deprecated Dead field — never read by the engine. Kept optional so old saved data still validates. */
+  /** Deprecated: dead field — never read by the engine. Kept optional so old saved data still validates. */
   maxPulls: z.number().optional(),
   isFes: z.boolean(),
   freePulls: z.number(), // Manually entered free pulls (default: 0)
@@ -97,6 +97,7 @@ export const bannerStrategySchema = z.object({
 export type BannerStrategy = z.infer<typeof bannerStrategySchema>;
 
 export const bannerPeriodSchema = z.object({
+  customName: z.string().optional(),
   id: z.string(),
   startTime: z.string(),
   endTime: z.string(),

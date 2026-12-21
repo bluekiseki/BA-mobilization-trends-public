@@ -24,7 +24,7 @@ const MAX_QUEUED_FRAMES = 160;
 const MAX_CONVERTED_AHEAD = 16;
 
 export type LibAVDecodeOptions = Partial<
-  Pick<Extract<LibAVDecoderRequest, { type: 'start' }>, 'maxQueuedBytes' | 'minQueuedFrames' | 'maxQueuedFrames' | 'maxConvertedAhead' | 'imageSmoothingEnabled' | 'copyoutFrame'>
+  Pick<Extract<LibAVDecoderRequest, { type: 'start' }>, 'maxQueuedBytes' | 'minQueuedFrames' | 'maxQueuedFrames' | 'maxConvertedAhead' | 'imageSmoothingEnabled' | 'copyoutFrame' | 'range'>
 > & { signal?: AbortSignal };
 
 type DecodedFrame = Extract<LibAVDecoderResponse, { type: 'frame' }>;
@@ -101,6 +101,7 @@ export class LibAVDecodeSession {
         minQueuedFrames: options.minQueuedFrames ?? MIN_QUEUED_FRAMES,
         maxQueuedFrames: options.maxQueuedFrames ?? MAX_QUEUED_FRAMES,
         maxConvertedAhead: options.maxConvertedAhead ?? MAX_CONVERTED_AHEAD,
+        ...(options.range ? { range: options.range } : {}),
         imageSmoothingEnabled: options.imageSmoothingEnabled,
         copyoutFrame: options.copyoutFrame,
       });

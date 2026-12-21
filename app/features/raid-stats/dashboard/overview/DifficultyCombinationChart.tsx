@@ -25,6 +25,8 @@ import { useERaidAnalysis } from '~/features/raid-stats/dashboard/useERaidAnalys
 import type { TierName } from '~/features/raid-stats/dashboard/types/eraidAnalysis';
 import { type_translation_tab } from '~/components/raid/raidToString';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { placeBesidePointer } from '~/features/raid-stats/common/tooltipPlacement';
+import { ChartTooltipCard } from '../ChartTooltipCard';
 
 // Same hue family as the score bracket the combination belongs to; combinations inside one bracket alternate lighter/darker.
 const SHADE_STEPS = [0, 0.22, -0.22, 0.4, -0.4, 0.55, -0.55];
@@ -79,7 +81,7 @@ const TooltipContent = ({ data }: { data: ChartData }) => {
   const value = data.value.toLocaleString() as unknown;
   const percent = data.percent;
   return (
-    <div className="bg-white/80 dark:bg-neutral-800/80 backdrop-blur-sm p-3 border rounded-lg shadow-lg text-sm">
+    <ChartTooltipCard>
       <div className="flex items-center mb-1">
         <div className="w-3 h-3 rounded-full mr-2" style={{ backgroundColor: data.color || data.fill }} />
         <p className="font-bold text-neutral-800 dark:text-neutral-100">{name}</p>
@@ -98,7 +100,7 @@ const TooltipContent = ({ data }: { data: ChartData }) => {
           {data.denominator !== undefined ? t('actualStats.ratio', { count: data.denominator.toLocaleString(), percent: ratioText(percent) }) : t('tooltipRatio', { percent: percent.toFixed(1) })}
         </p>
       )}
-    </div>
+    </ChartTooltipCard>
   );
 };
 
@@ -299,18 +301,31 @@ export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, 
     return { tier: donutTierData, group: donutFilter.grouping === 'actual' ? actualGroups : donutGroupData };
   }, [donutTierData, donutGroupData, donutFilter.grouping, actualGroups]);
 
-  const handleMouseEnter = (data: ChartData, _event?: React.MouseEvent) => {
+  const setTooltipContent = (data: ChartData) => {
     const tooltipNode = tooltipRef.current;
     if (!tooltipNode) return;
     const htmlContent = ReactDOMServer.renderToStaticMarkup(<TooltipContent data={data} />);
     tooltipNode.innerHTML = htmlContent;
     tooltipNode.style.opacity = '1';
   };
+  // The tooltip is absolutely positioned inside the chart box, so the viewport position is converted to box coordinates.
+  // Measured from the viewport rather than `offsetX`, which depends on the hovered SVG element.
+  const placeTooltip = (clientX: number, clientY: number) => {
+    const tooltipNode = tooltipRef.current;
+    const containerNode = containerRef.current;
+    if (!tooltipNode || !containerNode) return;
+    const rect = containerNode.getBoundingClientRect();
+    const { left, top } = placeBesidePointer(clientX, clientY, tooltipNode.offsetWidth, tooltipNode.offsetHeight);
+    tooltipNode.style.transform = `translate(${left - rect.left}px, ${top - rect.top}px)`;
+  };
+  // Positioned on enter as well: a sector can slide under a still pointer (wheel scroll, first render) with no mousemove.
+  const handleMouseEnter = (data: ChartData, event: React.MouseEvent) => {
+    setTooltipContent(data);
+    placeTooltip(event.clientX, event.clientY);
+  };
   const handleMouseMove = (event: React.MouseEvent) => {
-    if (tooltipRef.current) {
-      // tooltipRef.current.style.transform = `translate(${event.clientX + 10}px, ${event.clientY + 10}px)`;
-      tooltipRef.current.style.transform = `translate(${event.nativeEvent.offsetX + 10}px, ${event.nativeEvent.offsetY + 10}px)`;
-    }
+    // tooltipRef.current.style.transform = `translate(${event.clientX + 10}px, ${event.clientY + 10}px)`;
+    placeTooltip(event.clientX, event.clientY);
   };
   const handleMouseLeave = () => {
     if (tooltipRef.current) {
@@ -320,7 +335,7 @@ export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, 
 
   // Legend chips sit below the chart, so the tooltip is placed just above the hovered/focused chip.
   const showLegendTooltip = (data: ChartData, anchor: HTMLElement) => {
-    handleMouseEnter(data);
+    setTooltipContent(data);
     const tooltipNode = tooltipRef.current;
     const containerNode = containerRef.current;
     if (!tooltipNode || !containerNode) return;
@@ -334,18 +349,9 @@ export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, 
 
   const handleTouchStart = (data: ChartData, event: React.TouchEvent) => {
     const touch = event.touches[0];
-    const tooltipNode = tooltipRef.current;
-    const containerNode = containerRef.current;
-    if (!touch || !tooltipNode || !containerNode) return;
-
-    const rect = containerNode.getBoundingClientRect();
-    const x = touch.clientX - rect.left;
-    const y = touch.clientY - rect.top;
-
-    const htmlContent = ReactDOMServer.renderToStaticMarkup(<TooltipContent data={data} />);
-    tooltipNode.innerHTML = htmlContent;
-    tooltipNode.style.opacity = '1';
-    tooltipNode.style.transform = `translate(${x + 10}px, ${y + 10}px)`;
+    if (!touch) return;
+    setTooltipContent(data);
+    placeTooltip(touch.clientX, touch.clientY);
   };
 
   // Hide tooltip when tapping outside the chart

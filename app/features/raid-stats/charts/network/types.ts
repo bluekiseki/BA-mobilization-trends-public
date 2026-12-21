@@ -65,7 +65,6 @@ export interface NetworkEdge {
 export interface NetworkGraph {
   nodes: NetworkNode[];
   edges: NetworkEdge[];
-  nodeTotalWeights: Map<number, number>;
 }
 
 export interface NetworkFilters {

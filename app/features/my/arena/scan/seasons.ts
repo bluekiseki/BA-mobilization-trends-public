@@ -2,7 +2,7 @@
 // season, keyed "<server>-<official season number>"; records before the first listed season share the "<server>-0" bucket.
 import jpArenaCsvRaw from '~/data/jp/schedule/arena.csv?raw';
 import krArenaCsvRaw from '~/data/kr/schedule/arena.csv?raw';
-import { getKstTime } from '~/data/globalRaidDates';
+import { getGmt9Time } from '~/data/globalRaidDates';
 import { parseCsvString } from '~/utils/calender.data';
 import type { ProfileServer } from '~/utils/profileServer';
 
@@ -42,7 +42,7 @@ export function parseSeasonKey(key: string): { server: ArenaServer; season: numb
 export function parseSeasons(server: ArenaServer, csv: string): ArenaSeason[] {
   return parseCsvString<SeasonRow>(csv)
     .filter((row) => Number.isInteger(row.season) && typeof row.startTime === 'string')
-    .map((row) => ({ key: seasonKey(server, row.season), server, season: row.season, start: getKstTime(row.startTime), terrain: row.terrain || null }))
+    .map((row) => ({ key: seasonKey(server, row.season), server, season: row.season, start: getGmt9Time(row.startTime), terrain: row.terrain || null }))
     .sort((a, b) => a.start - b.start);
 }
 

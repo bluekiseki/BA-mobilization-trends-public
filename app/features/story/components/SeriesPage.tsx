@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
+import { useScheduleDay } from '~/utils/displayTime';
 import { useParams } from 'react-router';
 import { noticeImages, storyImages } from '../logic/noticeImages';
 import { ownStep, SERVER_LABELS, SERVERS } from '../logic/releaseDates';
 import { seriesIdBySlug } from '../logic/slugs';
 import { ERA_CATEGORIES, eraAnchors, seriesEra } from '../logic/eras';
 import { eraLabel, episodeRange, episodeSlot, episodeTotal, pickText, seriesLabel, storyTitle, summaryParts } from '../logic/storyIndex';
-import { BgmList, CategoryPill, NoticeImages, StoryLink, CharacterChips, ReleaseDates, Section, SeriesTitle, storyPath } from './StorySections';
+import { BgmList, CategoryPill, NoticeImages, StoryLink, CharacterChips, ReleaseDates, Section, SeriesTitle, SpoilerText, storyBackLinkClass, storyPath, StoryThumb } from './StorySections';
 import { storyListPath } from '../logic/navigation';
 import { useStorySettings } from './useStorySettings';
 import { storyCopy } from '../logic/uiText';
@@ -21,12 +22,13 @@ function countKeys(lists: (string[] | undefined)[]): string[] {
 }
 
 export function SeriesPage() {
+  const day = useScheduleDay();
   const { series: slug = '' } = useParams();
   const { index, releases, error } = useStoryIndex();
   const { lang, setLang, query } = useStoryLang();
   const t = storyCopy(lang);
   const { settings } = useStorySettings();
-  const spoilers = settings?.spoilers ?? false;
+  const spoilers = settings?.spoilers ?? 'hide';
   const episodeTotals = settings?.episodeTotals ?? false;
   const seriesId = index ? seriesIdBySlug(index, decodeURIComponent(slug)) : null;
   const series = index && seriesId ? index.series[seriesId] : undefined;
@@ -37,84 +39,108 @@ export function SeriesPage() {
   return (
     <StoryShell lang={lang} onLang={setLang} langQuery={query} error={error} loading={!index} detail>
       {index && seriesId && series ? (
-        <div className="flex flex-col gap-4">
-          <StoryLink to={storyListPath(query)} className="flex min-h-11 items-center text-sm text-neutral-600 underline dark:text-neutral-400">
-            {t.back}
-          </StoryLink>
-          <div className="flex flex-col items-start gap-2">
-            <span className="flex flex-wrap items-center gap-2">
-              <CategoryPill category={series.c} lang={lang} />
-              {ERA_CATEGORIES.includes(series.c) && (
-                <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-300">{eraLabel(seriesEra(releases, seriesId, eraAnchors(index, releases)), lang)}</span>
+        <div className="flex flex-col gap-6">
+          <header className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8 lg:pr-10">
+            <div className="flex min-w-0 flex-col gap-3">
+              <StoryLink to={storyListPath(query)} className={storyBackLinkClass}>
+                {t.back}
+              </StoryLink>
+              <span className="flex flex-wrap items-center gap-2">
+                <CategoryPill category={series.c} lang={lang} />
+                {ERA_CATEGORIES.includes(series.c) && (
+                  <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-300">{eraLabel(seriesEra(releases, seriesId, eraAnchors(index, releases)), lang)}</span>
+                )}
+                {episodeTotals && <span className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">{episodeRange(1, episodeTotal(index, series, lang), lang)}</span>}
+              </span>
+              <h1>
+                <SeriesTitle label={seriesLabel(seriesId, series, lang)} main={series.c === 'Main'} large />
+              </h1>
+              {pickText(series.m, lang) && (
+                <p className="text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
+                  <SpoilerText text={pickText(series.m, lang)} seed={seriesId} mode={spoilers} lang={lang} className="whitespace-pre-line" />
+                </p>
               )}
-            </span>
-            <h1>
-              <SeriesTitle label={seriesLabel(seriesId, series, lang)} main={series.c === 'Main'} large />
-            </h1>
+            </div>
+            <NoticeImages urls={storyImages(series.i, releases[seriesId]?.jp)?.slice(0, 1)} mode={spoilers} />
+          </header>
+
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <div className="flex min-w-0 flex-col gap-6">
+              <Section title={t.backSeries}>
+                <ol className="flex flex-col divide-y divide-neutral-100 border-y border-neutral-100 dark:divide-neutral-800 dark:border-neutral-800">
+                  {series.stories.map((id, position) => {
+                    const story = index.stories[id];
+                    const steps = SERVERS.map((server) => releases[seriesId]?.[server] ?? []);
+                    const slot = episodeSlot(index, series, id, lang);
+                    const step = ownStep(steps[0], position);
+                    const starts = step !== null && step !== ownStep(steps[0], position - 1);
+                    const first = step === null ? undefined : steps[0][step];
+                    return (
+                      <li key={id} className="flex flex-col">
+                        {starts && step !== null && first && (
+                          <div className="flex items-center gap-3 bg-neutral-100/70 px-3 py-2 dark:bg-neutral-800/50">
+                            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                              <p className="text-xs font-bold">
+                                {first.label}
+                                {episodeTotals && first.episodes && <span className="font-normal"> · {episodeRange(first.episodes[0], first.episodes[1], lang)}</span>}
+                              </p>
+                              <p className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                                {SERVERS.flatMap((server, i) =>
+                                  steps[i][step] ? [`${SERVER_LABELS[server]} ${day(steps[i][step].date)}${steps[i][step].estimated ? ` (${t.estimated})` : ''}`] : [],
+                                ).join(' · ')}
+                              </p>
+                            </div>
+                            {noticeImages(series.r, first.date)[0] && <StoryThumb url={noticeImages(series.r, first.date)[0]} mode={spoilers} className="w-24 shrink-0" />}
+                          </div>
+                        )}
+                        <StoryLink to={storyPath(index, id, query)} className="group grid grid-cols-[3rem_minmax(0,1fr)] gap-2 px-3 py-3">
+                          <span className="pt-0.5 text-xs font-semibold tabular-nums text-neutral-400 dark:text-neutral-500">{slot !== null ? episodeRange(slot, slot, lang) : ''}</span>
+                          <span className="flex min-w-0 flex-col gap-1">
+                            <span className="text-sm font-bold group-hover:underline">{storyTitle(id, story, lang)}</span>
+                            {summaryParts(story, lang).length > 0 && (
+                              <SpoilerText
+                                text={summaryParts(story, lang)[0]}
+                                seed={id}
+                                mode={spoilers}
+                                lang={lang}
+                                className="flex flex-col gap-0.5 text-sm leading-relaxed text-neutral-500 dark:text-neutral-400"
+                                maskClassName="line-clamp-2"
+                                compactHidden
+                              >
+                                {summaryParts(story, lang).length === 1 ? (
+                                  <span className="line-clamp-2">{summaryParts(story, lang)[0]}</span>
+                                ) : (
+                                  <>
+                                    {summaryParts(story, lang)
+                                      .slice(0, 2)
+                                      .map((text, at) => (
+                                        <span key={at} className="line-clamp-1">
+                                          {text}
+                                        </span>
+                                      ))}
+                                    {summaryParts(story, lang).length > 2 && <span aria-hidden="true">…</span>}
+                                  </>
+                                )}
+                              </SpoilerText>
+                            )}
+                          </span>
+                        </StoryLink>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </Section>
+              <RelationGraphSection index={index} seriesId={seriesId} lang={lang} langQuery={query} />
+            </div>
+
+            <aside className="flex flex-col gap-6 lg:sticky lg:top-20 lg:self-start">
+              <Section title={t.release}>
+                <ReleaseDates releases={releases[seriesId]} lang={lang} compact />
+              </Section>
+              <CharacterChips keys={characters} index={index} lang={lang} langQuery={query} />
+              <BgmList keys={bgm} index={index} />
+            </aside>
           </div>
-          {spoilers && pickText(series.m, lang) && <p className="whitespace-pre-line text-sm font-normal leading-relaxed text-neutral-600 dark:text-neutral-300">{pickText(series.m, lang)}</p>}
-          <NoticeImages urls={spoilers ? storyImages(series.i, releases[seriesId]?.jp) : undefined} />
-          <ReleaseDates releases={releases[seriesId]} lang={lang} />
-          <CharacterChips keys={characters} index={index} lang={lang} langQuery={query} />
-          <RelationGraphSection index={index} seriesId={seriesId} lang={lang} langQuery={query} />
-
-          <Section title={episodeTotals ? `${t.backSeries} · ${episodeRange(1, episodeTotal(index, series, lang), lang)}` : t.backSeries}>
-            <ul className="flex flex-col divide-y divide-neutral-200 border-y border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
-              {series.stories.map((id, position) => {
-                const story = index.stories[id];
-                const steps = SERVERS.map((server) => releases[seriesId]?.[server] ?? []);
-                const slot = episodeSlot(index, series, id, lang);
-                const step = ownStep(steps[0], position);
-                const starts = step !== null && step !== ownStep(steps[0], position - 1);
-                const first = step === null ? undefined : steps[0][step];
-                return (
-                  <li key={id} className="flex flex-col">
-                    {starts && step !== null && first && (
-                      <div className="flex flex-col gap-2 border-l-4 border-ba-btn-blue-dark bg-neutral-200 px-3 py-3 dark:bg-neutral-700">
-                        <p className="text-sm font-semibold">
-                          {first.label}
-                          {episodeTotals && first.episodes && <span className="font-normal"> · {episodeRange(first.episodes[0], first.episodes[1], lang)}</span>}
-                        </p>
-                        <p className="text-xs tabular-nums text-neutral-600 dark:text-neutral-300">
-                          {SERVERS.flatMap((server, i) =>
-                            steps[i][step] ? [`${SERVER_LABELS[server]} ${steps[i][step].date.slice(0, 10)}${steps[i][step].estimated ? ` (${t.estimated})` : ''}`] : [],
-                          ).join(' / ')}
-                        </p>
-                        <NoticeImages urls={spoilers ? noticeImages(series.r, first.date) : undefined} />
-                      </div>
-                    )}
-                    <StoryLink
-                      to={storyPath(index, id, query)}
-                      className="group flex min-h-11 flex-col gap-1.5 border-l-4 border-transparent px-3 py-3 hover:border-ba-btn-blue-dark hover:bg-ba-btn-blue/10"
-                    >
-                      {slot !== null && <span className="text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">{episodeRange(slot, slot, lang)}</span>}
-                      <span className="text-base font-bold group-hover:underline">{storyTitle(id, story, lang)}</span>
-                      {spoilers && summaryParts(story, lang).length > 0 && (
-                        <span className="flex flex-col gap-0.5 text-sm font-normal leading-relaxed text-neutral-600 dark:text-neutral-400">
-                          {summaryParts(story, lang).length === 1 ? (
-                            <span className="line-clamp-2">{summaryParts(story, lang)[0]}</span>
-                          ) : (
-                            <>
-                              {summaryParts(story, lang)
-                                .slice(0, 2)
-                                .map((text, at) => (
-                                  <span key={at} className="line-clamp-1">
-                                    {text}
-                                  </span>
-                                ))}
-                              {summaryParts(story, lang).length > 2 && <span aria-hidden="true">…</span>}
-                            </>
-                          )}
-                        </span>
-                      )}
-                    </StoryLink>
-                  </li>
-                );
-              })}
-            </ul>
-          </Section>
-
-          <BgmList keys={bgm} index={index} />
         </div>
       ) : (
         <p className="py-16 text-center text-sm text-neutral-500">{t.notFound}</p>

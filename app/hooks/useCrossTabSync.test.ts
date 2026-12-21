@@ -139,6 +139,7 @@ it.each(SYNC_TRACKED_STORES.map((store) => ({ store, name: store.persist.getOpti
       'gacha-history-v1': { simulationCount: 12345 },
       'resource-plan-v2': { server: 'kr', kr: { pvpAverageRank: 12345 } },
       'raid-history-v1': { entries: [{ id: 'cross-tab', raidId: '1', raidType: 'raid', server: 'JP', date: '2026-11-16' }] },
+      'raid-plans-v1': { plans: [{ id: 'cross-tab', server: 'kr', raidId: 'R1', startDate: '2026-11-16', endDate: '2026-11-23', parties: [] }] },
     };
     expect(overrides[name]).toBeDefined();
     const finished = vi.fn();

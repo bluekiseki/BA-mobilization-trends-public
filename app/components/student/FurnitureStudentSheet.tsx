@@ -6,6 +6,7 @@ import type { EventData, IconData } from '~/types/plannerData';
 import { ItemIconView } from '../item/ItemIconView';
 import type { FurnitureStudentEntry } from '../../utils/student/furnitureInteractionList';
 import { StudentPortraitList, StudentSheetModal } from './StudentSheetModal';
+import { dedupeCombatStyleForms } from '~/utils/combatStyle';
 
 export const FurnitureStudentSheet = ({
   furnitureId,
@@ -33,7 +34,13 @@ export const FurnitureStudentSheet = ({
         </p>
       }
     >
-      <StudentPortraitList students={students.map((student) => ({ studentId: Number(student.id), name: student.name }))} emptyMessage={t('affectionTab.furnitureIndex.noStudents')} />
+      <StudentPortraitList
+        students={dedupeCombatStyleForms(
+          students.map((student) => ({ studentId: Number(student.id), name: student.name })),
+          (student) => student.studentId,
+        )}
+        emptyMessage={t('affectionTab.furnitureIndex.noStudents')}
+      />
     </StudentSheetModal>
   );
 };

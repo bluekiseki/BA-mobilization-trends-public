@@ -1,4 +1,5 @@
 // app/components/gacha/IncomePlannerPanelV3.tsx
+import { scheduleMs } from '~/features/inventory/logic/plannerDate';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -395,13 +396,16 @@ export default function IncomePlannerPanelV3({
     allStudents,
     ownedStudentCount: runSnapshot?.ownedCount ?? 0,
   };
+  const nowMs = Date.now();
+  const activePastCount = banners.filter((banner) => strategies[banner.id]?.isActive && scheduleMs(banner.endTime) < nowMs).length;
   const runButton = (
-    <button type="button" className="v3-primary" onClick={handleRun} disabled={isSimulating}>
+    <button type="button" className="v3-primary" onClick={handleRun} disabled={isSimulating} aria-describedby={activePastCount ? 'gacha-v3-past-notice' : undefined}>
       {isSimulating ? tBase('button.simRunning') : stale ? tBase('gacha.v3.run.recalc') : tg('tabs.result')}
     </button>
   );
   const resultState = isSimulating ? 'running' : stale ? 'stale' : gachaSimResult ? 'ready' : 'empty';
   const incomeLabels: Record<string, string> = {
+    forecast: tBase('gacha.v3.custom.forecast'),
     dailyMission: tBase('gacha.v3.summary.daily_mission'),
     weeklyMission: tBase('gacha.v3.summary.weekly_mission'),
     arona: tBase('apSource.attendance'),
@@ -507,17 +511,24 @@ export default function IncomePlannerPanelV3({
           <div className="space-y-3">
             <h2 className="v3-section-title">{tUi('simulation')}</h2>
             <div ref={toolbarRef} className="v3-run-toolbar">
-              <p role="status" className={`v3-run-status ${stale ? 'text-amber-700 dark:text-amber-400' : 'text-neutral-600 dark:text-neutral-400'}`}>
-                {isSimulating
-                  ? conditionsChanged
-                    ? tBase('gacha.v3.run.running_prev')
-                    : tBase('button.simRunning')
-                  : stale
-                    ? tBase('gacha.v3.run.stale')
-                    : gachaSimResult
-                      ? tBase('gacha.v3.run.done')
-                      : tBase('gacha.v3.run.empty')}
-              </p>
+              <div className="v3-run-status">
+                <p role="status" className={stale ? 'text-amber-700 dark:text-amber-400' : 'text-neutral-600 dark:text-neutral-400'}>
+                  {isSimulating
+                    ? conditionsChanged
+                      ? tBase('gacha.v3.run.running_prev')
+                      : tBase('button.simRunning')
+                    : stale
+                      ? tBase('gacha.v3.run.stale')
+                      : gachaSimResult
+                        ? tBase('gacha.v3.run.done')
+                        : tBase('gacha.v3.run.empty')}
+                </p>
+                {activePastCount > 0 && (
+                  <p id="gacha-v3-past-notice" role="status" className="mt-1 text-amber-700 dark:text-amber-400">
+                    {tBase('gacha.v3.run.active_past_notice', { count: activePastCount })}
+                  </p>
+                )}
+              </div>
               {runButton}
               <details className="v3-options">
                 <summary className="v3-disclosure-summary">
@@ -577,8 +588,8 @@ export default function IncomePlannerPanelV3({
                   </div>
                   <div className="v3-run-option-group v3-owned-setting">
                     <h3>{tBase('gacha.v3.sim.owned_title')}</h3>
-                    <label className="flex min-h-9 items-center gap-2">
-                      <input type="checkbox" checked={applyOwnedStudents} onChange={(event) => setApplyOwnedStudents(event.target.checked)} />
+                    <label className="flex min-h-9 items-center gap-2 text-sm">
+                      <input type="checkbox" className="h-4 w-4 shrink-0 accent-ba-btn-blue" checked={applyOwnedStudents} onChange={(event) => setApplyOwnedStudents(event.target.checked)} />
                       <span>{tr('panel.owned_students_toggle_label')}</span>
                     </label>
                     <p className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -690,7 +701,7 @@ export default function IncomePlannerPanelV3({
           </dl>
         </details>
       </div>
-      <div ref={pageEndRef} aria-hidden="true" className="!mt-0 h-px" />
+      <div ref={pageEndRef} aria-hidden="true" className="mt-0! h-px" />
       {toolbarPassed && !pageEndVisible && !isSimulating && (
         <div className="v3-floating-actions fixed z-30 flex items-center gap-2">
           {gachaSimResult && !resultsVisible && (

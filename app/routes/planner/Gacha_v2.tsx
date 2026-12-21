@@ -265,7 +265,6 @@ function buildStrategies(loadedBanners: BannerPeriod[], saved: Record<string, Ba
 
     if (match) {
       // Self-heal: drop the deprecated spark/half-charge budget fields, collapsing them into maxPull once.
-      // eslint-disable-next-line @typescript-eslint/no-deprecated -- reading them here is how we retire them
       const { maxSparks: _s, maxHalfCharges: _h, maxPulls: _p, ...rest } = match;
       next[b.id] = { ...rest, bannerId: b.id, server, maxPull: match.maxPull ?? resolveMaxPull(match, b.useChargeSystem) };
     } else {
@@ -457,7 +456,7 @@ export default function GachaMain() {
     if (Object.keys(strategies).length === 0) return;
     try {
       const bannerById = new Map(banners.map((b) => [b.id, b]));
-      const toStore: Record<string, BannerStrategy> = {};
+      const toStore = Object.fromEntries(Object.entries(savedStrategiesRef.current).filter(([key]) => key.startsWith('custom:')));
       Object.entries(strategies).forEach(([bannerId, s]) => {
         if (!isStrategyModified(s)) return;
         const banner = bannerById.get(bannerId);

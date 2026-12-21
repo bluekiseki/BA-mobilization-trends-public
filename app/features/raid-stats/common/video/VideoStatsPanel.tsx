@@ -1,3 +1,5 @@
+import BinSizeControls from '../../dashboard/BinSizeControls';
+import { videoScoreBins, type VideoScoreBin } from './videoScoreBins';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,17 +15,10 @@ import { useIsDarkState } from '~/store/isDarkState';
 import { StarRating } from '~/components/student/StarRating';
 import { calculateTimeFromScore } from '~/utils/calculateTimeFromScore';
 import { formatTimeToTimestamp } from '~/utils/time';
+import { parseGrade } from './videoGrade';
 
 const STUDENT_ROW_STEP = 20;
 const UNKNOWN_KEY = '?';
-
-// Parse a video "grade" string ("3★", "ue2", "") into a numeric level + UE flag.
-function parseGrade(grade: string | null): { num: number; isUE: boolean } {
-  if (!grade) return { num: 0, isUE: false };
-  if (grade.startsWith('ue')) return { num: Number(grade.slice(2)), isUE: true };
-  const m = grade.match(/^(\d+)/);
-  return { num: m ? Number(m[1]) : Number(grade), isUE: false };
-}
 
 // Map a video student's grade string to a star bucket key. A plain 5★ is ambiguous
 // (could be a mis-read UE), so it is folded into the unknown bucket along with missing data.
@@ -42,13 +37,6 @@ function bucketSortValue(key: string): number {
 function bucketColor(key: string, isDark: 'light' | 'dark' | null): string {
   if (key === UNKNOWN_KEY) return isDark === 'dark' ? '#525252' : '#d4d4d4'; // neutral-600 / neutral-300
   return getBackgroundRatingColor(parseInt(key, 10), isDark) || '#999';
-}
-
-interface HistBin {
-  x0: number;
-  x1: number;
-  count: number;
-  color: string;
 }
 
 interface StudentRow {
@@ -101,7 +89,8 @@ const StudentStarBar: React.FC<{ row: StudentRow; xMax: number }> = ({ row, xMax
             <Tooltip
               isAnimationActive={false}
               cursor={{ fill: 'rgba(150, 150, 150, 0.1)' }}
-              allowEscapeViewBox={{ x: true, y: true }}
+              // Escapes only vertically (the bar is 36px tall); horizontally it flips at the bar's ends instead of leaving the screen.
+              allowEscapeViewBox={{ x: false, y: true }}
               wrapperStyle={{ zIndex: 60 }}
               content={({ active }) => {
                 if (!active || !hovering) return null;
@@ -158,71 +147,11 @@ export const VideoStatsPanel: React.FC<{
   const [open, setOpen] = useState(false);
   const [studentRows, setStudentRows] = useState(STUDENT_ROW_STEP);
 
-  const scoredCount = useMemo(() => videos.filter((v) => typeof v.score === 'number').length, [videos]);
+  const scoredVideos = useMemo(() => videos.filter((v): v is VideoEntry & { score: number } => typeof v.score === 'number'), [videos]);
+  const scoredCount = scoredVideos.length;
   const noScoreCount = videos.length - scoredCount;
-
-  // Score bins. Bin width scales with the viewport (wider screen -> more, thinner bars).
-  // Empty runs longer than a few bins (the gaps between difficulty clusters) are removed;
-  // short interior gaps are kept so each cluster still reads as a distribution.
-  const bins = useMemo<HistBin[]>(() => {
-    const scores = videos.filter((v): v is VideoEntry & { score: number } => typeof v.score === 'number');
-    if (scores.length < 2) return [];
-
-    let min = Infinity;
-    let max = -Infinity;
-    for (const v of scores) {
-      if (v.score < min) min = v.score;
-      if (v.score > max) max = v.score;
-    }
-    const range = max - min;
-    if (range <= 0) return [];
-
-    const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1024;
-    const keepGap = Math.max(2, Math.round(viewportW / 400));
-    let binSize = Math.max(Math.round(range / (viewportW * 4) / 500) * 500, 500);
-
-    for (let guard = 0; guard < 12; guard++) {
-      const base = Math.floor(min / binSize) * binSize;
-      const filled = new Map<number, { count: number; diff: Map<string, number> }>();
-      for (const v of scores) {
-        const idx = Math.floor((v.score - base) / binSize);
-        const cur = filled.get(idx) ?? { count: 0, diff: new Map<string, number>() };
-        cur.count += 1;
-        cur.diff.set(v.difficulty, (cur.diff.get(v.difficulty) ?? 0) + 1);
-        filled.set(idx, cur);
-      }
-      const filledIdx = Array.from(filled.keys()).sort((a, b) => a - b);
-      // Build the index list to render: every filled index plus short interior gaps.
-      const renderIdx: number[] = [];
-      for (let i = 0; i < filledIdx.length; i++) {
-        renderIdx.push(filledIdx[i]);
-        const next = filledIdx[i + 1];
-        if (next !== undefined && next - filledIdx[i] > 1 && next - filledIdx[i] - 1 <= keepGap) {
-          for (let g = filledIdx[i] + 1; g < next; g++) renderIdx.push(g);
-        }
-      }
-      if (renderIdx.length <= 800 || guard === 11) {
-        renderIdx.sort((a, b) => a - b);
-        return renderIdx.map((idx) => {
-          const cur = filled.get(idx);
-          const x0 = base + idx * binSize;
-          let color = DIFFICULTY_COLORS.Normal;
-          if (cur) {
-            let best = -1;
-            for (const [d, n] of cur.diff) {
-              if (n > best) {
-                best = n;
-                color = DIFFICULTY_COLORS[d] ?? color;
-              }
-            }
-          }
-          return { x0, x1: x0 + binSize, count: cur?.count ?? 0, color };
-        });
-      }
-      binSize *= 2;
-    }
-    return [];
-  }, [videos]);
+  const [binScale, setBinScale] = useState(1);
+  const { bins, canHalve, scale } = useMemo(() => videoScoreBins(scoredVideos, typeof window !== 'undefined' ? window.innerWidth : 1024, binScale), [scoredVideos, binScale]);
 
   // Student appearance counts broken down by investment level.
   const { studentBreakdown, maxTotal } = useMemo(() => {
@@ -251,14 +180,14 @@ export const VideoStatsPanel: React.FC<{
 
   const HistTooltip = ({ active, payload }: Partial<TooltipContentProps<number, string>>) => {
     if (!active || !payload || !payload.length) return null;
-    const b = payload[0].payload as HistBin;
+    const b = payload[0].payload as VideoScoreBin;
     if (!b.count) return null;
     const seconds = calculateTimeFromScore(b.x0, raidInfo.Boss, server, raidInfo.Id);
     const time = seconds !== undefined && seconds >= 0 ? formatTimeToTimestamp(seconds) : null;
     return (
       <div className="bg-white/95 dark:bg-neutral-800/95 backdrop-blur-sm p-2 border border-neutral-200 dark:border-neutral-700 text-xs space-y-0.5">
         <p className="font-bold">
-          {(b.x0 / 1_000_000).toFixed(2)}M ~ {(b.x1 / 1_000_000).toFixed(2)}M
+          {b.x0.toLocaleString()} ~ {(b.x1 - 1).toLocaleString()}
         </p>
         <p className="text-neutral-600 dark:text-neutral-300">{`${t_ui('clearVideos')} ${b.count.toLocaleString()}`}</p>
         {time && <p className="text-neutral-500 dark:text-neutral-400 font-mono">@{time}</p>}
@@ -289,11 +218,14 @@ export const VideoStatsPanel: React.FC<{
         <div className="space-y-5">
           {/* Score distribution */}
           <div className="space-y-1">
-            <h4 className="text-sm font-bold text-neutral-700 dark:text-neutral-200">{t('scoreDistribution')}</h4>
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-sm font-bold text-neutral-700 dark:text-neutral-200">{t('scoreDistribution')}</h4>
+              {bins.length > 0 && <BinSizeControls canHalve={canHalve} canDouble={bins.length > 1 || scale < 1} onScale={(factor) => setBinScale(scale * factor)} />}
+            </div>
             {bins.length > 0 ? (
-              <div className="-mx-4 sm:mx-0">
-                <ResponsiveContainer width="100%" height={240}>
-                  <BarChart data={bins} barCategoryGap={0} margin={{ top: 8, right: 10, left: 4, bottom: 20 }}>
+              <div className="-mx-4 overflow-x-auto sm:mx-0">
+                <ResponsiveContainer width="100%" minWidth={bins.length * 2 + 46} height={240}>
+                  <BarChart data={bins} barCategoryGap="10%" margin={{ top: 8, right: 10, left: 4, bottom: 20 }}>
                     <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
                     <XAxis
                       dataKey="x0"
@@ -302,7 +234,7 @@ export const VideoStatsPanel: React.FC<{
                       height={52}
                       tickMargin={4}
                       interval={Math.max(0, Math.ceil(bins.length / 12) - 1)}
-                      tickFormatter={(v: number) => `${(v / 1_000_000).toFixed(1)}M`}
+                      tickFormatter={(v: number) => `${(v / 1_000_000).toFixed(Math.max(1, 6 - Math.floor(Math.log10(bins[0].x1 - bins[0].x0))))}M`}
                       style={{ fontSize: '11px' }}
                     />
                     <YAxis allowDecimals={false} width={32} tickFormatter={(v: number) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : String(v))} style={{ fontSize: '11px' }} />
@@ -311,10 +243,9 @@ export const VideoStatsPanel: React.FC<{
                       dataKey="count"
                       isAnimationActive={false}
                       shape={(props: BarShapeProps) => {
-                        const entry = props.payload as HistBin;
-                        const x1 = Math.floor(props.x ?? 0);
-                        const x2 = Math.ceil((props.x ?? 0) + (props.width ?? 0));
-                        return <rect x={x1} y={Math.floor(props.y ?? 0)} width={Math.max(1, x2 - x1)} height={Math.ceil(props.height ?? 0)} fill={entry.color} />;
+                        const entry = props.payload as VideoScoreBin;
+                        const fill = DIFFICULTY_COLORS[entry.difficulty ?? 'Normal'] ?? DIFFICULTY_COLORS.Normal;
+                        return <rect x={props.x} y={props.y} width={props.width} height={props.height} fill={fill} shapeRendering="crispEdges" />;
                       }}
                     />
                   </BarChart>

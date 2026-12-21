@@ -1,7 +1,6 @@
 // app/components/planner/minigame/DiceRacePlanner.tsx
-import type { DiceRaceResult } from '~/types/minigame/diceRace';
 import type { DiceRaceTab } from '~/types/minigame/diceRace';
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import HelpTooltip from 'rc-tooltip';
 import 'rc-tooltip/assets/bootstrap.css';
 import { ItemIcon } from '../../../components/item/Icon';
@@ -19,7 +18,10 @@ import { type DiceRaceSimConfig, DefaultDiceRaceSimConfig } from '~/types/miniga
 import type { WithNonNullable } from '~/utils/WithNonNullable';
 import { runAsync } from '~/utils/runAsync';
 import type { Locale } from '~/utils/i18n/config';
-import { runSimulation } from '~/features/event-planner/logic/diceRaceSim';
+import { getDiceRaceGoalIssue, getRecommendInputKey, recommendFixedDiceRouting, type Recommendation, type RecommendCriterion } from '~/features/event-planner/logic/diceRaceRecommend';
+import { diceRaceArgs, diceRaceSim, findPrecomputed, simKey } from '~/features/event-planner/sim/simDefs';
+import { cachedSim, useSimBundle, useSimSource, type SimMode } from '~/features/event-planner/sim/cachedSim';
+import { PrecomputedSwitch, usePrecomputedSwitch } from '../components/PrecomputedSwitch';
 
 export type { DiceRaceSimConfig };
 export { DefaultDiceRaceSimConfig };
@@ -30,176 +32,11 @@ interface DiceRacePlannerProps {
   eventId: number;
   eventData: WithNonNullable<EventData, 'currency' | 'dice_race'>;
   iconData: IconData;
-  onCalculate: (result: DiceRaceResult | null) => void;
   // remainingCurrency: Record<number, number>;
 }
 
-type SimulationResult = ReturnType<typeof runSimulation>;
-
-// What the recommendation optimizes: fewest rolls, or the most of one reward per ticket spent (the ticket is the AP-bought cost).
-export type RecommendCriterion = { type: 'rolls' } | { type: 'perTicket'; rewardKey: string };
-
-export type Strategy = { fixedDicePriority: number[]; allowDoubleFixedDice: boolean };
-
-export type StrategyStats = { avgRolls: number; perTicket: number | null };
-
-export type Recommendation = {
-  status: 'improved' | 'noGain';
-  strategy: Strategy;
-  current: StrategyStats;
-  recommended: StrategyStats;
-  // Positive = better than the current strategy, in the criterion's own unit (rolls saved, or reward per ticket gained).
-  gain: number;
-  inputKey: string;
-};
-
-const SCREEN_RUNS = 1000;
-const VERIFY_RUNS = 10000;
-const MAX_RECOMMENDED_TILES = 8;
-// Fixed seeds: screening and verification use different luck so the winner's score is not just its screening luck.
-const SCREEN_SEED = 0x5eed01;
-const VERIFY_SEED = 0x5eed02;
-
-// Everything a recommendation depends on, including the current strategy it is compared against.
-export const getSimInputKey = (simConfig: DiceRaceSimConfig): string => JSON.stringify({ ...simConfig, simRuns: 0, allowDoubleFixedDice: simConfig.allowDoubleFixedDice ?? false });
-export const getRecommendInputKey = (criterion: RecommendCriterion, simConfig: DiceRaceSimConfig): string => JSON.stringify([criterion, getSimInputKey(simConfig)]);
-
-// Inputs that make a simulation meaningless (used to disable run/recommend and explain why).
-export type GoalIssue = 'noTargetItem' | 'targetUnreachable';
-export const getDiceRaceGoalIssue = (diceRaceData: NonNullable<EventData['dice_race']>, simConfig: DiceRaceSimConfig): GoalIssue | null => {
-  if (simConfig.endConditionType !== 'item' || simConfig.targetItemAmount <= 0) return null;
-  if (simConfig.targetItemId <= 0) return 'noTargetItem';
-  const obtainableOnTiles = diceRaceData.race_node.some((node) => node.RewardParcelId?.includes(simConfig.targetItemId));
-  if (obtainableOnTiles) return null;
-  const fromLaps = diceRaceData.total_reward.reduce((sum, r) => sum + r.RewardParcelId.reduce((acc, id, i) => (id === simConfig.targetItemId ? acc + r.RewardParcelAmount[i] : acc), 0), 0);
-  return simConfig.targetItemAmount > fromLaps ? 'targetUnreachable' : null;
-};
-
-const strategyConfig = (simConfig: DiceRaceSimConfig, strategy: Strategy, simRuns: number): DiceRaceSimConfig => ({ ...simConfig, simRuns, ...strategy });
-
-const sameStrategy = (a: Strategy, b: Strategy) =>
-  a.allowDoubleFixedDice === b.allowDoubleFixedDice && a.fixedDicePriority.length === b.fixedDicePriority.length && a.fixedDicePriority.every((tile) => b.fixedDicePriority.includes(tile));
-
-export const recommendFixedDiceRouting = (
-  diceRaceData: NonNullable<EventData['dice_race']>,
-  simConfig: DiceRaceSimConfig,
-  eventData: WithNonNullable<EventData, 'currency' | 'dice_race'>,
-  criterion: RecommendCriterion,
-): Recommendation => {
-  const rewardKey = criterion.type === 'perTicket' ? criterion.rewardKey : undefined;
-  const boardSize = diceRaceData.race_node.length;
-  const costPerRoll = diceRaceData.info[0].DiceCostGoods.ConsumeParcelAmount[0];
-  const current: Strategy = { fixedDicePriority: simConfig.fixedDicePriority, allowDoubleFixedDice: simConfig.allowDoubleFixedDice ?? false };
-
-  const evaluate = (strategy: Strategy, runs: number, seed: number) => runSimulation(diceRaceData, strategyConfig(simConfig, strategy, runs), eventData, { seed, perRunRewardKey: rewardKey ?? '' });
-  const stats = (result: SimulationResult): StrategyStats => {
-    const cost = result.avgRolls * costPerRoll;
-    return { avgRolls: result.avgRolls, perTicket: rewardKey !== undefined && cost > 0 ? (result.perRun ? meanOf(result.perRun.reward) : 0) / cost : null };
-  };
-  // Higher is better for both criteria.
-  const score = (result: SimulationResult) => {
-    if (rewardKey === undefined) return -result.avgRolls;
-    const cost = result.avgRolls * costPerRoll;
-    return cost > 0 && result.perRun ? meanOf(result.perRun.reward) / cost : 0;
-  };
-
-  // 1) Screening: greedy tile selection, all candidates simulated with the same seed (paired luck).
-  const screen = (strategy: Strategy) => score(evaluate(strategy, SCREEN_RUNS, SCREEN_SEED));
-  const chosen: number[] = [];
-  let chosenScore = screen({ fixedDicePriority: [], allowDoubleFixedDice: false });
-  while (chosen.length < Math.min(MAX_RECOMMENDED_TILES, boardSize)) {
-    let bestTile = -1;
-    let bestScore = chosenScore;
-    for (let tile = 0; tile < boardSize; tile++) {
-      if (chosen.includes(tile)) continue;
-      const candidateScore = screen({ fixedDicePriority: [...chosen, tile], allowDoubleFixedDice: false });
-      if (candidateScore > bestScore) {
-        bestScore = candidateScore;
-        bestTile = tile;
-      }
-    }
-    // Stop when the best addition no longer moves the score beyond a small relative margin.
-    if (bestTile < 0 || bestScore - chosenScore <= Math.abs(chosenScore) * 0.002) break;
-    chosen.push(bestTile);
-    chosenScore = bestScore;
-  }
-
-  // 2) Verification on fresh luck: current strategy vs. the greedy set (double use off/on) vs. every tile (the efficiency tab's default).
-  const everyTile = Array.from({ length: boardSize }, (_, i) => i);
-  const candidates: Strategy[] = [
-    { fixedDicePriority: chosen, allowDoubleFixedDice: false },
-    { fixedDicePriority: chosen, allowDoubleFixedDice: true },
-    { fixedDicePriority: everyTile, allowDoubleFixedDice: false },
-    { fixedDicePriority: everyTile, allowDoubleFixedDice: true },
-  ].filter((candidate) => candidate.fixedDicePriority.length > 0);
-  const currentResult = evaluate(current, VERIFY_RUNS, VERIFY_SEED);
-  let best: { strategy: Strategy; result: SimulationResult } = { strategy: current, result: currentResult };
-  for (const candidate of candidates) {
-    const result = evaluate(candidate, VERIFY_RUNS, VERIFY_SEED);
-    // Strictly better only, so ties keep the current strategy and then the simpler candidate.
-    if (score(result) > score(best.result)) best = { strategy: candidate, result };
-  }
-
-  const inputKey = getRecommendInputKey(criterion, simConfig);
-  const currentStats = stats(currentResult);
-  const recommendedStats = stats(best.result);
-  if (sameStrategy(best.strategy, current)) {
-    return { status: 'noGain', strategy: current, current: currentStats, recommended: currentStats, gain: 0, inputKey };
-  }
-
-  // Paired difference per run (same luck for both strategies): improvement must clear two standard errors.
-  const gainPerRun = pairedGains(currentResult, best.result, costPerRoll, rewardKey !== undefined);
-  const improved = gainPerRun.mean > 2 * gainPerRun.standardError && gainPerRun.mean > 0;
-  return improved
-    ? {
-        status: 'improved',
-        strategy: best.strategy,
-        current: currentStats,
-        recommended: recommendedStats,
-        gain: rewardKey !== undefined ? (recommendedStats.perTicket ?? 0) - (currentStats.perTicket ?? 0) : currentStats.avgRolls - recommendedStats.avgRolls,
-        inputKey,
-      }
-    : { status: 'noGain', strategy: current, current: currentStats, recommended: currentStats, gain: 0, inputKey };
-};
-
-const meanOf = (values: Float64Array): number => {
-  let sum = 0;
-  for (const value of values) sum += value;
-  return values.length === 0 ? 0 : sum / values.length;
-};
-
-// Mean and standard error of (recommended - current) per run, in "rolls saved" or "reward per ticket" units.
-const pairedGains = (current: SimulationResult, recommended: SimulationResult, costPerRoll: number, perTicket: boolean): { mean: number; standardError: number } => {
-  const a = current.perRun;
-  const b = recommended.perRun;
-  if (!a || !b || a.rolls.length === 0) return { mean: 0, standardError: Infinity };
-  const n = a.rolls.length;
-  const diffs = new Float64Array(n);
-  if (perTicket) {
-    // Ratio-of-means estimator linearized per run so a paired standard error exists.
-    const ratio = (r: { rolls: Float64Array; reward: Float64Array }) => meanOf(r.reward) / (meanOf(r.rolls) * costPerRoll);
-    const ratioA = ratio(a);
-    const ratioB = ratio(b);
-    const meanCostA = meanOf(a.rolls) * costPerRoll;
-    const meanCostB = meanOf(b.rolls) * costPerRoll;
-    for (let i = 0; i < n; i++) {
-      diffs[i] = (b.reward[i] - ratioB * b.rolls[i] * costPerRoll) / meanCostB - (a.reward[i] - ratioA * a.rolls[i] * costPerRoll) / meanCostA;
-    }
-    const mean = ratioB - ratioA;
-    return { mean, standardError: standardErrorOf(diffs) };
-  }
-  for (let i = 0; i < n; i++) diffs[i] = a.rolls[i] - b.rolls[i];
-  return { mean: meanOf(diffs), standardError: standardErrorOf(diffs) };
-};
-
-const standardErrorOf = (values: Float64Array): number => {
-  const n = values.length;
-  if (n < 2) return Infinity;
-  const mean = meanOf(values);
-  let sumSq = 0;
-  for (const value of values) sumSq += (value - mean) ** 2;
-  return Math.sqrt(sumSq / (n - 1) / n);
-};
+export { recommendFixedDiceRouting, getSimInputKey, getRecommendInputKey, getDiceRaceGoalIssue } from '~/features/event-planner/logic/diceRaceRecommend';
+export type { RecommendCriterion, Strategy, StrategyStats, Recommendation, GoalIssue } from '~/features/event-planner/logic/diceRaceRecommend';
 
 type RaceNode = NonNullable<EventData['dice_race']>['race_node'][number];
 
@@ -236,8 +73,7 @@ const Stat = ({ label, value }: { label: string; value: React.ReactNode }) => (
   </div>
 );
 
-export const DiceRacePlanner = ({ eventId, eventData, iconData, onCalculate /*remainingCurrency*/ }: DiceRacePlannerProps) => {
-  const [isRunning, setIsRunning] = useState(false);
+export const DiceRacePlanner = ({ eventId, eventData, iconData /*remainingCurrency*/ }: DiceRacePlannerProps) => {
   const [isRecommending, setIsRecommending] = useState(false);
   const [recommendOpen, setRecommendOpen] = useState(false);
   // 'rolls' or the reward key whose amount per ticket is maximized
@@ -273,24 +109,40 @@ export const DiceRacePlanner = ({ eventId, eventData, iconData, onCalculate /*re
   // Options for the recommendation basis: tile rewards only, Eligma first.
   const tileRewardOptions = useMemo(() => rewardOptions.filter((o) => o.fromTiles).sort((a, b) => Number(b.key === ELIGMA_KEY) - Number(a.key === ELIGMA_KEY)), [rewardOptions]);
 
-  const handleRunSimulation = useCallback(() => {
-    setIsRunning(true);
-    void runAsync(() => {
-      const result = runSimulation(diceRaceData, simConfig, eventData);
-      setSimResult({ avgCost: result.avgCost, avgRewards: result.avgRewards, avgRolls: result.avgRolls, inputKey: getSimInputKey(simConfig) });
-    }).finally(() => setIsRunning(false));
-  }, [simConfig, diceRaceData, eventData, setSimResult]);
+  const simArgs = useMemo(() => diceRaceArgs(eventData, simConfig), [eventData, simConfig]);
+  const simBundle = useSimBundle(eventId);
+  const precomputedRuns = useMemo(() => findPrecomputed(diceRaceSim, simArgs, simBundle)?.runs ?? null, [simArgs, simBundle]);
 
-  useEffect(() => {
-    if (simResult) {
-      onCalculate({
-        cost: simResult.avgCost,
-        rewards: simResult.avgRewards,
-      });
-    } else {
-      onCalculate(null);
-    }
-  }, [simResult, onCalculate]);
+  // Identifies the simulation settings; also stored as the result's inputKey to flag results for other settings.
+  const settingsKey = useMemo(() => simKey(diceRaceSim, simArgs), [simArgs]);
+  const handleRunSimulation = useCallback(
+    (mode: SimMode) => {
+      runSim(
+        () => cachedSim(diceRaceSim, simArgs, simConfig.simRuns, eventId, mode),
+        ({ output: result, precomputed, runs }, isCurrent) => {
+          if (!isCurrent) return null;
+          setSimResult({ avgCost: result.avgCost, avgRewards: result.avgRewards, avgRolls: result.avgRolls, stdRolls: result.stdRolls, inputKey: settingsKey });
+          return { mode: precomputed ? 'precomputed' : 'local', runs };
+        },
+      );
+    },
+    // runSim (declared below, called only after render) is stable.
+    [simArgs, simConfig.simRuns, eventId, setSimResult, settingsKey],
+  );
+  const isResultStale = simResult !== null && simResult.inputKey !== settingsKey;
+  // A saved result for other settings counts as missing, so changing the settings brings in their precomputed result.
+  const {
+    source: simSource,
+    isRunning,
+    runSim,
+  } = useSimSource({
+    scope: `diceRace:${eventId}`,
+    settingsKey,
+    precomputedAvailable: precomputedRuns !== null && getDiceRaceGoalIssue(diceRaceData, simConfig) === null,
+    hasResult: simResult !== null && !isResultStale,
+    applyPrecomputed: () => handleRunSimulation('precomputed'),
+  });
+  const precomputedSwitch = usePrecomputedSwitch(simSource);
 
   const criterion: RecommendCriterion = criterionValue === 'rolls' ? { type: 'rolls' } : { type: 'perTicket', rewardKey: criterionValue };
   const goalIssue = getDiceRaceGoalIssue(diceRaceData, simConfig);
@@ -324,7 +176,6 @@ export const DiceRacePlanner = ({ eventId, eventData, iconData, onCalculate /*re
   const allowDouble = simConfig.allowDoubleFixedDice ?? false;
   // A recommendation is only meaningful for the inputs it was computed with.
   const visibleRecommendation = recommendation && recommendation.inputKey === getRecommendInputKey(criterion, simConfig) ? recommendation : null;
-  const isResultStale = simResult !== null && simResult.inputKey !== getSimInputKey(simConfig);
   const criterionItemName = criterion.type === 'perTicket' ? getItemName(criterion.rewardKey, eventData.icons, locale) : '';
   const itemTargetOptions = rewardOptions.filter((o) => o.type === 'Item');
   const renderItemIcon = (type: string, id: string) => {
@@ -443,8 +294,17 @@ export const DiceRacePlanner = ({ eventId, eventData, iconData, onCalculate /*re
               </div>
               <details>
                 <summary className={`${inputLabelCls} cursor-pointer w-fit`}>{t_ui('simRuns')}</summary>
-                <div className="mt-2 w-40">
-                  <NumberInput value={simConfig.simRuns} onChange={(v) => setSimConfig((p) => ({ ...p, simRuns: v }))} min={1} max={Infinity} narrowButtonType="plus_only" />
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <div className="w-40 [&_input:disabled]:text-neutral-400 dark:[&_input:disabled]:text-neutral-500">
+                    <NumberInput
+                      value={precomputedSwitch.on ? (precomputedRuns ?? simConfig.simRuns) : simConfig.simRuns}
+                      onChange={(v) => setSimConfig((p) => ({ ...p, simRuns: v }))}
+                      min={1}
+                      max={Infinity}
+                      narrowButtonType="plus_only"
+                      disabled={precomputedSwitch.on}
+                    />
+                  </div>
                 </div>
               </details>
             </section>
@@ -628,14 +488,24 @@ export const DiceRacePlanner = ({ eventId, eventData, iconData, onCalculate /*re
               />
             </section>
 
-            <SimRunButton
-              isRunning={isRunning}
-              onClick={handleRunSimulation}
-              disabled={goalIssue !== null}
-              className="w-full bg-ba-btn-blue hover:bg-ba-btn-blue-dark text-neutral-900 font-bold py-2 rounded-lg text-base"
-            >
-              {t_planner('button.runSimulation')}
-            </SimRunButton>
+            <div className="flex flex-col gap-2">
+              <PrecomputedSwitch
+                on={precomputedSwitch.on}
+                precomputedRuns={goalIssue === null ? precomputedRuns : null}
+                isRunning={isRunning}
+                onTurnOn={() => handleRunSimulation('precomputed')}
+                onTurnOff={precomputedSwitch.turnOff}
+                className="self-end text-sm font-bold text-neutral-700 dark:text-neutral-300"
+              />
+              <SimRunButton
+                isRunning={isRunning}
+                onClick={() => handleRunSimulation('local')}
+                disabled={goalIssue !== null || precomputedSwitch.on}
+                className="w-full bg-ba-btn-blue hover:bg-ba-btn-blue-dark text-neutral-900 font-bold py-2 rounded-lg text-base"
+              >
+                {t_planner('button.runSimulation')}
+              </SimRunButton>
+            </div>
 
             {simResult && (
               <section className={`flex flex-col gap-3 border-t border-neutral-200 dark:border-neutral-700 pt-4 ${isResultStale ? 'opacity-60' : ''}`}>
@@ -643,7 +513,15 @@ export const DiceRacePlanner = ({ eventId, eventData, iconData, onCalculate /*re
                   <h3 className="font-bold text-base dark:text-neutral-200">{t('simResultTitle')}</h3>
                   {isResultStale && <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">{t('simInputsChanged')}</span>}
                 </div>
-                <Stat label={t('avgRolls')} value={`${simResult.avgRolls.toFixed(2)} ${t('rollsUnit')}`} />
+                <Stat
+                  label={t('avgRolls')}
+                  value={
+                    <>
+                      {`${simResult.avgRolls.toFixed(2)} ${t('rollsUnit')}`}
+                      {simResult.stdRolls !== undefined && <span className="ml-2 text-xs font-normal text-neutral-500 dark:text-neutral-400">σ {simResult.stdRolls.toFixed(1)}</span>}
+                    </>
+                  }
+                />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-neutral-200 dark:border-neutral-700 pt-3">
                   <div className="flex flex-col gap-2">
                     <h4 className="text-xs text-neutral-500 dark:text-neutral-400">{t_ui('avgCost')}</h4>

@@ -1,18 +1,19 @@
 // src/components/CardShopPlanner.tsx
 
-import type { CardShopRates } from '~/types/minigame/cardShop';
-import type { SimulationResult } from '~/types/minigame/cardShop';
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ItemIcon } from '../../../components/item/Icon';
 import { SimRunButton } from '../components/SimRunButton';
-import type { CardShopItem, EventData, IconData } from '~/types/plannerData';
+import { PrecomputedSwitch, usePrecomputedSwitch } from '../components/PrecomputedSwitch';
+import { cachedSim, useSimBundle, useSimSource, type SimMode } from '~/features/event-planner/sim/cachedSim';
+import { cardShopRatesSim, findPrecomputed, simKey } from '~/features/event-planner/sim/simDefs';
+import type { EventData, IconData } from '~/types/plannerData';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { useEventSettings } from '~/features/event-planner/useSettingsStore';
 import { useTranslation } from 'react-i18next';
+import { getItemSortPriority } from '../logic/itemSort';
 import { CardShopRateTable } from './CardShopRateTable';
 
 import { type CardShopConfig, type CardShopStrategy } from '~/types/minigame/cardShop';
-import { runAsync } from '~/utils/runAsync';
 
 export type { CardShopConfig };
 
@@ -20,87 +21,24 @@ interface CardShopPlannerProps {
   eventId: number;
   eventData: EventData;
   iconData: IconData;
-  onRatesCalculated: (rates: CardShopRates | null) => void;
-  rates: CardShopRates | null;
   remainingCurrency: Record<number, number>;
-  finalCardFlips: number; // Rename: finalCardShopRounds -> finalCardFlips
-  setFinalCardFlips: React.Dispatch<React.SetStateAction<number>>; // Rename
 }
 
-// Simulation engine
-const runCardShopSimulation = (cardData: CardShopItem[], numRounds: number, strategy: CardShopStrategy): SimulationResult => {
-  const totalCosts: Record<string, number> = {};
-  const totalRewards: Record<string, number> = {};
-  let totalFlips = 0; // Total flip counter
-
-  // 1. Pre-sort card pools by each RefreshGroup
-  const groupPools: Record<number, CardShopItem[]> = {
-    1: cardData.filter((c) => c.RefreshGroup === 1),
-    2: cardData.filter((c) => c.RefreshGroup === 2),
-    3: cardData.filter((c) => c.RefreshGroup === 3),
-    4: cardData.filter((c) => c.RefreshGroup === 4),
-  };
-
-  const drawWeightedRandom = (cards: CardShopItem[]) => {
-    if (!cards || cards.length === 0) return null;
-    const totalWeight = cards.reduce((sum, card) => sum + card.Prob, 0);
-    let random = Math.random() * totalWeight;
-    for (const card of cards) {
-      if (random < card.Prob) return card;
-      random -= card.Prob;
-    }
-    return cards[cards.length - 1];
-  };
-
-  for (let i = 0; i < numRounds; i++) {
-    const costArray = cardData[0].CostGoods.ConsumeExtraAmount;
-    const costCurrencyId = cardData[0].CostGoods.ConsumeParcelId[0];
-    const costKey = `Item_${costCurrencyId}`;
-
-    // 2. The nth draw is performed from the nth group
-    let no_sr_cnt = 0;
-    for (let flipIndex = 0; flipIndex < 4; flipIndex++) {
-      const currentPool = groupPools[no_sr_cnt + 1];
-      const card = drawWeightedRandom(currentPool);
-      if (!card) continue;
-
-      if (!card) continue; // Skip if the group has no cards
-
-      // Accumulate cost and reward
-      totalFlips++;
-      totalCosts[costKey] = (totalCosts[costKey] || 0) + costArray[flipIndex];
-      card.RewardParcelId.forEach((id, idx) => {
-        const key = `${card.RewardParcelTypeStr[idx]}_${id}`;
-        totalRewards[key] = (totalRewards[key] || 0) + card.RewardParcelAmount[idx];
-      });
-
-      // 3. Decide whether to stop the round based on strategy
-      if (strategy === 'one-open') break;
-      if (strategy === 'sr-reset' && card.Rarity >= 2) break;
-
-      if (card.Rarity < 2) no_sr_cnt += 1;
-      // 'all-open' is always executed 4 times
-    }
-  }
-
-  return { costs: totalCosts, rewards: totalRewards, totalFlips };
-};
-
-export const CardShopPlanner = ({ eventId, eventData, iconData, onRatesCalculated, rates, remainingCurrency, finalCardFlips, setFinalCardFlips }: CardShopPlannerProps) => {
+export const CardShopPlanner = ({ eventId, eventData, iconData, remainingCurrency }: CardShopPlannerProps) => {
   // const [config, setConfig] = useState({
   //   rounds: 5000,
   //   strategy: 'sr-reset' as CardShopStrategy,
   // });
 
-  const { cardShopConfig: config, setCardShopConfig: setConfig } = usePlanForEvent(eventId);
+  // Planned flips are part of the synced plan; the rates are a simulation result kept on this device.
+  const { cardShopConfig: config, setCardShopConfig: setConfig, finalCardFlips, setFinalCardFlips } = usePlanForEvent(eventId);
   const { t } = useTranslation('planner');
   const { t: t_ui } = useTranslation('ui');
-  const [isRunning, setIsRunning] = useState(false);
   const [activeTab, setActiveTab] = useState<'rates' | 'simulator'>('rates');
 
   // const [result, setResult] = useState<SimulationResult | null>(null);
   // const [simulationTotalResult, setSimulationTotalResult] = useState<SimulationResult | null>(null);
-  const { cardSimResult: simulationTotalResult, setCardSimResult: setSimulationTotalResult } = useEventSettings(eventId);
+  const { cardShopRates: storedRates, cardShopRatesStrategy: ratesStrategy, setCardShopRates: onRatesCalculated } = useEventSettings(eventId);
 
   const cardShopData = eventData.card_shop;
   // const refreshGroups = useMemo(() => {
@@ -108,26 +46,46 @@ export const CardShopPlanner = ({ eventId, eventData, iconData, onRatesCalculate
   //   return [...new Set(cardShopData.map((c) => c.RefreshGroup))];
   // }, [cardShopData]);
 
+  const strategy = config?.strategy ?? 'sr-reset';
+  const simArgs = useMemo(() => ({ cardShop: cardShopData ?? [], strategy }), [cardShopData, strategy]);
+  const simBundle = useSimBundle(eventId);
+  const precomputedRuns = useMemo(() => findPrecomputed(cardShopRatesSim, simArgs, simBundle)?.runs ?? null, [simArgs, simBundle]);
+  const settingsKey = useMemo(() => simKey(cardShopRatesSim, simArgs), [simArgs]);
+  // Rates computed under another strategy do not describe the selected one.
+  const rates = ratesStrategy === strategy ? storedRates : null;
+  const rounds = config?.rounds ?? 0;
+
+  const handleRun = useCallback(
+    (mode: SimMode) => {
+      if (!cardShopData || cardShopData.length === 0 || (mode === 'local' && rounds === 0)) return;
+      runSim(
+        () => cachedSim(cardShopRatesSim, simArgs, rounds, eventId, mode),
+        (run, isCurrent) => {
+          if (!isCurrent) return null;
+          onRatesCalculated(run.output, strategy);
+          return { mode: run.precomputed ? 'precomputed' : 'local', runs: run.runs };
+        },
+      );
+    },
+    // runSim (declared below, called only after render) is stable.
+    [cardShopData, simArgs, rounds, eventId, strategy],
+  );
+  // Rates are in memory only, so after a reload the precomputed ones (when the event has them) are applied again.
+  const {
+    source: simSource,
+    isRunning,
+    runSim,
+  } = useSimSource({
+    scope: `cardShop:${eventId}`,
+    settingsKey,
+    precomputedAvailable: precomputedRuns !== null,
+    hasResult: rates !== null,
+    applyPrecomputed: () => handleRun('precomputed'),
+  });
+  const precomputedSwitch = usePrecomputedSwitch(simSource);
+
   if (!config) return;
 
-  const handleRun = () => {
-    const cardPool = cardShopData || [];
-    if (cardPool.length === 0 || config.rounds === 0) return;
-
-    setIsRunning(true);
-    void runAsync(() => {
-      const simResult = runCardShopSimulation(cardPool, config.rounds, config.strategy);
-      setSimulationTotalResult(simResult);
-
-      const avgCosts: Record<string, number> = {};
-      const avgRewards: Record<string, number> = {};
-      Object.entries(simResult.costs).forEach(([key, total]) => (avgCosts[key] = total / config.rounds));
-      Object.entries(simResult.rewards).forEach(([key, total]) => (avgRewards[key] = total / config.rounds));
-      const avgFlips = simResult.totalFlips / config.rounds;
-
-      onRatesCalculated({ avgCosts, avgRewards, avgFlips });
-    }).finally(() => setIsRunning(false));
-  };
   const handleSetMaxRounds = () => {
     if (!rates || !remainingCurrency || rates.avgFlips <= 0) return;
 
@@ -198,10 +156,24 @@ export const CardShopPlanner = ({ eventId, eventData, iconData, onRatesCalculate
             </div>
           </div>
           <div>
-            <label className="text-sm font-bold">{t('ui.simulationCount')}</label>
-            <input type="number" value={config.rounds} onChange={(e) => setConfig(((p) => ({ ...p, rounds: parseInt(e.target.value) || 0 }))(config))} className="w-full p-2 mt-1 rounded border" />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-sm font-bold">{t('ui.simulationCount')}</label>
+              <PrecomputedSwitch on={precomputedSwitch.on} precomputedRuns={precomputedRuns} isRunning={isRunning} onTurnOn={() => handleRun('precomputed')} onTurnOff={precomputedSwitch.turnOff} />
+            </div>
+            <input
+              type="number"
+              value={precomputedSwitch.on ? (precomputedRuns ?? config.rounds) : config.rounds}
+              disabled={precomputedSwitch.on}
+              onChange={(e) => setConfig(((p) => ({ ...p, rounds: parseInt(e.target.value) || 0 }))(config))}
+              className="w-full p-2 mt-1 rounded border disabled:text-neutral-400 dark:disabled:text-neutral-500"
+            />
           </div>
-          <SimRunButton isRunning={isRunning} onClick={handleRun} className="w-full bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white font-bold py-2 rounded-lg">
+          <SimRunButton
+            isRunning={isRunning}
+            onClick={() => handleRun('local')}
+            disabled={precomputedSwitch.on}
+            className="w-full bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white font-bold py-2 rounded-lg"
+          >
             {t('button.runSimulation')}
           </SimRunButton>
 
@@ -227,17 +199,17 @@ export const CardShopPlanner = ({ eventId, eventData, iconData, onRatesCalculate
           </div>
 
           {/* Result UI */}
-          {simulationTotalResult && rates && (
+          {rates && (
             <div>
-              <h3 className="font-bold dark:text-neutral-200">{t('cardShop.simulationStats').replace('{rounds}', config.rounds.toLocaleString())}</h3>
+              <h3 className="font-bold dark:text-neutral-200">{t('cardShop.simulationStats').replace('{rounds}', (simSource?.runs ?? config.rounds).toLocaleString())}</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
                 <div className="bg-red-50 dark:bg-red-900/40 p-3 rounded-lg">
                   <h4 className="font-semibold text-red-800 dark:text-red-300 mb-2">{t('cardShop.avgCostPerFlip')}</h4>
                   <div className="flex flex-wrap gap-2">
                     {/* Apply flex-wrap to display icons only */}
                     <div className="flex flex-wrap gap-2">
-                      {Object.entries(simulationTotalResult.costs).map(([key, totalAmount]) => {
-                        const avgAmountPerFlip = totalAmount / simulationTotalResult.totalFlips;
+                      {Object.entries(rates.avgCosts).map(([key, perRound]) => {
+                        const avgAmountPerFlip = perRound / rates.avgFlips;
                         return <ItemIcon key={key} type={key.split('_')[0]} itemId={key.split('_')[1]} amount={avgAmountPerFlip} size={11} eventData={eventData} iconData={iconData} />;
                       })}
                     </div>
@@ -246,10 +218,10 @@ export const CardShopPlanner = ({ eventId, eventData, iconData, onRatesCalculate
                 <div className="bg-green-50 dark:bg-green-900/40 p-3 rounded-lg">
                   <h4 className="font-semibold text-green-800 dark:text-green-300 mb-2">{t('cardShop.avgRewardPerFlip')}</h4>
                   <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-2">
-                    {Object.entries(simulationTotalResult.rewards)
-                      .sort(([, a], [, b]) => b - a)
-                      .map(([key, totalAmount]) => {
-                        const avgAmount = totalAmount / simulationTotalResult.totalFlips;
+                    {Object.entries(rates.avgRewards)
+                      .sort(([ka, a], [kb, b]) => getItemSortPriority(ka, eventData) - getItemSortPriority(kb, eventData) || b - a)
+                      .map(([key, perRound]) => {
+                        const avgAmount = perRound / rates.avgFlips;
                         if (avgAmount < 0.001) return null;
                         const [type, id] = key.split('_');
 

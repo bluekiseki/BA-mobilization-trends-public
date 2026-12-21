@@ -37,6 +37,7 @@ export interface Student {
 }
 
 export interface BannerPeriod {
+  customName?: string;
   id: string; // startTime_endTime
   startTime: string;
   endTime: string;

@@ -10,5 +10,6 @@ export function getPlannerEventName(eventList: EventListData, eventId: number, l
   return entry?.[EVENT_LOCALE_KEY[lang]] || entry?.Jp || fallback;
 }
 
-export const isPublicPlannerEvent = (eventList: EventListData, eventId: number): boolean => findEventEntry(eventList, eventId)?.Planable !== false;
+/** A rerun's own entry (e.g. 10851) wins over the original (851): findEventEntry looks up the original first, so a hidden rerun would slip through. */
+export const isPublicPlannerEvent = (eventList: EventListData, eventId: number): boolean => (eventList[String(eventId)] ?? findEventEntry(eventList, eventId))?.Planable !== false;
 export const isRerunEvent = (eventId: number): boolean => eventId > 10000 && eventId < 60000;

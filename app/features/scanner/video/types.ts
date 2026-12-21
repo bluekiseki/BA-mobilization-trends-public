@@ -239,10 +239,13 @@ export interface VideoScanOutput extends VideoReplay {
 
 export type VideoLogLevel = 'info' | 'warn' | 'error';
 
+export type VideoDecoderKind = 'webcodecs' | 'wasm';
+
 /** Messages the scan code emits while running; the worker forwards them to the page. */
 export interface VideoScanNotifier {
   log: (message: string, level?: VideoLogLevel) => void;
-  progress: (percent: number, step: string) => void;
+  /** `decoder` is set while frames are being decoded, so the page can label the decoder actually in use. */
+  progress: (percent: number, step: string, decoder?: VideoDecoderKind) => void;
   /** Raw per-keyframe recognition for the live preview; may be dropped without affecting results. */
   preview: (frame: PreviewFrame) => void;
 }

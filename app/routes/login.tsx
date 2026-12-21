@@ -80,9 +80,9 @@ export default function LoginPage() {
             </div>
 
             <p className="border-t border-neutral-200 dark:border-neutral-700 pt-4 text-sm text-neutral-500 dark:text-neutral-400 text-center">
-              {t('common.noAccount')}{' '}
+              {t('common.divider')}{' '}
               <Link to={localeLink(locale, '/signup')} className="text-blue-600 dark:text-blue-400 hover:underline font-medium">
-                {t('common.signUp')}
+                {t('common.createAccount')}
               </Link>
             </p>
           </div>

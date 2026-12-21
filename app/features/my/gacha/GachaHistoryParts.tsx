@@ -42,8 +42,8 @@ export function createForm(server: GachaHistoryServer, entry?: GachaHistoryEntry
       }
     : { bannerId: '', server, date: new Date().toISOString().slice(0, 10), pullCount: '', goalPullCount: '', initialCharge: '0', initialChargeLimited: '0', notes: '', results: [] };
 }
-export function bannerLabel(banner: BannerPeriod, studentNames: Map<number, string>): string {
-  return `${banner.startTime.slice(0, 10)} · ${banner.pickupStudents.map((student) => studentNames.get(student.id) ?? student.name).join(' / ')}`;
+export function bannerLabel(banner: BannerPeriod, studentNames: Map<number, string>, day: (time: string) => string = (time) => time.slice(0, 10)): string {
+  return `${day(banner.startTime)} · ${banner.pickupStudents.map((student) => studentNames.get(student.id) ?? student.name).join(' / ')}`;
 }
 export function getBannerDate(banner: BannerPeriod, date: string): string {
   const start = banner.startTime.slice(0, 10);

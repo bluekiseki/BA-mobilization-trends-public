@@ -5,7 +5,7 @@ import { editHistory } from './history/history';
 import { readLocalProfile } from './history/profileSnapshot';
 import { applyProfileData } from './syncStore';
 
-const localKeys = new Set(['growthPlans', 'equipmentPlan', 'resourcePlan', 'raidHistory', 'gachaHistory', 'gacha_prefs', 'gacha_strategies']);
+const localKeys = new Set(['growthPlans', 'equipmentPlan', 'resourcePlan', 'raidHistory', 'raidPlans', 'gachaHistory', 'gacha_prefs', 'gacha_strategies']);
 const supported = (key: string) => localKeys.has(key) || key.startsWith('eventPlans:');
 export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 

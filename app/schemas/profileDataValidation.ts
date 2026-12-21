@@ -1,3 +1,4 @@
+import { customBannersSchema } from './customBanners';
 import { z } from 'zod';
 import { growthPlanSchema } from '../types/growthPlan';
 import { bannerStrategySchema, studentStrategyConfigSchema } from '../types/gacha';
@@ -25,6 +26,8 @@ const raidHistoryStudentSchema = z.object({
   level: z.number().int().min(1).max(90).optional(),
   equipment: z.tuple([z.number().int().min(0).max(10), z.number().int().min(0).max(10), z.number().int().min(0).max(10)]).optional(),
   skills: z.object({ ex: z.number().int().min(1).max(5), normal: z.number().int().min(0).max(10), passive: z.number().int().min(0).max(10), sub: z.number().int().min(0).max(10) }).optional(),
+  affection: z.number().int().min(1).max(100).optional(),
+  potential: z.object({ hp: z.number().int().min(0).max(25), atk: z.number().int().min(0).max(25), heal: z.number().int().min(0).max(25) }).optional(),
   notes: z.string().max(200).optional(),
 });
 
@@ -63,6 +66,26 @@ const raidHistoryEntrySchema = z.object({
   guideUrl: httpUrlSchema.optional(),
   noGuide: z.boolean().optional(),
   notes: z.string().max(200).optional(),
+});
+
+const raidPlanPartySchema = z.object({
+  id: z.string().min(1).max(32),
+  label: z.string().max(40).optional(),
+  included: z.boolean(),
+  teams: z.array(raidHistoryTeamSchema).min(1).max(30),
+  score: z.number().int().min(0).max(10_000_000_000).optional(),
+  rank: z.number().int().min(1).max(10_000_000).optional(),
+  guideUrl: z.string().max(500).optional(),
+  notes: z.string().max(200).optional(),
+});
+
+const raidPlanSchema = z.object({
+  id: z.string().min(1).max(32),
+  server: z.enum(['jp', 'kr', 'tw', 'asia', 'global', 'na']),
+  raidId: z.string().min(1).max(10),
+  armorType: z.string().min(1).max(20).optional(),
+  included: z.boolean().optional(),
+  parties: z.array(raidPlanPartySchema).max(20),
 });
 
 const gachaHistoryResultSchema = z.object({
@@ -116,6 +139,7 @@ export const ProfileDataSchemas = {
   }),
 
   gacha_prefs: z.looseObject({
+    customBanners: customBannersSchema.optional(),
     server: z.enum(['KR', 'JP']).optional(),
     customPercentiles: z.array(z.number().min(0).max(100)).max(50).optional(),
     incomeConfig: z.looseObject({}).optional(),
@@ -128,6 +152,10 @@ export const ProfileDataSchemas = {
 
   raidHistory: z.object({
     entries: z.array(raidHistoryEntrySchema).max(2000),
+  }),
+
+  raidPlans: z.object({
+    plans: z.array(raidPlanSchema).max(200),
   }),
 
   gachaHistory: z.object({

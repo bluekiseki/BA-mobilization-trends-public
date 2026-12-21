@@ -6,8 +6,8 @@ import { calculateScoreFromTime, calculateTimeFromScore } from '~/utils/calculat
 import type { GameServer } from '~/types/data';
 import DifficultySettingsPanel, { type DifficultySettings } from './DifficultySettingsPanel';
 import { useTranslation } from 'react-i18next';
-import type { HistogramDataPoint } from './ScoreHistogram';
-import ScoreHistogram from './ScoreHistogram';
+import DifficultyHistogram from '../DifficultyHistogram';
+import { buildDifficultyBins, type DifficultySeries } from '../difficultyBins';
 import { CustomNumberInput } from '~/components/common/CustomInput';
 import DifficultyLegend from '../DifficultyLegend';
 
@@ -24,18 +24,9 @@ interface RaidClearStatusGraphProps {
   id: string;
 }
 
-const formatTimeFromUnits = (units: number): string => {
-  const totalSeconds = units / 100;
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${seconds.toFixed(2).padStart(5, '0')}`;
-};
-
 // Helper function to find a "nice" clean number for the bin size (e.g., multiples of 6000 for 1 minute, or 1000 for 10s)
 const getCleanBinSize = (rawSize: number) => {
-  if (rawSize <= 10) return 10; // 0.1s
-  if (rawSize <= 20) return 20; // 0.2s
-  if (rawSize <= 50) return 50; // 0.5s
+  if (rawSize <= 50) return rawSize > 0 ? rawSize : 100 / 30;
   if (rawSize <= 100) return 100; // 1s
   if (rawSize <= 150) return 150; // 1.5s
   if (rawSize <= 200) return 200; // 2s
@@ -63,7 +54,7 @@ const generateDefaultSettings = (): DifficultySettings => {
 };
 
 export default function RaidClearStatusGraph({ scores, tierCounter, boss, server, id }: RaidClearStatusGraphProps) {
-  const [histogramData, setHistogramData] = useState<HistogramDataPoint[]>([]);
+  const [scale, setScale] = useState(1);
   const [isSettingsVisible, setIsSettingsVisible] = useState(false);
   const [difficultySettings, setDifficultySettings] = useState<DifficultySettings>(generateDefaultSettings());
   const [rankRange, setRankRange] = useState<{ min: number; max: number | null }>({
@@ -77,52 +68,52 @@ export default function RaidClearStatusGraph({ scores, tierCounter, boss, server
     setRankRange({ min: 1, max: tierCounter[4] });
   }, [scores, boss, server, id]);
 
-  const timeDataByDifficulty: Record<string, number[]> = useMemo(() => {
-    if (!scores || scores.length === 0) return {};
+  const { scoresByDifficulty, ranksByDifficulty } = useMemo(() => {
+    const ranksByDifficulty: Record<string, number[]> = {};
     const dataByDiff: Record<string, number[]> = {};
-    for (let rank = 1; rank <= scores.length; rank++) {
+    for (let rank = Math.max(1, Math.ceil(rankRange.min)); rank <= scores.length; rank++) {
       const score = scores[rank - 1];
       if (rankRange.max && rank > rankRange.max) break;
 
       const difficulty = getDifficultyFromScoreAndBoss(score, server, id);
       const timeInSeconds = calculateTimeFromScore(score, boss, server, id);
-      if (timeInSeconds !== undefined) {
-        const timeInUnits = Math.round(timeInSeconds * 100);
+      if (timeInSeconds !== undefined && timeInSeconds >= 0) {
+        (ranksByDifficulty[difficulty] ??= []).push(rank);
         if (!dataByDiff[difficulty]) dataByDiff[difficulty] = [];
-        dataByDiff[difficulty].push(timeInUnits);
+        dataByDiff[difficulty].push(score);
       }
     }
-    return dataByDiff;
-  }, [scores, boss, server, id, rankRange.max]);
+    return { scoresByDifficulty: dataByDiff, ranksByDifficulty };
+  }, [scores, boss, server, id, rankRange.min, rankRange.max]);
 
-  // Replace the problematic useMemo section with useEffect
+  const visibilityKey = difficultyInfo.map(({ name }) => (difficultySettings[name]?.isVisible ? '1' : '0')).join('');
+
   useEffect(() => {
-    if (!timeDataByDifficulty || Object.keys(timeDataByDifficulty).length === 0) return;
+    if (!scoresByDifficulty || Object.keys(scoresByDifficulty).length === 0) return;
 
     const rankRange_max = rankRange.max || 20000;
     const pixelsPerBin = window.innerWidth < 640 ? 3 : 10;
     const binAllCnt = (window.innerWidth - 50) / pixelsPerBin;
-    const itemAllCnt = rankRange_max - rankRange.min + 1;
-    let [startRank, endRank] = [1, 1];
+    // Share the bin budget among visible difficulties only, so hiding some widens the bins' resolution for the rest
+    const visibleItemCnt = difficultyInfo.reduce((sum, { name }) => (difficultySettings[name]?.isVisible ? sum + (scoresByDifficulty[name]?.length ?? 0) : sum), 0);
+    const itemAllCnt = visibleItemCnt > 0 ? visibleItemCnt : rankRange_max - rankRange.min + 1;
 
     const newSettings = { ...difficultySettings };
     let hasChanges = false;
 
     for (const { name } of difficultyInfo) {
-      const diffArray = timeDataByDifficulty[name]?.filter((_v, i) => startRank + i <= rankRange_max) || [];
+      const diffArray = scoresByDifficulty[name] ?? [];
 
       if (diffArray.length > 0) {
         const itemDiffCnt = diffArray.length;
-        endRank += itemDiffCnt - 1;
-        if (rankRange.max && endRank > rankRange.max) endRank = rankRange.max;
         const dinDiffCnt = (binAllCnt * itemDiffCnt) / itemAllCnt;
 
-        const scoreDiffp9 = diffArray[Math.floor(itemDiffCnt * 0.9)];
-        const scoreDiffp0 = diffArray[0];
+        const scoreDiffp9 = (calculateTimeFromScore(diffArray[Math.floor(itemDiffCnt * 0.9)], boss, server, id) ?? 0) * 100;
+        const scoreDiffp0 = (calculateTimeFromScore(diffArray[0], boss, server, id) ?? 0) * 100;
         const scoreDiffRange = (scoreDiffp9 - scoreDiffp0) / 0.9;
 
         const cleanBinSize = getCleanBinSize(scoreDiffRange / dinDiffCnt);
-        const timeout = scoreDiffp0 + scoreDiffRange;
+        const timeout = scoreDiffp0 + Math.max(scoreDiffRange, cleanBinSize);
 
         if (newSettings[name]?.binSize !== cleanBinSize || newSettings[name]?.timeout !== timeout) {
           newSettings[name] = {
@@ -133,8 +124,6 @@ export default function RaidClearStatusGraph({ scores, tierCounter, boss, server
           };
           hasChanges = true;
         }
-
-        startRank = endRank = endRank + 1;
       } else {
         if (newSettings[name]?.binSize !== 200 || newSettings[name]?.timeout !== 36000) {
           newSettings[name] = {
@@ -150,97 +139,39 @@ export default function RaidClearStatusGraph({ scores, tierCounter, boss, server
 
     // Prevent unnecessary re-renders and infinite loops by updating state only when there are actual changes
     if (hasChanges) {
+      setScale(1);
       setDifficultySettings(newSettings);
     }
-  }, [timeDataByDifficulty, rankRange.min, rankRange.max]); // Remove difficultySettings from the dependency array
+    // Depend on visibility only (not binSize/timeout, which this effect writes) to avoid update loops
+  }, [scoresByDifficulty, rankRange.min, rankRange.max, visibilityKey]);
 
-  useEffect(() => {
-    if (!scores || scores.length === 0) return;
+  const series = useMemo(() => {
+    const groups: DifficultySeries[] = [];
+    for (const { name: difficulty } of difficultyInfo) {
+      const settings = difficultySettings[difficulty];
+      const values = scoresByDifficulty[difficulty];
+      if (!values?.length) continue;
+      const zero = calculateScoreFromTime(0, difficulty, boss, server, id);
+      const one = calculateScoreFromTime(1, difficulty, boss, server, id);
+      if (!settings.isVisible || zero === undefined || one === undefined || zero <= one) continue;
 
-    const newHistogramData: HistogramDataPoint[] = [];
-    let cumulativeRankCounter = 0;
-    for (const diffInfo of difficultyInfo) {
-      const diffName = diffInfo.name;
-      const settings = difficultySettings[diffName];
-      const times = timeDataByDifficulty[diffName];
-
-      if (!settings || !settings.isVisible || !timeDataByDifficulty[diffName]) {
-        cumulativeRankCounter += (times && times.length) || 0;
-        continue;
-      }
-
-      const bins: Map<string, number> = new Map();
-      const binMinTime: Map<string, number> = new Map();
-
-      for (let i = 0; i < settings.timeout; i += settings.binSize) {
-        const bucketName = `${formatTimeFromUnits(i)}-${formatTimeFromUnits(i + settings.binSize)}`;
-        bins.set(bucketName, 0);
-        binMinTime.set(bucketName, 0);
-      }
-
-      if (settings.showTimeout) {
-        bins.set(`>${formatTimeFromUnits(settings.timeout)}`, 0);
-      }
-
-      for (const time of times) {
-        if (time >= settings.timeout) {
-          if (settings.showTimeout) {
-            const bucketName = `>${formatTimeFromUnits(settings.timeout)}`;
-            bins.set(bucketName, (bins.get(bucketName) || 0) + 1);
-            binMinTime.set(bucketName, Math.max(binMinTime.get(bucketName) || 0, time));
-          }
-        } else {
-          const bucketIndex = Math.floor(time / settings.binSize);
-          const start = bucketIndex * settings.binSize;
-          const end = start + settings.binSize;
-          const bucketName = `${formatTimeFromUnits(start)}-${formatTimeFromUnits(end)}`;
-          bins.set(bucketName, (bins.get(bucketName) || 0) + 1);
-          binMinTime.set(bucketName, Math.max(binMinTime.get(bucketName) || 0, time));
-        }
-      }
-
-      const entries = Array.from(bins.entries());
-      let firstNonZeroIndex = -1;
-      let lastNonZeroIndex = -1;
-
-      entries.forEach(([, count], index) => {
-        if (count > 0) {
-          if (firstNonZeroIndex === -1) {
-            firstNonZeroIndex = index;
-          }
-          lastNonZeroIndex = index;
-        }
-      });
-
-      let finalEntries: [string, number][] = [];
-      if (firstNonZeroIndex !== -1) {
-        finalEntries = entries.slice(firstNonZeroIndex, lastNonZeroIndex + 1);
-      }
-
-      let binFlag = false;
-      finalEntries.forEach(([bucketName, count]) => {
-        if (count > 0) {
-          cumulativeRankCounter += count;
-        }
-
-        if (rankRange.min > cumulativeRankCounter) return;
-        if (binFlag) return;
-        if ((rankRange.max ? rankRange.max : Infinity) < cumulativeRankCounter) {
-          binFlag = true;
-        }
-
-        newHistogramData.push({
-          uniqueName: `${diffName}|${bucketName}`,
-          name: bucketName,
-          count: count,
-          minTime: binMinTime.get(bucketName) || null,
-          difficulty: diffName,
-          cumulativeCount: cumulativeRankCounter,
-        });
+      const rate = zero - one;
+      const timeout = settings.timeout / 100;
+      groups.push({
+        difficulty,
+        scores: values,
+        ranks: ranksByDifficulty[difficulty],
+        zero,
+        perSecond: rate,
+        size: Math.max(1, (settings.binSize * rate) / 100),
+        timeout,
+        showTimeout: settings.showTimeout,
       });
     }
-    setHistogramData(newHistogramData);
-  }, [scores, difficultySettings, rankRange, boss, server, id, timeDataByDifficulty]);
+    return groups;
+  }, [scoresByDifficulty, ranksByDifficulty, difficultySettings, boss, server, id]);
+
+  const { points, timeWidths, canHalve, canDouble } = useMemo(() => buildDifficultyBins(series, scale), [series, scale]);
 
   const handleRankChange = (type: 'min' | 'max', value: number) => {
     const numValue = value || 0;
@@ -249,14 +180,14 @@ export default function RaidClearStatusGraph({ scores, tierCounter, boss, server
 
   // Only the tiers shown by default (and that actually have data) get a legend chip - clicking one
   // flips the same `isVisible` setting the panel below edits.
-  const legendDifficulties = useMemo(() => DEFAULT_VISIBLE_DIFFICULTIES.filter((name) => (timeDataByDifficulty[name]?.length ?? 0) > 0), [timeDataByDifficulty]);
+  const legendDifficulties = useMemo(() => DEFAULT_VISIBLE_DIFFICULTIES.filter((name) => (scoresByDifficulty[name]?.length ?? 0) > 0), [scoresByDifficulty]);
 
   const activeDifficulties = useMemo(() => new Set(legendDifficulties.filter((name) => difficultySettings[name]?.isVisible)), [legendDifficulties, difficultySettings]);
 
   // Number of players per tier within the selected rank range.
   const legendCounts = useMemo(
-    () => Object.fromEntries(legendDifficulties.map((name) => [name, timeDataByDifficulty[name]?.length ?? 0])) as Partial<Record<DifficultyName, number>>,
-    [legendDifficulties, timeDataByDifficulty],
+    () => Object.fromEntries(legendDifficulties.map((name) => [name, scoresByDifficulty[name]?.length ?? 0])) as Partial<Record<DifficultyName, number>>,
+    [legendDifficulties, scoresByDifficulty],
   );
 
   const toggleDifficultyVisibility = (name: DifficultyName) => {
@@ -282,8 +213,8 @@ export default function RaidClearStatusGraph({ scores, tierCounter, boss, server
           <DifficultyLegend difficulties={legendDifficulties} activeDifficulties={activeDifficulties} onToggle={toggleDifficultyVisibility} counts={legendCounts} />
         </div>
         <div className="-mx-4 sm:mx-0">
-          {histogramData.length > 0 ? (
-            <ScoreHistogram data={histogramData} calculateScoreFromTime={(s: number, d: DifficultyName) => calculateScoreFromTime(s, d, boss, server, id) || 0} />
+          {points.length > 0 ? (
+            <DifficultyHistogram overview height={500} chartData={points} controls={{ canHalve, canDouble, onScale: (factor) => setScale(scale * factor) }} />
           ) : (
             <div className="text-center text-neutral-500 py-10">{t('noData')}</div>
           )}
@@ -312,7 +243,7 @@ export default function RaidClearStatusGraph({ scores, tierCounter, boss, server
               />
             </div>
           </div>
-          <DifficultySettingsPanel settings={difficultySettings} onChange={setDifficultySettings} />
+          <DifficultySettingsPanel settings={difficultySettings} timeWidths={timeWidths} onChange={setDifficultySettings} onWidthChange={() => setScale(1)} />
         </div>
       )}
     </div>

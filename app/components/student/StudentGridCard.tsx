@@ -113,7 +113,7 @@ export const StudentGridCard = ({ plan, studentInfo, onClick }: { plan: GrowthPl
             <div className="flex aspect-square w-full items-center justify-center text-xs text-neutral-400 bg-neutral-100 dark:bg-neutral-700">?</div>
           )}
           {unrecruited && <span className="absolute right-1 top-1 z-10 rounded bg-neutral-900/70 px-1 py-0.5 text-[9px] font-bold leading-none text-white">{t('growthCard.unrecruited')}</span>}
-          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent px-1 pb-1 pt-5">
+          <div className="absolute bottom-0 left-0 right-0 bg-linear-to-t from-black/70 to-transparent px-1 pb-1 pt-5">
             <p className="truncate text-center text-[10px] font-bold leading-none text-white" title={studentName}>
               {studentName}
             </p>

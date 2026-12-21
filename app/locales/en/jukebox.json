@@ -1,6 +1,6 @@
 {
   "title": "BGM Player",
-  "description": "Search for numbered BGM of \"Blue Archive\"",
+  "description": "Search for numbered BGM of Blue Archive",
   "filter_title": "Spoiler Filter",
   "actions": {
     "view_details": "View Details",
@@ -26,6 +26,14 @@
   },
   "studentCount": "{count} students",
   "itemCount": "{count} items",
+  "player": {
+    "previous": "Previous track",
+    "next": "Next track",
+    "play": "Play",
+    "pause": "Pause",
+    "expand": "Expand",
+    "minimize": "Minimize"
+  },
   "playback": {
     "options": "Playback Options",
     "play_random": "Play Random",
@@ -38,6 +46,7 @@
     "order": "Play order",
     "order_random": "Random",
     "order_sequential": "By number",
+    "order_random_unique": "Random (no repeats)",
     "id_range": "Number range",
     "id_range_from": "From number",
     "id_range_to": "To number",

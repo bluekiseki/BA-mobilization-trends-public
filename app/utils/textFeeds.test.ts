@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRaidUsage, formatSchedule, getFavorStatAt, jstToIso } from './textFeeds';
+import { buildRaidUsage, formatSchedule, getFavorStatAt, gmt9ToIso } from './textFeeds';
 import type { RaidInfo } from '~/types/data';
 import type { ScheduleItemV2 } from './calender.data.v2';
 import type { I18nLike } from './scheduleDisplay';
@@ -48,10 +48,10 @@ describe('getFavorStatAt', () => {
   });
 });
 
-describe('jstToIso', () => {
+describe('gmt9ToIso', () => {
   it('converts JST game timestamps to UTC', () => {
-    expect(jstToIso('2026-10-07 11:00:00')).toBe('2026-10-07T02:00:00Z');
-    expect(jstToIso(undefined)).toBe('');
+    expect(gmt9ToIso('2026-10-07 11:00:00')).toBe('2026-10-07T02:00:00Z');
+    expect(gmt9ToIso(undefined)).toBe('');
   });
 });
 
@@ -100,6 +100,16 @@ describe('shared feed and page data rules', () => {
     expect(getPlannerEventName(events, 999, 'en', 'Missing')).toBe('Missing');
     expect(isRerunEvent(10849)).toBe(true);
     expect(isRerunEvent(60849)).toBe(false);
+  });
+
+  it('hides a rerun whose own entry is not plannable even when the original is', async () => {
+    const { isPublicPlannerEvent } = await import('./eventList');
+    const entry = { Name: 'Event', Kr: 'KR', Jp: 'JP', En: null, Tw: null, OpenTime: '', CloseTime: '' };
+    const events = { '851': entry, '10851': { ...entry, Planable: false }, '852': { ...entry, Planable: false } };
+    expect(isPublicPlannerEvent(events, 851)).toBe(true);
+    expect(isPublicPlannerEvent(events, 10851)).toBe(false);
+    expect(isPublicPlannerEvent(events, 10852)).toBe(false);
+    expect(isPublicPlannerEvent(events, 10853)).toBe(true);
   });
 
   it('selects team sources at the documented season boundaries', async () => {

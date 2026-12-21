@@ -1,6 +1,7 @@
 // app/components/gacha/APSchedulePanel.tsx
 // Event schedule list with AP override dropdowns — extracted from IncomePlannerPanel.
 
+import { useScheduleMonthDay } from '~/utils/displayTime';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaCalendarAlt } from 'react-icons/fa';
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export default function APSchedulePanel({ schedules, apOverrides, onApChange }: Props) {
+  const monthDay = useScheduleMonthDay();
   const { t } = useTranslation('planner', { keyPrefix: 'gacha.income.timeline' });
   const { t: t_planner } = useTranslation('planner');
 
@@ -62,7 +64,7 @@ export default function APSchedulePanel({ schedules, apOverrides, onApChange }: 
           const currentOverride = apOverrides[item.id] ?? -1;
           return (
             <div key={item.id} className="flex items-center px-3 py-2 border-b border-neutral-50 dark:border-neutral-800/50 hover:bg-neutral-50 dark:hover:bg-neutral-800/30 transition-colors">
-              <div className="w-16 text-xs text-neutral-500 dark:text-neutral-500 font-mono shrink-0">{item.start.slice(5).replace('-', '/')}</div>
+              <div className="w-16 text-xs text-neutral-500 dark:text-neutral-500 font-mono shrink-0">{monthDay(item.start)}</div>
               <div className="w-12 shrink-0 flex justify-center">
                 <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${style.color}`}>{style.label}</span>
               </div>

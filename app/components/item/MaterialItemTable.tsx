@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useScheduleDay } from '~/utils/displayTime';
 import { useTranslation } from 'react-i18next';
 import { ItemIcon } from './Icon';
 import { MaterialLevelToggle, type MaterialDetailLevel } from './MaterialLevelToggle';
@@ -21,14 +22,19 @@ interface MaterialItemTableProps {
 }
 
 // Event shop and coin shop income have no shared label elsewhere; the other sources reuse the game terms.
-const KIND_LABEL_KEYS: Record<IncomeKind, string> = {
+/** Label of each income source, shared with the inventory's sheet view. */
+export const INCOME_KIND_LABEL_KEYS = {
   event: 'game:event',
-  eventFixed: 'planner:materialTable.kind.eventFixed',
+  eventAuto: 'planner:materialTable.kind.eventAuto',
   raid: 'game:raid',
   eraid: 'game:eraid',
+  jfd: 'game:jfd',
   multifloor: 'game:multifloor',
   coinShop: 'planner:materialTable.kind.coinShop',
-};
+  farming: 'game:campaign',
+  bounty: 'calendar:campaign.bounty',
+  scrimmage: 'calendar:campaign.scrimmage',
+} as const satisfies Record<IncomeKind, string>;
 
 const num = (value: number) => value.toLocaleString();
 
@@ -95,13 +101,14 @@ export const MaterialItemTable = ({ row, eventData, iconData, locale, level, sho
 };
 
 const SourceRows = ({ source, showEntries }: { source: MaterialRow['sources'][number]; showEntries: boolean }) => {
+  const day = useScheduleDay();
   const { t } = useTranslation(['planner', 'ui', 'game', 'students']);
   const tStr = t as (key: string) => string;
   return (
     <>
       <tr>
         <th scope="row" className="pl-4 pr-2 py-1 text-left font-normal text-neutral-500 dark:text-neutral-400">
-          {tStr(KIND_LABEL_KEYS[source.kind])}
+          {tStr(INCOME_KIND_LABEL_KEYS[source.kind])}
         </th>
         <td className="px-2 py-1 text-right dark:text-neutral-300">{num(source.total)}</td>
       </tr>
@@ -113,7 +120,7 @@ const SourceRows = ({ source, showEntries }: { source: MaterialRow['sources'][nu
                 <span title={entry.name} className="truncate">
                   {entry.name}
                 </span>
-                <span className="shrink-0 text-neutral-400 dark:text-neutral-500">{entry.date.slice(5)}</span>
+                <span className="shrink-0 text-neutral-400 dark:text-neutral-500">{day(`${entry.date.slice(0, 10)} 11:00:00`).slice(5)}</span>
                 {entry.prediction && (
                   <span className="shrink-0 rounded px-1 text-[10px] bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">{tStr('students:recruitStatus.predicted')}</span>
                 )}

@@ -1,5 +1,6 @@
 import type { EventData, StudentData } from '~/types/plannerData';
 import { getGiftAffectionList } from '~/utils/student/giftAffectionList';
+import { dedupeCombatStyleForms } from '~/utils/combatStyle';
 
 export interface GiftStudentEntry {
   id: string;
@@ -44,5 +45,8 @@ export const buildGiftToStudentsMap = (allStudents: StudentData | undefined, eve
 // further benefit and shouldn't be listed) ---
 
 export function filterGiftStudentsForDisplay(students: GiftStudentEntry[], rarity: number): GiftStudentEntry[] {
-  return students.filter((s) => !(rarity === 3 && s.affectionPoints === 120));
+  return dedupeCombatStyleForms(
+    students.filter((s) => !(rarity === 3 && s.affectionPoints === 120)),
+    (s) => Number(s.id),
+  );
 }

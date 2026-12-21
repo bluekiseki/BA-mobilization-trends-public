@@ -3,13 +3,13 @@
 // Presentational panel for the resource-projection chart. Extracted from the
 // old ResourcePanel.tsx render body — the derivation now lives in
 // useResourceProjection(). Shared by planner/resources and planner/inventory.
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { meanFromDist } from '~/utils/gachaEngine';
 import { getPercentileFromDist } from '~/utils/elephEligmaCalc';
-import ResourceTimelineChart from './ResourceTimelineChart';
-import { groupTimelineAnnotations, ResourceEventLogList } from './ResourceEventLog';
+import ResourceTimelineChart, { getSourceMeta } from './ResourceTimelineChart';
+import { eventRowId, groupTimelineAnnotations, ResourceEventLogList } from './ResourceEventLog';
 import { ItemIcon } from '~/components/item/Icon';
 import type { EventData, IconData, IconInfo, IconInfos } from '~/types/plannerData';
 import { getLocalizeEtcName } from '~/utils/locale';
@@ -35,6 +35,10 @@ interface ResourceTimelinePanelProps {
   locale: string;
   /** Rendered inside the container when the selected item is a student eleph. */
   studentPlansSection?: React.ReactNode;
+  /** Most of the selected item that coins in by each chart date could still buy; drawn as a band over the line. */
+  optionalByDate?: Record<string, number>;
+  /** A level the selected item should reach (goals without a deadline), drawn across the chart. */
+  goalLine?: { value: number; label: string };
 }
 
 export default function ResourceTimelinePanel({
@@ -48,6 +52,8 @@ export default function ResourceTimelinePanel({
   iconData,
   locale,
   studentPlansSection,
+  optionalByDate,
+  goalLine,
 }: ResourceTimelinePanelProps) {
   const { t, i18n } = useTranslation('resources');
   const { t: t_ui } = useTranslation('ui');
@@ -106,6 +112,13 @@ export default function ResourceTimelinePanel({
     if (!effectiveKey) return [];
     return groupTimelineAnnotations(annotations[effectiveKey] ?? {});
   }, [effectiveKey, annotations]);
+
+  // A log row hovered (or clicked to pin) is highlighted on the chart; the pin clears when another item opens.
+  const [hoverRowId, setHoverRowId] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<{ key: string | undefined; id: string } | null>(null);
+  const pinnedId = pinned && pinned.key === effectiveKey ? pinned.id : null;
+  const activeRow = groupedEventLog.find((row) => eventRowId(row) === (hoverRowId ?? pinnedId));
+  const highlight = activeRow ? { start: activeRow.startDate, end: activeRow.endDate, color: getSourceMeta(activeRow.entry.source).color } : undefined;
 
   const selectedTimeline = effectiveKey ? timelines[effectiveKey] : undefined;
   const hasBand = selectedTimeline ? selectedTimeline.some((p) => p.probabilistic || p.p10 !== p.p90) : false;
@@ -221,6 +234,9 @@ export default function ResourceTimelinePanel({
                 planningLine={hasBand ? planningTimelines[effectiveKey] : undefined}
                 planningLabel={hasBand ? planningLabel : undefined}
                 resolveItemLabel={getLabelForKey}
+                optionalByDate={effectiveKey === selectedKey ? optionalByDate : undefined}
+                goalLine={effectiveKey === selectedKey ? goalLine : undefined}
+                highlight={highlight}
               />
             </div>
           </div>
@@ -230,7 +246,13 @@ export default function ResourceTimelinePanel({
       {/* Event log */}
       {groupedEventLog.length > 0 && (
         <div className="px-4 pb-3 pt-1 space-y-1.5 border-t border-neutral-100 dark:border-neutral-800">
-          <ResourceEventLogList rows={groupedEventLog} resolveItemLabel={getLabelForKey} />
+          <ResourceEventLogList
+            rows={groupedEventLog}
+            resolveItemLabel={getLabelForKey}
+            activeId={hoverRowId ?? pinnedId}
+            onHoverRow={setHoverRowId}
+            onSelectRow={(id) => setPinned((prev) => (prev && prev.key === effectiveKey && prev.id === id ? null : { key: effectiveKey, id }))}
+          />
         </div>
       )}
     </>

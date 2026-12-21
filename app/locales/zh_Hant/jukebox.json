@@ -1,6 +1,6 @@
 {
   "title": "BGM 播放器",
-  "description": "搜尋「蔚藍檔案」的編號BGM",
+  "description": "搜尋《蔚藍檔案》的編號BGM",
   "filter_title": "劇透過濾器",
   "actions": {
     "view_details": "查看詳情",
@@ -26,6 +26,14 @@
   },
   "studentCount": "{count}名",
   "itemCount": "{count}個項目",
+  "player": {
+    "previous": "上一首",
+    "next": "下一首",
+    "play": "播放",
+    "pause": "暫停",
+    "expand": "展開",
+    "minimize": "最小化"
+  },
   "playback": {
     "options": "播放選項",
     "play_random": "隨機播放",
@@ -38,6 +46,7 @@
     "order": "播放順序",
     "order_random": "隨機",
     "order_sequential": "依編號",
+    "order_random_unique": "隨機 (不重複)",
     "id_range": "編號範圍",
     "id_range_from": "起始編號",
     "id_range_to": "結束編號",

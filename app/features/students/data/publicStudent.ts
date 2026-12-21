@@ -1,6 +1,21 @@
 import { z } from 'zod';
 
-const skillSchema = z.object({
+const skillCombatSchema = z.object({
+  Radius: z.array(z.object({ Type: z.string() })).optional(),
+  Effects: z
+    .array(
+      z.object({
+        Type: z.string(),
+        Target: z.union([z.string(), z.array(z.string())]).optional(),
+        Stat: z.string().optional(),
+        Icon: z.string().optional(),
+        Scale: z.array(z.number()).optional(),
+        Value: z.array(z.array(z.unknown())).optional(),
+      }),
+    )
+    .optional(),
+});
+const skillSchema = skillCombatSchema.extend({
   Name: z.string(),
   Desc: z.string(),
   Parameters: z.array(z.array(z.string())).default([]),
@@ -10,12 +25,12 @@ const exSchema = skillSchema.extend({ ExtraSkills: z.array(skillSchema).optional
 // Public and bond gear skills can also carry upgraded variants
 const publicSchema = exSchema;
 // A summon's own skills; the basic attacks have no text and are dropped when the catalog is read
-const summonSkillSchema = z.object({ Name: z.string().optional(), Desc: z.string().optional(), Parameters: z.array(z.array(z.string())).default([]), Type: z.string().optional() });
+const summonSkillSchema = skillCombatSchema.extend({ Name: z.string().optional(), Desc: z.string().optional(), Parameters: z.array(z.array(z.string())).default([]), Type: z.string().optional() });
 export const summonSchema = z.object({ Id: z.number(), Name: z.string(), Skills: z.array(summonSkillSchema).default([]) });
 /** The student skill whose level a summon skill follows in game: EX, Normal (Public), Enhanced (Passive) or Sub (ExtraPassive). */
 export type SummonFollow = 'Ex' | 'Public' | 'Passive' | 'ExtraPassive';
 export type PublicSummonSkill = PublicSkill & { follows: SummonFollow };
-export type PublicSummon = { Id: number; Name: string; skills: PublicSummonSkill[] };
+export type PublicSummon = { Id: number; Name: string; skills: PublicSummonSkill[]; combatSkills?: PublicSkill[] };
 const FOLLOWS: Record<string, SummonFollow> = { Ex: 'Ex', Public: 'Public', GearPublic: 'Public', Passive: 'Passive', WeaponPassive: 'Passive', ExtraPassive: 'ExtraPassive' };
 /** Keeps the summon skills that have a description and a student skill to follow, which are the only ones worth showing. */
 export function summonDisplay(summon: z.infer<typeof summonSchema>): PublicSummon {
@@ -23,7 +38,8 @@ export function summonDisplay(summon: z.infer<typeof summonSchema>): PublicSummo
     const follows = FOLLOWS[skill.Type ?? ''];
     return skill.Name && skill.Desc && follows ? [{ Name: skill.Name, Desc: skill.Desc, Parameters: skill.Parameters, follows }] : [];
   });
-  return { Id: summon.Id, Name: summon.Name, skills };
+  const combatSkills = summon.Skills.filter((skill) => skill.Effects?.length).map((skill) => ({ ...skill, Name: skill.Name ?? '', Desc: skill.Desc ?? '' }));
+  return { Id: summon.Id, Name: summon.Name, skills, ...(combatSkills.length ? { combatSkills } : {}) };
 }
 export const publicStudentSchema = z.object({
   Id: z.number().int().positive(),
@@ -40,6 +56,8 @@ export const publicStudentSchema = z.object({
   StarGrade: z.number(),
   // Whether the student is out on [JP, Global, CN]
   IsReleased: z.array(z.boolean()).default([]),
+  // Recruit type on [JP, Global, CN]: 0 permanent, 1 limited, 2 welfare/event, 3 fes, 4 archive
+  IsLimited: z.array(z.number()).default([]),
   StreetBattleAdaptation: z.number(),
   OutdoorBattleAdaptation: z.number(),
   IndoorBattleAdaptation: z.number(),
@@ -105,6 +123,7 @@ export const studentSummarySchema = publicStudentSchema.pick({
   MaxHP100: true,
   DefensePower100: true,
   HealPower100: true,
+  IsLimited: true,
 });
 export type StudentSummary = z.infer<typeof studentSummarySchema>;
 export function studentSummary(student: StudentSummary) {
@@ -131,6 +150,7 @@ export function studentSummary(student: StudentSummary) {
     MaxHP100,
     DefensePower100,
     HealPower100,
+    IsLimited,
   } = student;
   return {
     Id,
@@ -155,19 +175,32 @@ export function studentSummary(student: StudentSummary) {
     MaxHP100,
     DefensePower100,
     HealPower100,
+    IsLimited,
   };
 }
+const TAG_PREFIXES: Record<string, string> = { b: 'Buff_', d: 'Debuff_', s: 'Special_', c: 'CC_' };
+
+// A stat tag such as <b:Name> or <s:Name='Label'>. The label may contain apostrophes, so it is matched lazily up to the closing "'>".
+// Single source of the pattern: capturing groups (prefix, name, label) for replace/match, non-capturing for split, where extra groups would leak into the result.
+const buildTagSource = (capture: boolean) => {
+  const group = (pattern: string) => (capture ? `(${pattern})` : `(?:${pattern})`);
+  return `<${group('[bdsc]')}:${group(String.raw`\w+`)}(?:='${group('[^>]*?')}')?>`;
+};
+const TAG_RE = new RegExp(buildTagSource(true), 'g');
+const TAG_TOKEN_RE = new RegExp(`^${buildTagSource(true)}$`);
+// Splits a description into <?n>, stat tags, <kb:n> and line breaks, keeping the separators.
+const DESCRIPTION_SPLIT_RE = new RegExp(String.raw`(<\?\d+>|${buildTagSource(false)}|<kb:\d+>|\\n)`);
+
 export function skillDescription(skill: PublicSkill, level: number, translate: (key: string, fallback: string) => string): string {
   return skill.Desc.replace(/<\?(\d+)>/g, (match, index: string) => skill.Parameters[Number(index) - 1]?.[level - 1] ?? match)
     .replace(/<kb:(\d+)>/g, '$1')
-    .replace(/<([bdsc]):(\w+)>/g, (_, prefix: string, name: string) => translate(`${({ b: 'Buff_', d: 'Debuff_', s: 'Special_', c: 'CC_' } as Record<string, string>)[prefix]}${name}`, name))
+    .replace(TAG_RE, (_, prefix: string, name: string, label?: string) => label || translate(`${TAG_PREFIXES[prefix]}${name}`, name))
     .replace(/<[^>]*>/g, '')
     .replace(/\\n/g, '\n');
 }
 
-export type SkillDescriptionPart = { kind: 'text'; text: string } | { kind: 'value'; text: string } | { kind: 'tag'; statKey: string; name: string };
+export type SkillDescriptionPart = { kind: 'text'; text: string } | { kind: 'value'; text: string } | { kind: 'tag'; statKey: string; name: string; label?: string };
 
-const TAG_PREFIXES: Record<string, string> = { b: 'Buff_', d: 'Debuff_', s: 'Special_', c: 'CC_' };
 // Parameters may contain numbers or description fragments with tags and line breaks.
 const isPlainValue = (value: string) => /^[\d.,%+\-~/x×() ]+$/.test(value) && /\d/.test(value);
 
@@ -175,7 +208,7 @@ function tokenizeDescription(desc: string, skill: PublicSkill, level: number, de
   // Keeps every tag this renderer knows (<?n>, <b|d|s|c:Name>, <kb:n>) and drops the rest
   return desc
     .replace(/<(?![?bdsc][:?\d]|kb:)[^>]*>/g, '')
-    .split(/(<\?\d+>|<[bdsc]:\w+>|<kb:\d+>|\\n)/)
+    .split(DESCRIPTION_SPLIT_RE)
     .filter(Boolean)
     .flatMap((token): SkillDescriptionPart[] => {
       const param = /^<\?(\d+)>$/.exec(token);
@@ -187,8 +220,9 @@ function tokenizeDescription(desc: string, skill: PublicSkill, level: number, de
       }
       const knockback = /^<kb:(\d+)>$/.exec(token);
       if (knockback) return [{ kind: 'value', text: knockback[1] }];
-      const tag = /^<([bdsc]):(\w+)>$/.exec(token);
-      if (tag) return [{ kind: 'tag', statKey: `${TAG_PREFIXES[tag[1]]}${tag[2]}`, name: tag[2] }];
+      // A tag may carry its own display text, e.g. <s:FormChange='Dive'>, which replaces the generic stat name
+      const tag = TAG_TOKEN_RE.exec(token);
+      if (tag) return [{ kind: 'tag', statKey: `${TAG_PREFIXES[tag[1]]}${tag[2]}`, name: tag[2], ...(tag[3] ? { label: tag[3] } : {}) }];
       return [{ kind: 'text', text: token === '\\n' ? '\n' : token }];
     });
 }

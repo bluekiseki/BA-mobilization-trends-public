@@ -179,6 +179,11 @@ struct SimState {
     total_cost: i32,
     charge_normal: u32,
     charge_limited: u32,
+    /// Recruit count at the end of the last banner. Recall/encore banners continue from it (their count
+    /// bonus accumulates); other banners start from 0. Mirrors gachaEngine.ts's `recruitCount`.
+    recruit_count: u32,
+    /// End time of the banner that `recruit_count` belongs to.
+    recruit_count_end_time: i64,
     /// Term-limited 10-pull ticket batches, spent before pyroxene. Persists across every banner in the
     /// strategy (processed in chronological order), seeded from `initial_ticket_batches` at the start of
     /// each run and topped up mid-run whenever a "Recruitment Count Bonus" ticket is earned.
@@ -206,6 +211,8 @@ impl SimState {
             total_cost: 0,
             charge_normal: 0,
             charge_limited: 0,
+            recruit_count: 0,
+            recruit_count_end_time: 0,
             ticket_pool: Vec::new(),
             non_gacha_ticket_value_spent: 0,
         }
@@ -230,6 +237,8 @@ impl SimState {
         self.total_cost = 0;
         self.charge_normal = 0;
         self.charge_limited = 0;
+        self.recruit_count = 0;
+        self.recruit_count_end_time = 0;
         self.ticket_pool.clear();
         self.non_gacha_ticket_value_spent = 0;
     }
@@ -516,6 +525,14 @@ fn simulate_single_banner_charge(
         &pool_data.fes,
     );
     let mut pulls_this_banner = 0;
+    // A recall/encore banner shares the recruit count with the banner it overlaps; the pull budget
+    // (max_pull) still counts this banner only.
+    let recruit_count_base =
+        if pool_data.is_recall && pool_data.start_time <= state.recruit_count_end_time {
+            state.recruit_count
+        } else {
+            0
+        };
     let mut current_free_pulls = pool_data.free_pulls;
     let mut recall_flag = if pool_data.is_recall {
         RecallFlag::NotAcquired
@@ -630,7 +647,7 @@ fn simulate_single_banner_charge(
             } else if !consume_ticket_or_pyroxene(state, pool_data.start_time) {
                 state.total_cost += 1200;
             }
-            let (tickets, eligma) = recruit_count_reward(pulls_this_banner);
+            let (tickets, eligma) = recruit_count_reward(recruit_count_base + pulls_this_banner);
             if tickets > 0 {
                 state.ticket_pool.push(TicketBatch {
                     pull_units: tickets * 10,
@@ -662,7 +679,7 @@ fn simulate_single_banner_charge(
     };
     while (pulls_this_banner < strategy.min_pulls
         || current_free_pulls >= 10
-        || is_near_recruit_bonus(pulls_this_banner)
+        || is_near_recruit_bonus(recruit_count_base + pulls_this_banner)
         || (consume_expiring_tickets
             && has_expiring_ticket_to_drain(state, pool_data.start_time, pool_data.end_time)))
         && pulls_this_banner < strategy.max_pull
@@ -675,7 +692,7 @@ fn simulate_single_banner_charge(
         } else if !consume_ticket_or_pyroxene(state, pool_data.start_time) {
             state.total_cost += 1200;
         }
-        let (tickets, eligma) = recruit_count_reward(pulls_this_banner);
+        let (tickets, eligma) = recruit_count_reward(recruit_count_base + pulls_this_banner);
         if tickets > 0 {
             state.ticket_pool.push(TicketBatch {
                 pull_units: tickets * 10,
@@ -688,6 +705,8 @@ fn simulate_single_banner_charge(
         pull_ten_with_charge(filler_id, state, &mut recall_flag, rng);
     }
 
+    state.recruit_count = recruit_count_base + pulls_this_banner;
+    state.recruit_count_end_time = pool_data.end_time;
     prune_ticket_pool(state, pool_data.start_time);
 }
 
@@ -1465,6 +1484,8 @@ mod tests {
         assert_eq!(s.total_eligma, 0);
         assert_eq!(s.charge_normal, 0);
         assert_eq!(s.charge_limited, 0);
+        assert_eq!(s.recruit_count, 0);
+        assert_eq!(s.recruit_count_end_time, 0);
     }
 
     #[test]
@@ -1555,6 +1576,33 @@ mod tests {
         // pooled ticket -> total cost is still just those 7 batches worth of pyroxene.
         assert_eq!(result.pulls.bucket("inf").unwrap().sum, 80);
         assert_eq!(result.cost.bucket("inf").unwrap().sum, 7 * 1200);
+    }
+
+    /// Eligma from a two-banner run where the second banner is a recall starting at `recall_start`.
+    fn recall_run_eligma(recall_start: i64) -> i64 {
+        let mut first = normal_pool();
+        first.use_charge_system = true;
+        first.end_time = 14 * MS_PER_DAY;
+        let mut recall = normal_pool();
+        recall.use_charge_system = true;
+        recall.is_recall = true;
+        recall.start_time = recall_start;
+        let mut pools = FxHashMap::default();
+        pools.insert("b1".to_string(), first);
+        pools.insert("b2".to_string(), recall);
+        // 20 filler pulls, then a 10-pull recall: the recall reaches count 30 (a +10 eligma milestone) only
+        // when it continues the first banner's count.
+        let strategies = [filler_strat("b1", 20), filler_strat("b2", 10)];
+        let result =
+            run_strategies_chunk(&strategies, &pools, 1, &mut Rng::new(9), &[], &[], false);
+        result.eligma_cumulative.bucket("inf").unwrap().sum
+    }
+
+    #[test]
+    fn recall_continues_the_recruit_count_only_when_it_overlaps_the_previous_banner() {
+        let overlapping = recall_run_eligma(7 * MS_PER_DAY);
+        let separate = recall_run_eligma(21 * MS_PER_DAY);
+        assert_eq!(overlapping, separate + 10);
     }
 
     #[test]

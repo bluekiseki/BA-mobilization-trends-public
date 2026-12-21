@@ -43,8 +43,9 @@ export function StudentSheetModal({ icon, title, onClose, children }: { icon: Re
 
 export function StudentPortraitAvatar({ studentId, name }: { studentId: number; name: string }) {
   return (
-    <Tooltip placement="top" overlay={<span className="text-xs font-medium">{name}</span>} mouseEnterDelay={0.1}>
-      <div className="w-10 h-10 rounded-full overflow-hidden bg-neutral-200 dark:bg-neutral-700 ring-2 ring-white dark:ring-neutral-800 cursor-pointer">
+    // 'click' lets touch screens, which cannot hover, show the name with a tap.
+    <Tooltip placement="top" overlay={<span className="text-xs font-medium">{name}</span>} mouseEnterDelay={0.1} trigger={['hover', 'click']}>
+      <div className="w-10 h-10 rounded-full overflow-hidden bg-neutral-200 dark:bg-neutral-700 ring-2 ring-white dark:ring-neutral-800">
         <CombatStylePortrait studentId={studentId} alt={name} />
       </div>
     </Tooltip>

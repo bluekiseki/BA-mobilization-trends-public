@@ -587,7 +587,7 @@
     "Date": "2024-06-18",
     "Alias": "O.Goz",
     "MaxLv": 87,
-    "Cnt": { "All": 83730, "Insane": 19015, "Extreme": 31835, "Hardcore": 23089, "Veryhard": 5079, "Hard": 2771, "Normal": 1941 }
+    "Cnt": { "All": 83729, "Insane": 19015, "Extreme": 31835, "Hardcore": 23088, "Veryhard": 5079, "Hard": 2771, "Normal": 1941 }
   },
   {
     "Id": "E5",
@@ -597,7 +597,7 @@
     "Date": "2024-06-18",
     "Alias": "O.Goz",
     "MaxLv": 87,
-    "Cnt": { "All": 83730, "Torment": 7032, "Insane": 15310, "Extreme": 33042, "Hardcore": 20150, "Veryhard": 4033, "Hard": 2379, "Normal": 1784 }
+    "Cnt": { "All": 83729, "Torment": 7032, "Insane": 15310, "Extreme": 33042, "Hardcore": 20149, "Veryhard": 4033, "Hard": 2379, "Normal": 1784 }
   },
   {
     "Id": "E5",
@@ -607,7 +607,7 @@
     "Date": "2024-06-18",
     "Alias": "O.Goz",
     "MaxLv": 87,
-    "Cnt": { "All": 83730, "Insane": 19141, "Extreme": 31556, "Hardcore": 23162, "Veryhard": 5068, "Hard": 2712, "Normal": 2091 }
+    "Cnt": { "All": 83729, "Insane": 19141, "Extreme": 31556, "Hardcore": 23161, "Veryhard": 5068, "Hard": 2712, "Normal": 2091 }
   },
   {
     "Id": "R58",
@@ -747,7 +747,7 @@
     "Date": "2024-10-15",
     "Alias": "I.Gregorius",
     "MaxLv": 90,
-    "Cnt": { "All": 75920, "Insane": 19594, "Extreme": 29446, "Hardcore": 17867, "Veryhard": 4367, "Hard": 2552, "Normal": 2094 }
+    "Cnt": { "All": 75891, "Insane": 19594, "Extreme": 29446, "Hardcore": 17838, "Veryhard": 4367, "Hard": 2552, "Normal": 2094 }
   },
   {
     "Id": "E9",
@@ -757,7 +757,7 @@
     "Date": "2024-10-15",
     "Alias": "I.Gregorius",
     "MaxLv": 90,
-    "Cnt": { "All": 75920, "Torment": 6622, "Insane": 10952, "Extreme": 28674, "Hardcore": 19357, "Veryhard": 4929, "Hard": 2939, "Normal": 2447 }
+    "Cnt": { "All": 75891, "Torment": 6622, "Insane": 10952, "Extreme": 28674, "Hardcore": 19328, "Veryhard": 4929, "Hard": 2939, "Normal": 2447 }
   },
   {
     "Id": "E9",
@@ -767,7 +767,7 @@
     "Date": "2024-10-15",
     "Alias": "I.Gregorius",
     "MaxLv": 90,
-    "Cnt": { "All": 75920, "Insane": 17726, "Extreme": 28822, "Hardcore": 19211, "Veryhard": 4763, "Hard": 2823, "Normal": 2575 }
+    "Cnt": { "All": 75891, "Insane": 17726, "Extreme": 28822, "Hardcore": 19182, "Veryhard": 4763, "Hard": 2823, "Normal": 2575 }
   },
   {
     "Id": "R62",

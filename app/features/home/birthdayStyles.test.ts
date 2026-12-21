@@ -36,6 +36,7 @@ describe('cached birthday markup', () => {
     expect(rules('birthday-dates')).toContain('[data-birthday="12/30"] { display: flex; order: 0; }');
     expect(rules('birthday-dates')).toContain('[data-birthday="1/6"] { display: flex; order: 7; }');
     expect(rules('birthday-dates')).toContain('[data-birthday="12/31"] [data-day-label="0"]');
+    expect(rules('birthday-dates')).toContain('[data-birthday="12/31"] [data-birthday-hat] { display: block; }');
     expect(document.head.innerHTML).toBe(html);
     vi.setSystemTime(new Date(2027, 0, 1));
     updateBirthdayDates();

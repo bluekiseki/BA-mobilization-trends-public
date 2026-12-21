@@ -56,15 +56,15 @@ describe('getRecruitBonusTicketExpiry', () => {
       ['2026-08-12 12:00', '2026-09-21 11:00'],
     ];
     for (const [start, expectedExpiry] of cases) {
-      expect(getRecruitBonusTicketExpiry(start)).toBe(new Date(expectedExpiry).getTime());
+      expect(getRecruitBonusTicketExpiry(start)).toBe(new Date(`${expectedExpiry.replace(' ', 'T')}+09:00`).getTime());
     }
   });
 });
 
 describe('getEraidTicketExpiry', () => {
   it('expires on the last day of the month following the raid end month, at 23:59', () => {
-    expect(getEraidTicketExpiry('2026-08-15 12:00')).toBe(new Date('2026-09-30 23:59').getTime());
+    expect(getEraidTicketExpiry('2026-08-15 12:00')).toBe(new Date('2026-09-30T23:59+09:00').getTime());
     // December end month rolls the expiry into the following year.
-    expect(getEraidTicketExpiry('2026-12-10 12:00')).toBe(new Date('2027-01-31 23:59').getTime());
+    expect(getEraidTicketExpiry('2026-12-10 12:00')).toBe(new Date('2027-01-31T23:59+09:00').getTime());
   });
 });

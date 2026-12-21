@@ -81,6 +81,11 @@ export const factoryDropFormula = (level: string) =>
     .filter(Boolean)
     .reverse()
     .join(' + ');
+/** Reports one factory run drops on average, keyed by item (basic to top tier). */
+export const factoryReportsPerRun = (level = 'N'): Record<string, number> => {
+  const counts = factoryStage(level).reports;
+  return Object.fromEntries(counts.flatMap((count, index) => (count > 0 ? [[`Item_${10 + index}`, count]] : [])));
+};
 const factoryExpPerRun = (level: string) => factoryStage(level).reports.reduce((sum, count, index) => sum + count * REPORT_EXPS[index], 0);
 // AP value of 10000 report experience (one top-tier report): run AP ÷ (experience per run × multiplier ÷ 10000).
 export const reportApValue = (multiplier: number, level = 'N') => factoryRunAp(level) / ((factoryExpPerRun(level) * multiplier) / 10000);

@@ -10,5 +10,7 @@ declare module 'react-router' {
 export default {
   ssr: true,
   splitRouteModules: true,
+  // Ship the full route manifest up front so no /__manifest requests are made
+  routeDiscovery: { mode: 'initial' },
   future: {},
 } satisfies Config;

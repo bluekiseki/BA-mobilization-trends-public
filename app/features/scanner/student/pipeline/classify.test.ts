@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { classifyTerrain, findPotentialBadges } from './classify';
+import { classifyTerrain, findPotentialBadges, isWeaponLocked } from './classify';
 
 describe('terrain classification', () => {
   it('uses the same circle and central crop geometry as Python', () => {
@@ -35,5 +35,23 @@ describe('potential-release badge detection', () => {
         image.data.set([0x42, 0x66, 0x94, 255], offset);
       }
     expect(findPotentialBadges(image)).toHaveLength(0);
+  });
+});
+
+describe('locked exclusive weapon detection', () => {
+  const card = (luma: number) => {
+    const image = new ImageData(40, 20);
+    for (let i = 0; i < image.data.length; i += 4) image.data.set([luma, luma, luma, 255], i);
+    return image;
+  };
+  const box = { x: 0, y: 0, width: 40, height: 20 };
+
+  it('treats a dark card without blue stars as locked', () => {
+    expect(isWeaponLocked(card(157), box, 0)).toBe(true);
+  });
+
+  it('keeps a bright card or one with blue stars unlocked', () => {
+    expect(isWeaponLocked(card(210), box, 0)).toBe(false);
+    expect(isWeaponLocked(card(157), box, 2)).toBe(false);
   });
 });

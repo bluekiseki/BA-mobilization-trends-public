@@ -1,5 +1,233 @@
 [
   {
+    "date": "2026-12-22",
+    "changes": {
+      "en": ["Student List: Added party plans to plan parties per content and check how much growth they need", "Added a setting to fix displayed times to UTC+9"],
+      "ko": ["학생 리스트: 콘텐츠별로 편성을 계획하고 필요한 육성량을 확인하는 편성 계획 추가", "표시 시간을 UTC+9로 고정하는 설정 추가"],
+      "ja": ["生徒リスト: コンテンツごとにパーティを計画し、必要な育成量を確認できるパーティ計画を追加", "表示時間をUTC+9に固定する設定を追加"],
+      "zh-Hant": ["學生列表：新增可依內容規劃隊伍並確認所需養成量的隊伍計畫", "新增將顯示時間固定為 UTC+9 的設定"]
+    },
+    "to": ["/students?view=content", ""]
+  },
+  {
+    "date": "2026-12-17",
+    "changes": {
+      "en": ["Item Scanner: Fixed the \"Failed to load model manifest: HTTP 404\" error"],
+      "ko": ["아이템 스캐너: \"Failed to load model manifest: HTTP 404\" 오류 수정"],
+      "ja": ["アイテムスキャナー: 「Failed to load model manifest: HTTP 404」エラーを修正"],
+      "zh-Hant": ["道具掃描器：修正「Failed to load model manifest: HTTP 404」錯誤"]
+    },
+    "to": ["/scanner/item"]
+  },
+  {
+    "date": "2026-12-16",
+    "changes": {
+      "en": ["Item Scanner: Using the scan videos you shared, improved recognition speed by about 4x. Thank you for sharing"],
+      "ko": ["아이템 스캐너: 공유해 주신 스캔 영상을 활용해 인식 속도를 약 4배 향상했습니다. 공유해 주셔서 감사합니다"],
+      "ja": ["アイテムスキャナー: 共有していただいたスキャン動画を活用し、認識速度を約4倍に改善しました。ご共有ありがとうございます"],
+      "zh-Hant": ["道具掃描器：運用您分享的掃描影片，將辨識速度提升約 4 倍。感謝您的分享"]
+    },
+    "to": ["/scanner/item"]
+  },
+  {
+    "date": "2026-12-13",
+    "changes": {
+      "en": ["[Report] Gacha Planner: Added custom banners with virtual or rerun students and configurable free pulls"],
+      "ko": ["[제보] 모집 플래너: 가상·복각 학생과 무료 모집 횟수를 설정할 수 있는 커스텀 배너 추가"],
+      "ja": ["[報告] 募集プランナー: 仮の生徒や復刻生徒、無料募集回数を設定できるカスタム募集を追加"],
+      "zh-Hant": ["[回報] 招募規劃器：新增可設定虛擬學生、復刻學生及免費招募次數的自訂招募"]
+    },
+    "to": ["/planner/gacha"]
+  },
+  {
+    "date": "2026-12-12",
+    "changes": {
+      "en": ["Updated star-grade label colors in charts to make grades easier to distinguish"],
+      "ko": ["차트에서 성급을 구분하기 쉽도록 성급 라벨 색상 변경"],
+      "ja": ["グラフで星ランクを見分けやすくするため、星ランクラベルの配色を変更"],
+      "zh-Hant": ["調整圖表中的星級標籤配色，讓不同星級更容易辨識"]
+    },
+    "to": ["/charts/jp/ranking"]
+  },
+  {
+    "date": "2026-12-11",
+    "changes": {
+      "en": ["BGM Player: The mini player now keeps playing when you move to other pages"],
+      "ko": ["BGM 플레이어: 다른 페이지로 이동해도 미니 플레이어가 유지되며 계속 재생"],
+      "ja": ["BGMプレーヤー: 他のページへ移動してもミニプレイヤーが残り、再生を継続"],
+      "zh-Hant": ["BGM 播放器：切換到其他頁面時，迷你播放器仍會保留並持續播放"]
+    },
+    "to": ["/utils/jukebox"]
+  },
+  {
+    "date": "2026-12-06",
+    "changes": {
+      "en": ["[Report] Gacha Planner: Added a notice for past pickup banners"],
+      "ko": ["[제보] 모집 플래너에 지난 픽업 안내 추가"],
+      "ja": ["[報告] 募集プランナー: 過去のピックアップの案内を追加"],
+      "zh-Hant": ["[回報] 招募規劃器：新增已結束的精選招募提示"]
+    },
+    "to": ["/planner/gacha"]
+  },
+  {
+    "date": "2026-12-04",
+    "changes": {
+      "en": ["Redesigned the Home page and Live Dashboard UI", "Schedule: Added a list view grouped by week"],
+      "ko": ["메인 페이지·라이브 대시보드 UI 개편", "일정 및 미래시: 주차별 리스트 보기 추가"],
+      "ja": ["メインページ・ライブダッシュボードのUIを刷新", "スケジュール: 週ごとのリスト表示を追加"],
+      "zh-Hant": ["首頁與即時儀表板介面改版", "行事曆：新增依週分組的列表檢視"]
+    },
+    "to": ["/", "/calendar?view=list"]
+  },
+  {
+    "date": "2026-12-03",
+    "changes": {
+      "en": [
+        "[Report] Inventory: Supply outlook now includes campaign farming with spare AP and Total Assault / Grand Assault / Tactical Challenge clear rewards",
+        "[Report] Inventory: Improved the filter UI",
+        "[Report] Event Planner: Fixed event totals and simulation results being lost on refresh",
+        "[Suggestion] Inventory: Added automatic event calculation — event income is now calculated automatically with the resource efficiency calculator"
+      ],
+      "ko": [
+        "[제보] 인벤토리: 수급 예상에 남는 AP의 캠페인 파밍 수입, 총력전·대결전·전술대항전 클리어 보상 반영",
+        "[제보] 인벤토리: 필터 UI 개선",
+        "[제보] 이벤트 플래너: 새로고침하면 이벤트 합계와 시뮬레이션 결과가 사라지던 문제 수정",
+        "[건의] 인벤토리: 이벤트 자동 계산 추가 — 재화 효율 계산기로 수입을 자동 계산"
+      ],
+      "ja": [
+        "[報告] インベントリ: 需給予測に、余ったAPでのキャンペーン周回収入と総力戦・大決戦・戦術対抗戦のクリア報酬を反映",
+        "[報告] インベントリ: フィルターUIを改善",
+        "[報告] イベントプランナー: 更新するとイベント合計とシミュレーション結果が消える問題を修正",
+        "[要望] インベントリ: イベント自動計算を追加 — 資源効率計算機で収入を自動計算"
+      ],
+      "zh-Hant": [
+        "[回報] 庫存：供需預估新增剩餘 AP 的關卡刷取收入，以及總力戰・大決戰・戰術對抗賽的通關獎勵",
+        "[回報] 庫存：改善篩選介面",
+        "[回報] 活動規劃器：修正重新整理後活動合計與模擬結果消失的問題",
+        "[建議] 庫存：新增活動自動計算 — 以資源效率計算器自動計算收入"
+      ]
+    },
+    "to": ["/planner/inventory", "/planner/inventory", "/planner/event", "/planner/inventory"]
+  },
+  {
+    "date": "2026-12-02",
+    "changes": {
+      "en": ["Clear Videos: Show each video's estimated JP rank, plus lineup and score stats"],
+      "ko": ["공략영상: 영상별 일본 서버 예상 순위와 편성·점수 통계 표시"],
+      "ja": ["攻略動画: 動画ごとに日本サーバーの推定順位と編成・スコア統計を表示"],
+      "zh-Hant": ["攻略影片：顯示各影片在日服的預估排名，以及編成與分數統計"]
+    },
+    "to": ["/dashboard/jp/videos"]
+  },
+  {
+    "date": "2026-11-30",
+    "changes": {
+      "en": [
+        "Student Stats: Improved tooltips, added a rank totals chart and a 3D view",
+        "Mobilization Ranking: Added Top 100 / Top 1,000 views",
+        "[Suggestion] Inventory: Improved event income estimates",
+        "Inventory: Improved the table and supply outlook views"
+      ],
+      "ko": [
+        "학생 통계: 툴팁 개선, 순위별 합계 그래프 표시, 3D 보기 추가",
+        "출전 순위: 상위 100위·1,000위 기준 보기 추가",
+        "[건의] 인벤토리: 이벤트 획득량 계산 개선",
+        "인벤토리: 표 보기·수급 예상 보기 개선"
+      ],
+      "ja": [
+        "生徒統計: ツールチップを改善し、順位別合計グラフと3D表示を追加",
+        "出撃ランキング: 上位100位・1,000位での表示を追加",
+        "[要望] インベントリ: イベント獲得量の計算を改善",
+        "インベントリ: 表表示・需給予測表示を改善"
+      ],
+      "zh-Hant": ["學生統計：改善提示，新增名次合計圖與 3D 檢視", "出場排名：新增前 100 名・前 1,000 名檢視", "[建議] 庫存：改善活動獲得量計算", "庫存：改善表格檢視與供需預估檢視"]
+    },
+    "to": ["/students/10000?tab=stats", "/charts/jp/ranking", "/planner/inventory", "/planner/inventory"]
+  },
+  {
+    "date": "2026-11-29",
+    "changes": {
+      "en": ["Improved the introduction in JP Stats Highlights"],
+      "ko": ["JP 통계 하이라이트 소개 개선"],
+      "ja": ["JP 統計ハイライトの紹介文を改善"],
+      "zh-Hant": ["改善 JP 統計亮點的介紹文字"]
+    },
+    "to": ["/students/10000"]
+  },
+  {
+    "date": "2026-11-27",
+    "changes": {
+      "en": [
+        "Event Planner: Treasure Hunt simulator now models JP Guaranteed open",
+        "Event Planner: Minigame simulation results are now precomputed and shown right away",
+        "Event Planner: Fixed the Treasure Hunt simulation's maximum sometimes showing the cell count of the whole board"
+      ],
+      "ko": [
+        "이벤트 플래너: 보물찾기 시뮬레이터에 JP 확정 오픈 반영",
+        "이벤트 플래너: 미니게임 시뮬레이션 결과를 미리 계산해 바로 표시",
+        "이벤트 플래너: 보물찾기 시뮬레이션 최댓값이 판 전체 칸 수로 잘못 나오던 문제 수정"
+      ],
+      "ja": [
+        "イベントプランナー: 宝探しシミュレーターにJPの確定オープンを反映",
+        "イベントプランナー: ミニゲームのシミュレーション結果を事前計算してすぐに表示",
+        "イベントプランナー: 宝探しシミュレーションの最大値が盤面全体のマス数になることがある問題を修正"
+      ],
+      "zh-Hant": ["活動規劃：尋寶模擬器加入日服的確定開啟", "活動規劃：小遊戲模擬結果改為預先計算並立即顯示", "活動規劃：修正尋寶模擬的最大值有時顯示為整個盤面格數的問題"]
+    },
+    "to": ["/planner/event"]
+  },
+  {
+    "date": "2026-11-26",
+    "changes": {
+      "en": [
+        "Student Growth Scanner: Using the scan videos you shared, improved recognition of equipment tiers (T1–T10) in low-resolution videos. Thank you for sharing",
+        "[Report] Total Assault & Grand Assault dashboards: Fixed all three armor types showing Lunatic after JP Grand Assault E39 (Goz) ended",
+        "Student Details: The Info, Stats, and Growth tabs now show JP Stats Highlights for the past six months",
+        "Student Stats: Added a maximum rank filter",
+        "Student Mobilization Network: Co-mobilization % now shows the share of a student's parties that included each partner"
+      ],
+      "ko": [
+        "학생 육성 스캐너: 공유해 주신 스캔 영상을 활용해 저해상도 영상에서 장비 티어(T1~T10) 인식 정확도를 개선했습니다. 공유해 주셔서 감사합니다",
+        "[제보] 총력전·대결전 대시보드: JP 대결전 E39(고즈) 종료 후 세 방어 타입 모두 루나틱으로 표시되던 문제 수정",
+        "학생 상세: 정보·통계·육성 탭에 최근 6개월 JP 통계 하이라이트 추가",
+        "학생 통계: 최대 순위 필터 추가",
+        "학생 출전 네트워크: 함께 출전 %를 해당 학생이 출전한 파티 중 함께 편성된 비율로 변경"
+      ],
+      "ja": [
+        "生徒育成スキャナー: 共有していただいたスキャン動画を活用し、低解像度の動画での装備ティア（T1〜T10）の認識精度を改善しました。ご共有ありがとうございます",
+        "[報告] 総力戦・大決戦ダッシュボード: JP 大決戦E39（ゴズ）の終了後に3つの防御タイプすべてがLUNATICと表示される問題を修正",
+        "生徒詳細: 情報・統計・育成タブに直近6か月のJP統計ハイライトを追加",
+        "生徒統計: 表示する最大順位のフィルターを追加",
+        "生徒出撃ネットワーク: 共出撃の%を、その生徒が出撃した編成のうち一緒に編成された割合に変更"
+      ]
+    },
+    "to": ["/scanner/student", "/dashboard/jp/E39", "/students/20060", "/students/20060?tab=stats", "/charts/jp/network"]
+  },
+  {
+    "date": "2026-11-21",
+    "changes": {
+      "en": ["Improved quantity display in dropdown filters"],
+      "ko": ["드롭다운 필터 수량 표기 개선"],
+      "ja": ["ドロップダウンフィルターの数量表示を改善"],
+      "zh-Hant": ["改善下拉式篩選的數量顯示"]
+    }
+  },
+  {
+    "date": "2026-11-19",
+    "changes": {
+      "en": [
+        "Fixed Latin-letter search not working in Traditional Chinese, and student search now also matches Simplified Chinese names and aliases",
+        "Total Assault & Grand Assault dashboards: Star counts in the student filter now follow the party count filter"
+      ],
+      "ko": ["정체 중국어에서 로마자 검색이 되지 않던 문제를 수정하고, 간체 중국어 이름·별명도 검색되도록 개선", "총력전·대결전 대시보드: 학생 필터의 성급별 개수가 부대 투입 수 필터를 따르도록 수정"],
+      "ja": [
+        "正体字中国語でローマ字検索ができない問題を修正し、簡体字中国語の名前・別名でも検索可能に",
+        "総力戦・大決戦ダッシュボード: 生徒フィルターの星ごとの件数が部隊投入数フィルターに連動するよう修正"
+      ],
+      "zh-Hant": ["修正正體中文下無法使用羅馬字搜尋的問題，並可比對簡體中文的名稱與別名", "總力戰・大決戰儀表板：學生篩選中的星級數量現在會隨「部隊投入數」篩選而變動"]
+    }
+  },
+  {
     "date": "2026-11-17",
     "changes": {
       "en": [
@@ -689,12 +917,12 @@
         "[Issue #10] Gacha Planner: Added an option to reflect already-recruited students (from the Student Planner) in the Eligma calculation"
       ],
       "ko": [
-        "중국어 번체 텍스트가 올바르게 표시되지 않던 문제 수정",
+        "중국어 정체 텍스트가 올바르게 표시되지 않던 문제 수정",
         "이벤트 플래너: 재화 효율 탭에서, 초회 보상을 생략하는 문제 수정",
         "[Issue #10] 모집/가챠 플래너: 엘리그마 계산에 이미 모집된 학생(학생 플래너 기준)을 반영하는 기능 추가"
       ],
       "ja": [
-        "繁体字中国語のテキストが正しく表示されない問題を修正",
+        "正体字中国語のテキストが正しく表示されない問題を修正",
         "イベントプランナー: リソース効率タブで、初回クリア報酬が省略される問題を修正",
         "[Issue #10] 募集/ガチャプランナー: エリグマ計算に募集済みの生徒(生徒プランナー基準)を反映するオプションを追加"
       ]
@@ -1530,9 +1758,9 @@
         "Improved filters on the Assault dashboard",
         "Added statistics for frequently used compositions and starting hand settings in the Assault dashboard"
       ],
-      "ko": ["[Issue #4, PR #5] 중국어(번체) 번역 추가", "총력전·대결전 대시보드의 필터 개선", "총력전·대결전 대시보드에서 많이 출전한 편성과 손패 설정 통계 제공"],
-      "ja": ["[Issue #4, PR #5] 中国語（繁体字）ローカライズを追加", "総力戦·大決戦ダッシュボードのフィルターを改善", "総力戦·大決戦ダッシュボードにて、使用率の高い編成と初手設定の統計を追加"],
-      "zh-Hant": ["[Issue #4, PR #5] 新增繁體中文翻譯。", "改善總力戰儀表板的篩選功能", "在總力戰儀表板中提供熱門隊伍編成與起手手牌設定統計"]
+      "ko": ["[Issue #4, PR #5] 중국어(정체) 번역 추가", "총력전·대결전 대시보드의 필터 개선", "총력전·대결전 대시보드에서 많이 출전한 편성과 손패 설정 통계 제공"],
+      "ja": ["[Issue #4, PR #5] 中国語（正体字）ローカライズを追加", "総力戦·大決戦ダッシュボードのフィルターを改善", "総力戦·大決戦ダッシュボードにて、使用率の高い編成と初手設定の統計を追加"],
+      "zh-Hant": ["[Issue #4, PR #5] 新增正體中文翻譯。", "改善總力戰儀表板的篩選功能", "在總力戰儀表板中提供熱門隊伍編成與起手手牌設定統計"]
     }
   },
   {
@@ -1625,14 +1853,6 @@
         "JP 大決戦S28 ヒエロニムス 上位編成データをの追加 (from Plana Stats)",
         "JP 大決戦S28 ヒエロニムス 全体スコア分布データをの追加"
       ]
-    }
-  },
-  {
-    "date": "2025-11-17",
-    "changes": {
-      "en": ["Research Keywords Generator added to Assault Dashboard"],
-      "ko": ["총력전·대결전 대시보드에 유튜브 검색어 생성기 추가"],
-      "ja": ["総力戦·大決戦ダッシュボードにYouTube多言語検索サポーターの追加"]
     }
   },
   {

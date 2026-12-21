@@ -1,5 +1,5 @@
-import type { TotalRewardResult } from '~/features/event-planner/types';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
+import { getClaimedTotalRewardIds, getTotalRewardItemId } from '~/features/event-planner/logic/planSources/goals';
 import { ItemIcon } from '../../../components/item/Icon';
 import type { EventData, IconData } from '~/types/plannerData';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
@@ -10,10 +10,9 @@ interface TotalRewardPlannerProps {
   eventId: number;
   eventData: EventData;
   iconData: IconData;
-  onCalculate: (result: TotalRewardResult | null) => void;
 }
 
-export const TotalRewardPlanner = ({ eventId, eventData, iconData, onCalculate }: TotalRewardPlannerProps) => {
+export const TotalRewardPlanner = ({ eventId, eventData, iconData }: TotalRewardPlannerProps) => {
   // const [currentAmount, setCurrentAmount] = useState(0);
   // const [targetAmount, setTargetAmount] = useState(0);
   const {
@@ -25,54 +24,8 @@ export const TotalRewardPlanner = ({ eventId, eventData, iconData, onCalculate }
 
   const { t } = useTranslation('planner', { keyPrefix: 'total_reward' });
   const totalRewardData = eventData.total_reward;
-  const requiredItemId = useMemo(() => eventData.currency?.filter((v) => v.EventContentItemType == 0)[0]?.ItemUniqueId, [eventData.currency]);
-
-  const claimedRewardIds = useMemo(() => {
-    const ids = new Set<number>();
-    if (!totalRewardData) return ids;
-    for (const reward of totalRewardData) {
-      if (reward.RequiredEventItemAmount > currentAmount && reward.RequiredEventItemAmount <= targetAmount) {
-        ids.add(reward.Id);
-      }
-    }
-    return ids;
-  }, [totalRewardData, currentAmount, targetAmount]);
-
-  useEffect(() => {
-    if (!totalRewardData) {
-      onCalculate(null);
-      return;
-    }
-
-    // 1. Compensation calculation to be obtained
-    const rewards: Record<string, number> = {};
-    claimedRewardIds.forEach((rewardId) => {
-      const rewardInfo = totalRewardData.find((r) => r.Id === rewardId);
-      if (rewardInfo) {
-        rewardInfo.RewardParcelId.forEach((id, index) => {
-          const key = `${rewardInfo.RewardParcelTypeStr[index]}_${id}`;
-          rewards[key] = (rewards[key] || 0) + rewardInfo.RewardParcelAmount[index];
-        });
-      }
-    });
-
-    // Calculate the amount of goods (demand) needed to achieve the goal
-    let cost: { key: string; amount: number } | null = null;
-    const neededAmount = targetAmount - currentAmount;
-    if (neededAmount > 0 && requiredItemId) {
-      cost = {
-        key: `Item_${requiredItemId}`,
-        amount: neededAmount,
-      };
-    }
-
-    // Call onCalculate only when there is compensation or demand
-    if (Object.keys(rewards).length > 0 || (cost && cost.amount > 0)) {
-      onCalculate({ rewards, cost });
-    } else {
-      onCalculate(null);
-    }
-  }, [claimedRewardIds, totalRewardData, currentAmount, targetAmount, requiredItemId]);
+  const requiredItemId = useMemo(() => getTotalRewardItemId(eventData), [eventData]);
+  const claimedRewardIds = useMemo(() => getClaimedTotalRewardIds(eventData, currentAmount, targetAmount), [eventData, currentAmount, targetAmount]);
 
   const handleSetMaxTarget = () => {
     if (!totalRewardData) return;

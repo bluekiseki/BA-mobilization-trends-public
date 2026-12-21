@@ -1,30 +1,74 @@
-import { useState, useRef, useEffect } from 'react';
-import type { Student } from '~/types/data';
+import { useState, useRef, useEffect, useSyncExternalStore } from 'react';
 import { getCharacterStarValue } from '../../utils/raid/report';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import type { Character } from '../../types/raidReport';
 import { StarRating } from './StarRating';
 import React from 'react';
-import { getCombatStyleGroupRosterIds, isCombatStyleMerged } from '~/utils/combatStyle';
+import { getCombatStyleFormId, getCombatStyleGroupRosterIds, getCombatStylePlanGroupId, isCombatStyleMerged } from '~/utils/combatStyle';
+import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
+import { useGlobalStore } from '~/store/planner/useGlobalStore';
+import type { GrowthPlan } from '~/types/growthPlan';
+import { BULLET_COLORS } from '~/utils/gameColors';
+
+const subscribeNoop = () => () => {};
+// One Set per plans array, shared by every icon on the page
+const plannedGroupCache = new WeakMap<GrowthPlan[], Set<number>>();
+
+function getPlannedGroupIds(plans: GrowthPlan[]): Set<number> {
+  let ids = plannedGroupCache.get(plans);
+  if (!ids) {
+    ids = new Set();
+    for (const plan of plans) if (plan.studentId != null) ids.add(getCombatStylePlanGroupId(plan.studentId));
+    plannedGroupCache.set(plans, ids);
+  }
+  return ids;
+}
+
+/** True when the student has no plan at all (a plan with a recruit goal means a future recruit, so it is not dimmed) and the dim preference is on. */
+export function useIsUnrecruited(studentId: number | undefined): boolean {
+  // The persisted stores hydrate synchronously on the client, so wait for hydration to match the server markup
+  const hydrated = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+  const enabled = useAppPreferencesStore((s) => s.dimUnrecruitedStudents);
+  const plans = useGlobalStore((s) => s.growthPlans);
+  // With no plans at all (logged out or a fresh profile) every student would be dimmed, which says nothing
+  if (!hydrated || !enabled || studentId == null || plans.length === 0) return false;
+  return !getPlannedGroupIds(plans).has(getCombatStylePlanGroupId(studentId));
+}
 
 export const StudentIcon: React.FC<{
   character?: Character;
-  student?: Student;
+  student?: { Name?: string; BulletType: string };
   grayscale?: boolean;
   teamMemberCount?: 6 | 10;
-  size?: 'default' | 'responsive';
+  size?: 'default' | 'responsive' | 'compact';
   combinedPortrait?: boolean;
-}> = React.memo(({ character, student, grayscale = false, teamMemberCount = 6, size = 'default', combinedPortrait = false }) => {
+  fallback?: React.ReactNode;
+}> = React.memo(({ character, student, grayscale = false, teamMemberCount = 6, size = 'default', combinedPortrait = false, fallback }) => {
   const portraitIds = character && combinedPortrait && isCombatStyleMerged(character.id) ? getCombatStyleGroupRosterIds(character.id) : [];
   const isBackHalfMulligan = typeof character?.mulliganIndex === 'number' && character.mulliganIndex >= (teamMemberCount === 10 ? 5 : 3);
   const isFrontHalfMulligan = character?.isMulligan || (typeof character?.mulliganIndex === 'number' && character.mulliganIndex >= 0 && character.mulliganIndex < (teamMemberCount === 10 ? 5 : 3));
-  const outerSizeClassName = size === 'responsive' ? 'basis-12 min-w-12 sm:basis-14 sm:min-w-10 xl:basis-16 xl:min-w-16' : 'basis-14 min-w-10';
-  const innerSizeClassName = size === 'responsive' ? 'max-w-12 max-h-12 sm:max-w-14 sm:max-h-14 xl:max-w-16 xl:max-h-16' : 'max-w-14 max-h-14';
+  const outerSizeClassName = {
+    default: 'basis-14 min-w-10',
+    responsive: 'basis-12 min-w-12 sm:basis-14 sm:min-w-10 xl:basis-16 xl:min-w-16',
+    compact: 'min-w-0',
+  }[size];
+  const innerSizeClassName = {
+    default: 'max-w-14 max-h-14',
+    responsive: 'max-w-12 max-h-12 sm:max-w-14 sm:max-h-14 xl:max-w-16 xl:max-h-16',
+    compact: 'max-w-9 max-h-9',
+  }[size];
+  const hasTooltip = Boolean(student?.Name);
+  const unowned = useIsUnrecruited(character?.id);
 
   const [showTooltip, setShowTooltip] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!hasTooltip) return;
     const handleClickOutside = (event: MouseEvent) => {
       if (ref.current && !ref.current.contains(event.target as Node)) {
         setShowTooltip(false);
@@ -34,17 +78,17 @@ export const StudentIcon: React.FC<{
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [ref]);
+  }, [hasTooltip]);
 
   return (
     <div
       ref={ref}
       className={`relative w-full flex flex-col items-center grow-0 shrink rounded-sm ${outerSizeClassName}`}
       // onClick={() => setShowTooltip(!showTooltip)}
-      onMouseEnter={() => setShowTooltip(true)}
-      onFocus={() => setShowTooltip(true)}
-      onMouseLeave={() => setShowTooltip(false)}
-      onBlur={() => setShowTooltip(false)}
+      onMouseEnter={hasTooltip ? () => setShowTooltip(true) : undefined}
+      onFocus={hasTooltip ? () => setShowTooltip(true) : undefined}
+      onMouseLeave={hasTooltip ? () => setShowTooltip(false) : undefined}
+      onBlur={hasTooltip ? () => setShowTooltip(false) : undefined}
     >
       <div
         className={`relative w-full aspect-square rounded-sm ${innerSizeClassName} ${
@@ -77,31 +121,24 @@ export const StudentIcon: React.FC<{
         ) : (
           <SheetIcon
             sheet="student"
-            id={character?.id ?? 0}
+            id={character ? getCombatStyleFormId(character.id, character.CombatStyleIndex) : 0}
             alt={student?.Name ?? ''}
             className="w-full h-full mb-0.5 rounded-sm bg-neutral-50 dark:bg-neutral-700"
-            fallback={<span className="block w-full h-full mb-0.5 rounded-sm bg-neutral-50 dark:bg-neutral-700" />}
+            fallback={fallback ?? <span className="block w-full h-full mb-0.5 rounded-sm bg-neutral-50 dark:bg-neutral-700" />}
           />
         )}
         <div
           className="h-1 w-full absolute bottom-0 "
           style={{
-            backgroundColor: {
-              Explosion: '#b62915',
-              Pierce: '#bc8800',
-              Mystic: '#206d9b',
-              Sonic: '#9a46a8',
-              Chemical: '#137973',
-              '-': '#00000000',
-            }[student?.BulletType || '-'],
+            backgroundColor: student ? BULLET_COLORS[student.BulletType] : undefined,
           }}
         ></div>
-        {character && character.star && (
+        {character && character.star > 0 && (
           <div className="absolute bottom-0 left-0">
-            <StarRating n={getCharacterStarValue(character)} />
+            <StarRating n={getCharacterStarValue(character)} size={size === 'compact' ? 14 : undefined} />
           </div>
         )}
-        {character && character.level && (
+        {character && character.level > 0 && (
           <div
             className="absolute top-0 left-0.5 text-xs font-medium text-white italic"
             style={{
@@ -121,6 +158,8 @@ export const StudentIcon: React.FC<{
             Lv.{character.level}
           </div>
         )}
+        {/* Like the in-game roster, a student the player lacks gets a darker portrait, level, stars and type bar; the frame and the hand-order badge stay bright */}
+        {unowned && <div aria-hidden className="pointer-events-none absolute inset-0 bg-black/50" />}
         {character && typeof character.CombatStyleIndex == 'number' && (
           <div className="absolute -bottom-0.5 right-0 flex items-center">
             <div className="h-3.5 w-2.5 bg-white text-black text-[0.6em] flex justify-center items-center font-bold italic">{character.CombatStyleIndex + 1}</div>

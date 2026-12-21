@@ -43,7 +43,7 @@ export default function SignupPasskeyPage() {
     }, 1500);
   };
 
-  const benefits = [t('passkey.benefits.faster'), t('passkey.benefits.biometric'), t('passkey.benefits.phishing')];
+  const benefits = [{ text: t('passkey.benefits.faster') }, { text: t('passkey.benefits.biometric'), note: t('passkey.benefits.biometricNote') }, { text: t('passkey.benefits.phishing') }];
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 py-8">
@@ -62,10 +62,13 @@ export default function SignupPasskeyPage() {
 
           {/* Benefits */}
           <div className="space-y-2 bg-neutral-50 dark:bg-neutral-700/30 rounded-lg p-4">
-            {benefits.map((benefit) => (
-              <div key={benefit} className="flex items-center gap-2">
-                <LuCheck className="text-green-600 dark:text-green-400 shrink-0" size={18} />
-                <span className="text-sm text-neutral-700 dark:text-neutral-300">{benefit}</span>
+            {benefits.map(({ text, note }) => (
+              <div key={text} className="flex items-start gap-2">
+                <LuCheck className="text-green-600 dark:text-green-400 shrink-0 mt-0.5" size={18} />
+                <div className="text-sm text-neutral-700 dark:text-neutral-300">
+                  {text}
+                  {note && <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">{note}</p>}
+                </div>
               </div>
             ))}
           </div>

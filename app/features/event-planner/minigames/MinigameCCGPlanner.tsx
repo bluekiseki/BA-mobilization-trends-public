@@ -1,6 +1,6 @@
 // app/components/planner/minigame/MinigameCCGPlanner.tsx
-import type { MinigameCCGResult } from '~/types/minigame/ccg';
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { computeCcgRunRewards } from '~/features/event-planner/logic/planSources/minigames';
 import { useTranslation } from 'react-i18next';
 import { ItemIcon } from '../../../components/item/Icon';
 import { CustomNumberInput } from '~/components/common/CustomInput';
@@ -16,7 +16,6 @@ interface MinigameCCGPlannerProps {
   eventData: EventData;
   iconData: IconData;
   remainingCurrency: Record<number, number>;
-  onCalculate?: (result: MinigameCCGResult) => void;
 }
 
 const getStageLabel = (minPoint: number) => {
@@ -25,7 +24,7 @@ const getStageLabel = (minPoint: number) => {
   return `${area}-${stage}`;
 };
 
-export const MinigameCCGPlanner: React.FC<MinigameCCGPlannerProps> = ({ eventId, eventData, iconData, remainingCurrency, onCalculate }) => {
+export const MinigameCCGPlanner: React.FC<MinigameCCGPlannerProps> = ({ eventId, eventData, iconData, remainingCurrency }) => {
   const { t, i18n } = useTranslation('planner', { keyPrefix: 'minigame_ccg' });
   const { t: t_ui } = useTranslation('ui');
   const { t: t_planner } = useTranslation('planner');
@@ -59,8 +58,6 @@ export const MinigameCCGPlanner: React.FC<MinigameCCGPlannerProps> = ({ eventId,
     }
   }, [plan.minigameMissionStatus, plan.minigameCCGConfig]);
 
-  const prevResultRef = useRef<string>('');
-
   const runInputs = minigameCCGConfig ?? [];
   const missionStatusSafe = minigameMissionStatus ?? {};
 
@@ -83,64 +80,8 @@ export const MinigameCCGPlanner: React.FC<MinigameCCGPlannerProps> = ({ eventId,
       }));
   }, [rewardItems]);
 
-  // 1. Calculate Mission Rewards (Selected Only)
-  const missionRewards = useMemo(() => {
-    const rewards: Record<string, number> = {};
-    missions.forEach((mission) => {
-      if (missionStatusSafe[mission.Id]) {
-        mission.MissionRewardParcelId.forEach((rid, idx) => {
-          const type = mission.MissionRewardParcelTypeStr[idx];
-          const amount = mission.MissionRewardAmount[idx];
-          const key = `${type}_${rid}`;
-          rewards[key] = (rewards[key] || 0) + amount;
-        });
-      }
-    });
-    return rewards;
-  }, [missions, missionStatusSafe]);
-
-  // 2. Calculate Simulation Rewards (Run Inputs Only) - For UI Display
-  const calcRewards = useMemo(() => {
-    const rewards: Record<string, number> = {};
-    let totalRuns = 0;
-    let totalCost = 0;
-
-    runInputs.forEach((input) => {
-      if (input.count <= 0) return;
-      totalRuns += input.count;
-      totalCost += input.count * entryCost;
-
-      const stageRewards = rewardItems.filter((r) => r.MinPoint <= input.stage);
-      stageRewards.forEach((r) => {
-        const key = `${r.RewardParcelTypeStr}_${r.RewardParcelId}`;
-        rewards[key] = (rewards[key] || 0) + r.RewardParcelAmount * input.count;
-      });
-    });
-
-    return { rewards, totalRuns, totalCost };
-  }, [runInputs, rewardItems, entryCost]);
-
-  // 3. Emit Combined Results (Simulation + Missions) to Parent
-  useEffect(() => {
-    if (!onCalculate) return;
-
-    const totalRewards = { ...calcRewards.rewards };
-    Object.entries(missionRewards).forEach(([key, amount]) => {
-      totalRewards[key] = (totalRewards[key] || 0) + amount;
-    });
-
-    const costKey = `${entryItemTypeStr}_${entryItemId}`;
-    const result: MinigameCCGResult = {
-      cost: { [costKey]: calcRewards.totalCost },
-      rewards: totalRewards,
-    };
-
-    const resultStr = JSON.stringify(result);
-    if (resultStr === prevResultRef.current) return;
-    prevResultRef.current = resultStr;
-
-    onCalculate(result);
-  }, [calcRewards, missionRewards, entryItemTypeStr, entryItemId]);
+  // Rewards of the planned runs (missions excluded), for display
+  const calcRewards = useMemo(() => computeCcgRunRewards(eventData, runInputs), [eventData, runInputs]);
 
   const stageOptions = useMemo(() => {
     const opts = [];

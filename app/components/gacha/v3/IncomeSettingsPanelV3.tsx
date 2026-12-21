@@ -1,10 +1,13 @@
 import { useState, type Dispatch, type SetStateAction, type ReactNode } from 'react';
+import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
+import { formatDisplayDate } from '~/utils/displayTime';
 import { useTranslation } from 'react-i18next';
 import { FaChevronDown, FaTrash } from 'react-icons/fa';
 import { PVP_REWARDS, clampCharge, type PlannerSchedule, type PyroxeneConfig, type ManualTicketBatchInput, type CustomIncome } from '~/utils/pyroxeneCalc';
 import { getEraidTicketExpiry } from '~/utils/gachaRules';
-import { NumberFieldV3, SelectFieldV3, ToggleV3 } from './FieldsV3';
+import { IconSelectFieldV3, NumberFieldV3, ToggleV3 } from './FieldsV3';
 import { updatePermanentTickets } from './plannerStateV3';
+import { TIER_COLORS } from '~/data/raidInfo';
 
 interface Props {
   config: PyroxeneConfig & { customIncomes?: CustomIncome[] };
@@ -15,6 +18,14 @@ interface Props {
   ticket1Icon?: string | null;
   ticket10Icon?: string | null;
 }
+
+const RAID_RANKS = ['platinum', 'gold', 'silver', 'bronze'] as const satisfies readonly PyroxeneConfig['raidRank'][];
+const RAID_RANK_COLORS: Record<(typeof RAID_RANKS)[number], string> = {
+  platinum: TIER_COLORS.Platinum,
+  gold: TIER_COLORS.Gold,
+  silver: TIER_COLORS.Silver,
+  bronze: TIER_COLORS.Bronze,
+};
 
 function CurrencyLabel({ text, icon }: { text: string; icon?: string | null }) {
   const iconSrc = icon?.startsWith('data:') ? icon : icon ? `data:image/webp;base64,${icon}` : null;
@@ -27,6 +38,7 @@ function CurrencyLabel({ text, icon }: { text: string; icon?: string | null }) {
 }
 
 export default function IncomeSettingsPanelV3({ config, setConfig, schedules, children, pyroxeneIcon, ticket1Icon, ticket10Icon }: Props) {
+  const forceGmt9 = useAppPreferencesStore((s) => s.forceGmt9);
   const { t: tp, i18n } = useTranslation('planner');
   const { t: tUi } = useTranslation('ui');
   const { t: tGame } = useTranslation('game');
@@ -64,61 +76,61 @@ export default function IncomeSettingsPanelV3({ config, setConfig, schedules, ch
 
   return (
     <section aria-label={tp('gacha.v3.summary.title')} className="space-y-3">
-      <div className="v3-basic-settings-group">
-        <h3 className="mb-4">{tp('gacha.v3.settings.basic_title')}</h3>
+      <div className="v3-basic-settings-group" role="group" aria-label={tp('gacha.v3.settings.basic_title')}>
         <div className="v3-basic-settings">
-          <div className="v3-resource-fields">
-            <NumberFieldV3
-              className="v3-resource-field v3-number-balance"
-              label={<CurrencyLabel text={tp('gacha.v3.settings.current_pyroxene')} icon={pyroxeneIcon} />}
-              unit={unitItems}
-              value={config.currentPyroxene}
-              onChange={(value) => set({ currentPyroxene: Math.max(0, value) })}
-            />
-            <NumberFieldV3
-              className="v3-resource-field"
-              label={<CurrencyLabel text={tp('gacha.v3.settings.ticket1_name')} icon={ticket1Icon} />}
-              unit={unitSheets}
-              value={permanent('ticket1Count')}
-              onChange={(value) => setPermanent('ticket1Count', value)}
-            />
-            <NumberFieldV3
-              className="v3-resource-field"
-              label={<CurrencyLabel text={tp('gacha.v3.settings.ticket10_name')} icon={ticket10Icon} />}
-              unit={unitSheets}
-              value={permanent('ticket10Count')}
-              onChange={(value) => setPermanent('ticket10Count', value)}
-            />
-            <NumberFieldV3
-              className="v3-resource-field"
-              label={tp('gacha.v3.settings.charge_normal')}
-              unit={tp('gacha.v3.settings.charge_unit')}
-              value={config.chargeNormal ?? 0}
-              max={199}
-              onChange={(value) => set({ chargeNormal: clampCharge(value) })}
-            />
-            <NumberFieldV3
-              className="v3-resource-field"
-              label={tp('gacha.v3.settings.charge_limited')}
-              unit={tp('gacha.v3.settings.charge_unit')}
-              value={config.chargeLimited ?? 0}
-              max={199}
-              onChange={(value) => set({ chargeLimited: clampCharge(value) })}
-            />
-          </div>
-          <SelectFieldV3 label={tp('gacha.income.settings.raid_title')} value={config.raidRank} onChange={(value) => set({ raidRank: value as PyroxeneConfig['raidRank'] })}>
-            <option value="platinum">{tp('gacha.income.settings.raid_rank.platinum')}</option>
-            <option value="gold">{tp('gacha.income.settings.raid_rank.gold')}</option>
-            <option value="silver">{tp('gacha.income.settings.raid_rank.silver')}</option>
-            <option value="bronze">{tp('gacha.income.settings.raid_rank.bronze')}</option>
-          </SelectFieldV3>
-          <SelectFieldV3 label={tp('gacha.income.settings.pvp_ranking')} value={config.pvpRankTier} onChange={(value) => set({ pvpRankTier: Number(value) })}>
-            {PVP_REWARDS.map((reward) => (
-              <option key={reward.rank} value={reward.rank}>
-                {tp('gacha.v3.settings.pvp_option', { rank: reward.rank, reward: reward.reward })}
-              </option>
-            ))}
-          </SelectFieldV3>
+          <NumberFieldV3
+            className="v3-resource-field"
+            label={<CurrencyLabel text={tp('gacha.v3.settings.current_pyroxene')} icon={pyroxeneIcon} />}
+            unit={unitItems}
+            value={config.currentPyroxene}
+            onChange={(value) => set({ currentPyroxene: Math.max(0, value) })}
+          />
+          <NumberFieldV3
+            className="v3-resource-field"
+            label={<CurrencyLabel text={tp('gacha.v3.settings.ticket1_name')} icon={ticket1Icon} />}
+            unit={unitSheets}
+            value={permanent('ticket1Count')}
+            onChange={(value) => setPermanent('ticket1Count', value)}
+          />
+          <NumberFieldV3
+            className="v3-resource-field"
+            label={<CurrencyLabel text={tp('gacha.v3.settings.ticket10_name')} icon={ticket10Icon} />}
+            unit={unitSheets}
+            value={permanent('ticket10Count')}
+            onChange={(value) => setPermanent('ticket10Count', value)}
+          />
+          <NumberFieldV3
+            className="v3-resource-field"
+            label={tp('gacha.v3.settings.charge_normal')}
+            unit={tp('gacha.v3.settings.charge_unit')}
+            value={config.chargeNormal ?? 0}
+            max={199}
+            onChange={(value) => set({ chargeNormal: clampCharge(value) })}
+          />
+          <NumberFieldV3
+            className="v3-resource-field"
+            label={tp('gacha.v3.settings.charge_limited')}
+            unit={tp('gacha.v3.settings.charge_unit')}
+            value={config.chargeLimited ?? 0}
+            max={199}
+            onChange={(value) => set({ chargeLimited: clampCharge(value) })}
+          />
+          <IconSelectFieldV3
+            label={tp('gacha.income.settings.raid_title')}
+            value={config.raidRank}
+            onChange={(value) => set({ raidRank: value as PyroxeneConfig['raidRank'] })}
+            options={RAID_RANKS.map((rank) => ({
+              value: rank,
+              label: tp(`gacha.income.settings.raid_rank.${rank}`),
+              icon: <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: RAID_RANK_COLORS[rank] }} />,
+            }))}
+          />
+          <IconSelectFieldV3
+            label={tp('gacha.income.settings.pvp_ranking')}
+            value={String(config.pvpRankTier)}
+            onChange={(value) => set({ pvpRankTier: Number(value) })}
+            options={PVP_REWARDS.map((reward) => ({ value: String(reward.rank), label: tp('gacha.v3.settings.pvp_option', { rank: reward.rank, reward: reward.reward }) }))}
+          />
         </div>
       </div>
       <div className="v3-income-disclosures">
@@ -215,22 +227,29 @@ export default function IncomeSettingsPanelV3({ config, setConfig, schedules, ch
             </form>
             <h4 className="pt-2 text-sm font-medium">{tp('gacha.v3.settings.past_eraid')}</h4>
             {pastTickets.length === 0 && <p className="text-xs text-neutral-500">{tp('gacha.v3.settings.past_eraid_empty')}</p>}
-            {pastTickets.map((item) => (
-              <label key={item.id} className="flex min-h-11 items-center gap-3">
-                <input
-                  type="checkbox"
-                  checked={selectedTickets.has(item.id)}
-                  onChange={(event) => {
-                    const next = new Set(selectedTickets);
-                    if (event.target.checked) next.add(item.id);
-                    else next.delete(item.id);
-                    set({ selectedEraidTicketIds: [...next] });
-                  }}
-                />
-                <span className="min-w-0 flex-1">{item.name}</span>
-                <span className="text-xs tabular-nums">{tp('gacha.v3.settings.until', { date: new Date(getEraidTicketExpiry(item.end)).toLocaleDateString(i18n.language) })}</span>
-              </label>
-            ))}
+            {pastTickets.length > 0 && (
+              <div>
+                {pastTickets.map((item) => (
+                  <label key={item.id} className="flex min-h-9 items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 shrink-0 accent-ba-btn-blue"
+                      checked={selectedTickets.has(item.id)}
+                      onChange={(event) => {
+                        const next = new Set(selectedTickets);
+                        if (event.target.checked) next.add(item.id);
+                        else next.delete(item.id);
+                        set({ selectedEraidTicketIds: [...next] });
+                      }}
+                    />
+                    <span className="min-w-0 flex-1">{item.name}</span>
+                    <span className="text-xs tabular-nums">
+                      {tp('gacha.v3.settings.until', { date: formatDisplayDate(new Date(getEraidTicketExpiry(item.end)), forceGmt9, false, i18n.language) })}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
             <p className="text-xs text-neutral-600 dark:text-neutral-400">{tp('gacha.v3.settings.future_eraid_note')}</p>
             <ToggleV3 label={tp('gacha.v3.settings.auto_consume')} checked={config.consumeExpiringTickets ?? true} onChange={(value) => set({ consumeExpiringTickets: value })} />
           </section>
@@ -260,11 +279,12 @@ export default function IncomeSettingsPanelV3({ config, setConfig, schedules, ch
                   {tUi('deselectAll')}
                 </button>
               </div>
-              <div className="max-h-64 overflow-y-auto divide-y divide-neutral-200 dark:divide-neutral-800">
+              <div className="max-h-64 overflow-y-auto divide-y divide-neutral-200 border-y border-neutral-300 dark:divide-neutral-700 dark:border-neutral-600">
                 {stories.map((story) => (
-                  <label key={story.id} className="flex min-h-11 items-center gap-3 py-2">
+                  <label key={story.id} className="flex min-h-9 items-center gap-2 py-1.5 text-sm">
                     <input
                       type="checkbox"
+                      className="h-4 w-4 shrink-0 accent-ba-btn-blue"
                       checked={selectedStories.has(story.id)}
                       onChange={(event) => {
                         const next = new Set(selectedStories);
@@ -337,7 +357,7 @@ export default function IncomeSettingsPanelV3({ config, setConfig, schedules, ch
                     className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-neutral-200 pt-3 dark:border-neutral-700 sm:grid-cols-[auto_minmax(0,1fr)_auto_44px] sm:gap-3"
                   >
                     <span className="text-xs">{item.date}</span>
-                    <span className="min-w-0 break-words sm:col-auto">{item.title}</span>
+                    <span className="min-w-0 wrap-break-word sm:col-auto">{item.title}</span>
                     <span className="tabular-nums">{item.amount.toLocaleString()}</span>
                     <button className="v3-button" aria-label={`${item.title} ${tUi('delete')}`} onClick={() => set({ customIncomes: config.customIncomes?.filter((entry) => entry.id !== item.id) })}>
                       <FaTrash />

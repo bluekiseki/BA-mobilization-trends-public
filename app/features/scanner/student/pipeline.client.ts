@@ -1,4 +1,13 @@
-import { scanStableFrames, detectVideoLayout, computeCandidateSignature, isDuplicateSignature, loadImageData, type VideoProgressMessages } from './pipeline/video';
+import {
+  scanStableFrames,
+  detectVideoLayout,
+  computeCandidateSignature,
+  isDuplicateSignature,
+  loadImageData,
+  type CandidateSignature,
+  type DecoderMode,
+  type VideoProgressMessages,
+} from './pipeline/video';
 import { extractStudent, extractStudentFromImage } from './pipeline/extract';
 import { locateAnchors } from './pipeline/layout';
 import type { CandidateFrame, StudentRecord, StudentResult } from './types';
@@ -13,6 +22,8 @@ export interface StudentScanCallbacks {
   // Fired as soon as each candidate frame finishes, so the caller can update its review table
   // live instead of waiting for the whole video to finish.
   onResult?: (result: StudentResult) => void;
+  // Fired once the decoder actually used for the video is known.
+  onDecoderMode?: (mode: DecoderMode) => void;
 }
 
 type LoadPortrait = (id: number) => Promise<ImageBitmap | null>;
@@ -24,7 +35,7 @@ export type BatchScanRunner = (files: File[], database: StudentRecord[], loadPor
 // Keep the last frame of each duplicate run and reuse its decoded image for extraction.
 export async function processVideo(file: File, database: StudentRecord[], loadPortrait: LoadPortrait, cb: StudentScanCallbacks, signal?: AbortSignal): Promise<StudentResult[]> {
   cb.onLog('Scanning video for stable frames…');
-  const rawCandidates = await scanStableFrames(file, (fraction, detail) => cb.onProgress(detail, fraction * 40), cb.progressMessages, signal);
+  const rawCandidates = await scanStableFrames(file, (fraction, detail) => cb.onProgress(detail, fraction * 40), cb.progressMessages, signal, cb.onDecoderMode);
   cb.onLog(`Found ${rawCandidates.length} candidate frames`);
 
   cb.onLog('Detecting layout…');
@@ -35,7 +46,7 @@ export async function processVideo(file: File, database: StudentRecord[], loadPo
   let rejected = 0;
   let kept = 0;
 
-  type Pending = { candidate: CandidateFrame; image: ImageData; signature: Uint8Array; rawIndex: number };
+  type Pending = { candidate: CandidateFrame; image: ImageData; signature: CandidateSignature; rawIndex: number };
   let pending: Pending | null = null;
 
   const flushPending = async () => {

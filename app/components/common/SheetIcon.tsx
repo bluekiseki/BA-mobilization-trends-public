@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
+import { useIsHydrated } from '~/hooks/useIsHydrated';
 import { getLoadedIconSheet, iconSheetStyle, loadFinalIconSheet, loadIconSheet, type IconSheet, type IconSheetName } from '~/utils/iconSheet';
 
 /** Loads a sprite sheet once (shared across the page) and returns it, or null while loading / on failure. */
 export function useIconSheet(name: IconSheetName): IconSheet | null {
   const [sheet, setSheet] = useState<IconSheet | null>(() => getLoadedIconSheet(name));
+  // The server has no sheet: render none while hydrating, even if the browser already holds it, so the HTML matches.
+  const hydrated = useIsHydrated();
   useEffect(() => {
     let alive = true;
     // Show the first sheet that arrives, then swap to the sharper one when it is ready (same sheet on phones)
@@ -16,7 +19,7 @@ export function useIconSheet(name: IconSheetName): IconSheet | null {
       alive = false;
     };
   }, [name]);
-  return sheet;
+  return hydrated ? sheet : null;
 }
 
 interface SheetIconProps {

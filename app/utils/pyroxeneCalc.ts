@@ -1,5 +1,6 @@
 import type { ParseKeys, TOptions } from 'i18next';
 import type { DistributionData, TicketBatch } from './gachaEngine';
+import { gmt9Date } from '~/features/inventory/logic/plannerDate';
 import { getEraidTicketExpiry, getEraidTicketAvailableFrom } from './gachaRules';
 
 export const PYROXENE_PER_EVENT: Record<number, number> = {
@@ -96,6 +97,7 @@ export interface ManualTicketBatchInput {
 }
 
 export interface PyroxeneConfig {
+  futureIncomeMode?: 'stop' | 'trend';
   currentPyroxene: number;
   monthlyCard: boolean;
   halfMonthlyCard: boolean;
@@ -129,17 +131,15 @@ export const clampCharge = (value: number | undefined): number => Math.min(199, 
 /* Normalize manual + eraid tickets into engine-ready TicketBatch[] */
 export function buildInitialTicketBatches(config: Pick<PyroxeneConfig, 'manualTicketBatches' | 'selectedEraidTicketIds'>, schedules: PlannerSchedule[]): TicketBatch[] {
   const batches: TicketBatch[] = [];
-  const now = new Date();
-  const todayYMD = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((v, i) => (i === 0 ? String(v) : String(v).padStart(2, '0'))).join('-');
+  // The game's days run on GMT+9
+  const todayYMD = gmt9Date(Date.now());
 
   for (const m of config.manualTicketBatches ?? []) {
     const pullUnits = (m.ticket1Count || 0) + (m.ticket10Count || 0) * 10;
     if (pullUnits <= 0) continue;
     let expiresAt: number | null = null;
     if (m.expiresAt) {
-      const d = new Date(m.expiresAt);
-      d.setHours(23, 59, 0, 0);
-      expiresAt = d.getTime();
+      expiresAt = Date.parse(`${m.expiresAt.slice(0, 10)}T23:59:00+09:00`);
     }
     batches.push({ id: m.id, pullUnits, expiresAt, availableFrom: 0, source: 'manual' });
   }
@@ -181,6 +181,7 @@ export interface SimulationStats {
     event: number;
     miniStory: number;
     maintenance: number;
+    forecast?: number;
     extra: number;
     mainstory: number;
   };
@@ -202,6 +203,7 @@ export const PVP_REWARDS = [
   { rank: 500, reward: 20 },
   { rank: 1000, reward: 18 },
   { rank: 2000, reward: 16 },
+  { rank: 4000, reward: 12 },
   { rank: 99999, reward: 10 },
 ];
 
@@ -331,11 +333,12 @@ export function calculatePyroxeneTimeline(
   config: PyroxeneConfig,
   schedules: PlannerSchedule[],
   options: {
+    incomeThrough?: string;
     simulationDays?: number;
     customApOverrides?: Record<string, number>;
     customIncomes?: CustomIncome[];
   } = {},
-): { timeline: TimelineEntry[]; stats: SimulationStats } {
+): { timeline: TimelineEntry[]; stats: SimulationStats; dailyTrend: number } {
   const { simulationDays = 180, customApOverrides = {}, customIncomes = [] } = options;
   const timeline: TimelineEntry[] = [];
 
@@ -363,20 +366,20 @@ export function calculatePyroxeneTimeline(
 
   let currentPyro = config.currentPyroxene;
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  // Days are GMT+9 calendar days held as UTC midnights, so the loop never depends on the viewer's timezone
+  const today = new Date(`${gmt9Date(Date.now())}T00:00:00Z`);
 
-  // Track ticket grant/expiry dates in viewer's local time (not GMT+9).
+  // Ticket grant/expiry days are GMT+9 days like the rest of the timeline.
   const ticketBatches = buildInitialTicketBatches(config, schedules);
-  const toLocalDateStr = (ms: number): string => {
-    const d = new Date(ms);
-    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((v, i) => (i === 0 ? String(v) : String(v).padStart(2, '0'))).join('-');
-  };
+  const toGmt9DayStr = gmt9Date;
 
+  let dailyTrend = 0;
+  // One-time day-0 lump sums (backlog main story, Momotalk bulk) are excluded from the forecast average.
+  let lumpSumIncome = 0;
   for (let d = 0; d < simulationDays; d++) {
     const currentDate = new Date(today);
-    currentDate.setDate(today.getDate() + d);
-    const dateStr = [currentDate.getFullYear(), currentDate.getMonth() + 1, currentDate.getDate()].map((value, index) => (index === 0 ? String(value) : String(value).padStart(2, '0'))).join('-');
+    currentDate.setUTCDate(today.getUTCDate() + d);
+    const dateStr = currentDate.toISOString().slice(0, 10);
 
     let dailyIncome = 0;
     let dailyExpense = 0;
@@ -384,154 +387,168 @@ export function calculatePyroxeneTimeline(
     const logs: TimelineLog[] = [];
 
     for (const batch of ticketBatches) {
-      if (batch.availableFrom > 0 && toLocalDateStr(batch.availableFrom) === dateStr) {
+      if (batch.availableFrom > 0 && toGmt9DayStr(batch.availableFrom) === dateStr) {
         if (batch.expiresAt !== null) {
-          logs.push({ i18nKey: 'log.term_ticket_acquired_expiry', params: { count: batch.pullUnits, date: new Date(batch.expiresAt).toLocaleString() }, amount: 0 });
+          logs.push({ i18nKey: 'log.term_ticket_acquired_expiry', params: { count: batch.pullUnits, dateMs: batch.expiresAt }, amount: 0 });
         } else {
           logs.push({ i18nKey: 'log.term_ticket_acquired', params: { count: batch.pullUnits }, amount: 0 });
         }
       }
-      if (batch.expiresAt !== null && toLocalDateStr(batch.expiresAt) === dateStr) {
-        logs.push({ i18nKey: 'log.term_ticket_expired', params: { count: batch.pullUnits, date: new Date(batch.expiresAt).toLocaleString() }, amount: 0 });
+      if (batch.expiresAt !== null && toGmt9DayStr(batch.expiresAt) === dateStr) {
+        logs.push({ i18nKey: 'log.term_ticket_expired', params: { count: batch.pullUnits, dateMs: batch.expiresAt }, amount: 0 });
       }
     }
 
     // ==========================================
     // 1. Daily / Monthly Fixed Income
     // ==========================================
-    let fixedDailyIncome = 0;
-    const isSunday = currentDate.getDay() === 0;
-    const isFriday = currentDate.getDay() === 5;
-
-    const dailyBase = 20;
-    const aronaDailyAvg = d % 10 == 4 ? 50 : d % 10 == 9 ? 100 : 0;
-    stats.income.dailyMission += dailyBase;
-    stats.income.arona += aronaDailyAvg;
-    fixedDailyIncome += dailyBase + aronaDailyAvg;
-
-    if (isFriday) {
-      fixedDailyIncome += 120;
-      stats.income.weeklyMission += 120;
-    }
-
-    const pvpReward = PVP_REWARDS.find((r) => r.rank >= config.pvpRankTier)?.reward || 10;
-    fixedDailyIncome += pvpReward;
-    stats.income.pvp += pvpReward;
-
-    if (config.monthlyCard) {
-      const monthlyIncome = 40 + (d % 30 ? 0 : 400);
-      fixedDailyIncome += monthlyIncome;
-      stats.income.monthlyCard += monthlyIncome;
-    }
-    if (config.halfMonthlyCard) {
-      const monthlyIncome = 20 + (d % 30 ? 0 : 192);
-      fixedDailyIncome += monthlyIncome;
-      stats.income.monthlyCard += monthlyIncome;
-    }
-
-    dailyIncome += fixedDailyIncome;
-
-    logs.push({
-      i18nKey: isSunday ? 'log.fixed_daily_sunday' : 'log.fixed_daily',
-      amount: fixedDailyIncome,
-    });
-
-    if (currentDate.getDate() === 1 && config.monthlyExtraGem > 0) {
-      dailyIncome += config.monthlyExtraGem;
-      stats.income.extra += config.monthlyExtraGem;
-      logs.push({ i18nKey: 'log.monthly_extra', amount: config.monthlyExtraGem });
-    }
-
-    // ==========================================
-    // 2. Schedule Events Check
-    // ==========================================
-    const endingSchedules = schedules.filter((s) => s.end === dateStr);
-    const savedSelectedMainStoryIds = config.selectedMainStoryIds;
-    const selectedMainStoryIdList: string[] = Array.isArray(savedSelectedMainStoryIds) ? savedSelectedMainStoryIds.filter((id): id is string => typeof id === 'string') : [];
-    const selectedMainStoryIds = new Set<string>(selectedMainStoryIdList);
-    const startingSchedules = schedules.filter((schedule) => schedule.start === dateStr && schedule.type !== 'MainStory');
-    if (d === 0) {
-      startingSchedules.push(...schedules.filter((schedule) => schedule.type === 'MainStory' && schedule.start <= dateStr && selectedMainStoryIds.has(schedule.id)));
-      if ((config.momotalkCount || 0) > 0) startingSchedules.push({ id: 'momotalk-bulk', name: 'Momotalk', start: dateStr, end: dateStr, type: 'Momotalk', amount: (config.momotalkCount || 0) * 200 });
-    } else {
-      startingSchedules.push(...schedules.filter((schedule) => schedule.type === 'MainStory' && schedule.start === dateStr));
-    }
     const activeSchedules = schedules.filter((s) => s.start <= dateStr && s.end >= dateStr);
     const activeEvt = activeSchedules.find((s) => s.type === 'Event');
     // Account EXP campaigns do not change drops, so they must not shadow a drop campaign running at the same time.
-    const activeCampaign = activeSchedules.find((s) => s.type === 'Campaign' && s.campaignType !== 'Exp');
+    // Campaigns can overlap (e.g. Normal + Virtual Aptitude Test), so every running one counts, not just the first.
+    const activeCampaigns = activeSchedules.filter((s) => s.type === 'Campaign' && s.campaignType !== 'Exp');
 
-    endingSchedules.forEach((sch) => {
-      let reward = 0;
-      let logKey: PyroLogKey | undefined;
+    const pastCutoff = Boolean(options.incomeThrough && dateStr > options.incomeThrough);
+    if (pastCutoff) {
+      if (config.futureIncomeMode === 'trend') {
+        dailyIncome = dailyTrend;
+        stats.income.forecast = (stats.income.forecast ?? 0) + dailyTrend;
+        logs.push({ i18nKey: 'log.forecast', amount: dailyTrend });
+      }
+    } else {
+      let fixedDailyIncome = 0;
+      const isSunday = currentDate.getUTCDay() === 0;
+      const isFriday = currentDate.getUTCDay() === 5;
 
-      switch (sch.type) {
-        case 'Raid':
-          reward = RAID_REWARDS[config.raidRank] || 600 + 650 + 70;
-          stats.income.raid += reward;
-          logKey = 'log.raid';
-          break;
-        case 'Elimination':
-          reward = 650 + /*1200 +*/ 70;
-          stats.income.elimination += reward;
-          logKey = 'log.elimination';
-          break;
-        case 'JointFiringDrill':
-          reward = 70;
-          stats.income.jfd += reward;
-          logKey = 'log.jfd';
-          break;
+      const dailyBase = 20;
+      const aronaDailyAvg = d % 10 == 4 ? 50 : d % 10 == 9 ? 100 : 0;
+      stats.income.dailyMission += dailyBase;
+      stats.income.arona += aronaDailyAvg;
+      fixedDailyIncome += dailyBase + aronaDailyAvg;
+
+      if (isFriday) {
+        fixedDailyIncome += 120;
+        stats.income.weeklyMission += 120;
       }
 
-      if (reward > 0) {
-        dailyIncome += reward;
-        logs.push({ i18nKey: logKey, params: { name: sch.name }, amount: reward });
+      const pvpReward = PVP_REWARDS.find((r) => r.rank >= config.pvpRankTier)?.reward || 10;
+      fixedDailyIncome += pvpReward;
+      stats.income.pvp += pvpReward;
+
+      if (config.monthlyCard) {
+        const monthlyIncome = 40 + (d % 30 ? 0 : 400);
+        fixedDailyIncome += monthlyIncome;
+        stats.income.monthlyCard += monthlyIncome;
       }
-    });
-
-    startingSchedules.forEach((sch) => {
-      let reward = 0;
-      let logKey: PyroLogKey | undefined;
-
-      switch (sch.type) {
-        case 'Event':
-          reward = sch.amount || 0;
-          stats.income.event += reward;
-          logKey = 'log.event';
-          break;
-        case 'MiniStory':
-          reward = sch.amount || (10 + 20 + 40) * 2;
-          stats.income.miniStory += reward;
-          logKey = 'log.ministory';
-          break;
-        case 'Maintenance':
-          reward = sch.amount || 360;
-          stats.income.maintenance += reward;
-          logKey = 'log.event';
-          break;
-        case 'Multifloor':
-          reward = 10;
-          stats.income.multifloor += reward;
-          logKey = 'log.multifloor';
-          break;
-        case 'MainStory':
-          reward = sch.amount || 0;
-          stats.income.mainstory += reward;
-          logKey = 'log.mainstory';
-          break;
-        case 'Momotalk':
-          reward = sch.amount || 0;
-          stats.income.extra += reward;
-          logKey = 'log.momotalk';
-          break;
+      if (config.halfMonthlyCard) {
+        const monthlyIncome = 20 + (d % 30 ? 0 : 192);
+        fixedDailyIncome += monthlyIncome;
+        stats.income.monthlyCard += monthlyIncome;
       }
 
-      if (reward > 0) {
-        dailyIncome += reward;
-        logs.push({ i18nKey: logKey, params: { name: sch.name }, amount: reward });
-      }
-    });
+      dailyIncome += fixedDailyIncome;
 
+      logs.push({
+        i18nKey: isSunday ? 'log.fixed_daily_sunday' : 'log.fixed_daily',
+        amount: fixedDailyIncome,
+      });
+
+      if (currentDate.getUTCDate() === 1 && config.monthlyExtraGem > 0) {
+        dailyIncome += config.monthlyExtraGem;
+        stats.income.extra += config.monthlyExtraGem;
+        logs.push({ i18nKey: 'log.monthly_extra', amount: config.monthlyExtraGem });
+      }
+    }
+
+    // Past the cutoff the trend average already covers scheduled rewards; in 'stop' mode known schedule rewards still count.
+    if (!pastCutoff || config.futureIncomeMode !== 'trend') {
+      // ==========================================
+      // 2. Schedule Events Check
+      // ==========================================
+      const endingSchedules = schedules.filter((s) => s.end === dateStr);
+      const savedSelectedMainStoryIds = config.selectedMainStoryIds;
+      const selectedMainStoryIdList: string[] = Array.isArray(savedSelectedMainStoryIds) ? savedSelectedMainStoryIds.filter((id): id is string => typeof id === 'string') : [];
+      const selectedMainStoryIds = new Set<string>(selectedMainStoryIdList);
+      const startingSchedules = schedules.filter((schedule) => schedule.start === dateStr && schedule.type !== 'MainStory');
+      if (d === 0) {
+        startingSchedules.push(...schedules.filter((schedule) => schedule.type === 'MainStory' && schedule.start <= dateStr && selectedMainStoryIds.has(schedule.id)));
+        if ((config.momotalkCount || 0) > 0)
+          startingSchedules.push({ id: 'momotalk-bulk', name: 'Momotalk', start: dateStr, end: dateStr, type: 'Momotalk', amount: (config.momotalkCount || 0) * 200 });
+      } else {
+        startingSchedules.push(...schedules.filter((schedule) => schedule.type === 'MainStory' && schedule.start === dateStr));
+      }
+      endingSchedules.forEach((sch) => {
+        let reward = 0;
+        let logKey: PyroLogKey | undefined;
+
+        switch (sch.type) {
+          case 'Raid':
+            reward = RAID_REWARDS[config.raidRank] || 600 + 650 + 70;
+            stats.income.raid += reward;
+            logKey = 'log.raid';
+            break;
+          case 'Elimination':
+            reward = 650 + /*1200 +*/ 70;
+            stats.income.elimination += reward;
+            logKey = 'log.elimination';
+            break;
+          case 'JointFiringDrill':
+            reward = 70;
+            stats.income.jfd += reward;
+            logKey = 'log.jfd';
+            break;
+        }
+
+        if (reward > 0) {
+          dailyIncome += reward;
+          logs.push({ i18nKey: logKey, params: { name: sch.name }, amount: reward });
+        }
+      });
+
+      startingSchedules.forEach((sch) => {
+        let reward = 0;
+        let logKey: PyroLogKey | undefined;
+
+        switch (sch.type) {
+          case 'Event':
+            reward = sch.amount || 0;
+            stats.income.event += reward;
+            logKey = 'log.event';
+            break;
+          case 'MiniStory':
+            reward = sch.amount || (10 + 20 + 40) * 2;
+            stats.income.miniStory += reward;
+            logKey = 'log.ministory';
+            break;
+          case 'Maintenance':
+            reward = sch.amount || 360;
+            stats.income.maintenance += reward;
+            logKey = 'log.event';
+            break;
+          case 'Multifloor':
+            reward = 10;
+            stats.income.multifloor += reward;
+            logKey = 'log.multifloor';
+            break;
+          case 'MainStory':
+            reward = sch.amount || 0;
+            stats.income.mainstory += reward;
+            logKey = 'log.mainstory';
+            break;
+          case 'Momotalk':
+            reward = sch.amount || 0;
+            stats.income.extra += reward;
+            logKey = 'log.momotalk';
+            break;
+        }
+
+        if (reward > 0) {
+          dailyIncome += reward;
+          if (d === 0 && (sch.type === 'Momotalk' || (sch.type === 'MainStory' && sch.start < dateStr))) lumpSumIncome += reward;
+          logs.push({ i18nKey: logKey, params: { name: sch.name }, amount: reward });
+        }
+      });
+    }
     // ==========================================
     // 3. Custom Incomes Check
     // ==========================================
@@ -550,17 +567,18 @@ export function calculatePyroxeneTimeline(
 
     // Apply bulk defaults: only AP-eligible events (8xx / 108xx) use apRefreshes_event
     if (activeEvt?.isApEvent) apCount = Math.max(apCount, config.apRefreshes_event);
-    if (activeCampaign) {
-      const campKey = activeCampaign.campaignType && activeCampaign.multiplier ? `${activeCampaign.campaignType}_${activeCampaign.multiplier}` : null;
+    for (const campaign of activeCampaigns) {
+      const campKey = campaign.campaignType && campaign.multiplier ? `${campaign.campaignType}_${campaign.multiplier}` : null;
       const campDefault = campKey ? (config.apRefreshes_campaigns?.[campKey] ?? config.apRefreshes_normal) : config.apRefreshes_normal;
       apCount = Math.max(apCount, campDefault);
     }
 
     // Per-schedule overrides: event override takes priority, then campaign override
     const evtOverride = activeEvt ? customApOverrides[activeEvt.id] : undefined;
-    const campOverride = activeCampaign ? customApOverrides[activeCampaign.id] : undefined;
+    // With several campaigns running, any one of them setting an override applies (the largest wins).
+    const campOverrides = activeCampaigns.map((campaign) => customApOverrides[campaign.id]).filter((value): value is number => value !== undefined && value !== -1);
     if (evtOverride !== undefined && evtOverride !== -1) apCount = evtOverride;
-    else if (campOverride !== undefined && campOverride !== -1) apCount = campOverride;
+    else if (campOverrides.length > 0) apCount = Math.max(...campOverrides);
 
     // Assuming getApCost function exists
     const apCost = getApCost(apCount);
@@ -576,6 +594,9 @@ export function calculatePyroxeneTimeline(
     // ==========================================
     currentPyro = currentPyro + dailyIncome - dailyExpense;
     stats.totalIncome += dailyIncome;
+    if (options.incomeThrough && dateStr <= options.incomeThrough) {
+      dailyTrend = Math.round((stats.totalIncome - lumpSumIncome) / (d + 1));
+    }
     stats.totalExpense += dailyExpense;
 
     timeline.push({
@@ -588,5 +609,5 @@ export function calculatePyroxeneTimeline(
     });
   }
 
-  return { timeline, stats };
+  return { timeline, stats, dailyTrend };
 }

@@ -1,5 +1,7 @@
 // app/components/gacha/BannerPlannerV3.tsx
-import { useEffect, useRef, useState, useMemo } from 'react';
+import { useScheduleDay } from '~/utils/displayTime';
+import { scheduleMs } from '~/features/inventory/logic/plannerDate';
+import { useEffect, useRef, useState, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { CustomNumberInput } from '../../common/CustomInput';
@@ -10,6 +12,9 @@ import { FaChevronDown, FaChevronUp, FaTimes } from 'react-icons/fa';
 import Tooltip from 'rc-tooltip';
 import 'rc-tooltip/assets/bootstrap.css';
 import type { BannerStrategy, StudentStrategyConfig } from '~/types/gacha';
+import { Switch } from '~/components/common/Switch';
+import { virtualStudentPortrait } from './customBanners';
+import { virtualIdStart } from '~/schemas/customBanners';
 import type { BannerPeriod } from '~/utils/gachaData';
 import { resolveMaxPull, type GlobalAggregatedResult } from '~/utils/gachaEngine';
 
@@ -19,12 +24,28 @@ interface Props {
   pyroxeneIcon?: string | null;
   onUpdateStrategy: (bannerId: string, updates: Partial<BannerStrategy>) => void;
   onUpdateStudentConfig: (bannerId: string, studentId: number, updates: Partial<StudentStrategyConfig>) => void;
+  renderStudentReview: (students: readonly BannerPeriod['pickupStudents'][number][]) => ReactNode;
   gachaSimResult?: GlobalAggregatedResult | null;
   resultState: 'empty' | 'running' | 'stale' | 'ready';
+  /** Banner id -> names of held Eraid tickets recommended to be spent on that banner. */
+  eraidTicketHints?: Record<string, string[]>;
 }
 
 const monoStyle = { fontFamily: 'inherit' };
 const fmt = (n: number) => Math.round(n).toLocaleString();
+
+function StudentPortraitFallback({ student, className }: { student: { id: number; name: string }; className: string }) {
+  const portrait = virtualStudentPortrait(student);
+  return (
+    <span
+      aria-hidden="true"
+      className={`grid place-items-center text-[10px] leading-none font-bold ${className} ${portrait ? 'text-white' : 'bg-neutral-200 dark:bg-neutral-700'}`}
+      style={portrait ? { backgroundColor: portrait.color } : undefined}
+    >
+      {portrait?.initials}
+    </span>
+  );
+}
 
 type ModeKey = 'skip' | 'must' | 'opportunistic';
 
@@ -57,7 +78,7 @@ function StudentRates({ students, result }: { students: ResultStudent[]; result?
                 id={student.id}
                 alt=""
                 className="h-6 w-6 rounded-full border border-neutral-300 dark:border-neutral-600"
-                fallback={<span className="h-6 w-6 rounded-full border border-neutral-300 bg-neutral-200 dark:border-neutral-600 dark:bg-neutral-700" aria-hidden="true" />}
+                fallback={<StudentPortraitFallback student={student} className="h-6 w-6 rounded-full border border-neutral-300 dark:border-neutral-600" />}
               />
               <span>{rate === undefined ? '—' : `${rate.toFixed(1)}%`}</span>
             </span>
@@ -118,17 +139,20 @@ function SimpleBannerRows({
   banners,
   strategies,
   onUpdateStrategy,
-  now,
+  nowMs,
   t,
   tGame,
+  renderStudentReview,
 }: {
   banners: BannerPeriod[];
   strategies: Record<string, BannerStrategy>;
   onUpdateStrategy: Props['onUpdateStrategy'];
-  now: Date;
+  nowMs: number;
   t: TFunction<'planner', 'gacha.banner_planner'>;
   tGame: TFunction<'game'>;
+  renderStudentReview: Props['renderStudentReview'];
 }) {
+  const day = useScheduleDay();
   const { t: tp } = useTranslation('planner');
   const selectStudent = (banner: BannerPeriod, strategy: BannerStrategy, studentId: number) => {
     const config = strategy.studentConfigs[studentId];
@@ -155,9 +179,11 @@ function SimpleBannerRows({
         return (
           <div key={banner.id} className="v3-simple-banner">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-neutral-600 dark:text-neutral-400">
-              <span className={new Date(banner.endTime) < now ? 'line-through' : ''}>
-                {banner.startTime.slice(0, 10)} ~ {banner.endTime.slice(0, 10)}
+              <span className={scheduleMs(banner.endTime) < nowMs ? 'line-through' : ''}>
+                {day(banner.startTime)} ~ {day(banner.endTime)}
               </span>
+              {banner.customName && <strong>{banner.customName}</strong>}
+              {renderStudentReview(banner.pickupStudents)}
               <BannerBadges banner={banner} t={t} tGame={tGame} />
             </div>
             <div className="flex flex-wrap gap-2 pt-2">
@@ -184,12 +210,12 @@ function SimpleBannerRows({
                       sheet="student"
                       id={student.id}
                       alt=""
-                      className={`h-full w-full rounded-[4px] ${selected ? '' : 'opacity-40 grayscale'}`}
-                      fallback={<span className="block h-full w-full rounded-[4px] bg-neutral-200 dark:bg-neutral-700" />}
+                      className={`h-full w-full rounded-sm ${selected ? '' : 'opacity-40 grayscale'}`}
+                      fallback={<StudentPortraitFallback student={student} className="h-full w-full rounded-sm" />}
                     />
-                    {!selected && (
-                      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 px-0.5 py-0.5 text-center text-[7px] font-normal leading-[8px] text-black dark:text-white">
-                        <span className="line-clamp-2 break-words" title={student.name}>
+                    {(!selected || student.id >= virtualIdStart) && (
+                      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 px-0.5 py-0.5 text-center text-[7px] font-normal leading-2 text-black dark:text-white">
+                        <span className="line-clamp-2 wrap-break-word" title={student.name}>
                           {student.name}
                         </span>
                       </span>
@@ -210,7 +236,8 @@ function SimpleBannerRows({
   );
 }
 
-export default function BannerPlannerV3({ banners, strategies, onUpdateStrategy, onUpdateStudentConfig, gachaSimResult }: Props) {
+export default function BannerPlannerV3({ banners, strategies, onUpdateStrategy, onUpdateStudentConfig, renderStudentReview, gachaSimResult, eraidTicketHints }: Props) {
+  const day = useScheduleDay();
   const { t } = useTranslation('planner', { keyPrefix: 'gacha.banner_planner' });
   const { t: t_g } = useTranslation('game');
   const { t: tp } = useTranslation('planner');
@@ -242,16 +269,14 @@ export default function BannerPlannerV3({ banners, strategies, onUpdateStrategy,
     });
   const bannerRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
-  const now = new Date();
+  const nowMs = Date.now();
 
   const { visibleBanners, hiddenCount } = useMemo(() => {
-    const cutoffDate = new Date();
-    cutoffDate.setMonth(cutoffDate.getMonth() - 0);
+    const cutoffMs = Date.now();
     const visible: BannerPeriod[] = [];
     let hidden = 0;
     banners.forEach((b) => {
-      const endTime = new Date(b.endTime);
-      if (!showOldBanners && endTime < cutoffDate) {
+      if (!showOldBanners && scheduleMs(b.endTime) < cutoffMs) {
         hidden++;
       } else {
         visible.push(b);
@@ -261,8 +286,8 @@ export default function BannerPlannerV3({ banners, strategies, onUpdateStrategy,
   }, [banners, showOldBanners]);
 
   const activePastBannerIds = useMemo(() => {
-    return banners.filter((b) => new Date(b.endTime) < now && strategies[b.id]?.isActive).map((b) => b.id);
-  }, [banners, strategies, now]);
+    return banners.filter((b) => scheduleMs(b.endTime) < nowMs && strategies[b.id]?.isActive).map((b) => b.id);
+  }, [banners, strategies, nowMs]);
 
   const bannerStatsMap = useMemo(() => {
     if (!gachaSimResult) return new Map<string, { avgCost: number; avgPulls: number }>();
@@ -341,7 +366,7 @@ export default function BannerPlannerV3({ banners, strategies, onUpdateStrategy,
       {view === 'standard' && expandedIds.size > 0 && <p className="text-xs text-neutral-600 dark:text-neutral-400">{tp('gacha.v3.banner.reselect_hint')}</p>}
 
       {view === 'simple' ? (
-        <SimpleBannerRows banners={visibleBanners} strategies={strategies} onUpdateStrategy={onUpdateStrategy} now={now} t={t} tGame={t_g} />
+        <SimpleBannerRows banners={visibleBanners} strategies={strategies} onUpdateStrategy={onUpdateStrategy} nowMs={nowMs} t={t} tGame={t_g} renderStudentReview={renderStudentReview} />
       ) : (
         <>
           {/* Full-bleed on mobile (page wraps content in px-2) so the row padding isn't doubled up against
@@ -352,8 +377,7 @@ export default function BannerPlannerV3({ banners, strategies, onUpdateStrategy,
               if (!strat) return null;
 
               const isParticipating = strat.isActive;
-              const end = new Date(banner.endTime);
-              const isPast = end < now;
+              const isPast = scheduleMs(banner.endTime) < nowMs;
               const isExpanded = expandedIds.has(banner.id);
               const bannerSim = bannerStatsMap.get(banner.id);
 
@@ -424,7 +448,7 @@ export default function BannerPlannerV3({ banners, strategies, onUpdateStrategy,
                               return (
                                 <Tooltip key={i} placement="top" overlay={<span className="text-xs">{s.name}</span>}>
                                   <div className="relative" style={{ zIndex: sortedPortraits.length - i }}>
-                                    <SheetIcon sheet="student" id={s.id} alt={s.name} className={ringClass} fallback={<div className={`${ringClass} bg-neutral-200 dark:bg-neutral-700`} />} />
+                                    <SheetIcon sheet="student" id={s.id} alt={s.name} className={ringClass} fallback={<StudentPortraitFallback student={s} className={ringClass} />} />
                                   </div>
                                 </Tooltip>
                               );
@@ -435,6 +459,7 @@ export default function BannerPlannerV3({ banners, strategies, onUpdateStrategy,
 
                       <div className="v3-banner-info min-w-0 flex-1">
                         <span className="min-w-0 flex-1 line-clamp-2 font-semibold leading-5 sm:line-clamp-1" title={banner.pickupStudents.map((student) => student.name).join(' · ')}>
+                          {banner.customName && <span>{banner.customName} · </span>}
                           {banner.pickupStudents.map((student, index) => (
                             <span
                               key={student.id}
@@ -451,8 +476,11 @@ export default function BannerPlannerV3({ banners, strategies, onUpdateStrategy,
                         </span>
                         <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-neutral-600 dark:text-neutral-400">
                           <span className={isPast ? 'line-through whitespace-nowrap' : 'whitespace-nowrap'}>
-                            {banner.startTime.slice(0, 10)} ~ {banner.endTime.slice(0, 10)}
+                            {day(banner.startTime)} ~ {day(banner.endTime)}
                           </span>
+                          {eraidTicketHints?.[banner.id] && (
+                            <span className="text-xs font-medium text-amber-700 dark:text-amber-400">{t('eraid_ticket_hint', { names: eraidTicketHints[banner.id].join(', ') })}</span>
+                          )}
                           <div className="flex flex-wrap gap-1 empty:hidden">
                             {banner.isLimitedBanner && !banner.isFes && <span className="rounded bg-ba-btn-yellow px-1.5 py-0.5 text-xs font-bold text-[#3a3304]">{t_g('limitedShort')}</span>}
                             {banner.isFes && <span className="rounded bg-ba-btn-blue px-1.5 py-0.5 text-xs font-bold text-[#06262f]">{t('badge.fes')}</span>}
@@ -473,21 +501,16 @@ export default function BannerPlannerV3({ banners, strategies, onUpdateStrategy,
                     {/* Right controls */}
                     <div className="v3-banner-actions flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
                       {/* Activate toggle */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const newActive = !isParticipating;
+                      <Switch
+                        checked={isParticipating}
+                        onChange={(newActive) => {
                           onUpdateStrategy(banner.id, { isActive: newActive });
                           if (newActive) expand(banner.id);
                         }}
-                        role="switch"
-                        aria-checked={isParticipating}
                         aria-label={tp('gacha.v3.banner.aria_select', { names: banner.pickupStudents.map((student) => student.name).join(', ') })}
-                        className="relative h-6 w-11 rounded-full transition-colors self-center v3-switch"
-                        style={{ background: isParticipating ? '#77e0ff' : '#737373' }}
-                      >
-                        <span className="absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all" style={{ left: isParticipating ? 22 : 2 }} />
-                      </button>
+                        size="md"
+                        className="self-center v3-switch"
+                      />
                     </div>
                   </div>
 
@@ -529,10 +552,11 @@ export default function BannerPlannerV3({ banners, strategies, onUpdateStrategy,
                                   id={student.id}
                                   alt={student.name}
                                   className="w-7 h-7 rounded-full border border-neutral-300 dark:border-neutral-600 shrink-0"
-                                  fallback={<div className="w-7 h-7 rounded-full bg-neutral-200 dark:bg-neutral-700 shrink-0" />}
+                                  fallback={<StudentPortraitFallback student={student} className="h-7 w-7 shrink-0 rounded-full" />}
                                 />
                                 <div className="flex min-w-0 flex-wrap items-center gap-1">
-                                  <span className="font-bold text-sm text-neutral-900 dark:text-neutral-100">{student.name}</span>
+                                  <span className="break-all font-bold text-sm text-neutral-900 dark:text-neutral-100">{student.name}</span>
+                                  {renderStudentReview([student])}
                                   {!isTargeting && <span className="whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400">{tp('gacha.v3.banner.skip')}</span>}
                                   {student.isRerun && (
                                     <span className="rounded-sm border border-blue-300 bg-blue-50 px-1 text-xs font-black text-blue-700 whitespace-nowrap dark:border-blue-700 dark:bg-blue-950 dark:text-blue-300">

@@ -1,6 +1,6 @@
 {
   "title": "BGM 플레이어",
-  "description": "\"블루 아카이브\"의 번호가 붙어있는 BGM 사용처 조회 및 재생",
+  "description": "‘블루 아카이브’의 번호가 붙어있는 BGM 사용처 조회 및 재생",
   "filter_title": "스포일러 필터",
   "actions": {
     "view_details": "상세정보 보기",
@@ -26,6 +26,14 @@
   },
   "studentCount": "{count}명",
   "itemCount": "{count}개의 항목",
+  "player": {
+    "previous": "이전 곡",
+    "next": "다음 곡",
+    "play": "재생",
+    "pause": "일시정지",
+    "expand": "펼치기",
+    "minimize": "접기"
+  },
   "playback": {
     "options": "재생 옵션",
     "play_random": "랜덤 재생",
@@ -38,6 +46,7 @@
     "order": "재생 순서",
     "order_random": "랜덤",
     "order_sequential": "번호순",
+    "order_random_unique": "랜덤 (중복 없이)",
     "id_range": "번호 범위",
     "id_range_from": "시작 번호",
     "id_range_to": "끝 번호",

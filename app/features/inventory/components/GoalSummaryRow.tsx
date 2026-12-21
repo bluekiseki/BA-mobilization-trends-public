@@ -14,6 +14,7 @@ interface GoalSummaryRowProps {
 export const GoalSummaryRow = ({ pools, iconData }: GoalSummaryRowProps) => {
   const { t } = useTranslation(['planner', 'game']);
   const tStr = t as (k: string) => string;
+  const ownedTargetTitle = `${t('planner:inventory.displayMode.owned')} / ${t('planner:inventory.displayMode.needed')}`;
   const visible = pools.filter((p) => p.requiredXp > 0);
   if (visible.length === 0) return null;
 
@@ -35,8 +36,8 @@ export const GoalSummaryRow = ({ pools, iconData }: GoalSummaryRowProps) => {
                 </span>
               </Tooltip>
             )}
-            <span className={`tabular-nums font-medium ${covered ? 'text-green-500' : 'text-red-400'}`}>
-              {Math.floor(Math.min(p.ownedXp, p.requiredXp)).toLocaleString()} / {Math.ceil(Math.max(p.ownedXp, p.requiredXp)).toLocaleString()} XP
+            <span className={`tabular-nums font-medium ${covered ? 'text-green-500' : 'text-red-400'}`} title={ownedTargetTitle}>
+              {Math.floor(p.ownedXp).toLocaleString()} / {Math.ceil(p.requiredXp).toLocaleString()} XP
             </span>
           </div>
         );

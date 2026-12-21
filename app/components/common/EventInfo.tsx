@@ -1,6 +1,8 @@
 // src/components/EventInfo.tsx
 
+import { useDisplayFormat } from '~/utils/displayTime';
 import { useMemo, useState, useEffect } from 'react';
+import { ClearableInput } from '~/components/common/ClearableInput';
 import { Link } from 'react-router';
 import eventListJson from '~/data/jp/eventList.json';
 import type { EventListData } from '~/types/eventList';
@@ -23,8 +25,8 @@ interface EventInfoProps {
 
 export function formatInTimeZone(original: string, timeZone: string = '+09:00') {
   if (!original) return new Date();
-  const kstIsoString = original.replace(' ', 'T') + timeZone;
-  const date = new Date(kstIsoString);
+  const gmt9IsoString = original.replace(' ', 'T') + timeZone;
+  const date = new Date(gmt9IsoString);
   return date;
 }
 
@@ -60,11 +62,34 @@ export function eventTagTranslation(tag: string, t: TFunction<['planner', 'game'
   return tag;
 }
 
+// Planner tab hash (#main/sub) that each event tag points to; tags without a tab are not linked
+const EVENT_TAG_TAB_HASH: Record<string, string> = {
+  Stage: '#farming/stages',
+  Shop: '#goals/shop',
+  Mission: '#goals/mission',
+  BoxGacha: '#minigame/box',
+  FortuneGachaShop: '#minigame/fortune',
+  DiceRace: '#minigame/dice_race',
+  Concentration: '#minigame/card_match',
+  Treasure: '#minigame/treasure',
+  CardShop: '#minigame/card',
+  MiniGameCCG: '#minigame/minigame_ccg',
+  MiniGameDefense: '#minigame/minigame_defence',
+  MinigameDreamMaker: '#minigame/minigame_dream',
+  ClueSearch: '#minigame/clue_search',
+  MiniGameRoad: '#minigame/road_puzzle',
+  MinigameJanken: '#minigame/minigame_janken',
+  MiniGameTank: '#minigame/minigame_tank',
+  EventLocation: '#minigame/minigame_location',
+  InteractiveWorldRaid: '#interactive_world_raid',
+};
+
 export const EventInfo = ({ name, eventId, startTime, endTime, eventContentTypeStr }: EventInfoProps) => {
   const { t, i18n } = useTranslation(['planner', 'game', 'common']);
   const { t: t_c } = useTranslation('common');
   const { t: t_d } = useTranslation('dashboard');
   const locale = i18n.language as Locale;
+  const fmt = useDisplayFormat();
   const locale_key = getlocaleMethond('', 'Jp', locale) as 'Jp' | 'Kr' | 'En';
 
   const matcher = useSearchMatcher(locale);
@@ -121,11 +146,11 @@ export const EventInfo = ({ name, eventId, startTime, endTime, eventContentTypeS
   const renderDateRange = (s: string, e: string) => (
     <>
       <time dateTime={s} suppressHydrationWarning>
-        {formatInTimeZone(s).toLocaleString()}
+        {fmt.date(formatInTimeZone(s), true)}
       </time>{' '}
       {locale == 'en' ? '—' : '~'}{' '}
       <time dateTime={e} suppressHydrationWarning>
-        {formatInTimeZone(e).toLocaleString()}
+        {fmt.date(formatInTimeZone(e), true)}
       </time>
     </>
   );
@@ -182,11 +207,19 @@ export const EventInfo = ({ name, eventId, startTime, endTime, eventContentTypeS
         {/* Tags */}
         <div className="flex flex-wrap items-center gap-2">
           <HiOutlineTag className="h-5 w-5 shrink-0 text-neutral-600 dark:text-neutral-400" />
-          {eventContentTypeStr.map((v, i) => (
-            <span key={i} className="rounded-full bg-neutral-200 dark:bg-neutral-700 px-3 py-0.5 text-xs font-medium text-neutral-700 dark:text-neutral-200">
-              {eventTagTranslation(v, t)}
-            </span>
-          ))}
+          {eventContentTypeStr.map((v, i) => {
+            const hash = EVENT_TAG_TAB_HASH[v];
+            const cls = 'rounded-full bg-neutral-200 dark:bg-neutral-700 px-3 py-0.5 text-xs font-medium text-neutral-700 dark:text-neutral-200';
+            return hash ? (
+              <a key={i} href={hash} className={`${cls} hover:bg-neutral-300 dark:hover:bg-neutral-600`}>
+                {eventTagTranslation(v, t)}
+              </a>
+            ) : (
+              <span key={i} className={cls}>
+                {eventTagTranslation(v, t)}
+              </span>
+            );
+          })}
         </div>
 
         <div className="flex items-start gap-2 text-xs text-neutral-500 dark:text-neutral-500">
@@ -216,16 +249,15 @@ export const EventInfo = ({ name, eventId, startTime, endTime, eventContentTypeS
           </div>
 
           <div className="px-4 border-b border-neutral-200 dark:border-neutral-700">
-            <div className="relative">
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder={t('growthCard.searchEventsPlaceholder')}
-                className="w-full border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-700 py-2 pl-10 pr-4 focus:border-sky-500 focus:ring-sky-500"
-              />
+            <ClearableInput
+              type="text"
+              value={searchTerm}
+              onValueChange={setSearchTerm}
+              placeholder={t('growthCard.searchEventsPlaceholder')}
+              className="w-full border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-700 py-2 pl-10 pr-8 focus:border-sky-500 focus:ring-sky-500"
+            >
               <HiMagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-neutral-400" />
-            </div>
+            </ClearableInput>
           </div>
 
           <ul className="flex-1 overflow-y-auto p-2 min-h-0">
@@ -267,7 +299,7 @@ export const EventInfo = ({ name, eventId, startTime, endTime, eventContentTypeS
                         {/* JP Date */}
                         <span suppressHydrationWarning className={`whitespace-nowrap ${isJpActive ? 'font-bold text-blue-600 dark:text-blue-400' : 'text-neutral-500 dark:text-neutral-400'}`}>
                           <span className="font-bold mr-1">JP</span>
-                          {jpStart.toLocaleDateString()}
+                          {fmt.date(jpStart)}
                         </span>
 
                         {/* GL Date */}
@@ -279,7 +311,7 @@ export const EventInfo = ({ name, eventId, startTime, endTime, eventContentTypeS
                             }`}
                           >
                             <span className="font-bold mr-1">GL</span>
-                            {glStart?.toLocaleDateString()}
+                            {glStart && fmt.date(glStart)}
                             {glInfo.prediction && <span className="ml-1 text-[9px] border border-neutral-300 dark:border-neutral-600 px-0.5 rounded font-normal">{t_c('pred')}</span>}
                           </span>
                         )}

@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useScheduleDay } from '~/utils/displayTime';
 import { useTranslation } from 'react-i18next';
 import { type_translation } from '~/components/raid/raidToString';
-import { terrain_translation } from '~/features/raid-stats/common/YouTubeSearchGenerator';
+import { terrain_translation, terrainKeyOf } from '~/components/raid/teran';
 import { getLocaleShortName, type Locale, type LocaleShortName } from '~/utils/i18n/config';
 import bossdata from '~/data/bossdata.json';
 import type { NetworkFilters, SeasonItem } from './types';
@@ -53,16 +54,17 @@ function resolveSeasonLabel(item: SeasonItem, locale: LocaleShortName): string {
   const entry = bossdata[item.bossKey as keyof typeof bossdata];
   const bossName = entry?.name[locale] ?? item.label.split(' · ')[0];
   const rawTerrains = [entry?.teran ?? item.label.split(' · ')[1] ?? ''].flat();
-  const terrain = rawTerrains.map((raw) => terrain_translation[raw]?.[locale] ?? raw).join(' ');
+  const terrain = rawTerrains.map((raw) => terrain_translation[terrainKeyOf(raw) ?? '']?.[locale] ?? raw).join(' ');
   return `${bossName} · ${terrain}`;
 }
 
-function seasonLabel(item: SeasonItem, raidLabel: string, eraidLabel: string, locale: LocaleShortName): string {
+function seasonLabel(item: SeasonItem, raidLabel: string, eraidLabel: string, locale: LocaleShortName, day: (time: string) => string): string {
   const tag = item.tag === 'raid' ? raidLabel : eraidLabel;
-  return `[${tag}] ${item.date.slice(0, 10)} ${resolveSeasonLabel(item, locale)}`;
+  return `[${tag}] ${day(item.date)} ${resolveSeasonLabel(item, locale)}`;
 }
 
 export function NetworkControls({ filters, onChange, seasons, initialSeasonId, simplified, studentMode, onRaidChange }: NetworkControlsProps) {
+  const day = useScheduleDay();
   const { t, i18n } = useTranslation('network');
   const { t: t_game } = useTranslation('game');
   const { t: t_ui } = useTranslation('ui');
@@ -195,7 +197,7 @@ export function NetworkControls({ filters, onChange, seasons, initialSeasonId, s
               >
                 {seasons.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {seasonLabel(s, t_game('raid'), t_game('eraid'), locale)}
+                    {seasonLabel(s, t_game('raid'), t_game('eraid'), locale, day)}
                   </option>
                 ))}
               </select>
@@ -212,7 +214,7 @@ export function NetworkControls({ filters, onChange, seasons, initialSeasonId, s
               >
                 {seasons.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {seasonLabel(s, t_game('raid'), t_game('eraid'), locale)}
+                    {seasonLabel(s, t_game('raid'), t_game('eraid'), locale, day)}
                   </option>
                 ))}
               </select>
@@ -297,7 +299,7 @@ export function NetworkControls({ filters, onChange, seasons, initialSeasonId, s
 
       <div className="border-t border-neutral-200 dark:border-neutral-800" />
 
-      <SectionLabel>{t('controls.display')}</SectionLabel>
+      <SectionLabel>{t_ui('display')}</SectionLabel>
       <div className="flex flex-col gap-3 px-4 pb-4">
         <label className="flex flex-col gap-1">
           <span className="text-sm text-neutral-500">{t('controls.minEdgeWeight', { value: filters.minWeight.toLocaleString() })}</span>

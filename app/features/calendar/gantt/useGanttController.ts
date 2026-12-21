@@ -4,6 +4,7 @@ import { type Locale } from '~/utils/i18n/config';
 import { BASE_PIXELS_PER_HOUR } from './constants';
 import { MS_PER_HOUR } from '../../../utils/time';
 import type { GameServer } from '~/types/data';
+import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
 import { buildMarkers, type GanttMarkers } from './markers';
 
 // useLayoutEffect warns when it runs during SSR (it never actually runs server-side); fall back to
@@ -121,9 +122,10 @@ export function useGanttController({ timeRange, server, initialTime }: UseGanttC
     () => true,
     () => false,
   );
+  const forceGmt9 = useAppPreferencesStore((s) => s.forceGmt9);
   const markers = useMemo(
-    () => buildMarkers({ min: timeRange.min, max: timeRange.max, tz: hydrated ? 'local' : 'utc', locale, server, calculateLeftPx }),
-    [hydrated, timeRange.min, timeRange.max, locale, server, calculateLeftPx],
+    () => buildMarkers({ min: timeRange.min, max: timeRange.max, tz: !hydrated ? 'utc' : forceGmt9 ? 'gmt9' : 'local', locale, server, calculateLeftPx }),
+    [hydrated, forceGmt9, timeRange.min, timeRange.max, locale, server, calculateLeftPx],
   );
 
   // --- Effects ---

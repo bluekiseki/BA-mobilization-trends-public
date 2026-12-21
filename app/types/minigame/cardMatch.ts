@@ -20,5 +20,7 @@ export type CardMatchResult = {
   totalCosts: Record<string, number>;
   totalRewards: Record<string, number>;
   avgFlipsPerRound: number;
+  // Standard deviation of the flips one round takes; absent on results from before it was tracked
+  stdFlipsPerRound?: number;
   targetClears: number;
 };

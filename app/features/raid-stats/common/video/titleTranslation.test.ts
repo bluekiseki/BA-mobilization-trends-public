@@ -40,15 +40,27 @@ const render = (title: string, locale: TermLocale) =>
 
 describe('title translation', () => {
   it('translates Japanese titles into Korean', () => {
-    expect(render('【ブルアカ】大決戦ゲブラ 屋外 INSANE 1凸 水着カスミ・アイドルミネ編成', 'ko')).toBe(
-      '【[블루 아카이브]】[대결전] [게부라] [야외] INSANE 1 [파티] [카스미(수영복)]・[미네(아이돌)][편성]',
-    );
+    expect(render('【ブルアカ】大決戦ゲブラ 屋外 INSANE 1凸 水着カスミ・アイドルミネ編成', 'ko')).toBe('【[블루아카]】[대결전] [게부라] [야외] INSANE 1 [파티] [카스미(수영복)]・[미네(아이돌)][편성]');
   });
 
   it('translates from any locale into the current one', () => {
     expect(render('Blue Archive Drumbarka Urban Torment 2 Team', 'ko')).toBe('[블루 아카이브] [드럼통 게] [시가지] Torment 2 [파티]');
     expect(render('총력전 드럼바르카 시가지전', 'ja')).toBe('[総力戦] [ドラム缶ガニ] [市街地]');
     expect(render('鐵桶蟹 城鎮 總力戰', 'en')).toBe('[Drumbarka] [Street] [Total Assault]');
+  });
+
+  it('keeps the full game title in full and the abbreviation short', () => {
+    expect(render('【ブルーアーカイブ】総力戦', 'ko')).toBe('【[블루 아카이브]】[총력전]');
+    expect(render('【ブルーアーカイブ】総力戦', 'en')).toBe('【[Blue Archive]】[Total Assault]');
+    expect(render('【ブルアカ】総力戦', 'ko')).toBe('【[블루아카]】[총력전]');
+  });
+
+  it('does not treat a standalone BA as the game title', () => {
+    expect(render('BA Team 52,796,999', 'ko')).toBe('BA [파티] 52,796,999');
+  });
+
+  it('abbreviates the game title in English output', () => {
+    expect(render('【ブルアカ】総力戦 貫通', 'en')).toBe('【[BA]】[Total Assault] [Piercing]');
   });
 
   it('leaves forms of the current locale untouched', () => {

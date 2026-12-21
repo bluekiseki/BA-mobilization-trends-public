@@ -8,8 +8,11 @@ import type { PlayerAnalysisData } from './types';
 import LegendChips from '../LegendChips';
 import { plotValues, yAxisConfig } from '../yScale';
 import type { YScale } from '../yScale';
+import BinSizeControls from '../BinSizeControls';
+import { integerBinWidth, MAX_HISTOGRAM_BINS } from '../histogramGrid';
 import ChartOptions from '../ChartOptions';
 import type { AnalysisHistogramQuery, AnalysisHistogramResult, CombinationStats, TierName } from '~/features/raid-stats/dashboard/types/eraidAnalysis';
+import { ChartTooltipCard } from '../ChartTooltipCard';
 
 interface HistogramAnalysisProps {
   actualSelection: CombinationStats | null;
@@ -50,6 +53,7 @@ export default function HistogramAnalysis({
     scoreMin: 0,
     scoreMax: 999_999_999,
     useScoreFilter: false, // Flag for toggling between rank and score filters
+    binScale: 1,
     binSize: 0, // If 0, auto-calculation mode
   });
   const [bracketVisibility, setBracketVisibility] = useState<Record<string, boolean>>({});
@@ -93,7 +97,7 @@ export default function HistogramAnalysis({
       const padding = Math.max(100_000, (actualSelection.max - actualSelection.min) * 0.1);
       const scoreMin = zoomed ? Math.max(0, Math.floor(actualSelection.min - padding)) : (tierScoreBounds?.min ?? 0);
       const scoreMax = zoomed ? Math.ceil(actualSelection.max + padding) : (tierScoreBounds?.max ?? 999_999_999);
-      setHistFilter((previous) => ({ ...previous, useScoreFilter: true, scoreMin, scoreMax, binSize: 0 }));
+      setHistFilter((previous) => ({ ...previous, useScoreFilter: true, scoreMin, scoreMax, binSize: 0, binScale: 1 }));
       setBracketVisibility(Object.fromEntries([...SCORE_BRACKETS.map((bracket) => bracket.name), 'Other'].map((name) => [name, true])));
     } else if (savedSettings.current) {
       setHistFilter(savedSettings.current.filter);
@@ -134,7 +138,7 @@ export default function HistogramAnalysis({
   }, [processedPlayers, histFilter]);
 
   // 4. Dynamic Bin size calculation
-  const currentBinSize = useMemo(() => {
+  const baseBinSize = useMemo(() => {
     // Use user-specified size as priority if available
     if (histFilter.binSize > 0) return histFilter.binSize;
     if (rangeFilteredPlayers.length === 0) return 20000;
@@ -155,14 +159,24 @@ export default function HistogramAnalysis({
     return Math.max(rawBinSize, 1);
   }, [histFilter.binSize, calculatedScoreMin, calculatedScoreMax, rangeFilteredPlayers.length]);
 
-  // 5. Aggregate histogram data (Binning)
-  // 5. Aggregate histogram data (Binning)
+  const currentBinSize = integerBinWidth(baseBinSize, histFilter.binScale);
+  const halfWidth = integerBinWidth(baseBinSize, histFilter.binScale / 2);
+  const baseScore = Math.floor(calculatedScoreMin / currentBinSize) * currentBinSize;
+  const canHalve = useMemo(() => {
+    if (halfWidth >= currentBinSize || calculatedScoreMin === calculatedScoreMax) return false;
+    const indices = new Set<number>();
+    for (const player of rangeFilteredPlayers) {
+      indices.add(Math.floor(player.totalScore / halfWidth));
+      if (indices.size > MAX_HISTOGRAM_BINS) return false;
+    }
+    return true;
+  }, [rangeFilteredPlayers, calculatedScoreMin, calculatedScoreMax, halfWidth, currentBinSize]);
+
   const histogramData = useMemo(() => {
     if (rangeFilteredPlayers.length === 0) return [];
 
     // Change: Added fields to track minRank and maxRank when constructing bins
     const bins = new Map<number, { totalScore: number; count: number; minRank: number; maxRank: number }>();
-    const baseScore = Math.floor(calculatedScoreMin / currentBinSize) * currentBinSize;
 
     for (const player of rangeFilteredPlayers) {
       const binIndex = Math.floor((player.totalScore - baseScore) / currentBinSize);
@@ -200,7 +214,7 @@ export default function HistogramAnalysis({
         cumulativeRankRange: data.count > 0 ? `${data.minRank.toLocaleString()} — ${data.maxRank.toLocaleString()}` : '-',
       };
     });
-  }, [rangeFilteredPlayers, calculatedScoreMin, currentBinSize]);
+  }, [rangeFilteredPlayers, baseScore, currentBinSize]);
 
   useEffect(() => {
     onHistogramQuery(
@@ -215,14 +229,14 @@ export default function HistogramAnalysis({
             scoreMax: histFilter.scoreMax,
             useScoreFilter: histFilter.useScoreFilter,
             binSize: currentBinSize,
-            baseScore: Math.floor(calculatedScoreMin / currentBinSize) * currentBinSize,
+            baseScore,
             visibleBrackets: Object.entries(bracketVisibility)
               .filter(([, visible]) => visible)
               .map(([name]) => name),
           }
         : null,
     );
-  }, [actualSelection?.combination, actualTier, actualBracket, histFilter, currentBinSize, calculatedScoreMin, bracketVisibility, onHistogramQuery]);
+  }, [actualSelection?.combination, actualTier, actualBracket, histFilter, currentBinSize, baseScore, bracketVisibility, onHistogramQuery]);
   const displayedHistogram = useMemo(() => {
     const actualBins = new Map(actualHistogram?.combination === actualSelection?.combination ? actualHistogram?.bins.map((bin) => [bin.binStart, bin]) : []);
     const actualCounts = histogramData.map((bin) => actualBins.get(bin.binStart)?.count ?? 0);
@@ -302,9 +316,9 @@ export default function HistogramAnalysis({
         actualScoreRange: string;
         actualRankRange: string;
       };
-      const scoreRange = `${data.binStart.toLocaleString()} ~ ${data.binEnd.toLocaleString()}`;
+      const scoreRange = `${data.binStart.toLocaleString()} ~ ${(data.binEnd - 1).toLocaleString()}`;
       return (
-        <div className="bg-white/90 dark:bg-neutral-800/90 backdrop-blur-sm p-3 border dark:border-neutral-700 rounded-lg text-sm z-50">
+        <ChartTooltipCard>
           <p className="font-bold mb-1">{t('tooltipScore', { name: scoreRange })}</p>
           <p className="text-neutral-600 dark:text-neutral-300">
             {actualSelection ? `${t('actualStats.all')} · ` : ''}
@@ -335,7 +349,7 @@ export default function HistogramAnalysis({
               {data.bracket}
             </p>
           )}
-        </div>
+        </ChartTooltipCard>
       );
     }
     return null;
@@ -346,6 +360,11 @@ export default function HistogramAnalysis({
       <div className="flex flex-wrap gap-2 justify-between items-center mb-2">
         <h3 className="font-bold text-lg">{t('scoreDistribution')}</h3>
         <div className="flex flex-wrap items-center gap-2">
+          <BinSizeControls
+            canHalve={canHalve}
+            canDouble={histogramData.length > 1 || histFilter.binScale < 1}
+            onScale={(factor) => setHistFilter((previous) => ({ ...previous, binScale: previous.binScale * factor }))}
+          />
           <ChartOptions yScale={yScale} onYScaleChange={setYScale} />
           <button
             onClick={() => setIsSettingsVisible(!isSettingsVisible)}
@@ -473,13 +492,13 @@ export default function HistogramAnalysis({
               <label className="text-sm font-bold block mb-1">{t('binSize')} </label>
               <div className="flex items-center gap-2 mt-2">
                 <CustomNumberInput
-                  value={histFilter.binSize === 0 ? currentBinSize : histFilter.binSize}
-                  onChange={(e) => setHistFilter((p) => ({ ...p, binSize: Number(e) || 0 }))}
+                  value={currentBinSize}
+                  onChange={(e) => setHistFilter((p) => ({ ...p, binSize: Number(e) || 0, binScale: 1 }))}
                   step={10000}
                   className="w-full p-1.5 text-center bg-white dark:bg-neutral-900 border dark:border-neutral-600 rounded text-sm outline-none focus:ring-1 focus:ring-blue-500"
                 />
                 <button
-                  onClick={() => setHistFilter((p) => ({ ...p, binSize: 0 }))}
+                  onClick={() => setHistFilter((p) => ({ ...p, binSize: 0, binScale: 1 }))}
                   className="shrink-0 text-[10px] px-2 py-1.5 bg-neutral-200 dark:bg-neutral-700 rounded hover:bg-neutral-300 dark:hover:bg-neutral-600"
                 >
                   {t('auto', 'auto')}

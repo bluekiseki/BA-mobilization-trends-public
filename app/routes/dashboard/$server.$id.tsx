@@ -27,6 +27,7 @@ import { cdn } from '~/utils/cdn';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
 import { localeLink } from '~/utils/localeLink';
 import { formatLocations } from '~/utils/raidLocation';
+import { rankReportEntries } from '~/features/raid-stats/dashboard/rankReportEntries';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -269,15 +270,7 @@ export default function RaidDetailsPage() {
     setDashboardLoading(true);
     fetchRaidData(raidDataUrl)
       .then((reportJson) => {
-        const reportRankJson = reportJson
-          .sort((a, b) => -a.s + b.s)
-          .map((v, i) => {
-            const vv = v as ReportEntryRank;
-            // Entries are sparse (only parties that were collected), so the array index is not the rank.
-            // `b` is the rank within this attribute; `r` is the overall rank. Older files have neither, so fall back to the position.
-            vv.typeRanking = v.b ?? (isGrandAssault ? i + 1 : v.r);
-            return vv;
-          });
+        const reportRankJson = rankReportEntries(reportJson, isGrandAssault);
         setCachedData((prev) => ({ ...prev, [typeKey]: reportRankJson }));
         setDashboardLoading(false);
       })

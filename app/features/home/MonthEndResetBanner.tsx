@@ -4,13 +4,13 @@ import { HiExclamationTriangle } from 'react-icons/hi2';
 import { RemainingTime } from '~/components/common/RemainingTime';
 
 function getNextMonthlyResetDate(): Date {
-  const kstOffset = 9 * 60 * 60 * 1000;
-  const nowKst = new Date(Date.now() + kstOffset);
-  const y = nowKst.getUTCFullYear();
-  const m = nowKst.getUTCMonth();
-  const isBeforeResetToday = nowKst.getUTCDate() === 1 && nowKst.getUTCHours() < 4;
-  const resetKst = isBeforeResetToday ? new Date(Date.UTC(y, m, 1, 4, 0, 0, 0)) : new Date(Date.UTC(y, m + 1, 1, 4, 0, 0, 0));
-  return new Date(resetKst.getTime() - kstOffset);
+  const gmt9Offset = 9 * 60 * 60 * 1000;
+  const nowGmt9 = new Date(Date.now() + gmt9Offset);
+  const y = nowGmt9.getUTCFullYear();
+  const m = nowGmt9.getUTCMonth();
+  const isBeforeResetToday = nowGmt9.getUTCDate() === 1 && nowGmt9.getUTCHours() < 4;
+  const resetGmt9 = isBeforeResetToday ? new Date(Date.UTC(y, m, 1, 4, 0, 0, 0)) : new Date(Date.UTC(y, m + 1, 1, 4, 0, 0, 0));
+  return new Date(resetGmt9.getTime() - gmt9Offset);
 }
 
 export function MonthEndResetBanner() {

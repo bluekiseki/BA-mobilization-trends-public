@@ -1,20 +1,21 @@
-import type { FortuneGachaResult } from '~/types/minigame/fortuneGacha';
-import { useState, useCallback, useEffect } from 'react';
+import { useCallback, useMemo } from 'react';
 import { ItemIcon } from '../../../components/item/Icon';
 import { SimRunButton } from '../components/SimRunButton';
 import { rarityRowBackground } from '../components/rarityColors';
 import type { EventData, IconData } from '~/types/plannerData';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
+import { useEventSettings } from '~/features/event-planner/useSettingsStore';
 
 import { useTranslation } from 'react-i18next';
 import { useIsDarkState } from '~/store/isDarkState';
 import { getLocalizeEtcName } from '../../../utils/locale';
 import type { Locale } from '~/utils/i18n/config';
-import { runAsync } from '~/utils/runAsync';
 
 import { type FortuneGachaAvgRates } from '~/types/minigame/fortuneGacha';
 import type { WithNonNullable } from '~/utils/WithNonNullable';
-import { runSimulation } from '~/features/event-planner/logic/fortuneGachaSim';
+import { findPrecomputed, fortuneGachaSim, simKey } from '~/features/event-planner/sim/simDefs';
+import { cachedSim, useSimBundle, useSimSource, type SimMode } from '~/features/event-planner/sim/cachedSim';
+import { PrecomputedSwitch, usePrecomputedSwitch } from '../components/PrecomputedSwitch';
 
 export type { FortuneGachaAvgRates };
 
@@ -22,57 +23,54 @@ interface FortuneGachaPlannerProps {
   eventId: number;
   eventData: WithNonNullable<EventData, 'fortune_gacha'>;
   iconData: IconData;
-  onCalculate: (result: FortuneGachaResult | null) => void;
   remainingCurrency: Record<number, number>;
 }
 
 // --- React Component ---
-export const FortuneGachaPlanner = ({ eventId, eventData, iconData, onCalculate, remainingCurrency }: FortuneGachaPlannerProps) => {
-  const [isRunning, setIsRunning] = useState(false);
-
+export const FortuneGachaPlanner = ({ eventId, eventData, iconData, remainingCurrency }: FortuneGachaPlannerProps) => {
   const { t, i18n } = useTranslation('planner', { keyPrefix: 'fortune_gacha' });
   const { t: t_ui } = useTranslation('ui');
   const locale = i18n.language as Locale;
   const { isDark } = useIsDarkState();
-  const {
-    fortuneGachaSimRuns: simRuns,
-    fortuneGachaFinalPulls: finalPulls,
-    fortuneGachaAvgRates: avgRates,
-    setFortuneGachaSimRuns: setSimRuns,
-    setFortuneGachaFinalPulls: setFinalPulls,
-    setFortuneGachaAvgRates: setAvgRates,
-  } = usePlanForEvent(eventId);
+  const { fortuneGachaSimRuns: simRuns, fortuneGachaFinalPulls: finalPulls, setFortuneGachaSimRuns: setSimRuns, setFortuneGachaFinalPulls: setFinalPulls } = usePlanForEvent(eventId);
+  // The rates are a simulation result, kept in memory like the other minigames' results. The plan's
+  // fortuneGachaAvgRates field (written by older versions) is left in the schema but no longer read or written.
+  const { fortuneGachaAvgRates: avgRates, fortuneGachaRatesKey: ratesKey, setFortuneGachaAvgRates: setAvgRates } = useEventSettings(eventId);
 
   const gachaData = eventData.fortune_gacha;
+  const simArgs = useMemo(() => ({ gacha: gachaData }), [gachaData]);
+  const simBundle = useSimBundle(eventId);
+  const precomputedRuns = useMemo(() => findPrecomputed(fortuneGachaSim, simArgs, simBundle)?.runs ?? null, [simArgs, simBundle]);
+  const settingsKey = useMemo(() => simKey(fortuneGachaSim, simArgs), [simArgs]);
 
-  const handleRunSimulation = useCallback(() => {
-    if (!gachaData) return;
-    setIsRunning(true);
-    void runAsync(() => {
-      const results = runSimulation(gachaData, simRuns);
-      setAvgRates(results);
-    }).finally(() => setIsRunning(false));
-  }, [gachaData, simRuns]);
-
-  useEffect(() => {
-    if (!avgRates || finalPulls <= 0) {
-      onCalculate(null);
-      return;
-    }
-
-    const costInfo = gachaData.shop[0].CostGoods;
-    const costKey = `${costInfo.ConsumeParcelTypeStr[0]}_${costInfo.ConsumeParcelId[0]}`;
-
-    const totalRewards: Record<string, number> = {};
-    for (const [key, amount] of Object.entries(avgRates.avgRewards)) {
-      totalRewards[key] = amount * finalPulls;
-    }
-
-    onCalculate({
-      cost: { key: costKey, amount: avgRates.avgCost * finalPulls },
-      rewards: totalRewards,
-    });
-  }, [avgRates, finalPulls, gachaData]);
+  const handleRunSimulation = useCallback(
+    (mode: SimMode) => {
+      runSim(
+        () => cachedSim(fortuneGachaSim, simArgs, simRuns, eventId, mode),
+        (run, isCurrent) => {
+          if (!isCurrent) return null;
+          setAvgRates(run.output, settingsKey);
+          return { mode: run.precomputed ? 'precomputed' : 'local', runs: run.runs };
+        },
+      );
+    },
+    // runSim (declared below, called only after render) is stable.
+    [simArgs, simRuns, eventId, settingsKey],
+  );
+  // Rates are in memory only, so after a reload the precomputed ones (when the event has them) are applied again.
+  const {
+    source: simSource,
+    isRunning,
+    runSim,
+  } = useSimSource({
+    scope: `fortuneGacha:${eventId}`,
+    settingsKey,
+    precomputedAvailable: precomputedRuns !== null,
+    // Rates kept from other settings (e.g. the event data changed) count as missing, so the new ones are applied.
+    hasResult: avgRates !== null && avgRates !== undefined && ratesKey === settingsKey,
+    applyPrecomputed: () => handleRunSimulation('precomputed'),
+  });
+  const precomputedSwitch = usePrecomputedSwitch(simSource);
 
   const handleSetMaxPulls = useCallback(() => {
     if (!avgRates || !gachaData) {
@@ -110,17 +108,28 @@ export const FortuneGachaPlanner = ({ eventId, eventData, iconData, onCalculate,
       <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100">{t('title')}</h2>
       <div className="mt-3 divide-y divide-neutral-200 dark:divide-neutral-700">
         <div className="py-3 space-y-2">
-          <h3 className="font-bold text-sm dark:text-neutral-200">{t('calcAvgRewards')}</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-sm dark:text-neutral-200">
+            <h3>{t('calcAvgRewards')}</h3>
+            <PrecomputedSwitch
+              on={precomputedSwitch.on}
+              precomputedRuns={precomputedRuns}
+              isRunning={isRunning}
+              onTurnOn={() => handleRunSimulation('precomputed')}
+              onTurnOff={precomputedSwitch.turnOff}
+            />
+          </div>
           <div className="flex items-center gap-2">
             <input
               type="number"
-              value={simRuns}
+              value={precomputedSwitch.on ? (precomputedRuns ?? simRuns) : simRuns}
+              disabled={precomputedSwitch.on}
               onChange={(e) => setSimRuns(parseInt(e.target.value) || 10000)}
-              className="w-full p-2 rounded border dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
+              className="w-full p-2 rounded border dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200 disabled:text-neutral-400 dark:disabled:text-neutral-500"
             />
             <SimRunButton
               isRunning={isRunning}
-              onClick={handleRunSimulation}
+              onClick={() => handleRunSimulation('local')}
+              disabled={precomputedSwitch.on}
               className="bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg shrink-0"
             >
               {t_ui('run')}

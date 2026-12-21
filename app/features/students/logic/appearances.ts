@@ -20,8 +20,10 @@ export function studentCharacterKeys(index: StoryIndex, studentId: number): stri
     .filter(([, student]) => student === id)
     .map(([key]) => key);
   if (direct.length > 0) return direct;
+  // The key is the Korean name, or for a student the student id (older indexes keyed everyone by the Korean name)
   const named = index.series[`Favor/${id}`]?.name?.ko;
-  return named && index.chars[named] ? [named] : [];
+  const key = named && (index.chars[named] ? named : Object.keys(index.chars).find((candidate) => index.chars[candidate].ko === named));
+  return key ? [key] : [];
 }
 
 // The student's own bond stories, in rank order

@@ -1,7 +1,7 @@
 // app/components/live/TierAnalysisDashboard.tsx
 
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, AreaChart, Area, Label, ReferenceLine } from 'recharts';
-import { type FC, useEffect, useMemo, useState } from 'react';
+import { type FC, type ReactNode, useEffect, useMemo } from 'react';
 import type { TierData, TimelineData } from '~/features/raid-stats/live/livetype';
 import { DIFFICULTY_COLORS } from '~/data/raidInfo';
 import type { RaidInfo } from '~/types/data';
@@ -15,13 +15,21 @@ import { useTierDashboardStore, resolveDateRange } from '~/features/raid-stats/l
 import { DateRangeSlider } from './DateRangeSlider';
 import { TotalClearsOverview } from './TotalClearsOverview';
 import { DifficultySelector } from './DifficultySelector';
-import { getKSTResetTimestamps } from './getKSTResetTimestamps';
+import { getGmt9ResetTimestamps } from './getGmt9ResetTimestamps';
+import { ExpandCard } from './ExpandCard';
 import React from 'react';
+import { useChartDensity } from './useChartDensity';
+import { createSharedState } from './sharedState';
+import { BossTabButton, tabTrackClass } from './bossTabs';
 
 interface TierAnalysisDashboardProps {
   readonly isRaid: boolean;
   readonly timelineData: TimelineData;
   readonly raidInfos: RaidInfo[];
+  /** Shows only the overall progress bar, without tabs or filters. */
+  readonly compact?: boolean;
+  /** Pins one tab's chart: no tab bar (filters only when not compact). */
+  readonly tab?: TierTab;
 }
 type TierTab = 'boss1' | 'boss2' | 'boss3' | 'total' | 'change' | 'total_change';
 
@@ -76,7 +84,7 @@ const CustomAreaChartTooltip = ({ active, payload, label, raidInfos }: { active?
     const total = sortedPayload.reduce((sum, entry) => sum + (entry.value ?? 0), 0);
 
     return (
-      <div className="p-2 bg-white/90 dark:bg-neutral-800/90 backdrop-blur-sm rounded-md border border-neutral-300 dark:border-neutral-600 shadow-lg text-xs">
+      <div className="p-2 bg-white dark:bg-neutral-800 rounded-md border border-neutral-300 dark:border-neutral-600 text-xs">
         <p className="font-bold mb-1 text-neutral-800 dark:text-neutral-200">{formatDateToDayString(new Date(label), raidInfos[0])}</p>
         {sortedPayload.map((entry) => {
           const name = typeof entry.name === 'string' ? entry.name : '';
@@ -99,7 +107,14 @@ const CustomAreaChartTooltip = ({ active, payload, label, raidInfos }: { active?
   return null;
 };
 
-export const TierAnalysisDashboard: FC<TierAnalysisDashboardProps> = ({ isRaid, timelineData, raidInfos }) => {
+const useOverviewTab = createSharedState<TierTab>('total');
+// Boss picked in the compact Grand Assault overview chart (shared with its full-size dialog copy).
+const useOverviewBossTab = createSharedState<TierTab>('boss1');
+const useOverviewDiffs = createSharedState<string[]>(['Lunatic', 'Torment', 'Insane', 'Extreme', 'Hardcore', 'Veryhard', 'Hard', 'Normal']);
+const useOverviewDiffsPicked = createSharedState(false);
+
+const TierAnalysisSingle: FC<TierAnalysisDashboardProps> = ({ isRaid, timelineData, raidInfos, compact = false, tab }) => {
+  const density = useChartDensity(compact);
   // console.log('[TierAnalysisDashboard]', { isRaid, timelineData, raidInfos });
   const { t, i18n } = useTranslation('liveDashboard');
   const { t: t_ui } = useTranslation('ui');
@@ -109,8 +124,8 @@ export const TierAnalysisDashboard: FC<TierAnalysisDashboardProps> = ({ isRaid, 
   // --- Store State ---
   const dateRangeIndex = useTierDashboardStore((s) => s.dateRangeIndex);
   // Overview keeps its own difficulty selection; the other live charts share the store's one.
-  const [selectedDiffs, setSelectedDiffs] = useState<string[]>(['Lunatic', 'Torment', 'Insane']);
-  const [hasPickedDiffs, setHasPickedDiffs] = useState(false);
+  const [selectedDiffs, setSelectedDiffs] = useOverviewDiffs();
+  const [hasPickedDiffs, setHasPickedDiffs] = useOverviewDiffsPicked();
   const pickDiffs = (diffs: string[]) => {
     setHasPickedDiffs(true);
     setSelectedDiffs(diffs);
@@ -122,7 +137,7 @@ export const TierAnalysisDashboard: FC<TierAnalysisDashboardProps> = ({ isRaid, 
         ? [
             { id: 'total', name: t_ui('totalClears') },
             { id: 'change', name: t('hourly_change') },
-            { id: 'boss1', name: 'Timeline' },
+            { id: 'boss1', name: t('clears_by_difficulty') },
           ]
         : [
             { id: 'total', name: t_ui('totalClears') },
@@ -143,7 +158,8 @@ export const TierAnalysisDashboard: FC<TierAnalysisDashboardProps> = ({ isRaid, 
     [raidInfos, isRaid],
   );
 
-  const [activeTab, setActiveTab] = useState<TierTab>('total');
+  const [pickedTab, setActiveTab] = useOverviewTab();
+  const activeTab: TierTab = tab ?? (compact ? 'total' : pickedTab);
 
   // --- Data Prep for Components ---
 
@@ -176,11 +192,17 @@ export const TierAnalysisDashboard: FC<TierAnalysisDashboardProps> = ({ isRaid, 
     const difficulties = new Set<string>();
     const sourceData = filteredTimelineData.length > 0 ? filteredTimelineData : timelineData;
 
-    if (!sourceData || !activeTab.startsWith('boss')) return [];
+    if (!sourceData || !(activeTab.startsWith('boss') || activeTab === 'change')) return [];
 
     for (const timePoint of sourceData) {
-      const bossTierData = isRaid ? timePoint.data.tier : timePoint.data.tier[activeTab as keyof typeof timePoint.data.tier];
-      if (bossTierData) {
+      // The hourly change adds up every boss, so its difficulties come from all of them
+      const tierGroups: unknown[] = isRaid
+        ? [timePoint.data.tier]
+        : activeTab === 'change'
+          ? Object.values(timePoint.data.tier as TierData)
+          : [timePoint.data.tier[activeTab as keyof typeof timePoint.data.tier]];
+      for (const bossTierData of tierGroups) {
+        if (typeof bossTierData !== 'object' || bossTierData === null) continue;
         for (const diff of Object.keys(bossTierData)) {
           difficulties.add(diff);
         }
@@ -220,34 +242,19 @@ export const TierAnalysisDashboard: FC<TierAnalysisDashboardProps> = ({ isRaid, 
       return entry;
     });
 
+    const selected = new Set(selectedDiffs);
+    const sumSelected = (record: Record<string, unknown>): number => Object.entries(record).reduce((sum, [diff, count]) => (selected.has(diff) ? sum + Number(count) : sum), 0);
+
     const clearsChangeOverTime = filteredTimelineData.slice(1).map((point, i) => {
       const prevPoint = filteredTimelineData[i];
       const currentTimeMs = new Date(point.time.replace(' ', 'T') + 'Z').getTime();
       const prevTimeMs = new Date(prevPoint.time.replace(' ', 'T') + 'Z').getTime();
       const durationMs = currentTimeMs - prevTimeMs;
       const durationHours = durationMs / (1000 * 60 * 60);
-      let currentTotal: number;
-      let prevTotal: number;
-      let change: number;
-      if (isRaid) {
-        const currentTierEntries = Object.values(point.data.tier as Record<string, number>);
-        const prevTierEntries = Object.values(prevPoint.data.tier as Record<string, number>);
-        currentTotal = currentTierEntries.reduce((sum, t) => sum + (typeof t === 'number' ? t : Number(t)), 0);
-        prevTotal = prevTierEntries.reduce((sum, t) => sum + (typeof t === 'number' ? t : Number(t)), 0);
-        change = currentTotal - prevTotal;
-      } else {
-        const currentTierData = point.data.tier as TierData;
-        const prevTierData = prevPoint.data.tier as TierData;
-        currentTotal = Object.values(currentTierData).reduce((sum, t) => {
-          const tierValues = Object.values(t as Record<string, number>);
-          return sum + tierValues.reduce((s, c) => s + (typeof c === 'number' ? c : Number(c)), 0);
-        }, 0);
-        prevTotal = Object.values(prevTierData).reduce((sum, t) => {
-          const tierValues = Object.values(t as Record<string, number>);
-          return sum + tierValues.reduce((s, c) => s + (typeof c === 'number' ? c : Number(c)), 0);
-        }, 0);
-        change = currentTotal - prevTotal;
-      }
+      // Only the selected difficulties count; all of them selected gives the overall change
+      const totalOf = (tier: Record<string, unknown>): number =>
+        isRaid ? sumSelected(tier) : Object.values(tier).reduce<number>((sum, bossTiers) => sum + sumSelected(bossTiers as Record<string, unknown>), 0);
+      const change = totalOf(point.data.tier) - totalOf(prevPoint.data.tier);
       const changePerHour = durationHours > 0 ? change / durationHours : 0;
       return {
         time: currentTimeMs,
@@ -305,7 +312,7 @@ export const TierAnalysisDashboard: FC<TierAnalysisDashboardProps> = ({ isRaid, 
     // Vertical Lines (Reset Lines)
     const startTime = clearsOverTime[0].time;
     const endTime = clearsOverTime[clearsOverTime.length - 1].time;
-    const resetTimestamps = getKSTResetTimestamps(startTime, endTime);
+    const resetTimestamps = getGmt9ResetTimestamps(startTime, endTime);
 
     return {
       clearsOverTime,
@@ -313,54 +320,59 @@ export const TierAnalysisDashboard: FC<TierAnalysisDashboardProps> = ({ isRaid, 
       latestClearsByBoss,
       resetTimestamps,
     };
-  }, [filteredTimelineData, isRaid, raidInfos]);
+  }, [filteredTimelineData, isRaid, raidInfos, selectedDiffs]);
 
   // console.log({ analysisData: analysisData?.latestClearsByBoss });
 
-  const showDifficultySelector = activeTab.startsWith('boss');
+  const showDifficultySelector = activeTab.startsWith('boss') || activeTab === 'change';
 
   if (!analysisData) return <div className="p-4 text-center">Data is loading or range is empty...</div>;
 
   return (
     <>
       {/* Header & Tabs */}
-      <div className="flex flex-col gap-4 mb-4">
-        <nav className="flex flex-wrap gap-2 border-b border-neutral-200 dark:border-neutral-700 pb-3">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-3 py-1.5 text-sm font-semibold rounded-md transition-colors ${activeTab === tab.id ? 'bg-blue-600 text-white' : 'bg-neutral-100 dark:bg-neutral-700 hover:bg-neutral-200 dark:hover:bg-neutral-600'}`}
-            >
-              {tab.name}
-            </button>
-          ))}
-        </nav>
+      {!compact && (
+        <div className="flex flex-col gap-4 mb-4">
+          {/* A pinned tab (expanded single chart) has no tab bar but keeps the filters */}
+          {tab === undefined && (
+            <nav className="flex flex-wrap gap-2 border-b border-neutral-200 dark:border-neutral-700 pb-3">
+              {TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-3 py-1.5 text-sm font-semibold rounded-md transition-colors ${activeTab === tab.id ? 'bg-blue-600 text-white' : 'bg-neutral-100 dark:bg-neutral-700 hover:bg-neutral-200 dark:hover:bg-neutral-600'}`}
+                >
+                  {tab.name}
+                </button>
+              ))}
+            </nav>
+          )}
 
-        {/* Components: Range Slider & Difficulty Selector */}
-        <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-lg border border-neutral-200 dark:border-neutral-700 p-3">
-          <div className="flex flex-col lg:flex-row gap-4 lg:gap-8">
-            <div className="flex-1 min-w-0">
-              <DateRangeSlider distinctDays={distinctDays} />
+          {/* Components: Range Slider & Difficulty Selector */}
+          <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-lg border border-neutral-200 dark:border-neutral-700 p-3">
+            <div className="flex flex-col lg:flex-row gap-4 lg:gap-8">
+              <div className="flex-1 min-w-0">
+                <DateRangeSlider distinctDays={distinctDays} />
+              </div>
+
+              {showDifficultySelector && (
+                <>
+                  <div className="hidden lg:block w-px bg-neutral-300 dark:bg-neutral-700 self-stretch"></div>
+
+                  <div className="lg:hidden w-full h-px bg-neutral-200 dark:bg-neutral-700"></div>
+
+                  <div className="flex-1 lg:flex-none lg:w-1/3 min-w-0">
+                    <DifficultySelector availableDifficulties={availableDifficulties} selectedDiffs={selectedDiffs} setSelectedDiffs={pickDiffs} />
+                  </div>
+                </>
+              )}
             </div>
-
-            {showDifficultySelector && (
-              <>
-                <div className="hidden lg:block w-px bg-neutral-300 dark:bg-neutral-700 self-stretch"></div>
-
-                <div className="lg:hidden w-full h-px bg-neutral-200 dark:bg-neutral-700"></div>
-
-                <div className="flex-1 lg:flex-none lg:w-1/3 min-w-0">
-                  <DifficultySelector availableDifficulties={availableDifficulties} selectedDiffs={selectedDiffs} setSelectedDiffs={pickDiffs} />
-                </div>
-              </>
-            )}
           </div>
         </div>
-      </div>
+      )}
 
       {/* Chart Area */}
-      <div className="min-h-125">
+      <div className={compact ? undefined : 'min-h-125'}>
         {activeTab === 'total' && (
           <TotalClearsOverview
             isRaid={isRaid}
@@ -375,11 +387,19 @@ export const TierAnalysisDashboard: FC<TierAnalysisDashboardProps> = ({ isRaid, 
         )}
 
         {activeTab === 'change' && (
-          <ResponsiveContainer width="100%" height={500}>
-            <LineChart data={analysisData.clearsChangeOverTime}>
-              <XAxis type="number" dataKey="time" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(ts: number) => formatDateToDayString(new Date(ts), raidInfos[0])} fontSize={12} />
-              <YAxis yAxisId="left">
-                <Label value={t('changePerHourLabel')} angle={-90} position="insideLeft" style={{ textAnchor: 'middle', fill: '#888' }} />
+          <ResponsiveContainer width="100%" height={density?.height ?? 500}>
+            <LineChart data={analysisData.clearsChangeOverTime} margin={density?.margin}>
+              <XAxis
+                type="number"
+                dataKey="time"
+                scale="time"
+                domain={['dataMin', 'dataMax']}
+                tickFormatter={(ts: number) => formatDateToDayString(new Date(ts), raidInfos[0])}
+                fontSize={density?.fontSize ?? 12}
+                tickCount={density?.xTickCount}
+              />
+              <YAxis yAxisId="left" width={density ? 36 : undefined} fontSize={density?.fontSize} tickCount={density?.yTickCount}>
+                {!compact && <Label value={t('changePerHourLabel')} angle={-90} position="insideLeft" style={{ textAnchor: 'middle', fill: '#888' }} />}
               </YAxis>
               <Tooltip
                 content={({ active, payload, label }) => {
@@ -410,23 +430,31 @@ export const TierAnalysisDashboard: FC<TierAnalysisDashboardProps> = ({ isRaid, 
                   return null;
                 }}
               />
-              <Legend />
+              <Legend wrapperStyle={density?.legendStyle} />
 
               {/* Vertical Lines (Reset Lines) - from analysisData */}
               {analysisData.resetTimestamps.map((ts) => (
                 <ReferenceLine key={ts} x={ts} stroke={isDark ? '#555' : '#ccc'} strokeDasharray="3 3" />
               ))}
 
-              <Line type="monotone" dataKey="changePerHour" name={t('hourly_change')} stroke="#82ca9d" strokeWidth={2} dot={false} activeDot={{ r: 6 }} />
+              <Line type="linear" dataKey="changePerHour" name={t('hourly_change')} stroke="#82ca9d" strokeWidth={2} dot={false} activeDot={{ r: 6 }} />
             </LineChart>
           </ResponsiveContainer>
         )}
 
         {activeTab.startsWith('boss') && (
-          <ResponsiveContainer width="100%" height={500}>
-            <AreaChart data={analysisData.clearsOverTime}>
-              <XAxis type="number" dataKey="time" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(ts: number) => formatDateToDayString(new Date(ts), raidInfos[0])} fontSize={12} />
-              <YAxis tickFormatter={(val: number) => val.toLocaleString()} />
+          <ResponsiveContainer width="100%" height={density?.height ?? 500}>
+            <AreaChart data={analysisData.clearsOverTime} margin={density?.margin}>
+              <XAxis
+                type="number"
+                dataKey="time"
+                scale="time"
+                domain={['dataMin', 'dataMax']}
+                tickFormatter={(ts: number) => formatDateToDayString(new Date(ts), raidInfos[0])}
+                fontSize={density?.fontSize ?? 12}
+                tickCount={density?.xTickCount}
+              />
+              <YAxis tickFormatter={(val: number) => val.toLocaleString()} width={density ? 40 : undefined} fontSize={density?.fontSize} tickCount={density?.yTickCount} />
               <Tooltip content={<CustomAreaChartTooltip raidInfos={raidInfos} />} cursor={{ fill: 'rgba(200, 200, 200, 0.1)' }} />
               <Legend content={<CustomSortedLegend />} />
 
@@ -440,13 +468,56 @@ export const TierAnalysisDashboard: FC<TierAnalysisDashboardProps> = ({ isRaid, 
                 .filter((d) => availableDifficulties.includes(d))
                 .map((diff) => {
                   const dataKey = isRaid ? diff : `${activeTab}_${diff}`;
-                  return <Area key={diff} type="monotone" dataKey={dataKey} name={diff} stackId="1" stroke={DIFFICULTY_COLORS[diff]} fill={DIFFICULTY_COLORS[diff]} />;
+                  return <Area key={diff} type="linear" dataKey={dataKey} name={diff} stackId="1" stroke={DIFFICULTY_COLORS[diff]} fill={DIFFICULTY_COLORS[diff]} />;
                 })}
             </AreaChart>
           </ResponsiveContainer>
         )}
       </div>
     </>
+  );
+};
+
+/** Full dashboard with tabs; compact shows the totals bar, then the charts (Grand Assault: one boss at a time via a selector). */
+export const TierAnalysisDashboard: FC<TierAnalysisDashboardProps> = (props) => {
+  const { t, i18n } = useTranslation('liveDashboard');
+  const [bossTab, setBossTab] = useOverviewBossTab();
+  if (!props.compact) return <TierAnalysisSingle {...props} />;
+  const { isRaid, raidInfos } = props;
+  const locale = i18n.language as Locale;
+  const bossTabs = ([0, 1, 2] as const).map((i) => ({
+    id: `boss${i + 1}` as TierTab,
+    name: type_translation_tab[raidInfos?.[i]?.Type as keyof typeof type_translation_tab]?.[getLocaleShortName(locale)] ?? `Boss ${i + 1}`,
+  }));
+  const selected = bossTabs.find((b) => b.id === bossTab) ?? bossTabs[0];
+  const charts: { key: string; id: TierTab; name: string; actions?: ReactNode }[] = [
+    isRaid
+      ? { key: 'boss', id: 'boss1', name: t('clears_by_difficulty') }
+      : {
+          key: 'boss',
+          id: selected.id,
+          name: `${t('clears_by_difficulty')} - ${selected.name}`,
+          actions: (
+            <nav className={tabTrackClass}>
+              {bossTabs.map((b) => (
+                <BossTabButton key={b.id} active={selected.id === b.id} raidInfos={raidInfos} id={b.id} name={b.name} onClick={() => setBossTab(b.id)} />
+              ))}
+            </nav>
+          ),
+        },
+    { key: 'change', id: 'change', name: t('hourly_change') },
+  ];
+  return (
+    <div className="flex flex-col gap-3">
+      <TierAnalysisSingle {...props} tab="total" />
+      <div className="grid grid-cols-1 gap-x-4 gap-y-3 border-t border-neutral-200 pt-3 dark:border-neutral-700 md:grid-cols-2">
+        {charts.map((chart) => (
+          <ExpandCard key={chart.key} size="sm" title={chart.name} actions={chart.actions}>
+            {(expanded) => <TierAnalysisSingle {...props} compact={!expanded} tab={chart.id} />}
+          </ExpandCard>
+        ))}
+      </div>
+    </div>
   );
 };
 

@@ -1,40 +1,41 @@
 // app/components/heatmap/ChartDataContainer.tsx
 
 import { useMemo, useEffect, memo, lazy, Suspense } from 'react';
+import type { CSSProperties } from 'react';
 import { useShallow } from 'zustand/shallow';
 import { useChartControlsStore } from '../chartControlsStore';
 import { useDataCache } from '../../../../hooks/cache';
 import type { ColumnTable } from '../../../../utils/columnTable';
-import type { ChartData, GameServer } from '~/types/data';
+import type { GameServer } from '~/types/data';
 import { useTranslation } from 'react-i18next';
 import type { Locale } from '~/utils/i18n/config';
+import type { UsageRankLimit } from '~/utils/studentUsageAssets';
 import { RaidUsageStackChart } from './RaidUsageStackChart';
+import { raidToString, raidToStringDated, useRaidDateSetting } from '~/components/raid/raidToString';
+import { includedDifficulties } from '../chartDataProcessor';
+import { FOLDED_AREA_MIN_HEIGHT, PLOT_AREA_MIN_HEIGHT } from './heatmapLayout';
 
 interface ChartDataContainerProps {
   server: GameServer;
+  rankLimit?: UsageRankLimit;
+  /** Keep the plot's height while it loads; for pages where the heatmap is drawn by default. */
+  reserveHeight?: boolean;
 }
 
 const DynamicHeatmapChart = lazy(() => import('./HeatmapChart'));
 
-const ChartDataContainer = ({ server }: ChartDataContainerProps) => {
-  const { t, i18n } = useTranslation('charts', { keyPrefix: 'heatmap.draw' });
+const ChartDataContainer = ({ server, rankLimit, reserveHeight = false }: ChartDataContainerProps) => {
+  const gmt9 = useRaidDateSetting();
+  const { i18n } = useTranslation('charts');
   const locale = i18n.language as Locale;
 
-  const {
-    isLoading,
-    error,
-    chartDataByZ,
-    // selectedZValuesArray,
-    heatmapMode,
-    selectedZValues,
-    fetchAndProcessChartData,
-    histogramMode,
-  } = useChartControlsStore(
+  const { isLoading, error, chartDataByZ, heatmapMode, selectedZValues, fetchAndProcessChartData, histogramMode, raidInfo, getFilteredRaidInfoByDifficulty } = useChartControlsStore(
     useShallow((state) => ({
+      raidInfo: state.raidInfo,
+      getFilteredRaidInfoByDifficulty: state.getFilteredRaidInfoByDifficulty,
       isLoading: state.isLoading,
       error: state.error,
       chartDataByZ: state.chartDataByZ,
-      // selectedZValuesArray: Array.from(state.selectedZValues),
       heatmapMode: state.heatmapMode,
       selectedZValues: state.selectedZValues,
       fetchAndProcessChartData: state.fetchAndProcessChartData,
@@ -58,7 +59,7 @@ const ChartDataContainer = ({ server }: ChartDataContainerProps) => {
   const fetchAndProcessWithCache = useDataCache<ColumnTable>();
 
   useEffect(() => {
-    void fetchAndProcessChartData(server, fetchAndProcessWithCache, locale);
+    void fetchAndProcessChartData(server, fetchAndProcessWithCache, locale, rankLimit);
   }, [
     fetchAndProcessChartData,
     processingParams.selectedStudentId,
@@ -70,99 +71,54 @@ const ChartDataContainer = ({ server }: ChartDataContainerProps) => {
     processingParams.selectedDifficulties,
     processingParams.selectedBossTypes,
     processingParams.combatStyleViewMode,
-    // xLabels,
     fetchAndProcessWithCache,
+    rankLimit,
+    server,
+    locale,
   ]);
 
-  // Chart Data Processing Logic
-  const aggregatedChartData = useMemo<ChartData | null>(() => {
+  const chart = useMemo(() => {
+    // Keep drawing the previous data while a new range or filter is processed, so the chart does not blink
     if (selectedZValues.size === 0 || chartDataByZ.size === 0) return null;
-    const selectedData = Array.from(selectedZValues)
-      .map((z) => chartDataByZ.get(z))
-      .filter((d): d is ChartData => d !== undefined);
-    if (selectedData.length === 0) return null;
-    const base: ChartData = JSON.parse(JSON.stringify(selectedData[0])) as ChartData;
-    const aggregated: ChartData = base;
-    for (let i = 1; i < selectedData.length; i++) {
-      const data = selectedData[i];
-      for (let r = 0; r < data.heatmap.z.length; r++) {
-        for (let c = 0; c < data.heatmap.z[r].length; c++) {
-          const currVal = aggregated.heatmap.z[r][c];
-          const dataVal = data.heatmap.z[r][c];
-          if (currVal !== null && dataVal !== null) {
-            aggregated.heatmap.z[r][c] = currVal + dataVal;
-          }
-        }
-      }
-      data.topBar.values.forEach((val, j) => (aggregated.topBar.values[j] += val));
-      data.rightBar.values.forEach((val, j) => (aggregated.rightBar.values[j] += val));
-    }
-    return aggregated;
-    // }, [selectedZValues, chartDataByZ]);
-  }, [selectedZValues, chartDataByZ]);
+    const grades = Array.from(chartDataByZ.entries()).sort(([a], [b]) => Math.abs(a) - Math.abs(b) || b - a);
+    const selectedGrades = grades.filter(([grade]) => selectedZValues.has(grade));
+    const selected = selectedGrades.map(([, data]) => data);
+    const base = selected[0];
+    if (!base?.heatmap.x.length || !base.heatmap.y.length) return null;
 
-  const layout = useMemo((): Partial<Plotly.Layout> => {
-    return {
-      autosize: true,
-      xaxis: { domain: [0, 0.83], automargin: true }, // tickangle:(0), tickmode: 'auto'
-      yaxis: { domain: [0, 0.83], automargin: true, autorange: 'reversed' },
-      xaxis2: { domain: [0, 0.83], anchor: 'y2', showticklabels: false },
-      yaxis2: { domain: [0.85, 1] },
-      xaxis3: { domain: [0.85, 1] },
-      yaxis3: { domain: [0, 0.83], anchor: 'x3', showticklabels: false },
-      showlegend: false,
-      margin: {
-        l: 0,
-        r: 0,
-        t: 40,
-        b: 0,
-      },
-    };
-  }, []);
+    const { x, y } = base.heatmap;
+    const breakdowns = grades.map(([grade, data]) => ({ grade, counts: data.heatmap.counts }));
+    const z = base.heatmap.z.map((row, r) => row.map((value, c) => (value === null ? null : selected.reduce((sum, data) => sum + (data.heatmap.z[r][c] ?? 0), 0))));
+    // Stack order matches the usage statistics chart: higher own grades first, then assists.
+    const bars = selectedGrades.map(([grade, data]) => ({ grade, top: data.topBar.values, right: data.rightBar.values })).sort((a, b) => b.grade - a.grade);
+    // Columns are keyed by the same label the processor gives each raid
+    const raids = new Map(getFilteredRaidInfoByDifficulty().map((info) => [raidToString(info, locale, false, false, false, true), info]));
+    const raidCnts = x.map((label) => raids.get(label)?.Cnt);
+    // The dates in these labels follow the UTC+9 setting, so they are built here and not in the processed data: changing the setting only redraws the labels
+    const raidLabels = x.map((label) => {
+      const info = raids.get(label);
+      return (info && raidToStringDated(info, locale, gmt9, true)) || label;
+    });
+    return { x, y, z, breakdowns, raidLabels, bars, raidCnts, includedDifficulties: includedDifficulties(processingParams.selectedDifficulties) };
+    // raidInfo is listed because getFilteredRaidInfoByDifficulty reads it from the store
+  }, [chartDataByZ, selectedZValues, getFilteredRaidInfoByDifficulty, raidInfo, locale, processingParams.selectedDifficulties, gmt9]);
 
-  const getAvgV = (x: string) => {
-    const [a, b] = x.split('-').map((v) => parseInt(v));
-    return ((a + b - 1) / 2) | 0;
-  };
-
-  const heatmapData = useMemo((): Partial<Plotly.Data> => {
-    if (!aggregatedChartData) return {};
-    const data: Partial<Plotly.Data> = {
-      x: aggregatedChartData.heatmap.x,
-      y: aggregatedChartData.heatmap.y.map((v) => getAvgV(v)),
-      z: aggregatedChartData.heatmap.z,
-      customdata: aggregatedChartData.heatmap.y.map((y) => aggregatedChartData.heatmap.x_show.map((x) => `<b>${x}</b><br>${t(`rank`)} ${y}`)),
-      type: 'heatmap',
-      colorscale: 'Portland',
-      hoverongaps: false,
-      hovertemplate: '%{customdata}<br>' + '→ %{z}%',
-      showscale: false,
-      yaxis: 'rank',
-    };
-    if (heatmapMode === 'percent') {
-      data.zmin = 0;
-      data.zmax = 100;
-    }
-    return data;
-  }, [aggregatedChartData, heatmapMode]);
-
-  const chartComponent = useMemo(() => {
-    return (
-      <Suspense fallback={null}>
-        <DynamicHeatmapChart isLoading={isLoading} error={error} aggregatedChartData={aggregatedChartData} layout={layout} heatmapData={heatmapData} unit={t(`unit.${histogramMode}`)} />
-      </Suspense>
-    );
-  }, [isLoading, error, aggregatedChartData, layout, heatmapData]);
-
-  // final chart component rendering
   return (
     <div data-component-name="ChartDataContainer">
-      <div className="md-4">
-        <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 transition-colors duration-300">{t('desp_chart')}</p>
+      {/*
+        Reserve the plot's height while the chart module, the data and Plotly load, so content below does not jump.
+        Touch screens start with the plot folded; a media query (not JS) picks that height so the server HTML already matches.
+      */}
+      <div
+        className={reserveHeight && !error ? 'min-h-(--plot-area) [@media(pointer:coarse)]:min-h-(--folded-area)' : undefined}
+        style={{ '--plot-area': PLOT_AREA_MIN_HEIGHT, '--folded-area': FOLDED_AREA_MIN_HEIGHT } as CSSProperties}
+      >
+        <Suspense fallback={null}>
+          <DynamicHeatmapChart isLoading={isLoading} error={error} chart={chart} heatmapMode={heatmapMode} histogramMode={histogramMode} />
+        </Suspense>
       </div>
-      {chartComponent}
 
-      {!isLoading && processingParams.selectedStudentId && (
+      {processingParams.selectedStudentId && (
         <div className="mt-10 pt-8 border-t border-neutral-200 dark:border-neutral-700">
           <RaidUsageStackChart />
         </div>

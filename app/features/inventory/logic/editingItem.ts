@@ -1,7 +1,7 @@
 import type { GrowthPlan } from '~/store/planner/useGlobalStore';
 import type { EventData, Student, StudentData } from '~/types/plannerData';
 import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
-import { calculatedGrowthNeeds, getStudentsUsingMaterial } from '~/utils/calculatedGrowthNeeds';
+import { calculateAffectionExp, calculatedGrowthNeeds, getStudentsUsingMaterial } from '~/utils/calculatedGrowthNeeds';
 import { splitItemKey } from '~/utils/itemType';
 import { buildGiftToStudentsMap, filterGiftStudentsForDisplay, type GiftStudentEntry } from '~/utils/student/giftStudents';
 import { isStudentElephKey, type buildResourceEntries } from '~/features/inventory/logic/inventoryDashboard';
@@ -40,16 +40,34 @@ export function listEditingGiftStudents({ editingKey, eventData, giftToStudentsM
 export interface PerStudentNeedsInput {
   editingKey: string | null;
   editingGiftStudents: GiftStudentEntry[] | undefined;
+  giftToStudentsMap?: Record<string, GiftStudentEntry[]>;
   growthPlans: GrowthPlan[];
   students: StudentData;
 }
 
 /** How much of the edited item each planned student still needs, largest first. */
-export function calcEditingPerStudentNeeds({ editingKey, editingGiftStudents, growthPlans, students }: PerStudentNeedsInput) {
-  if (!editingKey || editingGiftStudents !== undefined) return [];
+export function calcEditingPerStudentNeeds({ editingKey, editingGiftStudents, giftToStudentsMap, growthPlans, students }: PerStudentNeedsInput) {
+  if (!editingKey) return [];
+  if (editingGiftStudents !== undefined) {
+    // Gifts: remaining affection EXP of each plan whose student likes the gift, as a gift count.
+    // Use the unfiltered list: the display filter hides some students who still like the gift.
+    const giftId = splitItemKey(editingKey)?.[1];
+    const likedBy = (giftId !== undefined ? giftToStudentsMap?.[giftId] : undefined) ?? editingGiftStudents;
+    const likes = new Map(likedBy.map((g) => [Number(g.id), g.affectionPoints]));
+    return growthPlans
+      .filter((p) => p.studentId != null && (likes.get(p.studentId) ?? 0) > 0)
+      .map((p) => {
+        const studentId = p.studentId as number;
+        const deficit = Math.max(calculateAffectionExp(p.current.affection, p.target.affection) - p.current.affectionExp, 0);
+        const amount = Math.ceil(deficit / (likes.get(studentId) as number));
+        return { studentId, planUuid: p.uuid, isSelected: p.isSelected ?? false, amount, name: students[studentId]?.Name ?? `#${studentId}` };
+      })
+      .filter((x) => x.amount > 0)
+      .sort((a, b) => b.amount - a.amount);
+  }
   return growthPlans
     .filter((p) => p.studentId != null)
-    .map((p) => ({ studentId: p.studentId as number, amount: calculatedGrowthNeeds([p], students)[editingKey] ?? 0 }))
+    .map((p) => ({ studentId: p.studentId as number, planUuid: p.uuid, isSelected: p.isSelected ?? false, amount: calculatedGrowthNeeds([p], students)[editingKey] ?? 0 }))
     .filter((x) => x.amount > 0)
     .map((x) => ({ ...x, name: students[x.studentId]?.Name ?? `#${x.studentId}` }))
     .sort((a, b) => b.amount - a.amount);

@@ -1,4 +1,3 @@
-import type { CustomGameResult } from '~/types/minigame/customGame';
 import { useState, useEffect, useMemo } from 'react';
 import { ItemIcon } from '../../../components/item/Icon';
 import type { EventData, IconData, IconInfos } from '~/types/plannerData';
@@ -15,7 +14,6 @@ interface CustomGamePlannerProps {
   eventId: number;
   eventData: EventData;
   iconData: IconData;
-  onCalculate: (result: CustomGameResult | null) => void;
   remainingCurrency: Record<number, number>;
 }
 
@@ -25,7 +23,7 @@ export interface CustomGameSelecting {
   index?: number;
 }
 
-export const CustomGamePlanner = ({ eventId, eventData, iconData, onCalculate, remainingCurrency }: CustomGamePlannerProps) => {
+export const CustomGamePlanner = ({ eventId, eventData, iconData, remainingCurrency }: CustomGamePlannerProps) => {
   const [isSelecting, setIsSelecting] = useState<{
     type: 'cost' | 'reward' | 'oneTimeReward';
     index?: number;
@@ -202,32 +200,6 @@ export const CustomGamePlanner = ({ eventId, eventData, iconData, onCalculate, r
     }
     setPlays(maxRequiredPlays);
   };
-
-  useEffect(() => {
-    if (!cost || cost.amount <= 0 || plays < 0) {
-      onCalculate(null);
-      return;
-    }
-    const totalRewards: Record<string, number> = {};
-    if (plays > 0) {
-      for (const reward of rewards) {
-        if (reward.amount > 0) {
-          const key = `${reward.type}_${reward.id}`;
-          totalRewards[key] = (totalRewards[key] || 0) + reward.amount * plays;
-        }
-      }
-    }
-    for (const reward of oneTimeRewards) {
-      if (reward.amount > 0) {
-        const key = `${reward.type}_${reward.id}`;
-        totalRewards[key] = (totalRewards[key] || 0) + reward.amount;
-      }
-    }
-    onCalculate({
-      cost: { key: `${cost.type}_${cost.id}`, amount: cost.amount * plays },
-      rewards: totalRewards,
-    });
-  }, [cost, rewards, oneTimeRewards, plays, onCalculate]);
 
   const handleCloseModal = () => {
     setIsSelecting(null);

@@ -1,13 +1,14 @@
-import { NAMEPLATE, SUB_FIELDS } from './calibration';
-import { classifyArmor, classifyBullet, classifySquad, classifyTerrain, countStars, findPotentialBadges } from './classify';
-import { classifyEquipmentTypesBatch } from './equipment';
-import { crop, fractionBox, unionBoxes } from './image';
+import { EQUIPMENT_ICON_CROP, NAMEPLATE, SUB_FIELDS } from './calibration';
+import { classifyArmor, classifyBullet, classifySquad, classifyTerrain, countStars, findPotentialBadges, isWeaponLocked } from './classify';
+import { classifyEquipmentTypesBatch, LOCKED_TYPE_MIN_SCORE } from './equipment';
+import { crop, fractionBox, reshapeBox, unionBoxes } from './image';
 import { locateAnchors, locatePanelBorders } from './layout';
 import { matchStudents, narrowByEquipmentRoleWeaponCover, parsePosition, rankByPortrait, uniqueEquipmentMatch } from './match';
 import { recognizeBatch } from './ocr';
 import { loadImageData } from './video';
 import { getSections } from './sections';
-import { parseTier } from './tier';
+import { parseTier, resolveTier } from './tier';
+import { NO_BADGE_BLUE_FRACTION, readTierBadges, TIER_CNN_MIN_CONFIDENCE } from './tierBadge';
 import { classifyTacticRole } from './tactic-role';
 import { coverFromWeaponTypeMode, hasWeaponTypeIcon, selectWeaponType } from './weapon-type';
 import type { Anchors, CandidateFrame, ExtractionTiming, FixedLayout, SkillState, StudentRecord, StudentResult } from '../types';
@@ -45,8 +46,10 @@ export const extractStudentFromImage = async (
     ...anchors.moodCircles.map((circle) => ({ x: circle.x - circle.radius, y: circle.y - circle.radius, width: circle.radius * 2, height: circle.radius * 2 })),
   ]);
   const panel = getSections(image, borders[0], borders[1]);
+  if (fixedLayout?.equipmentBox) panel.equipment = fixedLayout.equipmentBox;
   const starGrade = countStars(image, fractionBox(anchorBox, NAMEPLATE.starGrade));
   const weaponStars = countStars(image, fractionBox(panel.weapon, SUB_FIELDS.weaponStar), true);
+  const weaponLocked = isWeaponLocked(image, panel.weapon, weaponStars);
   const bullet = classifyBullet(image, anchors.damageBadge);
   const armor = classifyArmor(image, anchors.armorBadge);
   const terrain = anchors.moodCircles.map((circle) => classifyTerrain(image, circle));
@@ -67,9 +70,10 @@ export const extractStudentFromImage = async (
     labels.push(`skill${index}`);
     ocrCrops.push(crop(image, fractionBox(panel.skill, spec)));
   });
-  SUB_FIELDS.equipmentTier.forEach((spec, index) => {
+  const tierBadgeCrops = SUB_FIELDS.equipmentTier.map((spec) => crop(image, fractionBox(panel.equipment, spec)));
+  tierBadgeCrops.forEach((badge, index) => {
     labels.push(`equipment${index}`);
-    ocrCrops.push(crop(image, fractionBox(panel.equipment, spec)));
+    ocrCrops.push(badge);
   });
   labels.push('gear');
   ocrCrops.push(crop(image, fractionBox(panel.equipment, SUB_FIELDS.gearTier)));
@@ -78,14 +82,13 @@ export const extractStudentFromImage = async (
     labels.push(`potential:${quadrant}`);
     ocrCrops.push(badge);
   });
-  const equipmentIconCrops = SUB_FIELDS.equipmentIcon.map((spec) => crop(image, fractionBox(panel.equipment, spec)));
+  const equipmentIconCrops = SUB_FIELDS.equipmentIcon.map((spec) => crop(image, reshapeBox(fractionBox(panel.equipment, spec), EQUIPMENT_ICON_CROP.aspect, EQUIPMENT_ICON_CROP.heightScale)));
   const preparedAt = performance.now();
   // ONNX Runtime Web's WASM backend can't run two inference sessions at once (Firefox
   // reports "Session already started"), so model runs must stay sequential.
   const recognizedText = await recognizeBatch(ocrCrops);
   const ocrAt = performance.now();
   const equipmentPredictions = await classifyEquipmentTypesBatch(equipmentIconCrops);
-  const equipmentAt = performance.now();
   const text = Object.fromEntries(labels.map((label) => [label, ''])) as Record<string, string>;
   recognizedText.forEach((value, index) => {
     text[labels[index]] = value;
@@ -94,12 +97,24 @@ export const extractStudentFromImage = async (
   const weaponTypePrediction = selectWeaponType(text.weaponTypePlain, text.weaponTypeWithIcon, hasWeaponTypeIcon(image, panel.weapon));
   const cover = coverFromWeaponTypeMode(weaponTypePrediction.mode);
   const equipmentTypes = equipmentPredictions.map((prediction) => prediction.type);
-  const equipmentTiers = SUB_FIELDS.equipmentTier.map((_spec, index) => parseTier(text[`equipment${index}`], 10));
+  // OCR first; the badge CNN only reads slots OCR could not, and only where a badge is visible.
+  const ocrMissing = SUB_FIELDS.equipmentTier.map((_spec, index) => parseTier(text[`equipment${index}`], 10) === null);
+  const tierFallbackInputs = tierBadgeCrops.filter((_badge, index) => ocrMissing[index]);
+  const tierFallbackReadings = await readTierBadges(tierFallbackInputs);
+  const tierAt = performance.now();
+  let nextFallback = 0;
+  const equipmentTierResults = SUB_FIELDS.equipmentTier.map((_spec, index) =>
+    resolveTier(text[`equipment${index}`], 10, ocrMissing[index] ? tierFallbackReadings[nextFallback++] : null, { noBadgeBlue: NO_BADGE_BLUE_FRACTION, minConfidence: TIER_CNN_MIN_CONFIDENCE }),
+  );
+  const equipmentTiers = equipmentTierResults.map((result) => result.tier);
+  // A locked slot has no tier (nothing is worn) but its dimmed icon still names the gear type, so it can help tell students apart.
+  const equipmentTypeKnown = equipmentTiers.map((tier, index) => tier !== null || (equipmentPredictions[index].locked && equipmentPredictions[index].score >= LOCKED_TYPE_MIN_SCORE));
+  const equipmentReady = equipmentTypeKnown.every(Boolean);
   let matches = matchStudents(database, { bullet, armor, squad, position, stars: starGrade, terrain, weaponStars });
   let terrainConflict = false;
   if (!matches.length) {
     const categoricalMatches = matchStudents(database, { bullet, armor, squad, position, stars: starGrade });
-    const equipmentMatch = equipmentTiers.every((tier) => tier !== null) ? uniqueEquipmentMatch(categoricalMatches, equipmentTypes) : [];
+    const equipmentMatch = equipmentReady ? uniqueEquipmentMatch(categoricalMatches, equipmentTypes) : [];
     if (equipmentMatch.length === 1) {
       matches = equipmentMatch;
       terrainConflict = true;
@@ -119,14 +134,7 @@ export const extractStudentFromImage = async (
       },
     );
   }
-  const narrowed = narrowByEquipmentRoleWeaponCover(
-    matches,
-    equipmentTypes,
-    equipmentTiers.every((tier) => tier !== null),
-    tacticRole,
-    weaponTypePrediction.type,
-    cover,
-  );
+  const narrowed = narrowByEquipmentRoleWeaponCover(matches, equipmentTypes, equipmentReady, tacticRole, weaponTypePrediction.type, cover);
   matches = narrowed.matches;
   const { tacticRoleConflict, weaponTypeConflict, coverConflict } = narrowed;
   const ranked = matches.length > 1 ? await rankByPortrait(image, borders[0], matches, loadPortrait) : matches.map((student) => ({ student, score: null }));
@@ -135,6 +143,7 @@ export const extractStudentFromImage = async (
     type: equipmentTiers[index] === null ? null : (equipmentPredictions[index]?.type ?? winner?.student.Equipment[index] ?? null),
     tier: equipmentTiers[index],
     raw: text[`equipment${index}`],
+    tierSource: equipmentTierResults[index].source,
   }));
   const skillKeys = ['ex', 'normal', 'passive', 'sub'] as const;
   const skills = Object.fromEntries(skillKeys.map((key, index) => [key, parseSkill(text[`skill${index}`])])) as Record<(typeof skillKeys)[number], SkillState>;
@@ -175,7 +184,7 @@ export const extractStudentFromImage = async (
       level: digits(text.level),
       star: starGrade,
       uw: weaponStars,
-      uwLevel: digits(text.weaponLevel),
+      uwLevel: weaponLocked ? null : digits(text.weaponLevel),
       ex: resolveSkillLevel('ex', skills.ex),
       normal: resolveSkillLevel('normal', skills.normal),
       passive: resolveSkillLevel('passive', skills.passive),
@@ -217,8 +226,8 @@ export const extractStudentFromImage = async (
     layoutMs: layoutAt - startedAt,
     prepareMs: preparedAt - layoutAt,
     ocrMs: ocrAt - preparedAt,
-    equipmentMs: equipmentAt - ocrAt,
-    matchingMs: finishedAt - equipmentAt,
+    equipmentMs: tierAt - ocrAt,
+    matchingMs: finishedAt - tierAt,
     totalMs: finishedAt - startedAt,
   });
   return result;

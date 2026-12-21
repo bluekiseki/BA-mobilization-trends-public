@@ -2,7 +2,7 @@ import { SheetIcon } from '~/components/common/SheetIcon';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaExternalLinkAlt, FaHeart } from 'react-icons/fa';
-import { data, useNavigate, type LoaderFunctionArgs } from 'react-router';
+import { data, useLocation, useNavigate, type LoaderFunctionArgs } from 'react-router';
 
 // Utils & Stores
 import { useGlobalStore, type GrowthPlan } from '~/store/planner/useGlobalStore';
@@ -16,6 +16,8 @@ import { getGiftAffectionList } from '~/utils/student/giftAffectionList';
 
 // Components
 import { AffectionTab } from '~/components/student/FaverTab';
+import { CurrentLockToggle } from '~/components/student/CurrentLockToggle';
+import { useCurrentLockStore } from '~/store/planner/useCurrentLockStore';
 import StudentSearchDropdown from '~/components/student/StudentSearchDropdown';
 
 // Types
@@ -110,7 +112,9 @@ export const FavorPlannerPage = () => {
   const { t, i18n } = useTranslation('planner');
   const locale = i18n.language as Locale;
   const navigate = useNavigate();
+  const location = useLocation();
   const { growthPlans, addPlan, updatePlan } = useGlobalStore();
+  const currentReadOnly = useCurrentLockStore((state) => state.locked);
 
   // Fetch Data
   useEffect(() => {
@@ -139,18 +143,35 @@ export const FavorPlannerPage = () => {
   const handleStudentSelect = useCallback(
     (studentId: number) => {
       setSelectedStudentId(studentId);
-      const existingPlan = growthPlans.find((p) => p.studentId === studentId);
-      setLocalPlan(
-        existingPlan
-          ? {
-              current: { affection: existingPlan.current.affection, affectionExp: existingPlan.current.affectionExp },
-              target: { affection: existingPlan.target.affection },
-            }
-          : DEFAULT_PLAN_TEMPLATE,
-      );
+      // Keep the selection in the URL (#<id>) without adding history entries; going through the
+      // router keeps useLocation() (e.g. the item scanner's returnTo) in sync.
+      void navigate({ search: location.search, hash: String(studentId) }, { replace: true, preventScrollReset: true });
     },
-    [growthPlans],
+    [navigate, location.search],
   );
+
+  // Copy the selected student's saved plan into the calculator. Keyed on the plan's uuid so a plan that
+  // arrives later (e.g. from cloud sync after a #<id> restore) is picked up, while local edits survive
+  // unrelated store updates.
+  const savedPlanUuid = selectedStudentId === null ? undefined : growthPlans.find((p) => p.studentId === selectedStudentId)?.uuid;
+  useEffect(() => {
+    if (selectedStudentId === null) return;
+    const savedPlan = useGlobalStore.getState().growthPlans.find((p) => p.uuid === savedPlanUuid);
+    setLocalPlan(
+      savedPlan
+        ? {
+            current: { affection: savedPlan.current.affection, affectionExp: savedPlan.current.affectionExp },
+            target: { affection: savedPlan.target.affection },
+          }
+        : DEFAULT_PLAN_TEMPLATE,
+    );
+  }, [selectedStudentId, savedPlanUuid]);
+
+  // Restore the selection from #<id> once the student data has loaded.
+  useEffect(() => {
+    const id = Number(window.location.hash.slice(1));
+    if (selectedStudentId === null && allStudents[id]) handleStudentSelect(id);
+  }, [allStudents, selectedStudentId, handleStudentSelect]);
 
   const handlePlanChange = useCallback((field: string, value: string | number | boolean) => {
     setLocalPlan((prev) => {
@@ -224,9 +245,9 @@ export const FavorPlannerPage = () => {
       ) : (
         <>
           {/* Selected Student Bar */}
-          <div className="flex items-center gap-3 mb-5 p-2 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-700 animate-fadeIn">
+          <div className="flex items-center gap-3 mb-5 animate-fadeIn">
             <div
-              className="flex items-center justify-center rounded-full shrink-0 shadow"
+              className="flex items-center justify-center rounded-full shrink-0"
               style={{ width: '44px', height: '44px', backgroundColor: BULLET_TYPE_COLORS[allStudents[selectedStudentId].BulletType] || '#888' }}
             >
               <SheetIcon sheet="student" id={selectedStudentId} alt="icon" className="h-[38px] w-[38px] rounded-full" />
@@ -245,6 +266,10 @@ export const FavorPlannerPage = () => {
               iconData={iconData}
               handlePlanChange={handlePlanChange}
               allStudents={allStudents}
+              currentReadOnly={currentReadOnly}
+              // The same device-wide lock as the growth plans (the owned gifts and the current rank are the same data), placed by
+              // the reset it guards. It also locks the current level on the left.
+              giftActions={<CurrentLockToggle />}
             />
 
             {/* Open in Planner Button */}

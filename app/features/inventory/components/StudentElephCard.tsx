@@ -2,6 +2,10 @@
 import { useState, useMemo } from 'react';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { ContentSelect } from '~/components/student/ContentSelect';
+import { contentRefFor } from '~/features/students/logic/contentItems';
+import { localeLink } from '~/utils/localeLink';
 import { FaPlus, FaTrash } from 'react-icons/fa';
 import { StarRating } from '~/components/student/StarRating';
 import type { GrowthPlan } from '~/types/growthPlan';
@@ -10,6 +14,7 @@ import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import { calcElephNeeded } from '~/utils/elephEligmaCalc';
 import { useResourcePlanStore } from '~/store/planner/useResourcePlanStore';
 import type { StudentTargetGoal } from '~/types/resourcePlan';
+import { changedGearOf, type PlanTargetGoal } from '~/utils/raidPlanGoals';
 import type { ContentItem } from '~/types/plannerData';
 
 interface Props {
@@ -19,6 +24,8 @@ interface Props {
   simStat?: StudentSimulationStat;
   minStar?: number;
   goals: StudentTargetGoal[];
+  /** Goals derived from the party plans: shown here, edited in the content view of the student page. */
+  planGoals?: PlanTargetGoal[];
   onAddGoal: (goal: Omit<StudentTargetGoal, 'id'>) => void;
   onUpdateGoal: (goalId: string, patch: Partial<Omit<StudentTargetGoal, 'id'>>) => void;
   onRemoveGoal: (goalId: string) => void;
@@ -94,16 +101,13 @@ function ContentPicker({
   const { t } = useTranslation('resources');
   return (
     <div className="flex items-center gap-1.5 flex-1 min-w-0">
-      <select value={contentRef?.id ?? ''} onChange={(e) => onChange(e.target.value ? { id: e.target.value, timing: contentRef?.timing ?? 'start' } : undefined)} className={SELECT_CLS}>
-        <option value="">{t('elephCard.selectContent')}</option>
-        {contentItems.map((ci) => (
-          <option key={ci.id} value={ci.id}>
-            {ci.prefix}
-            {ci.season} {ci.bossTitle} ({ci.date}
-            {ci.endDate ? ` – ${ci.endDate}` : ''})
-          </option>
-        ))}
-      </select>
+      <ContentSelect
+        className="min-w-0 flex-1"
+        value={contentRef?.id ?? ''}
+        onChange={(id) => onChange(id ? contentRefFor(contentItems, id, contentRef?.timing ?? 'start') : undefined)}
+        contentItems={contentItems}
+        emptyLabel={t('elephCard.selectContent')}
+      />
       {contentRef?.id && <TimingToggle timing={contentRef.timing ?? 'start'} onChange={(t) => onChange({ ...contentRef, timing: t })} />}
     </div>
   );
@@ -323,8 +327,10 @@ function FinalGoalSection({ currentSV, studentId, plan, finalGoal, contentItems,
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export default function StudentElephCard({ studentId, studentName, plan, simStat, minStar, goals, onAddGoal, onUpdateGoal, onRemoveGoal, contentItems = [], onRemove }: Props) {
+export default function StudentElephCard({ studentId, studentName, plan, simStat, minStar, goals, planGoals = [], onAddGoal, onUpdateGoal, onRemoveGoal, contentItems = [], onRemove }: Props) {
   const { t } = useTranslation('resources');
+  const { t: tMypage, i18n } = useTranslation('mypage');
+  const { t: tStudents } = useTranslation('students');
   const { materialInventory, updateMaterialInventory, updatePlan, addPlanForStudent } = useGlobalStore();
   const { targetGoals, setFinalGoal } = useResourcePlanStore();
   const [showPending, setShowPending] = useState(false);
@@ -346,6 +352,10 @@ export default function StudentElephCard({ studentId, studentName, plan, simStat
   );
 
   const finalGoal = targetGoals[studentId]?.find((g) => g.id === 'final');
+  const sortedPlanGoals = [...planGoals].sort((a, b) =>
+    (contentItems.find((c) => c.id === a.contentRef?.id)?.date ?? '').localeCompare(contentItems.find((c) => c.id === b.contentRef?.id)?.date ?? ''),
+  );
+  const changedGear = changedGearOf(sortedPlanGoals, plan?.current);
   const finalGoalSV = finalGoal ? toStarValue(finalGoal.targetStar, finalGoal.targetUw) : plan ? toStarValue(plan.target.star, plan.target.uw) : 10;
 
   const totalElephNeeded = plan ? goals.reduce((acc, g) => acc + Math.max(0, calcElephNeeded(plan.current.star, g.targetStar, plan.current.uw, g.targetUw)), 0) : null;
@@ -466,6 +476,39 @@ export default function StudentElephCard({ studentId, studentName, plan, simStat
           </div>
         )}
       </div>
+
+      {planGoals.length > 0 && (
+        <div className="space-y-1 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-neutral-500 dark:text-neutral-400">{tMypage('raids.plan.title')}</span>
+            <Link to={localeLink(i18n.language, '/students?view=content')} className="text-[11px] text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">
+              {tStudents('planViews.content')}
+            </Link>
+          </div>
+          {sortedPlanGoals.map((goal) => {
+            const item = contentItems.find((c) => c.id === goal.contentRef?.id);
+            const gear = changedGear[goal.id];
+            return (
+              <div key={goal.id} className="flex items-center gap-2">
+                <StarRating n={toStarValue(goal.targetStar, goal.targetUw)} />
+                {goal.targetLevel ? <span className="text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">Lv.{goal.targetLevel}</span> : null}
+                {gear?.equipment ? <span className="text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">{gear.equipment.map((tier) => (tier ? `T${tier}` : '-')).join(' ')}</span> : null}
+                {gear?.skills ? (
+                  <span className="text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">
+                    {gear.skills.ex}/{gear.skills.normal}/{gear.skills.passive}/{gear.skills.sub}
+                  </span>
+                ) : null}
+                {item && (
+                  <span className="min-w-0 truncate text-[11px] text-neutral-500 dark:text-neutral-400" title={`${item.prefix}${item.season} ${item.bossTitle}`}>
+                    {item.prefix}
+                    {item.season} {item.bossTitle}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Final Goal (star + deadline) */}
       <FinalGoalSection

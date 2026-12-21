@@ -1,59 +1,45 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getAllStages } from '../../../utils/missionDescription';
 import { computeAcquiredItems } from '../logic/acquiredItems';
+import { useEventPlanResults } from '~/features/event-planner/hooks/useEventPlanResults';
+import { useSyncStore } from '~/store/syncStore';
 import { useTranslation } from 'react-i18next';
 import type { EventData, IconData, StudentData } from '~/types/plannerData';
 import { ApCalculator } from '~/features/event-planner/components/ApCalculator';
 import { BonusSelector } from '~/features/event-planner/components/BonusSelector';
 import type { TotalBonusMap } from '~/features/event-planner/types';
+import { calculateBonusMap } from '~/features/event-planner/logic/eventBonus';
 import { FloatingCurrencyStatus } from '~/features/event-planner/components/FloatingCurrencyStatus';
 import { CurrencyStatus } from '~/features/event-planner/components/CurrencyStatus';
 import ExportImportPanel from '~/components/common/ExportImportPanel';
 import { FarmingPlanner } from '~/features/event-planner/components/FarmingPlanner';
-import type { FarmingResult } from '~/features/event-planner/components/FarmingPlannerTypes';
 import { BoxGachaPlanner } from '~/features/event-planner/minigames/BoxGachaPlanner';
-import type { BoxGachaResult } from '~/types/minigame/boxGacha';
 import { CardShopPlanner } from '~/features/event-planner/minigames/CardShopPlanner';
-import type { CardShopRates } from '~/types/minigame/cardShop';
 import { CustomGamePlanner } from '~/features/event-planner/minigames/CustomGamePlanner';
-import type { CustomGameResult } from '~/types/minigame/customGame';
 import { DiceRacePlanner } from '~/features/event-planner/minigames/DiceRacePlanner';
-import type { DiceRaceResult } from '~/types/minigame/diceRace';
 import { FortuneGachaPlanner } from '~/features/event-planner/minigames/FortuneGachaPlanner';
-import type { FortuneGachaResult } from '~/types/minigame/fortuneGacha';
 import { TreasurePlanner } from '~/features/event-planner/minigames/TreasurePlanner';
-import type { TreasureResult } from '~/types/minigame/treasure';
 import { MissionPlanner } from '~/features/event-planner/components/MissionPlanner';
-import type { MissionResult } from '~/features/event-planner/types';
 import { ShopPlanner } from '~/features/event-planner/components/ShopPlanner';
 import type { ShopResult } from '~/features/event-planner/types';
 import { StudentGrowthPlanner } from '~/features/event-planner/components/StudentGrowthPlanner';
 import { TotalBonusDisplay } from '~/features/event-planner/components/TotalBonusDisplay';
 import { TotalRewardPlanner } from '~/features/event-planner/components/TotalRewardPlanner';
-import type { TotalRewardResult } from '~/features/event-planner/types';
 import { DreamMakerPlanner } from '~/features/event-planner/minigames/MinigameDreamPlanner';
 import type { DreamMakerResult } from '~/features/event-planner/minigames/dreamMaker/type';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { computeDailyAp } from '~/features/event-planner/logic/apDaily';
 import { resolveApConfig } from '~/utils/ApCalculatorConfig';
 import { CardMatchPlanner } from '~/features/event-planner/minigames/CardMatchPlanner';
-import type { CardMatchResult } from '~/types/minigame/cardMatch';
 import { MinigameCCGPlanner } from '../minigames/MinigameCCGPlanner';
-import type { MinigameCCGResult } from '../../../types/minigame/ccg';
 import { MinigameDefensePlanner } from '../minigames/MinigameDefensePlanner';
 import type { MinigameDefenseResult } from '../../../types/minigame/defense';
 import { ClueSearchPlanner } from '../minigames/ClueSearchPlanner';
-import type { ClueSearchResult } from '~/types/minigame/clueSearch';
 import { FieldEventPlanner } from '../minigames/FieldEventPlanner';
-import type { FieldEventResult } from '~/types/minigame/fieldEvent';
 import { InteractiveWorldRaidPlanner } from '../minigames/InteractiveWorldRaidPlanner';
-import type { InteractiveWorldRaidResult } from '../../../types/minigame/interactiveWorldRaid';
 import { RoadPuzzlePlanner } from '../minigames/RoadPuzzlePlanner';
-import type { RoadPuzzleResult } from '../../../types/minigame/roadPuzzle';
 import { MinigameJankenPlanner } from '../minigames/MinigameJankenPlanner';
-import type { MinigameJankenResult } from '../../../types/minigame/janken';
 import { MinigameTankPlanner } from '../minigames/MinigameTankPlanner';
-import type { MinigameTankResult } from '../../../types/minigame/tank';
 import { LocationPlanner } from '../minigames/LocationPlanner';
 import { defaultLocationConfig, locationConfigSchema } from '~/types/minigame/location';
 import { calculateLocation, getLocationSpendableCurrency } from '~/features/event-planner/logic/locationPlanner';
@@ -106,51 +92,22 @@ export const EventPlanner = ({ eventId, eventData, iconData, allStudents }: Even
 
   // Farming plan related state
   const [availableAp, setAvailableAp] = useState(0);
-  const [farmingResult, setFarmingResult] = useState<FarmingResult | null>(null);
 
   // Shop plan related state (Moved to EventPage for central management)
   const [shopResult, setShopResult] = useState<ShopResult | null>(null);
 
-  // Card shop flip count state
-  const [cardShopRates, setCardShopRates] = useState<CardShopRates | null>(null);
-  const [finalCardFlips, setFinalCardFlips] = useState(0);
-
   // State to store currently owned materials
   const [ownedCurrency, setOwnedCurrency] = useState<Record<number, number>>({});
 
-  // State to store treasure hunt results
-  const [treasureResult, setTreasureResult] = useState<TreasureResult | null>(null);
-
-  // state to store FortuneGachaPlanner results
-  const [fortuneGachaResult, setFortuneGachaResult] = useState<FortuneGachaResult | null>(null);
-
-  const [diceRaceResult, setDiceRaceResult] = useState<DiceRaceResult | null>(null);
-
-  const [cardMatchResult, setCardMatchResult] = useState<CardMatchResult | null>(null);
-  const [clueSearchResult, setClueSearchResult] = useState<ClueSearchResult | null>(null);
-  const [fieldEventResult, setFieldEventResult] = useState<FieldEventResult | null>(null);
-
-  const [boxGachaResult, setBoxGachaResult] = useState<BoxGachaResult | null>(null);
-  const [customGameResult, setCustomGameResult] = useState<CustomGameResult | null>(null);
+  // Sources only their tab can report (inputs kept in tab state); counted once the tab has been opened.
   const [dreamMakerResult, setDreamMakerResult] = useState<DreamMakerResult | null>(null);
-  const [minigameCCGResult, setMinigameCCGResult] = useState<MinigameCCGResult | null>(null);
   const [minigameDefenseResult, setMinigameDefenseResult] = useState<MinigameDefenseResult | null>(null);
-  const [interactiveWorldRaidResult, setInteractiveWorldRaidResult] = useState<InteractiveWorldRaidResult | null>(null);
-  const [roadPuzzleResult, setRoadPuzzleResult] = useState<RoadPuzzleResult | null>(null);
-  const [minigameJankenResult, setMinigameJankenResult] = useState<MinigameJankenResult | null>(null);
-  const [minigameTankResult, setMinigameTankResult] = useState<MinigameTankResult | null>(null);
-
-  const [totalRewardResult, setTotalRewardResult] = useState<TotalRewardResult | null>(null);
-  const [totalBonus, setTotalBonus] = useState<TotalBonusMap>({});
-
-  // State to receive results from MissionPlanner
-  const [missionResult, setMissionResult] = useState<MissionResult | null>(null);
-
-  const [studentGrowthNeeds, setStudentGrowthNeeds] = useState<Record<string, number>>({}); // Student growth requirement state
   // tab
 
   // Misc
   const { plan: shopPlan, setCachedTotalItems, setLocationConfig } = usePlanForEvent(eventId);
+  // Derived from the saved student selection, so it is right on every tab and after an import, not only once the bonus tab has mounted.
+  const totalBonus = useMemo<TotalBonusMap>(() => calculateBonusMap(shopPlan.selectedStudents ?? [], eventData, allStudents), [shopPlan.selectedStudents, eventData, allStudents]);
   // Owned AP follows the saved AP calculator settings, so it is known without opening the AP tab.
   useEffect(() => {
     const config = resolveApConfig(shopPlan.apConfig, eventData.season.EventContentOpenTime, eventData.season.EventContentCloseTime || eventData.season.ExtensionTime);
@@ -292,6 +249,9 @@ export const EventPlanner = ({ eventId, eventData, iconData, allStudents }: Even
   }
 
   const allStages = useMemo(() => getAllStages(eventData), [eventData]);
+  // Every other source follows from the saved plan, whichever tab is open
+  const { results: planResults, pending: planResultsPending } = useEventPlanResults({ eventId, eventData, allStudents, allStages, totalBonus });
+  const cachedTotalItems = shopPlan.cachedTotalItems;
 
   useEffect(() => {
     const costs: Record<string, number> = {};
@@ -329,55 +289,13 @@ export const EventPlanner = ({ eventId, eventData, iconData, allStudents }: Even
   const acquiredItemsResult = useMemo(
     () =>
       computeAcquiredItems({
-        finalCardFlips,
-        cardShopRates,
-        treasureResult,
-        boxGachaResult,
-        customGameResult,
-        farmingResult,
-        fortuneGachaResult,
+        ...planResults,
         shopResult,
-        totalRewardResult,
-        missionResult,
-        diceRaceResult,
         dreamMakerResult,
-        minigameCCGResult,
-        cardMatchResult,
         minigameDefenseResult,
-        studentGrowthNeeds,
-        clueSearchResult,
-        fieldEventResult,
-        interactiveWorldRaidResult,
-        roadPuzzleResult,
-        minigameJankenResult,
-        minigameTankResult,
         locationState,
       }),
-    [
-      finalCardFlips,
-      cardShopRates,
-      treasureResult,
-      boxGachaResult,
-      customGameResult,
-      farmingResult,
-      fortuneGachaResult,
-      shopResult,
-      totalRewardResult,
-      missionResult,
-      diceRaceResult,
-      dreamMakerResult,
-      minigameCCGResult,
-      cardMatchResult,
-      minigameDefenseResult,
-      studentGrowthNeeds,
-      clueSearchResult,
-      fieldEventResult,
-      interactiveWorldRaidResult,
-      roadPuzzleResult,
-      minigameJankenResult,
-      minigameTankResult,
-      locationState,
-    ],
+    [planResults, shopResult, dreamMakerResult, minigameDefenseResult, locationState],
   );
 
   const locationAvailableCurrency = useMemo(() => {
@@ -406,18 +324,25 @@ export const EventPlanner = ({ eventId, eventData, iconData, allStudents }: Even
     return balance;
   }, [ownedCurrency, acquiredItemsResult]);
 
+  // The server pull replaces the plans; writing before it lands would save totals of an empty plan
+  const isPulling = useSyncStore((s) => s.isPulling);
   useEffect(() => {
-    const { totalItems } = acquiredItemsResult;
+    // Not while a source is still being worked out either, or every visit would save a short total first
+    if (isPulling || planResultsPending) return;
+    const { totalItems, totalApUsed } = acquiredItemsResult;
     const gained: Record<string, { amount: number; isBonusApplied: boolean }> = {};
     const spent: Record<string, { amount: number; isBonusApplied: boolean }> = {};
     for (const [key, data] of Object.entries(totalItems)) {
       if (data.amount > 0) gained[key] = data;
       else if (data.amount < 0) spent[key] = { ...data, amount: -data.amount };
     }
-    if (Object.keys(gained).length > 0 || Object.keys(spent).length > 0 || availableAp > 0) {
-      setCachedTotalItems({ savedAt: Date.now(), gained, spent, availableAp });
-    }
-  }, [acquiredItemsResult, availableAp]);
+    if (Object.keys(gained).length === 0 && Object.keys(spent).length === 0 && availableAp <= 0) return;
+    const next = { gained, spent, availableAp, apUsed: totalApUsed };
+    // Unchanged totals are not written again, so opening the planner does not touch the saved cache
+    const { savedAt: _savedAt, ...saved } = cachedTotalItems ?? {};
+    if (JSON.stringify(saved) === JSON.stringify(next)) return;
+    setCachedTotalItems({ savedAt: Date.now(), ...next });
+  }, [acquiredItemsResult, availableAp, isPulling, planResultsPending, cachedTotalItems]);
 
   // Mirror the tab selection into the URL hash (#main or #main/sub) without adding history entries
   const writeTabHash = (mainId: MainTabId, subId?: SubTabId | null) => {
@@ -436,14 +361,20 @@ export const EventPlanner = ({ eventId, eventData, iconData, allStudents }: Even
     writeTabHash(activeMainTab, subId);
   };
 
-  // Restore the tab from the URL hash after mount (kept out of the initial state to avoid hydration mismatch)
+  // Restore the tab from the URL hash after mount (kept out of the initial state to avoid hydration mismatch),
+  // and follow later hash changes such as clicks on the event header tags
   useEffect(() => {
-    const [mainId, subId] = window.location.hash.slice(1).split('/');
-    const tab = TABS.find((t) => t.id === mainId);
-    if (!tab) return;
-    setActiveMainTab(tab.id);
-    const sub = tab.subTabs?.find((s) => s.id === subId);
-    if (sub) setActiveSubTabs((prev) => ({ ...prev, [tab.id]: sub.id }));
+    const applyHash = () => {
+      const [mainId, subId] = window.location.hash.slice(1).split('/');
+      const tab = TABS.find((t) => t.id === mainId);
+      if (!tab) return;
+      setActiveMainTab(tab.id);
+      const sub = tab.subTabs?.find((s) => s.id === subId);
+      if (sub) setActiveSubTabs((prev) => ({ ...prev, [tab.id]: sub.id }));
+    };
+    applyHash();
+    window.addEventListener('hashchange', applyHash);
+    return () => window.removeEventListener('hashchange', applyHash);
   }, [TABS]);
 
   return (
@@ -502,13 +433,7 @@ export const EventPlanner = ({ eventId, eventData, iconData, allStudents }: Even
             {activeMainTab === 'bonus' && eventData.bonus && eventData.currency && (
               <div className="space-y-8">
                 <TotalBonusDisplay eventData={eventData as WithNonNullable<EventData, 'currency' | 'bonus'>} iconData={iconData} totalBonus={totalBonus} allStudents={allStudents} />
-                <BonusSelector
-                  eventId={eventId}
-                  eventData={eventData as WithNonNullable<EventData, 'currency' | 'bonus'>}
-                  iconData={iconData}
-                  allStudents={allStudents}
-                  onBonusCalculate={setTotalBonus}
-                />
+                <BonusSelector eventId={eventId} eventData={eventData as WithNonNullable<EventData, 'currency' | 'bonus'>} iconData={iconData} allStudents={allStudents} totalBonus={totalBonus} />
               </div>
             )}
 
@@ -527,9 +452,9 @@ export const EventPlanner = ({ eventId, eventData, iconData, allStudents }: Even
                     allStudents={allStudents}
                   />
                 )}
-                {activeSubTab === 'growth' && <StudentGrowthPlanner eventId={eventId} eventData={eventData} iconData={iconData} allStudents={allStudents} onCalculate={setStudentGrowthNeeds} />}
-                {activeSubTab === 'mission' && <MissionPlanner eventId={eventId} eventData={eventData} iconData={iconData} onCalculate={setMissionResult} />}
-                {eventData.total_reward && activeSubTab === 'total_reward' && <TotalRewardPlanner eventId={eventId} eventData={eventData} iconData={iconData} onCalculate={setTotalRewardResult} />}
+                {activeSubTab === 'growth' && <StudentGrowthPlanner eventId={eventId} eventData={eventData} iconData={iconData} allStudents={allStudents} />}
+                {activeSubTab === 'mission' && <MissionPlanner eventId={eventId} eventData={eventData} iconData={iconData} />}
+                {eventData.total_reward && activeSubTab === 'total_reward' && <TotalRewardPlanner eventId={eventId} eventData={eventData} iconData={iconData} />}
               </div>
             )}
 
@@ -537,84 +462,47 @@ export const EventPlanner = ({ eventId, eventData, iconData, allStudents }: Even
             {activeMainTab === 'minigame' && (
               <div className="space-y-8">
                 {activeSubTab === 'treasure' && eventData.season.EventContentTypeStr.includes('Treasure') && (
-                  <TreasurePlanner eventId={eventId} eventData={eventData} iconData={iconData} onCalculate={setTreasureResult} remainingCurrency={finalCurrencyBalance} />
+                  <TreasurePlanner eventId={eventId} eventData={eventData} iconData={iconData} remainingCurrency={finalCurrencyBalance} />
                 )}
                 {activeSubTab === 'card' && eventData.season.EventContentTypeStr.includes('CardShop') && (
-                  <CardShopPlanner
-                    eventId={eventId}
-                    eventData={eventData}
-                    iconData={iconData}
-                    onRatesCalculated={setCardShopRates}
-                    rates={cardShopRates}
-                    finalCardFlips={finalCardFlips}
-                    setFinalCardFlips={setFinalCardFlips}
-                    remainingCurrency={finalCurrencyBalance}
-                  />
+                  <CardShopPlanner eventId={eventId} eventData={eventData} iconData={iconData} remainingCurrency={finalCurrencyBalance} />
                 )}
                 {activeSubTab === 'box' && eventData.box_gacha && (
-                  <BoxGachaPlanner
-                    eventId={eventId}
-                    eventData={eventData as WithNonNullable<EventData, 'box_gacha'>}
-                    iconData={iconData}
-                    onCalculate={setBoxGachaResult}
-                    remainingCurrency={finalCurrencyBalance}
-                  />
+                  <BoxGachaPlanner eventId={eventId} eventData={eventData as WithNonNullable<EventData, 'box_gacha'>} iconData={iconData} remainingCurrency={finalCurrencyBalance} />
                 )}
                 {activeSubTab === 'fortune' && eventData.fortune_gacha && (
-                  <FortuneGachaPlanner
-                    eventId={eventId}
-                    eventData={eventData as WithNonNullable<EventData, 'fortune_gacha'>}
-                    iconData={iconData}
-                    onCalculate={setFortuneGachaResult}
-                    remainingCurrency={finalCurrencyBalance}
-                  />
+                  <FortuneGachaPlanner eventId={eventId} eventData={eventData as WithNonNullable<EventData, 'fortune_gacha'>} iconData={iconData} remainingCurrency={finalCurrencyBalance} />
                 )}
                 {activeSubTab === 'dice_race' && eventData.dice_race && eventData.currency && (
                   <DiceRacePlanner
                     eventId={eventId}
                     eventData={eventData as WithNonNullable<EventData, 'currency' | 'dice_race'>}
                     iconData={iconData}
-                    onCalculate={setDiceRaceResult} /*remainingCurrency={finalCurrencyBalance}*/
+                    /*remainingCurrency={finalCurrencyBalance}*/
                   />
                 )}
                 {activeSubTab === 'minigame_dream' && eventData.minigame_dream && (
                   <DreamMakerPlanner eventId={eventId} eventData={eventData} iconData={iconData} onCalculate={setDreamMakerResult} remainingCurrency={finalCurrencyBalance} totalBonus={totalBonus} />
                 )}
                 {activeSubTab === 'minigame_ccg' && eventData.minigame_ccg && (
-                  <MinigameCCGPlanner eventId={eventId} eventData={eventData} iconData={iconData} onCalculate={setMinigameCCGResult} remainingCurrency={finalCurrencyBalance} />
+                  <MinigameCCGPlanner eventId={eventId} eventData={eventData} iconData={iconData} remainingCurrency={finalCurrencyBalance} />
                 )}
                 {activeSubTab === 'minigame_defence' && eventData.minigame_defense && (
                   <MinigameDefensePlanner eventId={eventId} eventData={eventData} iconData={iconData} onCalculate={setMinigameDefenseResult} remainingCurrency={finalCurrencyBalance} />
                 )}
                 {activeSubTab === 'card_match' && eventData.concentration && eventData.currency && (
-                  <CardMatchPlanner
-                    eventId={eventId}
-                    eventData={eventData as WithNonNullable<EventData, 'concentration' | 'currency'>}
-                    iconData={iconData}
-                    onCalculate={setCardMatchResult}
-                    remainingCurrency={finalCurrencyBalance}
-                  />
+                  <CardMatchPlanner eventId={eventId} eventData={eventData as WithNonNullable<EventData, 'concentration' | 'currency'>} iconData={iconData} remainingCurrency={finalCurrencyBalance} />
                 )}
-                {activeSubTab === 'clue_search' && eventData.clue && (
-                  <ClueSearchPlanner eventId={eventId} eventData={eventData} iconData={iconData} onCalculate={setClueSearchResult} remainingCurrency={finalCurrencyBalance} />
-                )}
+                {activeSubTab === 'clue_search' && eventData.clue && <ClueSearchPlanner eventId={eventId} eventData={eventData} iconData={iconData} remainingCurrency={finalCurrencyBalance} />}
                 {activeSubTab === 'field_event' && eventData.currency && eventData.field && (
-                  <FieldEventPlanner
-                    eventId={eventId}
-                    eventData={eventData as WithNonNullable<EventData, 'currency' | 'field'>}
-                    iconData={iconData}
-                    onCalculate={setFieldEventResult}
-                    remainingCurrency={finalCurrencyBalance}
-                  />
+                  <FieldEventPlanner eventId={eventId} eventData={eventData as WithNonNullable<EventData, 'currency' | 'field'>} iconData={iconData} remainingCurrency={finalCurrencyBalance} />
                 )}
-                {activeSubTab === 'road_puzzle' && eventData.minigame_road_puzzle && (
-                  <RoadPuzzlePlanner eventId={eventId} eventData={eventData} iconData={iconData} onCalculate={setRoadPuzzleResult} />
-                )}
+                {activeSubTab === 'road_puzzle' && eventData.minigame_road_puzzle && <RoadPuzzlePlanner eventId={eventId} eventData={eventData} iconData={iconData} />}
                 {activeSubTab === 'minigame_janken' && eventData.minigame_janken && (
-                  <MinigameJankenPlanner eventId={eventId} eventData={eventData} iconData={iconData} onCalculate={setMinigameJankenResult} remainingCurrency={finalCurrencyBalance} />
+                  <MinigameJankenPlanner eventId={eventId} eventData={eventData} iconData={iconData} remainingCurrency={finalCurrencyBalance} />
                 )}
                 {activeSubTab === 'minigame_tank' && eventData.minigame_tank && (
-                  <MinigameTankPlanner eventId={eventId} eventData={eventData} iconData={iconData} onCalculate={setMinigameTankResult} remainingCurrency={finalCurrencyBalance} />
+                  <MinigameTankPlanner eventId={eventId} eventData={eventData} iconData={iconData} remainingCurrency={finalCurrencyBalance} />
                 )}
                 {activeSubTab === 'minigame_location' && locationState && (
                   <LocationPlanner
@@ -626,15 +514,13 @@ export const EventPlanner = ({ eventId, eventData, iconData, allStudents }: Even
                     onChange={setLocationConfig}
                   />
                 )}
-                {activeSubTab === 'custom' && (
-                  <CustomGamePlanner eventId={eventId} eventData={eventData} iconData={iconData} onCalculate={setCustomGameResult} remainingCurrency={finalCurrencyBalance} />
-                )}
+                {activeSubTab === 'custom' && <CustomGamePlanner eventId={eventId} eventData={eventData} iconData={iconData} remainingCurrency={finalCurrencyBalance} />}
               </div>
             )}
 
             {/* INTERACTIVE WORLD RAID TAB */}
             {activeMainTab === 'interactive_world_raid' && eventData.interactive_world_raid && (
-              <InteractiveWorldRaidPlanner eventId={eventId} eventData={eventData} iconData={iconData} onCalculate={setInteractiveWorldRaidResult} remainingCurrency={finalCurrencyBalance} />
+              <InteractiveWorldRaidPlanner eventId={eventId} eventData={eventData} iconData={iconData} remainingCurrency={finalCurrencyBalance} />
             )}
 
             {/* AP TAB */}
@@ -670,7 +556,6 @@ export const EventPlanner = ({ eventId, eventData, iconData, allStudents }: Even
                 setAvailableAp={setAvailableAp}
                 neededItems={finalCurrencyBalance}
                 totalBonus={totalBonus}
-                onCalculate={setFarmingResult}
               />
             )}
 

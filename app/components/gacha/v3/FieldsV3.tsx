@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { CustomNumberInput } from '../../common/CustomInput';
+import { IconSelect, type IconSelectOption } from '~/features/event-planner/components/IconSelect';
 
 export function NumberFieldV3({
   label,
@@ -49,10 +50,21 @@ export function SelectFieldV3({ label, value, onChange, children }: { label: str
   );
 }
 
+/** Labeled custom dropdown for options that need an icon (e.g. a tier color dot) in the open list too. */
+export function IconSelectFieldV3({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: IconSelectOption[] }) {
+  const id = useId();
+  return (
+    <div className="v3-field">
+      <label htmlFor={id}>{label}</label>
+      <IconSelect id={id} value={value} onChange={onChange} groups={[{ options }]} />
+    </div>
+  );
+}
+
 export function ToggleV3({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
   return (
-    <label className="flex min-h-11 items-center gap-3">
-      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="h-5 w-5 shrink-0 accent-ba-btn-blue" />
+    <label className="flex min-h-9 items-center gap-2 text-sm">
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="h-4 w-4 shrink-0 accent-ba-btn-blue" />
       <span>{label}</span>
     </label>
   );

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useScheduleDay } from '~/utils/displayTime';
 import { useTranslation } from 'react-i18next';
 import { characterPath, seriesPath, StoryLink, storyPath } from '~/features/story/components/StorySections';
 import { useStoryIndex } from '~/features/story/components/useStoryIndex';
@@ -32,6 +33,7 @@ const buttonClass = 'rounded bg-ba-btn-gray px-3 py-1 text-xs font-medium text-n
 // Bond stories and the stories a student appears in. Both give away the plot, so nothing is listed until the reader switches the
 // spoiler setting of the story preview on (the two share it). The server buttons pick whose schedule decides what is already out.
 export function StudentScenarioSection({ studentId, favorStories, globalReleased, locale, outfitNames }: Props) {
+  const day = useScheduleDay();
   const { t } = useTranslation('students');
   const lang = toStoryLang(locale);
   // The server decides which stories count as out; the JP site opens on JP, every other site on GL/KR
@@ -42,8 +44,9 @@ export function StudentScenarioSection({ studentId, favorStories, globalReleased
   const hideUnreleased = server === 'gl';
   const { index, releases, error } = useStoryIndex();
   const { settings, save } = useStorySettings();
-  const spoilers = settings?.spoilers ?? false;
-  const setSpoilers = (next: boolean) => save({ server: settings?.server ?? (locale === 'ko' ? 'gl' : 'jp'), episodeTotals: settings?.episodeTotals ?? false, spoilers: next });
+  // The list is all or nothing, so showing on hover counts as switched on here
+  const spoilers = (settings?.spoilers ?? 'hide') !== 'hide';
+  const setSpoilers = (next: boolean) => save({ server: settings?.server ?? (locale === 'ko' ? 'gl' : 'jp'), episodeTotals: settings?.episodeTotals ?? false, spoilers: next ? 'show' : 'hide' });
 
   const appearances = useMemo(() => {
     if (!index || !spoilers) return [];
@@ -88,7 +91,7 @@ export function StudentScenarioSection({ studentId, favorStories, globalReleased
   // Every row has the same shape: the date in a fixed column, then the title and below it the episodes
   const renderRow = (row: (typeof appearances)[number], showCategory: boolean) => (
     <li key={row.seriesId} className="flex break-inside-avoid gap-3 border-t border-neutral-200 py-2 dark:border-neutral-700">
-      <span className="w-20 shrink-0 text-xs tabular-nums leading-5 text-neutral-500 dark:text-neutral-400">{row.date?.slice(0, 10)}</span>
+      <span className="w-20 shrink-0 text-xs tabular-nums leading-5 text-neutral-500 dark:text-neutral-400">{row.date && day(row.date)}</span>
       <div className="min-w-0 space-y-1">
         <p className="leading-5">
           <StoryLink className="font-medium hover:underline" to={seriesPath(index, row.seriesId, '')}>

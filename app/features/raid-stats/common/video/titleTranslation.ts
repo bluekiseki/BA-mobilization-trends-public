@@ -59,9 +59,9 @@ function costumePrefixForm(name: string, locale: TermLocale): string | null {
 }
 
 export function glossaryConcepts(): TermConcept[] {
-  return Object.values(TITLE_GLOSSARY).map(({ label, aliases }) => ({
+  return Object.values(TITLE_GLOSSARY).map(({ label, aliases, outputOnlyLabels }) => ({
     label,
-    forms: Object.fromEntries(LOCALES.map((l) => [l, [label[l], ...(aliases?.[l] ?? [])]])),
+    forms: Object.fromEntries(LOCALES.map((l) => [l, [...(outputOnlyLabels?.includes(l) ? [] : [label[l]]), ...(aliases?.[l] ?? [])]])),
     priority: PRIORITY.glossary,
     allowShortForms: true,
   }));

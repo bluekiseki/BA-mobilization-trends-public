@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine, ReferenceArea } from 'recharts';
-import type { ResourceBandPoint, TimelineAnnotation } from '~/features/inventory/logic/resourceTimeline';
+import { useGameDay } from '~/utils/displayTime';
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine, ReferenceArea, ReferenceDot } from 'recharts';
+import { formatAnnotationAmount, type ResourceBandPoint, type TimelineAnnotation } from '~/features/inventory/logic/resourceTimeline';
 
 // ---------------------------------------------------------------------------
 // Source type metadata — i18n keys resolved by parent, colors used in chart
@@ -78,17 +79,20 @@ interface Props {
   planningLine?: ResourceBandPoint[];
   planningLabel?: string;
   resolveItemLabel?: (key: string) => string;
-}
-
-function fmtDate(d: string): string {
-  const [, m, day] = d.split('-');
-  return `${m}/${day}`;
+  /** Optional coin shop purchases reachable by each date, shaded above the line as the range they could add. */
+  optionalByDate?: Record<string, number>;
+  /** A level to reach (e.g. goals without a deadline), drawn as a horizontal line with its label. */
+  goalLine?: { value: number; label: string };
+  /** Date (range) of the event-log row the user points at; drawn over the chart. */
+  highlight?: { start: string; end: string; color: string };
 }
 
 const WEEKS_PER_MONTH = 365 / 12 / 7;
 
-export default function ResourceTimelineChart({ label, data, weeklySpendLimit, height = 280, annotations, planningLine, planningLabel, resolveItemLabel }: Props) {
-  const { t } = useTranslation();
+export default function ResourceTimelineChart({ label, data, weeklySpendLimit, height = 280, annotations, planningLine, planningLabel, resolveItemLabel, optionalByDate, goalLine, highlight }: Props) {
+  const { t, i18n } = useTranslation();
+  const gameDay = useGameDay();
+  const fmtDate = (d: string) => gameDay(d).slice(5).replace('-', '/');
   // i18next's strictly typed `t` rejects keys built at runtime.
   const tDynamic = t as unknown as (key: string, options?: Record<string, unknown>) => string;
 
@@ -107,8 +111,10 @@ export default function ResourceTimelineChart({ label, data, weeklySpendLimit, h
   const limitExceeded = weeklySpendLimit !== undefined && weeklyRate > weeklySpendLimit;
 
   const planValues = planningLine?.map((p) => p.p50) ?? [];
+  const hasOptional = !!optionalByDate && data.some((p) => (optionalByDate[p.date] ?? 0) > 0);
+  const optionalTops = hasOptional ? data.map((p) => p.p50 + (optionalByDate[p.date] ?? 0)) : [];
   const minY = Math.min(...data.map((p) => p.p10), ...planValues);
-  const maxY = Math.max(...data.map((p) => p.p90), ...planValues);
+  const maxY = Math.max(...data.map((p) => p.p90), ...planValues, ...optionalTops, goalLine?.value ?? 0);
   const domainMax = Math.max(maxY * 1.05, 1);
   const hasNegative = minY < 0;
 
@@ -119,7 +125,7 @@ export default function ResourceTimelineChart({ label, data, weeklySpendLimit, h
     seenTicks.add(data[0].date);
   }
   for (const pt of data) {
-    if (pt.date.slice(8) === '01' && !seenTicks.has(pt.date)) {
+    if (gameDay(pt.date).slice(8) === '01' && !seenTicks.has(pt.date)) {
       monthlyTicks.push(pt.date);
       seenTicks.add(pt.date);
     }
@@ -136,6 +142,7 @@ export default function ResourceTimelineChart({ label, data, weeklySpendLimit, h
     ...p,
     ...(hasBand ? { _bandBase: p.p10, _bandSize: p.p90 - p.p10 } : {}),
     ...(planMap ? { _planLine: planMap.get(p.date) ?? p.p50 } : {}),
+    ...(hasOptional ? { _optionalBase: p.p50, _optionalSize: optionalByDate[p.date] ?? 0, _optionalTop: p.p50 + (optionalByDate[p.date] ?? 0) } : {}),
   }));
 
   // Auto-detect recurring sources: any source appearing on 2+ consecutive days → ReferenceArea.
@@ -211,6 +218,8 @@ export default function ResourceTimelineChart({ label, data, weeklySpendLimit, h
     }
   }
 
+  const highlightPoint = highlight ? data.find((p) => p.date === highlight.start) : undefined;
+
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between px-4">
@@ -244,7 +253,8 @@ export default function ResourceTimelineChart({ label, data, weeklySpendLimit, h
                 p10: 'P10',
                 ...(planningLabel ? { _planLine: planningLabel } : {}),
               };
-              const filteredPayload = payload.filter((p) => !String(p.dataKey).startsWith('_band'));
+              const filteredPayload = payload.filter((p) => !String(p.dataKey).startsWith('_band') && !String(p.dataKey).startsWith('_optional'));
+              const optionalAmount = hasOptional ? (optionalByDate[String(tooltipLabel)] ?? 0) : 0;
               return (
                 <div
                   style={{
@@ -256,7 +266,7 @@ export default function ResourceTimelineChart({ label, data, weeklySpendLimit, h
                     color: '#fff',
                   }}
                 >
-                  <div style={{ color: '#a3a3a3', marginBottom: 4 }}>{String(tooltipLabel)}</div>
+                  <div style={{ color: '#a3a3a3', marginBottom: 4 }}>{gameDay(String(tooltipLabel))}</div>
                   {filteredPayload.map((p) => {
                     const key = String(p.dataKey);
                     const name = bandNames[key] ?? key;
@@ -268,6 +278,11 @@ export default function ResourceTimelineChart({ label, data, weeklySpendLimit, h
                       </div>
                     );
                   })}
+                  {optionalAmount > 0 && (
+                    <div style={{ color: '#93c5fd', maxWidth: 220, whiteSpace: 'normal' }}>
+                      {tDynamic('planner:materialTable.optionalBuy', { amount: Math.round(optionalAmount).toLocaleString() })}
+                    </div>
+                  )}
                   {annots.length > 0 && (
                     <div style={{ borderTop: '1px solid #404040', marginTop: 4, paddingTop: 4 }}>
                       {annots.map((a, i) => (
@@ -284,10 +299,7 @@ export default function ResourceTimelineChart({ label, data, weeklySpendLimit, h
                                 : (resolveItemLabel?.(a.labelKey) ?? a.labelKey)
                               : a.label}
                           </span>
-                          <span style={{ fontFamily: 'monospace', flexShrink: 0 }}>
-                            {a.delta >= 0 ? '+' : ''}
-                            {Math.round(a.delta).toLocaleString()}
-                          </span>
+                          <span style={{ fontFamily: 'monospace', flexShrink: 0 }}>{formatAnnotationAmount(a.delta, a.range, 1, i18n.language)}</span>
                         </div>
                       ))}
                     </div>
@@ -297,6 +309,15 @@ export default function ResourceTimelineChart({ label, data, weeklySpendLimit, h
             }}
           />
           {hasNegative && <ReferenceLine y={0} stroke="#ef4444" strokeDasharray="3 2" strokeWidth={1.5} />}
+          {goalLine && (
+            <ReferenceLine
+              y={goalLine.value}
+              stroke="#a3a3a3"
+              strokeDasharray="6 3"
+              strokeWidth={1}
+              label={{ value: `${goalLine.label} ${Math.round(goalLine.value).toLocaleString()}`, position: 'insideTopLeft', fontSize: 9, fill: '#a3a3a3' }}
+            />
+          )}
           {/* Daily recurring income — shaded area per contiguous run */}
           {recurringAreas.map(({ source, color, start, end }) => (
             <ReferenceArea key={`${source}-${start}`} x1={start} x2={end} fill={color} fillOpacity={0.07} stroke={color} strokeOpacity={0.2} strokeWidth={0} />
@@ -313,6 +334,13 @@ export default function ResourceTimelineChart({ label, data, weeklySpendLimit, h
               label={{ value: txt, position: 'insideTopRight', fontSize: 8, fill: color, angle: -90, offset: 7 }}
             />
           ))}
+          {highlight &&
+            (highlight.start === highlight.end ? (
+              <ReferenceLine x={highlight.start} stroke={highlight.color} strokeWidth={3} strokeOpacity={0.9} />
+            ) : (
+              <ReferenceArea x1={highlight.start} x2={highlight.end} fill={highlight.color} fillOpacity={0.25} strokeWidth={0} />
+            ))}
+          {highlight && highlightPoint && <ReferenceDot x={highlightPoint.date} y={highlightPoint.p50} r={4} fill={highlight.color} stroke="#fff" strokeWidth={1.5} />}
           {hasBand && (
             <>
               {/* invisible base: 0 → p10 (not filled) */}
@@ -324,10 +352,41 @@ export default function ResourceTimelineChart({ label, data, weeklySpendLimit, h
               <Area type="stepAfter" dataKey="p10" fill="none" stroke={bandFill} strokeWidth={0.5} dot={false} legendType="none" />
             </>
           )}
+          {hasOptional && (
+            <>
+              {/* Optional coin shop purchases: a light band from the line up to what the coins could add. */}
+              <Area type="stepAfter" dataKey="_optionalBase" stackId="optional" fill="none" stroke="none" dot={false} legendType="none" activeDot={false} isAnimationActive={false} />
+              <Area
+                type="stepAfter"
+                dataKey="_optionalSize"
+                stackId="optional"
+                fill="#3b82f6"
+                fillOpacity={0.12}
+                stroke="none"
+                dot={false}
+                legendType="none"
+                activeDot={false}
+                isAnimationActive={false}
+              />
+              <Area
+                type="stepAfter"
+                dataKey="_optionalTop"
+                fill="none"
+                stroke="#3b82f6"
+                strokeWidth={1}
+                strokeDasharray="3 3"
+                dot={false}
+                legendType="none"
+                activeDot={false}
+                isAnimationActive={false}
+              />
+            </>
+          )}
           {/* p50 median: thin dashed reference when a planning line is active, otherwise the primary bold line */}
           <Area
             type="stepAfter"
             dataKey="p50"
+            isAnimationActive={false}
             stroke={planMap ? bandFill : lineColor}
             strokeWidth={planMap ? 0.75 : 1.5}
             strokeDasharray={planMap ? '4 3' : undefined}
@@ -337,7 +396,7 @@ export default function ResourceTimelineChart({ label, data, weeklySpendLimit, h
             legendType="none"
           />
           {/* Planning line at selected percentile — bold primary line */}
-          {planMap && <Area type="stepAfter" dataKey="_planLine" stroke={lineColor} strokeWidth={1.5} fill="none" dot={false} legendType="none" />}
+          {planMap && <Area type="stepAfter" dataKey="_planLine" stroke={lineColor} strokeWidth={1.5} fill="none" dot={false} legendType="none" isAnimationActive={false} />}
         </AreaChart>
       </ResponsiveContainer>
       {hasNegative && <p className="text-[10px] text-neutral-400 dark:text-neutral-500">Negative = balance shortfall; current inventory runs out before that date.</p>}

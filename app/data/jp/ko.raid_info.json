@@ -87,7 +87,7 @@
     "Date": "2023-05-03",
     "Alias": "시로쿠로(실내)",
     "MaxLv": 85,
-    "Cnt": { "All": 401948, "Torment": 523, "Insane": 27695, "Extreme": 114032, "Hardcore": 172125, "Veryhard": 45908, "Hard": 19767, "Normal": 21898 }
+    "Cnt": { "All": 401947, "Torment": 523, "Insane": 27695, "Extreme": 114032, "Hardcore": 172125, "Veryhard": 45908, "Hard": 19767, "Normal": 21897 }
   },
   {
     "Id": "R52",
@@ -97,7 +97,7 @@
     "Date": "2023-05-17",
     "Alias": "카이텐-야외",
     "MaxLv": 85,
-    "Cnt": { "All": 393513, "Torment": 821, "Insane": 55563, "Extreme": 77374, "Hardcore": 166039, "Veryhard": 54797, "Hard": 23444, "Normal": 15475 }
+    "Cnt": { "All": 393512, "Torment": 821, "Insane": 55563, "Extreme": 77374, "Hardcore": 166039, "Veryhard": 54797, "Hard": 23444, "Normal": 15474 }
   },
   {
     "Id": "R53",
@@ -107,7 +107,7 @@
     "Date": "2023-05-31",
     "Alias": "야로로",
     "MaxLv": 85,
-    "Cnt": { "All": 367666, "Torment": 560, "Insane": 20689, "Extreme": 95739, "Hardcore": 159470, "Veryhard": 42855, "Hard": 22615, "Normal": 25738 }
+    "Cnt": { "All": 367665, "Torment": 560, "Insane": 20689, "Extreme": 95739, "Hardcore": 159470, "Veryhard": 42855, "Hard": 22615, "Normal": 25737 }
   },
   {
     "Id": "R54",
@@ -117,7 +117,7 @@
     "Date": "2023-06-14",
     "Alias": "호드-실내",
     "MaxLv": 85,
-    "Cnt": { "All": 372292, "Torment": 2661, "Insane": 73917, "Extreme": 81297, "Hardcore": 120557, "Veryhard": 45569, "Hard": 24899, "Normal": 23392 }
+    "Cnt": { "All": 372291, "Torment": 2661, "Insane": 73917, "Extreme": 81297, "Hardcore": 120557, "Veryhard": 45569, "Hard": 24899, "Normal": 23391 }
   },
   {
     "Id": "R55",
@@ -127,7 +127,7 @@
     "Date": "2023-07-05",
     "Alias": "그레고리오",
     "MaxLv": 85,
-    "Cnt": { "All": 392560, "Torment": 262, "Insane": 14959, "Extreme": 78109, "Hardcore": 144542, "Veryhard": 64752, "Hard": 47166, "Normal": 42770 }
+    "Cnt": { "All": 392559, "Torment": 262, "Insane": 14959, "Extreme": 78109, "Hardcore": 144542, "Veryhard": 64752, "Hard": 47166, "Normal": 42769 }
   },
   {
     "Id": "R56",
@@ -257,7 +257,7 @@
     "Date": "2023-11-01",
     "Alias": "야세드",
     "MaxLv": 87,
-    "Cnt": { "All": 458033, "Torment": 11995, "Insane": 65901, "Extreme": 120859, "Hardcore": 146180, "Veryhard": 53789, "Hard": 26499, "Normal": 32810 }
+    "Cnt": { "All": 458032, "Torment": 11995, "Insane": 65901, "Extreme": 120859, "Hardcore": 146180, "Veryhard": 53789, "Hard": 26499, "Normal": 32809 }
   },
   {
     "Id": "E4",
@@ -297,7 +297,7 @@
     "Date": "2023-11-29",
     "Alias": "쿠로카게",
     "MaxLv": 87,
-    "Cnt": { "All": 433304, "Torment": 2478, "Insane": 39940, "Extreme": 117338, "Hardcore": 150487, "Veryhard": 60688, "Hard": 36724, "Normal": 25649 }
+    "Cnt": { "All": 433297, "Torment": 2478, "Insane": 39933, "Extreme": 117338, "Hardcore": 150487, "Veryhard": 60688, "Hard": 36724, "Normal": 25649 }
   },
   {
     "Id": "E5",
@@ -497,7 +497,7 @@
     "Date": "2024-05-01",
     "Alias": "시호드",
     "MaxLv": 90,
-    "Cnt": { "All": 477898, "Torment": 7130, "Insane": 95280, "Extreme": 107753, "Hardcore": 137492, "Veryhard": 60166, "Hard": 32648, "Normal": 37429 }
+    "Cnt": { "All": 477882, "Torment": 7114, "Insane": 95280, "Extreme": 107753, "Hardcore": 137492, "Veryhard": 60166, "Hard": 32648, "Normal": 37429 }
   },
   {
     "Id": "E10",
@@ -587,7 +587,7 @@
     "Date": "2024-07-17",
     "Alias": "실로쿠로",
     "MaxLv": 90,
-    "Cnt": { "All": 380182, "Insane": 91701, "Extreme": 149691, "Hardcore": 100719, "Veryhard": 18702, "Hard": 8823, "Normal": 10546 }
+    "Cnt": { "All": 380181, "Insane": 91701, "Extreme": 149691, "Hardcore": 100718, "Veryhard": 18702, "Hard": 8823, "Normal": 10546 }
   },
   {
     "Id": "E12",
@@ -597,7 +597,7 @@
     "Date": "2024-07-17",
     "Alias": "실로쿠로",
     "MaxLv": 90,
-    "Cnt": { "All": 376583, "Torment": 16096, "Insane": 72172, "Extreme": 154874, "Hardcore": 96313, "Veryhard": 18342, "Hard": 8374, "Normal": 10412 }
+    "Cnt": { "All": 376582, "Torment": 16096, "Insane": 72172, "Extreme": 154874, "Hardcore": 96312, "Veryhard": 18342, "Hard": 8374, "Normal": 10412 }
   },
   {
     "Id": "E12",
@@ -607,7 +607,7 @@
     "Date": "2024-07-17",
     "Alias": "실로쿠로",
     "MaxLv": 90,
-    "Cnt": { "All": 366297, "Insane": 43443, "Extreme": 135038, "Hardcore": 140295, "Veryhard": 24711, "Hard": 10511, "Normal": 12299 }
+    "Cnt": { "All": 366296, "Insane": 43443, "Extreme": 135038, "Hardcore": 140294, "Veryhard": 24711, "Hard": 10511, "Normal": 12299 }
   },
   {
     "Id": "R68",
@@ -667,7 +667,7 @@
     "Date": "2024-09-11",
     "Alias": "야로로",
     "MaxLv": 90,
-    "Cnt": { "All": 334030, "Torment": 19161, "Insane": 52966, "Extreme": 110266, "Hardcore": 111788, "Veryhard": 20560, "Hard": 9744, "Normal": 9545 }
+    "Cnt": { "All": 334007, "Torment": 19138, "Insane": 52966, "Extreme": 110266, "Hardcore": 111788, "Veryhard": 20560, "Hard": 9744, "Normal": 9545 }
   },
   {
     "Id": "E14",
@@ -677,7 +677,7 @@
     "Date": "2024-09-11",
     "Alias": "야로로",
     "MaxLv": 90,
-    "Cnt": { "All": 341478, "Insane": 51271, "Extreme": 135587, "Hardcore": 117071, "Veryhard": 18816, "Hard": 8871, "Normal": 9862 }
+    "Cnt": { "All": 341455, "Insane": 51248, "Extreme": 135587, "Hardcore": 117071, "Veryhard": 18816, "Hard": 8871, "Normal": 9862 }
   },
   {
     "Id": "E14",
@@ -687,7 +687,7 @@
     "Date": "2024-09-11",
     "Alias": "야로로",
     "MaxLv": 90,
-    "Cnt": { "All": 346958, "Insane": 87758, "Extreme": 114806, "Hardcore": 107105, "Veryhard": 18308, "Hard": 9043, "Normal": 9938 }
+    "Cnt": { "All": 346935, "Insane": 87735, "Extreme": 114806, "Hardcore": 107105, "Veryhard": 18308, "Hard": 9043, "Normal": 9938 }
   },
   {
     "Id": "R70",
@@ -707,7 +707,7 @@
     "Date": "2024-10-16",
     "Alias": "쿠로카게",
     "MaxLv": 90,
-    "Cnt": { "All": 449635, "Insane": 38553, "Extreme": 114203, "Hardcore": 179654, "Veryhard": 64230, "Hard": 32385, "Normal": 20610 }
+    "Cnt": { "All": 345633, "Insane": 38524, "Extreme": 113765, "Hardcore": 134617, "Veryhard": 32201, "Hard": 16203, "Normal": 10323 }
   },
   {
     "Id": "E15",
@@ -717,7 +717,7 @@
     "Date": "2024-10-16",
     "Alias": "쿠로카게",
     "MaxLv": 90,
-    "Cnt": { "All": 433941, "Torment": 18657, "Insane": 38814, "Extreme": 108854, "Hardcore": 154725, "Veryhard": 60616, "Hard": 32256, "Normal": 20019 }
+    "Cnt": { "All": 337997, "Torment": 18657, "Insane": 38785, "Extreme": 107766, "Hardcore": 116255, "Veryhard": 30372, "Hard": 16140, "Normal": 10022 }
   },
   {
     "Id": "E15",
@@ -727,7 +727,7 @@
     "Date": "2024-10-16",
     "Alias": "쿠로카게",
     "MaxLv": 90,
-    "Cnt": { "All": 451091, "Insane": 55546, "Extreme": 105998, "Hardcore": 168997, "Veryhard": 63585, "Hard": 33761, "Normal": 23204 }
+    "Cnt": { "All": 346705, "Insane": 55517, "Extreme": 105412, "Hardcore": 125403, "Veryhard": 31864, "Hard": 16894, "Normal": 11615 }
   },
   { "Id": "R71", "Boss": "그레고리오", "Location": "실내", "ArmorTypes": ["LightArmor"], "Date": "2024-10-30", "Alias": "그레고리오", "MaxLv": 90, "Cnt": { "All": 20000, "Torment": 20000 } },
   {
@@ -738,7 +738,7 @@
     "Date": "2024-11-13",
     "Alias": "야세드",
     "MaxLv": 90,
-    "Cnt": { "All": 318227, "Insane": 73401, "Extreme": 96087, "Hardcore": 108316, "Veryhard": 20817, "Hard": 9685, "Normal": 9921 }
+    "Cnt": { "All": 318138, "Insane": 73312, "Extreme": 96087, "Hardcore": 108316, "Veryhard": 20817, "Hard": 9685, "Normal": 9921 }
   },
   {
     "Id": "E16",
@@ -748,7 +748,7 @@
     "Date": "2024-11-13",
     "Alias": "야세드",
     "MaxLv": 90,
-    "Cnt": { "All": 327808, "Insane": 83396, "Extreme": 102026, "Hardcore": 102731, "Veryhard": 19528, "Hard": 9461, "Normal": 10666 }
+    "Cnt": { "All": 327719, "Insane": 83307, "Extreme": 102026, "Hardcore": 102731, "Veryhard": 19528, "Hard": 9461, "Normal": 10666 }
   },
   {
     "Id": "E16",
@@ -758,7 +758,7 @@
     "Date": "2024-11-13",
     "Alias": "야세드",
     "MaxLv": 90,
-    "Cnt": { "All": 326796, "Torment": 26226, "Insane": 56400, "Extreme": 97794, "Hardcore": 105240, "Veryhard": 20172, "Hard": 9799, "Normal": 11165 }
+    "Cnt": { "All": 326707, "Torment": 26226, "Insane": 56311, "Extreme": 97794, "Hardcore": 105240, "Veryhard": 20172, "Hard": 9799, "Normal": 11165 }
   },
   {
     "Id": "R72",
@@ -808,7 +808,7 @@
     "Date": "2025-01-01",
     "Alias": "호버",
     "MaxLv": 90,
-    "Cnt": { "All": 390390, "Torment": 23113, "Insane": 37912, "Extreme": 114918, "Hardcore": 117110, "Veryhard": 59794, "Hard": 23038, "Normal": 14505 }
+    "Cnt": { "All": 390380, "Torment": 23113, "Insane": 37912, "Extreme": 114918, "Hardcore": 117110, "Veryhard": 59794, "Hard": 23038, "Normal": 14495 }
   },
   {
     "Id": "E18",
@@ -938,7 +938,7 @@
     "Date": "2025-04-16",
     "Alias": "실세드",
     "MaxLv": 90,
-    "Cnt": { "All": 301713, "Torment": 19142, "Insane": 57332, "Extreme": 89012, "Hardcore": 99541, "Veryhard": 19332, "Hard": 8910, "Normal": 8444 }
+    "Cnt": { "All": 301712, "Torment": 19142, "Insane": 57332, "Extreme": 89012, "Hardcore": 99541, "Veryhard": 19331, "Hard": 8910, "Normal": 8444 }
   },
   {
     "Id": "E21",
@@ -948,7 +948,7 @@
     "Date": "2025-04-16",
     "Alias": "실세드",
     "MaxLv": 90,
-    "Cnt": { "All": 309386, "Insane": 85750, "Extreme": 93842, "Hardcore": 92355, "Veryhard": 18903, "Hard": 9213, "Normal": 9323 }
+    "Cnt": { "All": 309385, "Insane": 85750, "Extreme": 93842, "Hardcore": 92355, "Veryhard": 18902, "Hard": 9213, "Normal": 9323 }
   },
   {
     "Id": "E21",
@@ -958,7 +958,7 @@
     "Date": "2025-04-16",
     "Alias": "실세드",
     "MaxLv": 90,
-    "Cnt": { "All": 314182, "Insane": 87674, "Extreme": 91552, "Hardcore": 93637, "Veryhard": 20481, "Hard": 9712, "Normal": 11126 }
+    "Cnt": { "All": 314181, "Insane": 87674, "Extreme": 91552, "Hardcore": 93636, "Veryhard": 20481, "Hard": 9712, "Normal": 11126 }
   },
   {
     "Id": "R77",
@@ -1649,5 +1649,45 @@
     "Alias": "악몽 열차-실내/시가지",
     "MaxLv": 90,
     "Cnt": { "All": 277717, "Lunatic": 808, "Torment": 22246, "Insane": 31977, "Extreme": 142030, "Hardcore": 52287, "Veryhard": 13219, "Hard": 11462, "Normal": 3688 }
+  },
+  {
+    "Id": "E39",
+    "Boss": "고즈",
+    "Location": "실내",
+    "Type": "HeavyArmor",
+    "Date": "2026-11-18",
+    "Alias": "실고즈",
+    "MaxLv": 90,
+    "Cnt": { "All": 223420, "Torment": 33172, "Insane": 38115, "Extreme": 92568, "Hardcore": 46880, "Veryhard": 7410, "Hard": 2940, "Normal": 2335 }
+  },
+  {
+    "Id": "E39",
+    "Boss": "고즈",
+    "Location": "실내",
+    "Type": "LightArmor",
+    "Date": "2026-11-18",
+    "Alias": "실고즈",
+    "MaxLv": 90,
+    "Cnt": { "All": 226131, "Torment": 34823, "Insane": 43486, "Extreme": 89360, "Hardcore": 45406, "Veryhard": 7169, "Hard": 3023, "Normal": 2864 }
+  },
+  {
+    "Id": "E39",
+    "Boss": "고즈",
+    "Location": "실내",
+    "Type": "Unarmed",
+    "Date": "2026-11-18",
+    "Alias": "실고즈",
+    "MaxLv": 90,
+    "Cnt": { "All": 227304, "Insane": 76126, "Extreme": 91555, "Hardcore": 45608, "Veryhard": 7673, "Hard": 3157, "Normal": 3185 }
+  },
+  {
+    "Id": "R95",
+    "Boss": "호드",
+    "Location": "실내",
+    "ArmorTypes": ["HeavyArmor"],
+    "Date": "2026-12-02",
+    "Alias": "호드-실내",
+    "MaxLv": 90,
+    "Cnt": { "All": 258303, "Lunatic": 13553, "Torment": 25574, "Insane": 69746, "Extreme": 78436, "Hardcore": 48258, "Veryhard": 9330, "Hard": 10413, "Normal": 2993 }
   }
 ]

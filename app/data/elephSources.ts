@@ -1,7 +1,10 @@
+import { SECRET_TECH_NOTE_ID } from '~/data/growthData';
+import { BOUNTY_STUDENT_OFFERS } from '~/data/bountyShop';
+
 // app/data/elephSources.ts
 // Coin legend: 7=Total Assault, 8=Tactical Challenge, 9=Rare Total Assault, 60=Joint Firing
-// Drill, 70=Grand Assault, 71=Rare Grand Assault, 23=Eligma, Currency_18=Expert Permit.
-export type CoinItemId = 'Item_7' | 'Item_8' | 'Item_9' | 'Item_60' | 'Item_70' | 'Item_71' | 'Item_23' | 'Currency_18';
+// Drill, 61=Bounty, 70=Grand Assault, 71=Rare Grand Assault, 23=Eligma, Currency_18=Expert Permit.
+export type CoinItemId = 'Item_7' | 'Item_8' | 'Item_9' | 'Item_60' | 'Item_61' | 'Item_70' | 'Item_71' | 'Item_23' | 'Currency_18';
 
 // BD item ID pattern: 3000 + school*10 + grade; Note items: 4000 + school*10 + grade
 // (grade: 0=basic, 1=normal, 2=advanced, 3=premium; school 0–10)
@@ -46,6 +49,9 @@ export interface CoinShopItem {
   monthlyLimit: number | null; // null = no monthly cap (refresh-dependent or unlimited)
   dailyLimit?: number;
   refreshCost?: number;
+  // Per-server availability: a server key means the offer exists there; the value is the
+  // YYYY-MM it opens. No key = not sold on that server. Omit for all servers.
+  serverStart?: Partial<Record<'jp' | 'kr', string>>;
 }
 
 export interface CoinShopDef {
@@ -82,12 +88,22 @@ const BD_NOTE_STANDARD: CoinShopItem[] = genBdNoteItems([40, 30, 25, 6], [50, 40
 // TODO: verify exact limits from in-game data
 const BD_NOTE_ADVANCED: CoinShopItem[] = genBdNoteItems([12, 10, 8, 2], [16, 12, 10, 6]);
 
+export const SECRET_TECH_SHEET_KEY = `Item_${SECRET_TECH_NOTE_ID}`;
+
+const secretTechSheetOffer = (monthlyLimit: number): CoinShopItem => ({
+  gainItemKey: SECRET_TECH_SHEET_KEY,
+  gainAmount: 1,
+  costPerBundle: 500,
+  monthlyLimit,
+});
+
 export const COIN_SHOP_DEFS: CoinShopDef[] = [
   // Total Assault Shop (Item_7) — standard
   {
     coinKey: 'Item_7',
     canRefresh: false,
     items: [
+      secretTechSheetOffer(3),
       { gainItemKey: 'Item_20009', gainAmount: 5, costPerBundle: 50, monthlyLimit: 20 }, // Cherino (Hot Spring)
       { gainItemKey: 'Item_23007', gainAmount: 5, costPerBundle: 50, monthlyLimit: 20 }, // Hanako
       { gainItemKey: 'Item_13011', gainAmount: 5, costPerBundle: 50, monthlyLimit: 20 }, // Momoi
@@ -105,6 +121,7 @@ export const COIN_SHOP_DEFS: CoinShopDef[] = [
     coinKey: 'Item_9',
     canRefresh: false,
     items: [
+      secretTechSheetOffer(1),
       { gainItemKey: 'Item_20013', gainAmount: 5, costPerBundle: 50, monthlyLimit: 10 }, // Chihiro
       { gainItemKey: 'Item_10020', gainAmount: 5, costPerBundle: 50, monthlyLimit: 10 }, // Koharu
       { gainItemKey: 'Item_10019', gainAmount: 5, costPerBundle: 50, monthlyLimit: 10 }, // Azusa
@@ -118,6 +135,7 @@ export const COIN_SHOP_DEFS: CoinShopDef[] = [
     coinKey: 'Item_70',
     canRefresh: false,
     items: [
+      secretTechSheetOffer(3),
       { gainItemKey: 'Item_10018', gainAmount: 5, costPerBundle: 50, monthlyLimit: 20 }, // Yuzu
       { gainItemKey: 'Item_10034', gainAmount: 5, costPerBundle: 50, monthlyLimit: 20 }, // Mimori
       { gainItemKey: 'Item_20011', gainAmount: 5, costPerBundle: 50, monthlyLimit: 20 }, // Serika (New Year)
@@ -179,6 +197,13 @@ export const COIN_SHOP_DEFS: CoinShopDef[] = [
       { gainItemKey: 'Item_10001', gainAmount: 5, costPerBundle: 50, monthlyLimit: 10 }, // Eimi
       { gainItemKey: 'Item_10012', gainAmount: 5, costPerBundle: 50, monthlyLimit: 10 }, // Sumire
     ],
+  },
+
+  // Bounty Shop (Item_61) — student elephs come from bountyShopStudents.csv
+  {
+    coinKey: 'Item_61',
+    canRefresh: false,
+    items: BOUNTY_STUDENT_OFFERS,
   },
 
   // Expert Permit Shop (Currency_18)

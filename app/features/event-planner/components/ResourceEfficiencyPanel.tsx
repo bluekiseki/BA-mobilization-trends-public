@@ -1,3 +1,7 @@
+import { studentPath } from '~/features/students/logic/studentTab';
+import { useGameDay } from '~/utils/displayTime';
+import { getCombatStyleRepresentativeId } from '~/utils/combatStyle';
+import { localeLink } from '~/utils/localeLink';
 // app/components/planner/ResourceEfficiencyPanel.tsx
 import { Fragment, type ReactNode, useMemo, useRef, useState, useEffect, useCallback, useId } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,17 +19,19 @@ import { resolveLabel } from '../../../utils/locale';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { resolveApConfig } from '~/utils/ApCalculatorConfig';
-import { buildApTimeline, computeDailyAp, dateReachingAp } from '../logic/apDaily';
+import { addDailyCurvePoints, buildApTimeline, computeDailyAp, dateReachingAp } from '../logic/apDaily';
 import { getFreeStudentID } from '../logic/getFreeStudentId';
 import { computeJointChart, solveChartRange, type JointChartRequest } from '../logic/jointChart';
 import { useJointChart } from '../useJointChart';
-import { localeLink } from '~/utils/localeLink';
 import type { Locale } from '~/utils/i18n/config';
-import type { JointStep } from '~/features/event-planner/logic/jointPlan';
 import {
+  ALL_FIRST_CLAIMED_ID,
+  isFirstTimeRewardClaimed,
   buildResourceApIndex,
+  defaultResourceTarget,
   buildCumulativeCurve,
   computeSimulatedSources,
+  precomputedSimulatedSources,
   type SimulatedSources,
   computeShopGoalConsumption,
   getEventDurationDays,
@@ -35,7 +41,10 @@ import {
   type SourceLabelKey,
   type FarmingPlanEntry,
 } from '~/features/event-planner/logic/resourceApCost';
+import { renderSourceLabel } from '~/features/event-planner/logic/sourceLabel';
+import { groupPlanRows } from '~/features/event-planner/logic/planRows';
 import { ApFlowSankeyChart } from './ApFlowSankeyChart';
+import { loadSimBundle } from '~/features/event-planner/sim/cachedSim';
 import type { TotalBonusMap } from '../types';
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import { calcElephNeeded } from '~/utils/elephEligmaCalc';
@@ -132,20 +141,16 @@ interface ResourceEfficiencyPanelProps {
   onNavigateToTab?: (tabId: MainTabId) => void;
 }
 
-function renderSourceLabel(label: SourceLabelKey, t: ReturnType<typeof useTranslation>['t'], resourceName: (key: string) => string): string {
-  return label.parts
-    .map((part) => {
-      if (part.type === 'resource') return resourceName(part.value);
-      if (part.type === 'key') return t(part.value, label.params ?? {});
-      return part.value.replace(/\{\{(\w+)\}\}/g, (_, key: string) => String(label.params?.[key] ?? ''));
-    })
-    .join('');
-}
-
 // Format axis tick as compact label; keep 2 significant digits (e.g. 1.0k, 12.5k, 2M).
-// Fills for the stage bands under the chart; each farmed stage gets its own.
-const STAGE_BAND_COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444'];
+// Fills for the stage bands under the chart; each farmed stage gets its own, assigned in this fixed order.
+// Twelve distinct hues so every area of an event can appear at once without a repeat; the order keeps the
+// slots used most often (the first few) furthest apart. Anything past the last slot falls back to neutral.
+const STAGE_BAND_COLORS = ['#3b82f6', '#f97316', '#22c55e', '#ec4899', '#facc15', '#7c3aed', '#22d3ee', '#991b1b', '#a3e635', '#1e3a8a', '#a16207', '#0f766e'];
 const STAGE_BAND_NEUTRAL = '#808080';
+// Day strides tried for the date marks, smallest first; one stride is used across the whole axis.
+const DATE_MARK_STRIDES = [1, 2, 3, 7, 14, 28];
+// Horizontal room one date label needs ("08/14 (Fri)" at 9px, plus spacing).
+const DATE_LABEL_WIDTH = 72;
 
 // "2026-01-02" -> "01/02"
 function formatMonthDay(date: string): string {
@@ -166,6 +171,7 @@ function formatAxisTick(value: number): string {
 }
 
 export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconData, allStudents, availableAp, totalBonus, onNavigateToTab }: ResourceEfficiencyPanelProps) => {
+  const gameDay = useGameDay();
   const { t, i18n } = useTranslation(['planner', 'game']);
   const { t: t_ui } = useTranslation('ui');
   const locale = i18n.language as Locale;
@@ -188,16 +194,9 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
   // saved for this event — same rule as every other plan-independent "efficiency" dimension here: the raw
   // field only (undefined when unset), never the hook's DefaultDiceRaceSimConfig-filled convenience value,
   // and never targetLap/endConditionType (those stay plan-specific, see Ctx.diceRaceRouting).
-  const { plan, clearedStages, setClearedStages } = usePlanForEvent(eventId);
-  const clearedSet = useMemo(
-    () =>
-      new Set(
-        Object.entries(clearedStages)
-          .filter(([, done]) => done)
-          .map(([id]) => id),
-      ),
-    [clearedStages],
-  );
+  const { plan, allFirstClaimed, setAllFirstClaimed } = usePlanForEvent(eventId);
+  // The model reads "every first-time reward claimed" as a marker that also clears every stage.
+  const clearedSet = useMemo(() => new Set(allFirstClaimed ? [ALL_FIRST_CLAIMED_ID] : []), [allFirstClaimed]);
   const diceRaceRouting = useMemo(
     () =>
       plan.diceRaceSimConfig
@@ -251,7 +250,8 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
     const requestedKey = simInputsKey;
     simIndexComputedForRef.current = `pending:${requestedKey}`;
     setIsCalculatingSimulations(true);
-    void runAsync(() => computeSimulatedSources({ allStages, eventData, eventId, totalBonus, includeSimulations: true, diceRaceRouting }))
+    void loadSimBundle(eventId)
+      .then((bundle) => runAsync(() => computeSimulatedSources({ allStages, eventData, eventId, totalBonus, includeSimulations: true, diceRaceRouting, simSource: { bundle } })))
       .then((sources) => {
         if (simIndexComputedForRef.current !== `pending:${requestedKey}`) return; // superseded by a newer request
         simSourcesCache.set(eventId, { inputsKey: requestedKey, sources });
@@ -269,8 +269,31 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
       simIndexComputedForRef.current = null;
     }
   }, [simInputsKey]);
+  // Include the simulated sources without a click when the precomputed bundle covers every simulation; a single
+  // miss leaves the opt-in button as it is (nothing is simulated here).
+  useEffect(() => {
+    if (!canIncludeSimulations || simIndexComputedForRef.current !== null) return;
+    const requestedKey = simInputsKey;
+    let alive = true;
+    void loadSimBundle(eventId)
+      .then((bundle) => runAsync(() => precomputedSimulatedSources({ allStages, eventData, eventId, totalBonus, includeSimulations: true, diceRaceRouting }, bundle)))
+      .then((sources) => {
+        // Skip when unmounted, inputs changed, or a click-triggered calculation started meanwhile.
+        if (!alive || !sources || simIndexComputedForRef.current !== null) return;
+        simSourcesCache.set(eventId, { inputsKey: requestedKey, sources });
+        simIndexComputedForRef.current = requestedKey;
+        setSimSources(sources);
+      });
+    return () => {
+      alive = false;
+    };
+    // simInputsKey already covers totalBonus and diceRaceRouting; the simulated extractors never read allStages.
+  }, [canIncludeSimulations, simInputsKey, eventData, eventId]);
   const includeSimulations = simSources !== null;
   // Only the cheap non-simulated sources (e.g. shop goals) are rebuilt when plan inputs change.
+  // Cumulative-point milestones count until the player marks every one-time reward as already claimed.
+  const hasTotalReward = (eventData.total_reward?.length ?? 0) > 0;
+  const includeTotalReward = hasTotalReward && !allFirstClaimed;
   const simIndex = useMemo(
     () =>
       simSources
@@ -284,32 +307,21 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
             shopGoals,
             includeStoryClears: true,
             highAreaFirst,
+            includeTotalReward,
             simulatedSources: simSources,
           })
         : null,
-    [simSources, allStages, eventData, eventId, totalBonus, diceRaceRouting, shopGoals, highAreaFirst],
+    [simSources, allStages, eventData, eventId, totalBonus, diceRaceRouting, shopGoals, highAreaFirst, includeTotalReward],
   );
 
   // Fast path safe as useMemo; simIndex takes over after opt-in.
   const fastIndex = useMemo(
-    () => buildResourceApIndex({ allStages, eventData, eventId, totalBonus, includeSimulations: false, diceRaceRouting, shopGoals, includeStoryClears: true, highAreaFirst }),
-    [allStages, eventData, eventId, totalBonus, diceRaceRouting, shopGoals, highAreaFirst],
+    () => buildResourceApIndex({ allStages, eventData, eventId, totalBonus, includeSimulations: false, diceRaceRouting, shopGoals, includeStoryClears: true, highAreaFirst, includeTotalReward }),
+    [allStages, eventData, eventId, totalBonus, diceRaceRouting, shopGoals, highAreaFirst, includeTotalReward],
   );
   const resourceApIndex = simIndex ?? fastIndex;
   const resourceKeys = resourceApIndex.resourceKeys;
-  // Priority: 1) a farmable student Eleph, 2) Eligma (Item_23, next most broadly useful target) if this
-  // event farms it, 3) one-time Character_id, 4) whatever's first.
-  const defaultKey = useMemo(() => {
-    const studentElephKey = resourceKeys.find((k) => {
-      if (!k.startsWith('Item_')) return false;
-      const id = Number(k.slice('Item_'.length));
-      if (!allStudents[id]) return false;
-      return resourceApIndex.resolveProfile(k).segments.length > 0;
-    });
-    if (studentElephKey) return studentElephKey;
-    if (resourceKeys.includes('Item_23') && resourceApIndex.resolveProfile('Item_23').segments.length > 0) return 'Item_23';
-    return resourceKeys.find((k) => k.startsWith('Character_')) ?? resourceKeys[0] ?? null;
-  }, [resourceKeys, allStudents, resourceApIndex]);
+  const defaultKey = useMemo(() => defaultResourceTarget(resourceApIndex, (id) => !!allStudents[id]), [allStudents, resourceApIndex]);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const activeKey = selectedKey ?? defaultKey;
 
@@ -379,7 +391,9 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
   const [includeOwned, setIncludeOwned] = useState(true);
   const materialInventory = useMemo(() => (includeOwned || !activeKey ? storedInventory : { ...storedInventory, [activeKey]: 0 }), [includeOwned, activeKey, storedInventory]);
   const effectiveOwned = includeOwned ? ownedAmount : 0;
-  const isStudentEleph = activeKey?.startsWith('Item_') && !!allStudents[Number(activeKey.slice('Item_'.length))];
+  const studentId = activeKey?.startsWith('Item_') ? Number(activeKey.slice('Item_'.length)) : null;
+  const studentGrowthLink = studentId !== null && allStudents[studentId] ? localeLink(locale, studentPath(getCombatStyleRepresentativeId(studentId), 'growth')) : null;
+  const isStudentEleph = studentGrowthLink !== null;
   const currentStudentStat = useMemo(() => {
     if (!isStudentEleph || !activeKey) return null;
     const studentId = Number(activeKey.slice('Item_'.length));
@@ -427,7 +441,7 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
   // Graph width: max of event duration or player's AP supply.
   const baseMaxAp = useMemo(() => {
     const finiteCost = graphSegments.filter((s) => !s.repeatsForever).reduce((a, s) => a + s.apCost, 0);
-    const eventWindowAp = getEventDurationDays({ allStages, eventData, eventId }) * ESTIMATED_AP_PER_DAY;
+    const eventWindowAp = getEventDurationDays({ eventData }) * ESTIMATED_AP_PER_DAY;
     return Math.max(eventWindowAp, availableAp, finiteCost * 1.2, 1000);
   }, [graphSegments, availableAp, allStages, eventData, eventId]);
 
@@ -439,7 +453,8 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
 
   // Shop goals and cleared stages change which stages must be paid for, which only the joint model handles. It is the slow
   // part, so it is solved in a web worker; everything else is cheap and stays inline.
-  const jointMode = ((shopGoals && hasShopGoals) || clearedSet.size > 0) && !!activeKey;
+  // Cumulative-point milestones only exist in the joint model, so they switch the chart to it as well.
+  const jointMode = ((shopGoals && hasShopGoals) || clearedSet.size > 0 || includeTotalReward) && !!activeKey;
   const elephThresholds = useMemo(() => elephStarLines.map((l) => l.threshold), [elephStarLines]);
   // clearedSet is rebuilt on every render, so the request is keyed by its content to keep the worker effect from re-firing.
   const clearedKey = JSON.stringify([...clearedSet].sort());
@@ -461,9 +476,10 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
       shopGoals,
       includeStoryClears: true,
       highAreaFirst,
+      includeTotalReward,
       simulatedSources: simSources ?? undefined,
     }),
-    [allStages, eventData, eventId, stableSimInputs, shopGoals, highAreaFirst, simSources],
+    [allStages, eventData, eventId, stableSimInputs, shopGoals, highAreaFirst, includeTotalReward, simSources],
   );
   const remote = useJointChart(jointMode, jointCtx, jointRequest);
   // Main-thread fallback for when the worker cannot run.
@@ -500,6 +516,9 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
   );
 
   const jointPlan = jointMode ? (jointChart?.plan ?? null) : localPlan;
+  // The plain lists below (shown when there is no joint plan) hide one-time rewards already marked as claimed.
+  const listedSegments = useMemo(() => profile?.segments.filter((s) => s.repeatsForever || !isFirstTimeRewardClaimed(s.source, clearedSet)) ?? [], [profile, clearedSet]);
+  const listedOneTime = useMemo(() => profile?.oneTimeContributions.filter((o) => !isFirstTimeRewardClaimed(o.source, clearedSet)) ?? [], [profile, clearedSet]);
   // With the option on, the chart ends where the last shop goal is bought.
   const stopAp = jointChart?.stopAp ?? null;
   const curve = jointChart?.curve ?? localChart?.curve ?? [];
@@ -523,38 +542,7 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
       : t('ui.resourceEfficiencyApPerItem', { ap: (apCost / amount).toFixed(2) });
 
   // Shop purchases sitting next to each other in the plan collapse into one row per payment currency.
-  const planRows = useMemo(() => {
-    const rows: { step: JointStep; purchases?: number; costKey?: string; clears?: JointStep[] }[] = [];
-    if (!jointPlan) return rows;
-    let runStart = 0;
-    for (const step of jointPlan.steps) {
-      if (step.kind !== 'goal') {
-        rows.push({ step });
-        runStart = rows.length;
-        continue;
-      }
-      const label = step.ref !== undefined ? jointPlan.labels[step.ref] : undefined;
-      const source = label?.source;
-      const range = source && (source.type === 'shop_tier' || source.type === 'shop_flat_limit') ? source.goal : undefined;
-      const purchases = (range ? range.to - range.from + 1 : 1) * step.count;
-      const index = rows.findIndex((row, i) => i >= runStart && row.costKey === label?.costKey);
-      if (index >= 0) rows[index] = { ...rows[index], step: { ...rows[index].step, apEnd: step.apEnd }, purchases: (rows[index].purchases ?? 0) + purchases };
-      else rows.push({ step: { ...step, ap: 0 }, purchases, costKey: label?.costKey });
-    }
-    // Order by completion: purchases can occur during a farming interval.
-    rows.sort((a, b) => a.step.apEnd - b.step.apEnd);
-    const grouped: typeof rows = [];
-    for (const row of rows) {
-      const previous = grouped[grouped.length - 1];
-      if (row.step.kind === 'clear' && previous?.step.kind === 'clear') {
-        previous.clears = [...(previous.clears ?? [previous.step]), row.step];
-        previous.step = { ...previous.step, ap: previous.step.ap + row.step.ap, apEnd: row.step.apEnd };
-      } else {
-        grouped.push({ ...row });
-      }
-    }
-    return grouped;
-  }, [jointPlan]);
+  const planRows = useMemo(() => (jointPlan ? groupPlanRows(jointPlan.steps, jointPlan.labels) : []), [jointPlan]);
   // Bands along the AP axis for the stage farmed there, one color per stage; clears merge into one neutral band.
   const stageBands = useMemo(() => {
     if (!jointPlan) return [];
@@ -573,7 +561,7 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
       }
       const label = step.ref !== undefined ? jointPlan.labels[step.ref] : undefined;
       const text = label ? renderSourceLabel(label.sourceLabel, t, resourceName) : undefined;
-      if (text !== undefined && !colors.has(text)) colors.set(text, STAGE_BAND_COLORS[colors.size % STAGE_BAND_COLORS.length]);
+      if (text !== undefined && !colors.has(text)) colors.set(text, STAGE_BAND_COLORS[colors.size] ?? STAGE_BAND_NEUTRAL);
       bands.push({ from: step.apStart, to, text, count: step.count, color: (text !== undefined && colors.get(text)) || STAGE_BAND_NEUTRAL });
     }
     return bands;
@@ -608,23 +596,29 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
     const f = (stopAp - last.ap) / (next.ap - last.ap);
     return [...inside, { ap: stopAp, amount: last.amount + f * (next.amount - last.amount) }];
   }, [curve, stopAp]);
+  const tooltipCurve = useMemo(() => addDailyCurvePoints(chartCurve, apTimeline), [chartCurve, apTimeline]);
   const clearChains = useMemo(() => (activeKey && resourceApIndex ? resourceApIndex.listJointClearChains(activeKey, materialInventory) : []), [activeKey, resourceApIndex, materialInventory]);
-  const allCleared = clearChains.length > 0 && clearChains.every((chain) => chain.every((c) => clearedStages[c.id]));
+  // Always a boolean so the checkbox stays controlled. Plans saved before the "all first rewards claimed" entry existed
+  // show it unticked: ticking it again records that entry.
+  const allCleared = allFirstClaimed;
 
-  // Reserve enough horizontal space for each localized date label.
+  // Dates every N days (one N for the whole axis, so the marks read as a regular calendar), with N the smallest
+  // stride whose labels never overlap. The labels sit left of their line, so the first needs room from the Y axis.
   const dateMarks = useMemo(() => {
     const plotWidth = Math.max(1, chartWidth - 76);
-    const minApGap = (110 / plotWidth) * chartMaxAp;
-    let previousAp = 0;
-    return apTimeline.filter((entry) => {
-      if (entry.cumulativeAp - previousAp < minApGap || entry.cumulativeAp > chartMaxAp - minApGap / 2) return false;
-      previousAp = entry.cumulativeAp;
-      return true;
-    });
+    const minApGap = (DATE_LABEL_WIDTH / plotWidth) * chartMaxAp;
+    const inRange = apTimeline.map((entry, day) => ({ entry, day })).filter(({ entry }) => entry.cumulativeAp >= minApGap && entry.cumulativeAp <= chartMaxAp - minApGap / 2);
+    if (inRange.length === 0) return [];
+    const start = inRange[0].day;
+    for (const stride of DATE_MARK_STRIDES) {
+      const picks = inRange.filter(({ day }) => (day - start) % stride === 0).map(({ entry }) => entry);
+      if (picks.every((entry, i) => i === 0 || entry.cumulativeAp - picks[i - 1].cumulativeAp >= minApGap)) return picks;
+    }
+    return [inRange[0].entry];
   }, [apTimeline, chartMaxAp, chartWidth]);
   const weekdayKeys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
   // "11/13 (Fri)" from an ISO date.
-  const formatDateLabel = (date: string): string => `${formatMonthDay(date)} (${t(`common.${weekdayKeys[new Date(`${date}T00:00:00Z`).getUTCDay()]}`)})`;
+  const formatDateLabel = (date: string): string => `${formatMonthDay(gameDay(date))} (${t(`common.${weekdayKeys[new Date(`${date}T00:00:00Z`).getUTCDay()]}`)})`;
   if (!activeKey) {
     return <p className="text-sm text-neutral-500 dark:text-neutral-400">{t('ui.resourceEfficiencyNoData')}</p>;
   }
@@ -742,10 +736,10 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
                   {t('ui.resourceEfficiencyIncludeOwned')}
                 </label>
               </div>
-              {isStudentEleph && (
+              {studentGrowthLink && (
                 <span className="flex basis-full flex-wrap items-center gap-1 text-xs text-neutral-500 dark:text-neutral-400">
                   {t('ui.resourceEfficiencyElephHintBefore')}
-                  <Link to={localeLink(locale, '/students')} className="text-blue-500 hover:underline dark:text-blue-400">
+                  <Link to={studentGrowthLink} className="text-blue-500 hover:underline dark:text-blue-400">
                     {t_ui('studentGrowthPlanner')}
                   </Link>
 
@@ -830,32 +824,37 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
                 )}
               </div>
               {clearChains.length > 0 && (
-                <label className="flex cursor-pointer items-center gap-2" title={t('ui.resourceEfficiencyClearedStagesHint')}>
-                  <input type="checkbox" checked={allCleared} onChange={(e) => setClearedStages(e.target.checked ? Object.fromEntries(clearChains.flat().map((c) => [c.id, true])) : {})} />
-                  {t('ui.resourceEfficiencyClearedStages')}
+                <label
+                  className="flex cursor-pointer items-center gap-1 text-xs text-neutral-500 dark:text-neutral-400"
+                  title={t(hasTotalReward ? 'ui.resourceEfficiencyClearedStagesTotalHint' : 'ui.resourceEfficiencyClearedStagesHint')}
+                >
+                  <input type="checkbox" checked={allCleared} onChange={(e) => setAllFirstClaimed(e.target.checked)} />
+                  {t(hasTotalReward ? 'ui.resourceEfficiencyClearedStagesTotal' : 'ui.resourceEfficiencyClearedStages')}
                 </label>
               )}
             </div>
 
-            {applyShopGoals && plannedShopSpend.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
-                <span>{t('ui.resourceEfficiencyShopGoalExpectedSpend')}</span>
-                {plannedShopSpend.map(([key, amount]) => (
-                  <span key={key} className="flex items-center gap-1" title={resourceName(key)}>
-                    <ItemIcon
-                      type={key.slice(0, key.lastIndexOf('_'))}
-                      itemId={key.slice(key.lastIndexOf('_') + 1)}
-                      amount={0}
-                      size={6}
-                      eventData={eventData}
-                      iconData={iconData}
-                      allStudents={allStudents}
-                    />
-                    <span className="tabular-nums text-neutral-700 dark:text-neutral-300">× {Math.round(amount).toLocaleString()}</span>
-                  </span>
-                ))}
-              </div>
-            )}
+            <div className="flex h-6 items-center gap-2 overflow-x-auto whitespace-nowrap text-xs text-neutral-500 scrollbar-none dark:text-neutral-400">
+              {applyShopGoals && plannedShopSpend.length > 0 && (
+                <>
+                  <span>{t('ui.resourceEfficiencyShopGoalExpectedSpend')}</span>
+                  {plannedShopSpend.map(([key, amount]) => (
+                    <span key={key} className="flex items-center gap-1" title={resourceName(key)}>
+                      <ItemIcon
+                        type={key.slice(0, key.lastIndexOf('_'))}
+                        itemId={key.slice(key.lastIndexOf('_') + 1)}
+                        amount={0}
+                        size={6}
+                        eventData={eventData}
+                        iconData={iconData}
+                        allStudents={allStudents}
+                      />
+                      <span className="tabular-nums text-neutral-700 dark:text-neutral-300">× {Math.round(amount).toLocaleString()}</span>
+                    </span>
+                  ))}
+                </>
+              )}
+            </div>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2 text-xs text-neutral-500 dark:text-neutral-400">
             {Object.values(totalBonus).every((v) => v === 0) && eventData.bonus && onNavigateToTab && (
@@ -873,7 +872,7 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
           {curve.length > 0 ? (
             <div className={chartDimmed ? 'opacity-50' : undefined}>
               <ResponsiveContainer width="100%" height={320} onResize={(width) => setChartWidth(width)}>
-                <LineChart data={chartCurve} margin={{ top: 12, right: 32, bottom: 0, left: 0 }}>
+                <LineChart data={tooltipCurve} margin={{ top: 12, right: 32, bottom: 0, left: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,128,128,0.1)" vertical={false} />
                   <XAxis
                     dataKey="ap"
@@ -888,16 +887,20 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
                   />
                   <YAxis domain={['auto', 'auto']} tick={{ fontSize: 10, fill: 'currentColor' }} tickFormatter={yTickFormatter} tickLine={false} axisLine={false} width={44} />
                   <Tooltip
+                    isAnimationActive={false}
                     content={({ active, payload }) => {
                       if (!active || !payload?.length) return null;
-                      const p = payload[0].payload as { ap: number; amount: number | null };
+                      const p = payload[0].payload as (typeof tooltipCurve)[number];
                       if (p.amount === null) return null;
-                      const reachDate = dateReachingAp(apTimeline, p.ap);
+                      const reachDates = p.dates ?? [dateReachingAp(apTimeline, p.ap)];
                       return (
                         <div style={{ background: 'rgba(23,23,23,0.95)', border: '1px solid #404040', borderRadius: 6, padding: '6px 8px', fontSize: 11, color: '#fff' }}>
                           <div>
                             AP {Math.round(p.ap).toLocaleString()}
-                            {reachDate && ` · ${formatDateLabel(reachDate)}`}
+                            {reachDates
+                              .flatMap((date) => (date ? [formatDateLabel(date)] : []))
+                              .map((date) => ` · ${date}`)
+                              .join('')}
                           </div>
                           <div style={{ fontFamily: 'monospace' }}>{p.amount.toFixed(1)}</div>
                           {finalRepeatEfficiency !== null && (
@@ -941,7 +944,7 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
                       label={{
                         value:
                           t('ui.resourceEfficiencyGoalAp', { ap: Math.round(jointPlan.apUsed).toLocaleString() }) +
-                          (dateReachingAp(apTimeline, jointPlan.apUsed) ? ` · ${formatMonthDay(dateReachingAp(apTimeline, jointPlan.apUsed) as string)}` : ''),
+                          (dateReachingAp(apTimeline, jointPlan.apUsed) ? ` · ${formatMonthDay(gameDay(dateReachingAp(apTimeline, jointPlan.apUsed) as string))}` : ''),
                         position: 'insideTopRight',
                         dy: 14,
                         fontSize: 10,
@@ -985,11 +988,24 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
               </ResponsiveContainer>
               {stageBands.some((b) => b.text) && (
                 // Lines up with the plot area: YAxis width 44 on the left, chart margin 32 on the right.
-                <div className="mt-1 flex h-1.5 overflow-hidden rounded-full" style={{ marginLeft: 44, marginRight: 32 }}>
-                  {stageBands.map((b, i) => {
-                    const width = ((Math.min(b.to, chartMaxAp) - Math.min(b.from, chartMaxAp)) / chartMaxAp) * 100;
-                    return width > 0 ? <span key={i} title={b.text} style={{ width: `${width}%`, background: b.color, opacity: b.text ? 0.75 : 0.3 }} /> : null;
-                  })}
+                <div style={{ marginLeft: 44, marginRight: 32 }}>
+                  {/* Stage names above their bands; a name that does not fit its band is clipped (full text in the title). */}
+                  <div className="mt-1 flex h-4 text-[10px] leading-4 text-neutral-600 dark:text-neutral-400">
+                    {stageBands.map((b, i) => {
+                      const width = ((Math.min(b.to, chartMaxAp) - Math.min(b.from, chartMaxAp)) / chartMaxAp) * 100;
+                      return width > 0 ? (
+                        <span key={i} title={b.text} className="overflow-hidden whitespace-nowrap px-0.5" style={{ width: `${width}%` }}>
+                          {b.text}
+                        </span>
+                      ) : null;
+                    })}
+                  </div>
+                  <div className="flex h-1 overflow-hidden rounded-xs">
+                    {stageBands.map((b, i) => {
+                      const width = ((Math.min(b.to, chartMaxAp) - Math.min(b.from, chartMaxAp)) / chartMaxAp) * 100;
+                      return width > 0 ? <span key={i} title={b.text} style={{ width: `${width}%`, background: b.color, opacity: b.text ? 1 : 0.3 }} /> : null;
+                    })}
+                  </div>
                 </div>
               )}
               {stageBands.some((b) => b.text) && (
@@ -998,7 +1014,7 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
                     .filter((b) => b.text)
                     .map((b, i) => (
                       <li key={i} className="flex items-center gap-1.5">
-                        <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: b.color, opacity: 0.6 }} />
+                        <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: b.color }} />
                         <span className="font-medium text-neutral-700 dark:text-neutral-300">{b.text}</span>
                         <span>{Number.isFinite(b.count) ? t('ui.resourceEfficiencyStepPurchases', { count: Math.round(b.count).toLocaleString() }) : t('ui.resourceEfficiencyStepForever')}</span>
                       </li>
@@ -1078,11 +1094,11 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
                 </div>
               </div>
             )}
-            {!jointPlan && profile && profile.segments.length > 0 && (
+            {!jointPlan && profile && listedSegments.length > 0 && (
               <div>
                 <h3 className="mb-1 text-xs font-bold uppercase tracking-widest text-neutral-400 dark:text-neutral-500">{t('ui.resourceEfficiencySegments')}</h3>
                 <ul className="space-y-1">
-                  {profile.segments.map((s, i) => (
+                  {listedSegments.map((s, i) => (
                     <li key={i} className="flex flex-wrap items-baseline gap-x-2 text-neutral-700 dark:text-neutral-300">
                       <span>{renderLabelNode(s.sourceLabel)}</span>
                       <span className="text-neutral-400 dark:text-neutral-500">
@@ -1133,11 +1149,11 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
                 </ul>
               </div>
             )}
-            {profile && profile.oneTimeContributions.length > 0 && (
+            {profile && listedOneTime.length > 0 && (
               <div>
                 <h3 className="mb-1 text-xs font-bold uppercase tracking-widest text-neutral-400 dark:text-neutral-500">{t('ui.resourceEfficiencyOneTimeTag')}</h3>
                 <ul className="space-y-1">
-                  {profile.oneTimeContributions.map((o, i) => (
+                  {listedOneTime.map((o, i) => (
                     <li key={i} className="flex flex-wrap items-baseline gap-x-2 text-neutral-700 dark:text-neutral-300">
                       <span>{renderLabelNode(o.sourceLabel)}</span>
                       <span className="text-neutral-400 dark:text-neutral-500">
@@ -1153,7 +1169,7 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
                 </ul>
               </div>
             )}
-            {profile && profile.segments.length === 0 && profile.oneTimeContributions.length === 0 && <p className="text-neutral-500 dark:text-neutral-400">{t('ui.resourceEfficiencyNoData')}</p>}
+            {profile && listedSegments.length === 0 && listedOneTime.length === 0 && <p className="text-neutral-500 dark:text-neutral-400">{t('ui.resourceEfficiencyNoData')}</p>}
           </details>
         </div>
       </div>

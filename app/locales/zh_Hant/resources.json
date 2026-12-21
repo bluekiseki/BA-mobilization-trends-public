@@ -46,19 +46,20 @@
     "selectStudentHint": "從上面的追蹤項目中選擇學生的艾蕾芙以查看和編輯目標。"
   },
   "trackedItems": {
+    "neededMaterials": "所需素材",
     "title": "追蹤項目",
     "searchPlaceholder": "搜尋項目或學生別名...",
     "activeTarget": "已選擇",
     "noGoalsSet": "未設定內容目標。請在學生目標部分新增目標。",
     "displayByGrowthPlan": "依成長計劃顯示",
-    "greyOutUnplannedStudents": "將沒有成長計劃的學生顯示為灰色",
+    "greyOutUnplannedStudents": "淡化未招募的學生",
     "studentCount_one": "人",
     "studentCount_other": "人"
   },
   "income": {
     "sectionTitle": "收入來源 · {{section}}",
-    "defaultDailyCoins": "預設每日硬幣",
-    "coinsPerDay": "硬幣/天",
+    "defaultCoinsPerRun": "預設每次硬幣",
+    "coinsPerRun": "硬幣/次(每天3次)",
     "perPeriodOverride": "按期間覆蓋:",
     "removeOverride": "移除覆蓋",
     "override": "覆蓋",
@@ -104,7 +105,7 @@
     "weekly": "每週:"
   },
   "raid": {
-    "killDifficulty": "擊敗難度",
+    "killDifficulty": "最高難度",
     "normal": "普通:",
     "premium": "高級:"
   },
@@ -153,12 +154,14 @@
   },
   "assumeAll": {
     "title": "預期收入假設",
-    "raid": "獲得全部總力戰分數獎勵",
-    "eraid": "獲得全部大決戰分數獎勵",
+    "raid": "總力戰獎勵（通關・累計分數・排名）",
+    "eraid": "大決戰獎勵（通關・累計分數・排名）",
+    "jfd": "獲得綜合戰術考試每次獎勵",
     "eventTitle": "活動收入",
     "eventMode": {
       "planner": "使用活動規劃器結果",
-      "all": "合計全部商店與任務獎勵(不含關卡刷取)"
+      "auto": "以資源效率計算機計算未規劃活動的收入",
+      "autoAll": "以資源效率計算機計算所有活動的收入"
     }
   },
   "autoBuy": {

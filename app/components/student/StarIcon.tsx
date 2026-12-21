@@ -12,7 +12,7 @@ const StarIcon: React.FC<StarIconProps> = React.memo(({ number, height = 24, col
   const shadowSize = height / 12;
 
   return (
-    <div
+    <span
       style={{
         position: 'relative',
         width: `${height}px`,
@@ -46,7 +46,7 @@ const StarIcon: React.FC<StarIconProps> = React.memo(({ number, height = 24, col
       >
         {number}
       </span>
-    </div>
+    </span>
   );
 });
 

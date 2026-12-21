@@ -17,17 +17,12 @@ export const [i18nextMiddleware, getLocale, getInstance] = createI18nextMiddlewa
   detection: {
     supportedLanguages: SUPORTED_LOCALES, // Your supported languages, the fallback should be last
     fallbackLanguage: DEFAULT_LOCALE, // Your fallback language
-    // eslint-disable-next-line @typescript-eslint/require-await
-    async findLocale(request) {
+    findLocale(request) {
       const url = new URL(request.url);
       let locale = url.searchParams.get('lang') || url.pathname.split('/').at(1);
       locale = locale?.replace(/\.data$/, '');
 
-      if (!locale) return DEFAULT_LOCALE;
-      if (SUPORTED_LOCALES.includes(locale as Locale)) {
-        return locale;
-      }
-      return DEFAULT_LOCALE;
+      return Promise.resolve(locale && SUPORTED_LOCALES.includes(locale as Locale) ? locale : DEFAULT_LOCALE);
     },
     cookie: localeCookie, // The cookie to store the user preference
   },

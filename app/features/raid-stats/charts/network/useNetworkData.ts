@@ -110,7 +110,7 @@ export function useNetworkData(filters: NetworkFilters, allSeasonItems: SeasonIt
 
   useEffect(() => {
     if (!studentMode && filters.selectedSeasons.length === 0) {
-      setGraph({ nodes: [], edges: [], nodeTotalWeights: new Map() });
+      setGraph({ nodes: [], edges: [] });
       setLoading(false);
       setProgress('');
       return;
@@ -189,13 +189,6 @@ export function useNetworkData(filters: NetworkFilters, allSeasonItems: SeasonIt
           if (w < filters.minWeight) edgeMap.delete(key);
         }
 
-        const nodeTotalWeights = new Map<number, number>();
-        edgeMap.forEach((w, key) => {
-          const [a, b] = key.split(':').map(Number);
-          nodeTotalWeights.set(a, (nodeTotalWeights.get(a) ?? 0) + w);
-          nodeTotalWeights.set(b, (nodeTotalWeights.get(b) ?? 0) + w);
-        });
-
         const topNPerNode = filters.topNPerNode;
         if (topNPerNode !== null && topNPerNode > 0) {
           const nodeEdges = new Map<number, { partner: number; weight: number }[]>();
@@ -242,7 +235,7 @@ export function useNetworkData(filters: NetworkFilters, allSeasonItems: SeasonIt
         }));
 
         setProgress('');
-        setGraph({ nodes, edges, nodeTotalWeights });
+        setGraph({ nodes, edges });
         setLoading(false);
       } catch (err) {
         if (!abortRef.current) {

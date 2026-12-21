@@ -392,13 +392,13 @@ function createGraphQLSchema() {
       },
 
       DateTime: {
-        serialize: (value: unknown) => (value instanceof Date ? value.toISOString() : value),
-        parseValue: (value: unknown) => new Date(value as string),
+        coerceOutputValue: (value: unknown) => (value instanceof Date ? value.toISOString() : value),
+        coerceInputValue: (value: unknown) => new Date(value as string),
       },
 
       JSON: {
-        serialize: (value: unknown) => value,
-        parseValue: (value: unknown) => value,
+        coerceOutputValue: (value: unknown) => value,
+        coerceInputValue: (value: unknown) => value,
       },
     },
   });

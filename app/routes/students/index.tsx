@@ -1,7 +1,9 @@
+import { rememberStudentListSearch } from '~/features/students/logic/studentListQuery';
 import { CombatTypeIcon } from '~/components/common/CombatTypeIcon';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { HiXMark, HiArrowPath, HiChevronDown, HiOutlineAdjustmentsHorizontal, HiOutlineBarsArrowDown, HiOutlineBarsArrowUp } from 'react-icons/hi2';
-import { Link, useLoaderData, useSearchParams, type ShouldRevalidateFunctionArgs } from 'react-router';
+import { ClearableInput } from '~/components/common/ClearableInput';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { HiXMark, HiChevronDown, HiOutlineAdjustmentsHorizontal, HiOutlineBarsArrowDown, HiOutlineBarsArrowUp, HiOutlineViewfinderCircle } from 'react-icons/hi2';
+import { Link, NavigationType, useLoaderData, useLocation, useNavigationType, useSearchParams, type ShouldRevalidateFunctionArgs } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { Route } from './+types/index';
 import { getInstance } from '~/middleware/i18next';
@@ -14,7 +16,7 @@ import type { Locale } from '~/utils/i18n/config';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
 import { type_translation, typecolor } from '~/components/raid/raidToString';
 import { getLocaleShortName } from '~/utils/i18n/config';
-import { cdn } from '~/utils/cdn';
+import { fetchStudentCatalog, warmStudentSources } from '~/features/students/data/clientStudentData';
 import { SkillFilterGroups } from '~/features/students/skillFilter/SkillFilterGroups';
 import { addSkillOptionCounts, createSkillFilter, createSkillOptionCounts, isSkillFilterActive, matchesSkillFilter } from '~/features/students/skillFilter/skillFilter';
 import { BULLET_COLORS, SQUAD_TYPE_COLORS } from '~/utils/gameColors';
@@ -24,13 +26,15 @@ import { StudentPlanViews, type PlanView } from '~/features/students/components/
 import ExportImportPanel from '~/components/common/ExportImportPanel';
 import { loadScheduleDataV2 } from '~/utils/calender.data.v2';
 import { StudentFocusNeeds } from '~/features/students/components/StudentFocusNeeds';
-import { DIRECTORY_SORTS, parseDirectorySort, PLAN_STAT_SORTS, sortDirectory } from '~/features/students/logic/directorySort';
-import { matchesPlanFilter, PLAN_FILTERS, parsePlanFilter } from '~/features/students/logic/planFilter';
+import { DIRECTORY_SORTS, parseDirectorySort, PLAN_SORTS, PLAN_STAT_SORTS, sortDirectory } from '~/features/students/logic/directorySort';
+import { matchesPlanFilter, PLAN_FILTERS, parsePlanFilter, type PlanFilter } from '~/features/students/logic/planFilter';
 import { GRADES as TERRAIN_GRADES } from '~/features/students/components/StudentTraits';
-import { matchesProgressFilter, PROGRESS_OPTIONS, PROGRESS_ROWS, type ProgressField } from '~/features/students/logic/progressFilter';
+import { matchesProgressFilter, PROGRESS_OPTIONS, PROGRESS_ROWS, progressValue, type ProgressField } from '~/features/students/logic/progressFilter';
 import { CARD_FIELDS } from '~/features/students/logic/cardFields';
+import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
 import { useStudentLink } from '~/features/students/logic/useStudentLink';
 import { useCardFields } from '~/features/students/logic/useCardFields';
+import { TableColumnsMenu } from '~/features/students/spreadsheet/TableColumnsMenu';
 import { usePlanLookup } from '~/features/students/logic/usePlanLookup';
 import { ATTACK_TYPES, DEFENSE_TYPES } from '~/features/students/logic/studentFilterFields';
 import { studentSearchScore } from '~/features/students/logic/studentSearch';
@@ -42,6 +46,9 @@ import { StarRating } from '~/components/student/StarRating';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
 import type { AppHandle } from '~/types/link';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
+import { localeLink } from '~/utils/localeLink';
+import { buildRaidOptions } from '~/features/my/raids/raidOptions';
+import { RECRUIT_TYPE_LABEL_KEYS, recruitTypeLabel, recruitTypeOf, type RecruitType } from '~/features/students/logic/recruitType';
 
 // Values missing from an explicit order go last, and everything else keeps the default string order
 // Multi-select filters keep their chosen options comma-separated in one search param
@@ -65,8 +72,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const needs = needsSchedules(query);
   const kr = needs ? loadScheduleDataV2({ server: 'kr', tracksToLoad: ['raid', 'multifloor', 'event'] }).tracks : null;
   const jp = needs ? loadScheduleDataV2({ server: 'jp', tracksToLoad: ['raid', 'multifloor', 'event'] }).tracks : null;
+  // Every raid on the schedule, for the party plan section of the by-content view
+  const raidOptions = kr && jp ? [...buildRaidOptions('kr', [...kr.raid, ...kr.multifloor], locale, i18n), ...buildRaidOptions('jp', [...jp.raid, ...jp.multifloor], locale, i18n)] : [];
   return {
     locale,
+    raidOptions,
     schedules: kr && jp && { kr: { raid: kr.raid, multifloor: kr.multifloor, event: kr.event }, jp: { raid: jp.raid, multifloor: jp.multifloor, event: jp.event } },
     // A student with two combat styles is one card (the primary style); the detail page switches between the styles
     students: catalog.filter((student) => !isCombatStyleFormOne(student.Id)).map(studentSummary),
@@ -75,6 +85,18 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     siteTitle: i18n.t('common:title'),
   };
 }
+// The list is the same for everyone in a locale, so returning to it from a student page reuses what it was last shown with
+const listCache = new Map<string, Awaited<ReturnType<typeof loader>>>();
+export async function clientLoader({ request, serverLoader }: Route.ClientLoaderArgs) {
+  const url = new URL(request.url);
+  const key = `${url.pathname}|${needsSchedules(url.searchParams)}`;
+  const cached = listCache.get(key);
+  if (cached) return cached;
+  const data = await serverLoader();
+  listCache.set(key, data);
+  return data;
+}
+
 export function headers() {
   if (process.env.NODE_ENV === 'production') return { 'Cache-Control': CACHE_CONTROL_CONFIG };
 }
@@ -91,15 +113,36 @@ const fieldClass =
   'h-8 w-full rounded border border-neutral-300 bg-white px-2 text-sm placeholder:text-neutral-400 focus:border-ba-btn-blue-dark focus:outline-none focus:ring-2 focus:ring-ba-btn-blue/40 dark:border-neutral-700 dark:bg-neutral-900 dark:placeholder:text-neutral-500';
 
 export default function StudentDirectory() {
-  const { students, locale, schedules } = useLoaderData<typeof loader>();
+  const { students, locale, schedules, raidOptions } = useLoaderData<typeof loader>();
   const { t } = useTranslation(['students', 'ui', 'planner']);
   const { t: club } = useTranslation('club');
   const { t: game } = useTranslation('game');
+  const { t: charts } = useTranslation('charts');
+  const { t: common } = useTranslation('common');
   const [params, setParams] = useSearchParams();
+  const listSearch = params.toString();
+  // Typing rewrites the URL on every key, so save the search once it settles and when leaving the page.
+  const latestListSearch = useRef(listSearch);
+  useEffect(() => {
+    latestListSearch.current = listSearch;
+    const timer = window.setTimeout(() => rememberStudentListSearch(listSearch), 500);
+    return () => window.clearTimeout(timer);
+  }, [listSearch]);
+  useEffect(() => {
+    const saved = latestListSearch;
+    return () => rememberStudentListSearch(saved.current);
+  }, []);
   const query = params.get('q') ?? '';
   // Keep input text local so asynchronous URL updates do not interrupt IME composition.
-  // q is written with replace, so only the reset below changes it from outside.
+  // The page writes q with replace; a push or pop (a nav link carrying another tab's search, back/forward) sets it from outside.
   const [searchText, setSearchText] = useState(query);
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const [syncedLocationKey, setSyncedLocationKey] = useState(location.key);
+  if (syncedLocationKey !== location.key) {
+    setSyncedLocationKey(location.key);
+    if (navigationType !== NavigationType.Replace && searchText !== query) setSearchText(query);
+  }
   const matcher = useSearchMatcher(locale);
   // Skills are not part of the list payload; the full catalog is fetched the first time the skill filter is opened.
   // Active conditions remain visible even when the filter controls are folded.
@@ -113,10 +156,10 @@ export default function StudentDirectory() {
   useEffect(() => {
     if (!(skillOpen || statSortActive) || catalog) return;
     let cancelled = false;
-    void fetch(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`))
-      .then((res): Promise<StudentData> => res.json())
+    // Shared with the student page, which builds its profile from the same catalog when opened from here
+    void fetchStudentCatalog(locale)
       .then((data) => {
-        if (!cancelled) setCatalog(data);
+        if (!cancelled) setCatalog(data as StudentData);
       })
       .catch(console.error);
     return () => {
@@ -147,6 +190,15 @@ export default function StudentDirectory() {
       color: (v: string) => typecolor[v as keyof typeof typecolor],
     },
     { key: 'role', label: t('filterRole'), field: (s: (typeof students)[number]) => s.TacticRole, format: roleLabel },
+    {
+      key: 'recruit',
+      label: charts('ranking.control.recruit_type'),
+      field: (s: (typeof students)[number]) => recruitTypeOf(s.IsLimited),
+      // Fest and limited first, the same order as the advanced filter of the planner
+      order: ['3', '1', '0', '4', '2'],
+      fixedOptions: ['3', '1', '0', '4', '2'],
+      format: (v: string) => (v in RECRUIT_TYPE_LABEL_KEYS ? recruitTypeLabel(v as RecruitType, (key) => game(key)) : v),
+    },
     {
       key: 'squad',
       label: t('filterSquad'),
@@ -204,30 +256,31 @@ export default function StudentDirectory() {
       fixedOptions?: readonly string[];
     }) => {
       const options = filter.fixedOptions ?? [...new Set(students.map(filter.field))].sort((a, b) => rankIn(filter.order, a) - rankIn(filter.order, b) || (a < b ? -1 : a > b ? 1 : 0));
-      return { ...filter, options, selected: splitSelected(params.get(filter.key), options) };
+      const test = (s: (typeof students)[number], v: string) => (filter.matches ? filter.matches(s, v) : filter.field(s) === v);
+      return { ...filter, options, selected: splitSelected(params.get(filter.key), options), test };
     },
   );
   const baseFiltered = students.filter(
-    (student) =>
-      chipFilters.every((filter) => filter.selected.length === 0 || filter.selected.some((v) => (filter.matches ? filter.matches(student, v) : filter.field(student) === v))) &&
-      studentSearchScore(student, query, matcher) > 0,
+    (student) => chipFilters.every((filter) => filter.selected.length === 0 || filter.selected.some((v) => filter.test(student, v))) && studentSearchScore(student, query, matcher) > 0,
   );
   const skillActive = isSkillFilterActive(skillFilter);
   const sort = parseDirectorySort(params.get('sort'));
-  const reversed = params.get('desc') === '1';
+  // Plan sorts start with the highest value; the toggle flips whichever direction the sort starts in
+  const reversed = (params.get('desc') === '1') !== (PLAN_SORTS.includes(sort) || sort in PLAN_STAT_SORTS);
   const { planOf, plans } = usePlanLookup();
   const studentLink = useStudentLink(locale);
   const { fields: cardFields, toggle: toggleCardField } = useCardFields();
   const [cardFieldsOpen, setCardFieldsOpen] = useState(false);
   // Names that already exist elsewhere are reused instead of adding keys
   // Without any plan every student would count as unrecruited, so dimming only starts once the reader tracks someone
-  const dimmed = (studentId: number) => cardFields.includes('dimUnrecruited') && plans.length > 0 && matchesPlanFilter(planOf(studentId), 'unrecruited');
+  const dimUnrecruited = useAppPreferencesStore((state) => state.dimUnrecruitedStudents);
+  const setDimUnrecruited = useAppPreferencesStore((state) => state.setDimUnrecruitedStudents);
+  const dimmed = (studentId: number) => dimUnrecruited && plans.length > 0 && planOf(studentId) === undefined;
   const cardFieldLabel = (field: (typeof CARD_FIELDS)[number]) =>
     ({
       stars: t('filterStar'),
       school: t('school'),
       unrecruited: t('planner:growthCard.unrecruited'),
-      dimUnrecruited: t('cardFields.dimUnrecruited'),
       level: t('level'),
       affection: t('affection'),
       skills: t('skills'),
@@ -245,8 +298,8 @@ export default function StudentDirectory() {
     return {
       key: row.param,
       label: `${side} ${progressFieldLabel[row.field]}`,
-      group: star ? 'star' : 'progress',
-      groupLabel: star ? t('filterStar') : `${t('level')} · ${t('affection')}`,
+      group: star ? 'planStar' : 'progress',
+      groupLabel: star ? `${t('ui:current')} · ${t('ui:target')} ${t('filterStar')}` : `${t('level')} · ${t('affection')}`,
       rowLabel: star ? side : `${side} ${progressFieldLabel[row.field]}`,
       options: PROGRESS_OPTIONS[row.field],
       selected: splitSelected(params.get(row.param), PROGRESS_OPTIONS[row.field]),
@@ -254,11 +307,15 @@ export default function StudentDirectory() {
       icon: star ? (v: string) => <StarRating n={Number(v)} size={22} /> : undefined,
       color: undefined,
       labelIcon: undefined,
+      test: (s: (typeof students)[number], v: string) => {
+        const plan = planOf(s.Id);
+        return plan !== undefined && progressValue(plan, row.side, row.field) === v;
+      },
     };
   });
   const progressChosen = Object.fromEntries(progressRows.map((row) => [row.key, row.selected]));
   const progressActive = progressRows.some((row) => row.selected.length > 0);
-  const filterRows = [...chipFilters, ...(plans.length > 0 || progressActive ? progressRows : [])];
+  const filterRows = [...chipFilters, ...progressRows];
   const needsOpen = params.get('needs') === '1';
   // The count on the materials toggle needs the catalog, which is fetched only when someone is in focus
   const growthPlans = useGlobalStore((state) => state.growthPlans);
@@ -312,6 +369,8 @@ export default function StudentDirectory() {
     planTargetLevel: t('sort.planTargetLevel'),
     planCurrentStar: t('sort.planCurrentStar'),
     planTargetStar: t('sort.planTargetStar'),
+    planCurrentAffection: `${t('ui:current')} ${t('rank')}`,
+    planTargetAffection: `${t('ui:target')} ${t('rank')}`,
     planAcquired: t('sort.planAcquired'),
     planCurrentAttack: `${t('ui:current')} ${stat('Buff_ATK')}`,
     planTargetAttack: `${t('ui:target')} ${stat('Buff_ATK')}`,
@@ -322,6 +381,37 @@ export default function StudentDirectory() {
     planCurrentHeal: `${t('ui:current')} ${stat('Buff_HealPower')}`,
     planTargetHeal: `${t('ui:target')} ${stat('Buff_HealPower')}`,
   };
+  // Each chip shows how many students it would match together with every other condition, so options of the same row
+  // are counted without that row's own choice (choosing one more option of a row widens it).
+  // Only the open group shows chips, so only its rows are counted.
+  const passesRow = (row: (typeof filterRows)[number], student: (typeof students)[number]) => row.selected.length === 0 || row.selected.some((v) => row.test(student, v));
+  // Whether a student passes every condition except `skip` (one chip row, or the plan filter)
+  const passesOthers = (student: (typeof students)[number], skip: (typeof filterRows)[number] | 'mine') =>
+    filterRows.every((other) => other === skip || passesRow(other, student)) &&
+    studentSearchScore(student, query, matcher) > 0 &&
+    (!skillActive || !catalog || matchesSkillFilter(catalog[student.Id]?.Skills, skillFilter)) &&
+    (skip === 'mine' || planFilter === 'all' || matchesPlanFilter(planOf(student.Id), planFilter));
+  const countOptions = (row: (typeof filterRows)[number]) => {
+    const counts = new Map<string, number>();
+    for (const student of students) {
+      if (!passesOthers(student, row)) continue;
+      for (const option of row.options) if (row.test(student, option)) counts.set(option, (counts.get(option) ?? 0) + 1);
+    }
+    return counts;
+  };
+  const countPlanOptions = () => {
+    const counts = new Map<PlanFilter, number>();
+    for (const student of students) {
+      if (!passesOthers(student, 'mine')) continue;
+      const plan = planOf(student.Id);
+      for (const value of PLAN_FILTERS) if (matchesPlanFilter(plan, value)) counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
+    return counts;
+  };
+  // Only the open group shows chips, so the plan options are counted only while theirs is open
+  const planCounts = openGroup === 'mine' ? countPlanOptions() : null;
+  // The count shown at the end of a filter chip; options that match nobody are dimmed
+  const chipCount = (count: number) => <span className="tabular-nums opacity-60">{count}</span>;
   const skillCounts = createSkillOptionCounts();
   if (catalog) for (const student of baseFiltered) addSkillOptionCounts(skillCounts, [catalog[student.Id]?.Skills], skillFilter);
   const colorDot = (color: string | undefined) => (color ? <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden /> : null);
@@ -329,27 +419,33 @@ export default function StudentDirectory() {
   const chipButton = (selected: boolean, hasIcon = false) =>
     `min-h-7 rounded border px-2 py-0.5 text-xs ${selected ? (hasIcon ? 'border-ba-btn-blue-dark ring-1 ring-ba-btn-blue dark:border-ba-btn-blue' : 'border-ba-btn-blue bg-ba-btn-blue text-neutral-900') : 'border-neutral-300 dark:border-neutral-600'}`;
   // Each group is a button in the filter bar; the options of the open one are listed below the bar
-  const filterGroups = [
+  const allGroups = [
     ...[...new Set(filterRows.map((row) => row.group ?? row.key))].map((groupKey) => {
       const rows = filterRows.filter((row) => (row.group ?? row.key) === groupKey);
       const first = rows[0];
       // There is no "all" chip: pressing a chosen chip again clears it, and no chosen chip means all
-      const chips = (filter: (typeof rows)[number]) =>
-        filter.options.map((option) => {
+      const chips = (filter: (typeof rows)[number]) => {
+        const counts = openGroup === groupKey ? countOptions(filter) : null;
+        return filter.options.map((option) => {
           const pressed = filter.selected.includes(option);
+          const count = counts?.get(option) ?? 0;
           return (
             <button
               key={option}
               type="button"
               aria-pressed={pressed}
               onClick={() => update(filter.key, (pressed ? filter.selected.filter((v) => v !== option) : [...filter.selected, option]).join(','))}
-              className={`${chipButton(pressed, !!filter.icon)} inline-flex items-center gap-1`}
+              // Double click keeps only this option of the filter (the two clicks before it cancel each other out).
+              onDoubleClick={() => update(filter.key, option)}
+              className={`${chipButton(pressed, !!filter.icon)} touch-manipulation inline-flex items-center gap-1 ${count === 0 && !pressed ? 'opacity-50' : ''}`}
             >
               {colorDot(filter.color?.(option))}
               {filter.icon?.(option) ?? filter.format(option)}
+              {chipCount(count)}
             </button>
           );
         });
+      };
       const activeRows = rows.filter((row) => row.selected.length > 0);
       return {
         key: groupKey,
@@ -380,33 +476,40 @@ export default function StudentDirectory() {
           ),
       };
     }),
-    ...(plans.length > 0 || planFilter !== 'all'
-      ? [
-          {
-            key: 'mine',
-            label: t('planFilter'),
-            summary: t(`planFilters.${planFilter}`),
-            active: planFilter !== 'all',
-            content: (
-              <>
-                {PLAN_FILTERS.map((value) => (
-                  <button key={value} type="button" aria-pressed={planFilter === value} onClick={() => update('mine', value === 'all' ? '' : value)} className={chipButton(planFilter === value)}>
-                    {t(`planFilters.${value}`)}
-                  </button>
-                ))}
-                <span className="ml-2 inline-flex divide-x divide-neutral-300 overflow-hidden rounded border border-neutral-300 text-xs dark:divide-neutral-600 dark:border-neutral-600">
-                  <button type="button" className="min-h-7 px-2 py-0.5 hover:bg-neutral-100 dark:hover:bg-neutral-700" onClick={() => selectAllPlans(true)}>
-                    {t('ui:selectAll')}
-                  </button>
-                  <button type="button" className="min-h-7 px-2 py-0.5 hover:bg-neutral-100 dark:hover:bg-neutral-700" onClick={() => selectAllPlans(false)}>
-                    {t('ui:deselectAll')}
-                  </button>
-                </span>
-              </>
-            ),
-          },
-        ]
-      : []),
+    {
+      key: 'mine',
+      label: t('planFilter'),
+      summary: t(`planFilters.${planFilter}`),
+      active: planFilter !== 'all',
+      content: (
+        <>
+          {PLAN_FILTERS.map((value) => {
+            const pressed = planFilter === value;
+            const count = planCounts?.get(value) ?? 0;
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={pressed}
+                onClick={() => update('mine', value === 'all' ? '' : value)}
+                className={`${chipButton(pressed)} inline-flex items-center gap-1 ${count === 0 && !pressed ? 'opacity-50' : ''}`}
+              >
+                {t(`planFilters.${value}`)}
+                {chipCount(count)}
+              </button>
+            );
+          })}
+          <span className="ml-2 inline-flex divide-x divide-neutral-300 overflow-hidden rounded border border-neutral-300 text-xs dark:divide-neutral-600 dark:border-neutral-600">
+            <button type="button" className="min-h-7 px-2 py-0.5 hover:bg-neutral-100 dark:hover:bg-neutral-700" onClick={() => selectAllPlans(true)}>
+              {t('focusAll')}
+            </button>
+            <button type="button" className="min-h-7 px-2 py-0.5 hover:bg-neutral-100 dark:hover:bg-neutral-700" onClick={() => selectAllPlans(false)}>
+              {t('focusNone')}
+            </button>
+          </span>
+        </>
+      ),
+    },
     {
       key: 'skill',
       label: t('skillFilter'),
@@ -421,6 +524,12 @@ export default function StudentDirectory() {
       ),
     },
   ];
+  // Groups that depend on the reader's own plan come last, after the ones that describe the students themselves
+  const PLAN_GROUPS = new Set(['planStar', 'progress', 'mine']);
+  // Without any plan the plan groups are not rendered at all, unless one of them still has a selection from the URL.
+  const filterGroups = [...allGroups.filter((group) => !PLAN_GROUPS.has(group.key)), ...allGroups.filter((group) => PLAN_GROUPS.has(group.key))].filter(
+    (group) => !PLAN_GROUPS.has(group.key) || plans.length > 0 || group.active,
+  );
   function clearAllFilters(clearQuery = false) {
     setParams(
       (previous) => {
@@ -476,22 +585,30 @@ export default function StudentDirectory() {
           <h1 className="text-2xl font-bold">{t('title')}</h1>
           <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">{t('description')}</p>
         </div>
+        {/* The inventory link sits in the materials panel, next to the amounts it changes */}
+        <Link
+          to={localeLink(locale, '/scanner/student')}
+          prefetch="intent"
+          className="flex h-8 items-center gap-1.5 rounded border border-neutral-300 px-2.5 text-sm hover:border-ba-btn-blue-dark hover:bg-neutral-100 dark:border-neutral-700 dark:hover:border-ba-btn-blue dark:hover:bg-neutral-800"
+        >
+          <HiOutlineViewfinderCircle className="h-4 w-4" aria-hidden />
+          {common('navigation.studentScanner')}
+        </Link>
       </header>
       <div className="space-y-2">
         <form onSubmit={(event) => event.preventDefault()} className="flex gap-2">
-          <label className="flex-1">
-            <span className="sr-only">{t('search')}</span>
-            <input
-              type="search"
-              value={searchText}
-              onChange={(event) => {
-                setSearchText(event.target.value);
-                update('q', event.target.value);
-              }}
-              placeholder={t('search')}
-              className={fieldClass}
-            />
-          </label>
+          <ClearableInput
+            wrapperClassName="relative flex-1"
+            type="search"
+            aria-label={t('search')}
+            value={searchText}
+            onValueChange={(value) => {
+              setSearchText(value);
+              update('q', value);
+            }}
+            placeholder={t('search')}
+            className={`${fieldClass} pr-8`}
+          />
           <button
             type="button"
             aria-expanded={filtersOpen}
@@ -502,7 +619,8 @@ export default function StudentDirectory() {
             className={`relative flex h-8 shrink-0 items-center justify-center gap-1 rounded border px-2 text-sm ${filtersOpen ? 'border-neutral-900 dark:border-neutral-100' : 'border-neutral-300 dark:border-neutral-700'}`}
           >
             <HiOutlineAdjustmentsHorizontal className="h-4 w-4" aria-hidden />
-            <span>{t('ui:filter')}</span>
+            {/* Icon only on phones to leave the search box room; the aria-label names it */}
+            <span className="hidden sm:inline">{t('ui:filter')}</span>
             {activeFilters > 0 && <span className="tabular-nums text-neutral-500 dark:text-neutral-400">{activeFilters}</span>}
           </button>
           {(hasFocus || needsOpen) && (
@@ -518,8 +636,34 @@ export default function StudentDirectory() {
           )}
         </form>
         {needsOpen && <StudentFocusNeeds schedules={schedules} today={new Date().toISOString().slice(0, 10)} assets={needsAssets} failed={needsFailed} />}
-        {activeFilters > 0 && (
-          <div className="flex flex-wrap items-center gap-2" aria-label={t('activeFilters')}>
+        {filtersOpen && (
+          <div id="student-filters" className="space-y-2">
+            <div className="flex flex-wrap gap-x-3 gap-y-1">
+              {filterGroups.map((group, index) => (
+                <Fragment key={group.key}>
+                  {PLAN_GROUPS.has(group.key) && !PLAN_GROUPS.has(filterGroups[index - 1]?.key) && <span className="my-1 w-px self-stretch bg-neutral-300 dark:bg-neutral-600" aria-hidden />}
+                  <button
+                    type="button"
+                    aria-expanded={openGroup === group.key}
+                    aria-controls="student-filter-options"
+                    onClick={() => setOpenGroup(openGroup === group.key ? null : group.key)}
+                    className={`flex min-h-7 min-w-0 items-center gap-1 border-b py-0.5 text-xs ${openGroup === group.key ? 'border-ba-btn-blue-dark dark:border-ba-btn-blue' : 'border-neutral-200 dark:border-neutral-800'}`}
+                  >
+                    <span className={`inline-flex items-center gap-1 ${group.active ? 'font-medium' : 'text-neutral-600 dark:text-neutral-400'}`}>
+                      {'labelIcon' in group ? group.labelIcon : null}
+                      {group.label}
+                      {group.active && <>: {group.summary}</>}
+                    </span>
+                    <HiChevronDown className={`h-3 w-3 shrink-0 text-neutral-500 transition-transform ${openGroup === group.key ? 'rotate-180' : ''}`} aria-hidden />
+                  </button>
+                </Fragment>
+              ))}
+            </div>
+          </div>
+        )}
+        {/* While the filters are open this row keeps one line of space, so choosing or clearing filters does not shift the page. */}
+        {(filtersOpen || activeFilters > 0) && (
+          <div className="flex min-h-7 flex-wrap items-center gap-2" aria-label={t('activeFilters')}>
             {[
               ...filterRows.filter((filter) => filter.selected.length > 0).map((filter) => ({ key: filter.key, label: `${filter.label}: ${filter.selected.map(filter.format).join(' / ')}` })),
               ...(planFilter !== 'all' ? [{ key: 'mine', label: t(`planFilters.${planFilter}`) }] : []),
@@ -536,43 +680,22 @@ export default function StudentDirectory() {
                 <HiXMark className="h-4 w-4" aria-hidden />
               </button>
             ))}
-            <button
-              type="button"
-              onClick={() => clearAllFilters()}
-              aria-label={t('ui:reset')}
-              title={t('ui:reset')}
-              className="flex h-7 w-7 items-center justify-center rounded border border-neutral-300 text-neutral-600 hover:border-ba-btn-blue dark:border-neutral-600 dark:text-neutral-300"
-            >
-              <HiArrowPath className="h-4 w-4" aria-hidden />
-            </button>
+            {activeFilters > 0 && (
+              <button
+                type="button"
+                onClick={() => clearAllFilters()}
+                // Same height and shape as the chips beside it, so it lines up on every wrapped row; the border sets it apart
+                className="inline-flex min-h-7 items-center gap-1 rounded border border-neutral-300 px-2 text-xs text-neutral-600 hover:border-ba-btn-blue dark:border-neutral-600 dark:text-neutral-300"
+              >
+                {t('ui:reset')}
+                <HiXMark className="h-4 w-4" aria-hidden />
+              </button>
+            )}
           </div>
         )}
-        {filtersOpen && (
-          <div id="student-filters" className="space-y-2">
-            <div className="flex flex-wrap gap-x-3 gap-y-1">
-              {filterGroups.map((group) => (
-                <button
-                  key={group.key}
-                  type="button"
-                  aria-expanded={openGroup === group.key}
-                  aria-controls="student-filter-options"
-                  onClick={() => setOpenGroup(openGroup === group.key ? null : group.key)}
-                  className={`flex min-h-7 min-w-0 items-center gap-1 border-b py-0.5 text-xs ${openGroup === group.key ? 'border-ba-btn-blue-dark dark:border-ba-btn-blue' : 'border-neutral-200 dark:border-neutral-800'}`}
-                >
-                  <span className={`inline-flex items-center gap-1 ${group.active ? 'font-medium' : 'text-neutral-600 dark:text-neutral-400'}`}>
-                    {'labelIcon' in group ? group.labelIcon : null}
-                    {group.label}
-                    {group.active && <>: {group.summary}</>}
-                  </span>
-                  <HiChevronDown className={`h-3 w-3 shrink-0 text-neutral-500 transition-transform ${openGroup === group.key ? 'rotate-180' : ''}`} aria-hidden />
-                </button>
-              ))}
-            </div>
-            {openGroup && (
-              <div id="student-filter-options" className="flex flex-wrap items-center gap-1 py-1">
-                {filterGroups.find((group) => group.key === openGroup)?.content}
-              </div>
-            )}
+        {filtersOpen && openGroup && (
+          <div id="student-filter-options" className="flex flex-wrap items-center gap-1 py-1">
+            {filterGroups.find((group) => group.key === openGroup)?.content}
           </div>
         )}
       </div>
@@ -585,7 +708,18 @@ export default function StudentDirectory() {
                 <span className="sr-only">{t('sortCriteria')}</span>
                 <select
                   value={sort}
-                  onChange={(event) => update('sort', event.target.value === 'default' ? '' : event.target.value)}
+                  onChange={(event) =>
+                    setParams(
+                      (previous) => {
+                        const next = new URLSearchParams(previous);
+                        if (event.target.value === 'default') next.delete('sort');
+                        else next.set('sort', event.target.value);
+                        next.delete('desc');
+                        return next;
+                      },
+                      { replace: true, preventScrollReset: true },
+                    )
+                  }
                   className="h-8 w-36 appearance-none rounded bg-transparent pl-2 pr-7 text-right text-sm focus:outline-2 focus:outline-ba-btn-blue dark:bg-neutral-900 sm:w-44"
                 >
                   {DIRECTORY_SORTS.map((value) => (
@@ -598,7 +732,7 @@ export default function StudentDirectory() {
               </label>
               <button
                 type="button"
-                onClick={() => update('desc', reversed ? '' : '1')}
+                onClick={() => update('desc', params.get('desc') === '1' ? '' : '1')}
                 title={reversed ? t('sortDescending') : t('sortAscending')}
                 aria-label={reversed ? t('sortDescending') : t('sortAscending')}
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded hover:bg-neutral-100 dark:hover:bg-neutral-800"
@@ -620,6 +754,7 @@ export default function StudentDirectory() {
               {value === 'table' ? t('ui:table') : t(`planViews.${value}`)}
             </button>
           ))}
+          {planView === 'table' && <TableColumnsMenu />}
           {!planView && (
             <button
               type="button"
@@ -636,10 +771,24 @@ export default function StudentDirectory() {
       {!planView && cardFieldsOpen && (
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {CARD_FIELDS.map((field) => (
-            <label key={field} className="flex min-h-7 cursor-pointer items-center gap-1.5 text-sm">
-              <input type="checkbox" checked={cardFields.includes(field)} onChange={() => toggleCardField(field)} className="h-4 w-4 cursor-pointer rounded border-neutral-300 text-blue-600" />
-              {cardFieldLabel(field)}
-            </label>
+            <Fragment key={field}>
+              <label className="flex min-h-7 cursor-pointer items-center gap-1.5 text-sm">
+                <input type="checkbox" checked={cardFields.includes(field)} onChange={() => toggleCardField(field)} className="h-4 w-4 cursor-pointer rounded border-neutral-300 text-blue-600" />
+                {cardFieldLabel(field)}
+              </label>
+              {/* Not a card field: the same app-wide setting as the one in the settings popup, kept here where it is used */}
+              {field === 'unrecruited' && (
+                <label className="flex min-h-7 cursor-pointer items-center gap-1.5 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={dimUnrecruited}
+                    onChange={(event) => setDimUnrecruited(event.currentTarget.checked)}
+                    className="h-4 w-4 cursor-pointer rounded border-neutral-300 text-blue-600"
+                  />
+                  {t('cardFields.dimUnrecruited')}
+                </label>
+              )}
+            </Fragment>
           ))}
         </div>
       )}
@@ -648,12 +797,21 @@ export default function StudentDirectory() {
           view={planView}
           shownIds={new Set(filtered.map((student) => student.Id))}
           order={filtered.map((student) => student.Id)}
+          listSearch={listSearch}
           schedules={schedules}
+          raidOptions={raidOptions}
           today={new Date().toISOString().slice(0, 10)}
           locale={locale}
         />
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(80px,1fr))] gap-2">
+        <div
+          className="grid grid-cols-[repeat(auto-fill,minmax(80px,1fr))] gap-2"
+          // The student page builds itself from the catalog in the browser, so it starts loading once a card is likely to
+          // be opened; loading it on arrival would cost every visitor the download
+          onPointerEnter={() => warmStudentSources(locale)}
+          onTouchStart={() => warmStudentSources(locale)}
+          onFocus={() => warmStudentSources(locale)}
+        >
           {filtered.map((student) => {
             const value = metric(student);
             // The sort value when sorting by one, otherwise the academy if the reader asked for it
@@ -663,7 +821,7 @@ export default function StudentDirectory() {
                 key={student.Id}
                 className="relative flex flex-col overflow-hidden rounded border border-neutral-200 hover:border-ba-btn-blue focus-within:border-ba-btn-blue dark:border-neutral-700"
               >
-                <Link to={studentLink(student.Id)} prefetch="intent" state={{ listSearch: params.toString() }} className="flex flex-col focus-visible:outline-2 focus-visible:outline-ba-btn-blue">
+                <Link to={studentLink(student.Id)} prefetch="intent" state={{ listSearch }} className="flex flex-col focus-visible:outline-2 focus-visible:outline-ba-btn-blue">
                   <div className="relative aspect-square w-full bg-neutral-100 dark:bg-neutral-800">
                     <div className={`h-full w-full ${dimmed(student.Id) ? 'opacity-40' : ''}`}>
                       <CombatStylePortrait studentId={student.Id} alt="" />

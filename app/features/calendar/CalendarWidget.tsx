@@ -58,7 +58,7 @@ export function CalendarWidget({ server, scheduleData: initialScheduleData }: Ca
   }, [ganttController.scrollLeft, ganttController.viewportWidth, ganttController.pixelsPerHour, checkEdges]);
 
   return (
-    <div className="w-full bg-white dark:bg-neutral-900 rounded-xl overflow-hidden border border-neutral-200 dark:border-neutral-800 shadow-sm transition-opacity duration-300">
+    <div className="w-full bg-white dark:bg-neutral-900 rounded-sm overflow-hidden border border-neutral-200 dark:border-neutral-800 transition-opacity duration-300">
       <div className="pb-2">
         <GanttChart
           data={{

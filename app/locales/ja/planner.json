@@ -67,7 +67,7 @@
       "studentGrowthPlanner": "全ての生徒の育成計画を一元管理し、必要な素材を計算します。",
       "equipmentFarmingPlanner": "生徒の育成計画に基づき、装備ファーミングを最適化します。",
       "favorCalculator": "目標の絆ランクに到達するために必要な贈り物を計算します。",
-      "itemScanner": "インベントリのスクリーンショットをスキャンして、所持しているアイテムを自動的に入力します。",
+      "itemScanner": "インベントリのスクリーンショット、動画、共有したゲーム画面をスキャンして所持アイテムを確認・更新します。",
       "studentScanner": "生徒のプロフィール画面を左右にスワイプしながら録画した画面録画をスキャンして、育成情報を自動的に入力します。"
     },
     "farmingPlan": "周回計画",
@@ -139,8 +139,10 @@
     "resourceEfficiencyShopLimit": " 最大{{limit}}回",
     "resourceEfficiencyShopTierPurchase": " {{tier}}段階 · {{from}}~{{to}}回目の購入",
     "resourceEfficiencyShopTier": " {{tier}}段階",
-    "resourceEfficiencyClearedStages": "全ステージクリア済み",
-    "resourceEfficiencyClearedStagesHint": "チェックすると、ストーリーを含む全ステージをクリア済みで初回報酬も受取済みとみなし、クリアAPと初回報酬を計算せず周回のみ計算します。",
+    "resourceEfficiencyClearedStages": "全ステージの初回報酬を獲得済み",
+    "resourceEfficiencyClearedStagesHint": "チェックすると、ストーリーやミニゲームを含む全ステージの初回報酬を受取済みとみなし、クリアAPと初回報酬を計算せず周回のみ計算します。",
+    "resourceEfficiencyClearedStagesTotal": "ステージ初回クリア報酬と累積報酬を全て獲得済み",
+    "resourceEfficiencyClearedStagesTotalHint": "チェックすると、全ステージの初回報酬とイベントの累積報酬を受取済みとみなし、クリアAPとそれらの報酬を計算せず周回のみ計算します。",
     "resourceEfficiencyPlanStep": "段階",
     "resourceEfficiencyPlanSpent": "消費AP",
     "resourceEfficiencyStepRepeat": "周回 {{count}}回",
@@ -203,6 +205,7 @@
     "expandView": "展開",
     "inventoryFilterAll": "全アイテム",
     "inventoryFilterNeeded": "必要分のみ",
+    "inventoryShowAllConfirm": "目標に不要なアイテムは非表示です。「全アイテム」に切り替えますか？",
     "sortedByDeficit": "不足分が多い順 (必要数優先)",
     "sortLabel": "ソート:",
     "sortByRarity": "レアリティ",
@@ -536,6 +539,11 @@
     "approxFallback": "配置数が多すぎるため近似値を表示しています",
     "nextBest": "最高確率",
     "dpAssumption": "盤面に合うすべての配置を数えて計算します。すべての配置が等確率と仮定します。掘って空だったセルは「空き」で、宝物を見つけたら形を選んで左上のセルをクリックして置きます。再クリックで解除します。",
+    "certainOpen": "確定オープン",
+    "certainOpenHelp": "空きマスを1つめくるたびに1カウントされ、{{n}}を消費して未発見の宝物のうち最も小さい宝物のマスを1つめくります。ボードを更新するとリセットされます。",
+    "certainOpenNone": "使わない",
+    "certainOpenAsap": "すぐ使う",
+    "certainOpenBank": "ためて一気に使う",
     "otherCalculators": "他の計算機",
     "otherCalculatorsNote": "よく知られた宝探しシミュレーターのサイトです。検証済みの結果が必要な場合は、こちらを参照してください。"
   },
@@ -566,7 +574,7 @@
     "roundBreakdown": "周回別報酬",
     "roundHeader": "周回",
     "roundLabel": "{{round}}周回",
-    "roundLoopLabel": "{{round}}周回~ (繰り返し)"
+    "roundLoopLabel": "{{round}}周回~\n(繰り返し)"
   },
   "dice_race": {
     "title": "すごろく",
@@ -575,6 +583,8 @@
     "nodeLabel": "{{id}}マス",
     "moveForward": "+{{count}}マス移動",
     "lapRewards": "完走報酬",
+    "lapLabel": "{{lap}}周目",
+    "afterCompletion": "完走後",
     "lapFinishCount": "{{count}}周完走",
     "startLap": "開始周回",
     "startPos": "開始位置",
@@ -631,7 +641,8 @@
       "skillsCurrent": "スキル (現在)",
       "skillsTarget": "スキル (目標)",
       "equipmentCurrent": "装備 (現在)",
-      "equipmentTarget": "装備 (目標)"
+      "equipmentTarget": "装備 (目標)",
+      "basicStats": "基本ステータス"
     },
     "headerField": {
       "focus": "注目",
@@ -689,7 +700,7 @@
   "growthCard": {
     "stats": "基本情報",
     "recruited": "獲得済み",
-    "unrecruited": "未獲得",
+    "unrecruited": "獲得予定",
     "unrecruitedNote": "まだ獲得していない生徒です。現在の値は獲得直後の状態に固定され、獲得時の星と目標のみ入力できます。",
     "unrecruitedConfirm": "未獲得に切り替えると、入力した現在の値が獲得直後の状態に初期化されます。続行しますか？",
     "includeInEventsQuestion": "どのイベントの計算に含めますか？",
@@ -706,7 +717,9 @@
     "tooltipMaxTargets": "目標ステータスのみ最大値に設定します。",
     "tooltipMaxAll": "現在および目標ステータスをすべて最大まで成長させます。",
     "globalActions": "クイック操作",
-    "searchEvents": "イベントを追加..."
+    "searchEvents": "イベントを追加...",
+    "goalSchedule": "目標スケジュール",
+    "noIntermediateGoals": "中間目標はまだありません。"
   },
   "accordion": {
     "btnMin": "最小",
@@ -738,10 +751,14 @@
     "labels": {
       "current": "現在",
       "target": "目標",
-      "choiceBox": "選択ボックス"
+      "choiceBox": "贈り物選択ボックス",
+      "ownedGifts": "所持プレゼント",
+      "calcOptions": "計算オプション"
     },
     "actions": {
       "reset": "すべての贈り物をリセット",
+      "resetConfirm": "すべての贈り物の所持数と贈り物選択ボックスを0にリセットしますか？",
+      "clickToEdit": "クリックして編集",
       "craftingFill": "好みの贈り物に変換",
       "showPreferredOnly": "好みのみ表示"
     },
@@ -771,13 +788,23 @@
     },
     "craftNodes": {
       "title": "おすすめ製造ノード",
+      "tierHeading": "製造 {{tier}}段階目",
       "colNode": "ノード",
       "colSpawn": "出現",
+      "colGifts": "獲得できる贈り物",
       "colExp": "製造1回EXP",
       "tierBest": "最善選択時の平均",
       "help": "このノードを1回製造したときの、選択中の生徒基準の期待絆EXP。「お気に入りギフトに変換」ON時は変換価値も含む。",
       "spawnHelp": "製造時に提示される5つのノードにこのノードが含まれる確率。",
-      "randomPool": "ランダムギフトプール",
+      "randomPoolNormal": "通常の贈り物{{count}}種からランダム",
+      "randomPoolNormalWithAmount": "通常の贈り物{{count}}種からランダム {{amount}}",
+      "randomPoolPremium": "高級贈り物{{count}}種からランダム",
+      "randomPoolPremiumWithAmount": "高級贈り物{{count}}種からランダム {{amount}}",
+      "randomPoolMixed": "通常{{normal}}種・高級{{premium}}種からランダム",
+      "randomPoolMixedWithAmount": "通常{{normal}}種・高級{{premium}}種からランダム {{amount}}",
+      "amountRange": "{{min}}~{{max}}個",
+      "amountSingle": "{{min}}個",
+      "amountRangeText": "{{min}}~{{max}}",
       "empty": "この生徒が好む製造ギフトはありません"
     },
     "rules": {
@@ -1381,6 +1408,7 @@
         "footer_ticket_note": "青輝石 + 期間限定チケット（青輝石換算）"
       },
       "log": {
+        "forecast": "予測収入",
         "fixed_daily_sunday": "日次/週次/マンスリー等の固定収入",
         "fixed_daily": "日次/マンスリー等の固定収入",
         "monthly_extra": "月間追加収入（月初）",
@@ -1568,7 +1596,8 @@
       "unit_pulls": "回",
       "rank_label": "{{priority}}番",
       "banner_avg_cost": "バナー平均消費",
-      "free_pulls_label": "無料{{count}}連"
+      "free_pulls_label": "無料{{count}}連",
+      "eraid_ticket_hint": "大決戦 {{names}} のチケット使用を推奨"
     },
     "pulls": "Pulls",
     "survival_rate": "Survival Rate",
@@ -1607,6 +1636,28 @@
       }
     },
     "v3": {
+      "custom": {
+        "add": "カスタム募集を追加",
+        "edit": "編集",
+        "confirm": "{{name}}と募集計画を削除しますか？",
+        "overlap": "他の募集と期間が重なっています。計画の重複をご確認ください。",
+        "name": "募集名",
+        "defaultName": "未発表フェス",
+        "ordinaryName": "未発表ピックアップ",
+        "kind": "募集タイプ",
+        "regular": "通常",
+        "fesLimited": "フェス限定",
+        "days": "期間（日）",
+        "start": "開始日",
+        "free": "無料募集回数",
+        "virtual": "未発表の生徒",
+        "addVirtual": "+ 仮の生徒「{{name}}」を追加",
+        "search": "生徒名を検索または入力",
+        "future": "{{date}}以降の青輝石の自動収入",
+        "stop": "収入を停止",
+        "trend": "収入傾向を反映・1日{{amount}}個",
+        "forecast": "予測収入"
+      },
       "page": {
         "loading": "保存された募集計画を読み込み中…",
         "intro": "資源の収入と募集目標を設定して、青輝石の残高と募集結果を予測しましょう。",
@@ -1635,6 +1686,9 @@
         "aria_must": "{{name}}、必須",
         "aria_skip": "{{name}}、募集しない",
         "plan_title": "募集計画",
+        "student_review": "{{name}}の生徒評価",
+        "student_details": "生徒詳細を見る",
+        "student_reviews": "募集対象の生徒評価",
         "active_count": "有効{{count}}件",
         "view_aria": "募集計画の表示",
         "simple_tip": "簡略表示でバナーを素早く選択できます。",
@@ -1668,6 +1722,7 @@
         "title": "青輝石タイムライン"
       },
       "run": {
+        "active_past_notice": "選択中の終了済み募集{{count}}件も計算に含まれます。無料募集、チケット、募集チャージが青輝石の消費量に影響することがあります。",
         "err_finish": "シミュレーションを完了できませんでした。再実行するか、JSエンジンを選択してください。",
         "err_start": "シミュレーションを開始できませんでした。再実行するか、JSエンジンを選択してください。",
         "recalc": "再計算",
@@ -1790,7 +1845,7 @@
   "itemScanner": {
     "title": "アイテムスキャナー",
     "beta": "Beta",
-    "description": "インベントリのスクリーンショットまたはスクロール録画をスキャンして所持アイテムを更新します",
+    "description": "インベントリのスクリーンショット、動画、共有したゲーム画面をスキャンして所持アイテムを確認・更新します。",
     "modelInfo": "アイコンデータ、AIモデル、ランタイムファイルの合計で約{{size}}MBをダウンロードします。一部は初回スキャン時にダウンロードされ、ダウンロードしたファイルはブラウザーにキャッシュされます。",
     "processingLocal": "すべての処理は完全にあなたのデバイス上で行われます",
     "noServerData": "画像やデータがサーバーに送信されることは一切ありません。そのため、認識の失敗は開発者にはわかりません。うまく認識されないスクリーンショットがあった場合は、添付して報告してください：",
@@ -1852,6 +1907,7 @@
     "belowThreshold": "(しきい値未満)",
     "backButton": "戻る",
     "fastDecodeMode": "高速デコード(WebCodecs)",
+    "wasmDecodeMode": "WASM互換モード",
     "compatPlaybackMode": "互換再生モード",
     "compatPlaybackWarning": "互換再生モードでは一部のフレームが欠落し、認識精度が低下したり、処理が遅くなったりする場合があります。認識結果を確認し、別のブラウザーでもお試しください。",
     "videoPreview": "動画プレビュー",
@@ -1876,7 +1932,7 @@
     "title": "生徒育成スキャナー",
     "description": "生徒のプロフィール画面を左右にスワイプしながら録画した画面録画をスキャンして、育成情報を自動的に入力します。",
     "modelInfo": "生徒育成スキャナーはオンデバイスAIモデルを使用します（約{{size}}MB、初回ロード後にキャッシュされます）。",
-    "technicalInfo": "WebCodec動画デコード · PP-OCRテキスト認識 · MobileNetV4の埋め込み・色特徴による装備照合 · ポートレートヒストグラムマッチング ·",
+    "technicalInfo": "{{decoder}} 動画デコード · PP-OCRテキスト認識 · MobileNetV4の埋め込み・色特徴による装備照合 · ポートレートヒストグラムマッチング ·",
     "loadingEquipmentClassifier": "装備分類器を読み込み中…",
     "loadingTextRecognitionModel": "テキスト認識モデルを読み込み中…",
     "devicePerformanceNotice": "動画デコードはサーバーへのアップロードなしで、お使いの端末上で行われます。低スペック端末やモバイル端末では処理が大幅に遅くなったり、メモリ不足になる場合があります。",
@@ -1904,6 +1960,17 @@
     "reviewListLabel": "認識された生徒一覧",
     "newStudent": "新規",
     "changedOnly": "変更のみ表示",
+    "filter": "フィルター",
+    "filterSearchPlaceholder": "生徒名を検索",
+    "filterClear": "フィルターをクリア",
+    "filterKind": {
+      "new": "新規",
+      "changed": "変更あり",
+      "unconfirmed": "未確認",
+      "excluded": "除外",
+      "unrecognized": "認識されていません"
+    },
+    "confirmShortcutHint": "ショートカット: Shift+Enter",
     "expandList": "リストを展開",
     "collapseList": "リストを折りたたむ",
     "notRecognized": "認識されませんでした",
@@ -2009,12 +2076,15 @@
     "rewardsTitle": "総獲得報酬"
   },
   "inventory": {
-    "title": "アイテム管理",
-    "description": "保有中のすべてのリソースを一目で確認し、成長計画に必要な数量との差を確認できます。",
+    "backToInventory": "インベントリに戻る",
+    "title": "インベントリ",
+    "description": "保有中のすべてのリソースを一目で確認し、今後の入手見込みと成長計画に対する不足数を確認できます。",
     "sortByType": "タイプ + ID",
     "toggleAdvancedFilters": "高度なフィルター",
     "targetComparison": "目標と比較",
     "onlyOwned": "1個以上を表示",
+    "includeExpectedIncome": "予定収入を含む",
+    "includeExpectedIncomeTooltip": "所持数に既知のスケジュール終了までの予定収入（イベント・総力戦・大決戦など）を加えて差分・不足数を計算します。収入設定はアイテム詳細で変更できます。",
     "selectPlans": "注目生徒 ({{selected}}/{{total}})",
     "noResourcesToShow": "表示するリソースがありません。",
     "studentNeeds": "生徒ごとの必要数 ({{count}})",
@@ -2029,8 +2099,34 @@
       "deficit": "不足数"
     },
     "emptyMessage": "注目生徒の計画に必要なリソースがありません。",
+    "combinedShortage": "関心生徒の合計で{{amount}}個不足",
+    "incomeSummary": {
+      "planner": "プランナー",
+      "auto": "自動（プランなし）",
+      "autoAll": "自動（全体）",
+      "destAuto": "倍率優先"
+    },
     "helperShowOwned": "保有 {{owned}} / 必要 {{needed}}",
-    "uwSummaryTooltip": "武器種ボーナスを含む・全等級合算"
+    "uwSummaryTooltip": "武器種ボーナスを含む・全等級合算",
+    "autoIncome": {
+      "open": "イベント自動計算",
+      "title": "イベント収入の自動計算",
+      "trialNote": "試験機能です。設定は保存されず、再読み込みでリセットされます。",
+      "fixedOnly": "ショップのみ",
+      "empty": "自動計算する予定イベントがありません。",
+      "error": "計算失敗",
+      "overBudget": "イベント期間のAP {{budget}} を超過",
+      "bonus": "ボーナス: 育成計画の生徒 + イベント開始前に始まるバナーでガチャ計画に入れた生徒 (入手確率に関係なく含む)",
+      "premiumGift": "高級プレゼント",
+      "pyroRefills": "青輝石回復",
+      "defaultsNote": "青輝石回復と戦術対抗戦の回数はイベント開催週の入手見込みの週設定に従い、上の値は初期値です。",
+      "fixedOnlyNote": "ショップのみ: チェックしたショップアイテムを最少のAPで買って離脱します。残りのAPはキャンペーン2倍に使うものとします。",
+      "strategyNote": "配布生徒がいるイベントは周回、それ以外はショップのみが初期の戦略です。周回の目標はイベントプランナーと同じ初期値 (生徒の神名文字 → 神名のカケラ → 生徒) です。",
+      "boughtOut": "購入済み",
+      "runningNote": "開催中: 今日からのAPのみ計算します",
+      "intro": "チェックしたイベントの収入をイベントプランナーの資源効率計算機で計算し、予想収入に加えます。イベントプランナーにプランを保存したイベントは、チェックしなければそのプランの結果を、チェックするとこの表の設定で計算した結果を使います。"
+    },
+    "groupByType": "種類別"
   },
   "minigame_tank": {
     "upgrade": "戦車強化",
@@ -2050,21 +2146,120 @@
     "no_rewards": "計算された報酬がありません"
   },
   "itemOutlook": {
-    "dropSources": "ドロップ先",
+    "dropSources": "入手先",
     "legendCovered": "オレンジ = 入手予定で充足"
   },
   "materialTable": {
     "obtainable": "入手可能量",
     "deficit": "不足",
+    "optionalBuy": "計画外のコインショップ・ハード周回で最大 +{{amount}}",
+    "optionalBuyStep": "{{item}}ショップで購入可能",
+    "optionalBuyStepHard": "ハード周回で入手可能",
+    "coveredByPurchase": "計画外の購入とハード周回で充足可能",
+    "coveredByIncome": "入手予定で充足",
     "view": {
-      "grid": "グリッド"
+      "grid": "グリッド",
+      "matrix": "マトリクス"
     },
     "level": {
       "split": "分割"
     },
     "kind": {
-      "eventFixed": "イベントショップ・ミッション",
-      "coinShop": "コインショップ"
+      "coinShop": "コインショップ",
+      "eventAuto": "イベント (自動計算)"
     }
+  },
+  "outlook": {
+    "title": "入手見込み",
+    "eventBatch": "イベント一括設定",
+    "defaultDest": "残りAPの使い道",
+    "dest": {
+      "auto": "倍率優先（なければノーマル）",
+      "normal": "ノーマル",
+      "hard": "ハード",
+      "credit": "特別依頼 クレジット",
+      "report": "特別依頼 レポート",
+      "none": "使わない"
+    },
+    "supply": "AP供給",
+    "eventAp": "イベント",
+    "shortfall": "AP {{ap}} 不足",
+    "carry": "AP {{ap}} 残り",
+    "pvpBuy": "戦術対抗戦のAP購入",
+    "coins": "獲得 {{income}} · 使用 {{spend}}",
+    "noIncome": "この週に見込まれる収入はありません。",
+    "weekNote": "週はメンテナンス日から始まります。当日のAPは現在時刻から残り時間に応じて見積もります。イベントのAPを先に引き、残りで周回し、不足分は翌週に繰り越します。キャンペーン2・3倍を反映します。",
+    "itemKinds": "{{count}}種",
+    "itemKindsOf": "{{count}}/{{total}}種",
+    "totalIn": "{{range}} · {{week}}の週に合算",
+    "raidUnplanned": "インベントリで計画していないモードです。インベントリの総力戦・大決戦設定で既定値を決めると変更できます。",
+    "monthlyPass": "月額パス",
+    "monthlyPassHint": "指名手配・学園交流会チケット1日+6枚、学園交流会の消費AP −10",
+    "halfPass": "月額パス(ハーフ)",
+    "halfPassHint": "指名手配・学園交流会チケット1日+3枚、学園交流会の消費AP −5",
+    "dungeonMode": {
+      "off": "使用しない",
+      "even": "均等配分",
+      "shortage": "不足分優先"
+    },
+    "dungeonHint": "毎日チケットを最高難易度にすべて使います。均等配分は種類ごとに同じ枚数を割り当て、不足分優先は目標に足りないドロップが最も多い種類にその日のチケットをまとめます。韓国サーバーは日本サーバーで変わったドロップを、そのとき開催されたイベントが韓国で始まる日から反映します。",
+    "tickets": "チケット{{count}}枚",
+    "ticketsPerDay": "チケット1日{{count}}枚"
+  },
+  "itemScannerV2": {
+    "legacy": "旧バージョン",
+    "intro": "インベントリをスキャンして数量を確認します。",
+    "guide": "アイテムの数量が見えるように、インベントリをゆっくりスクロールします。",
+    "type": "アイテムの種類",
+    "files": "画像・動画を追加",
+    "uploadTitle": "インベントリのスクリーンショットまたは録画動画",
+    "drop": "複数のファイルをドロップまたは貼り付けできます。",
+    "dropHint": "複数のファイルをドロップするか、クリップボードから貼り付けます。",
+    "share": "画面共有を開始",
+    "shareName": "画面共有",
+    "sharing": "共有中のゲームでインベントリをゆっくりスクロールしてください。",
+    "shareHint": "ゲームウィンドウを共有し、インベントリをゆっくりスクロールします。",
+    "unsupported": "このブラウザーは画面共有に対応していません。",
+    "stopShare": "共有を終了",
+    "stop": "スキャンを停止",
+    "clear": "すべてクリア",
+    "queue": "入力キュー",
+    "scanning": "スキャン中",
+    "done": "完了",
+    "pending": "待機中",
+    "error": "失敗",
+    "stopped": "停止",
+    "elapsed": "経過",
+    "eta": "残り時間",
+    "speed": "速度",
+    "review": "認識結果を確認",
+    "visible": "表示項目を選択",
+    "empty": "アイテムを認識できませんでした。インベントリ画面が鮮明か確認してください。",
+    "all": "すべて",
+    "uncertain": "要確認",
+    "changed": "数量を変更",
+    "search": "アイテムを検索",
+    "selectAll": "すべて選択",
+    "current": "所持数",
+    "quantity": "反映する数量",
+    "apply": "選択した{{count}}件を反映",
+    "applied": "{{count}}件のアイテムを反映しました。",
+    "none": "条件に一致するアイテムはありません。",
+    "capture": "キャプチャ画像",
+    "close": "閉じる",
+    "inventory": "インベントリを見る",
+    "loading": "スキャナーを準備中",
+    "resetPrompt": "入力キューと確認中の結果をすべて消去しますか？",
+    "local": "認識データはすべてこの端末で処理されます。Safariやモバイルなど一部の環境では、性能が制限される場合があります。",
+    "optIn": "今後アップロードする画像・動画をスキャナー改善のため匿名で共有します。",
+    "privacy": "同意後に追加した画像・動画の原本のみ開発者に送信します。画面共有の内容は送信されません。",
+    "contribution": "スキャナー改善に協力",
+    "liveItems": "最近認識したアイテム",
+    "waiting": "アイテムの認識を待機中",
+    "item": "アイテム",
+    "failed": "スキャンを開始できません。ファイル形式または画面共有の権限を確認してください。",
+    "iconError": "アイテム情報を読み込めませんでした。ページを再読み込みしてください。",
+    "compat": "WASM互換モード",
+    "threads": "{{count}}スレッド"
   }
 }

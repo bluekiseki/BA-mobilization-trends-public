@@ -392,7 +392,7 @@ const EmblemTreemap: React.FC<EmblemTreemapProps> = ({
 
   return (
     // (Keep user-modified height of 600px)
-    <div className="w-full h-96 md:h-[600px] mb-6">
+    <div className="w-full h-96 md:h-150 mb-6">
       <ResponsiveContainer width="100%" height="100%">
         <Treemap data={hierarchyData} dataKey="count" nameKey="name" isAnimationActive={false} content={(props) => <CustomizedContent {...props} />}>
           <Tooltip content={<CustomTooltip totalCount={totalCount} />} />

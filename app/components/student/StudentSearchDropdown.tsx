@@ -135,17 +135,10 @@ function StudentSearchDropdown({ students, selectedStudentId, setSelectedStudent
         onOpenChange={setShowDropdown}
         placeholder={t('studentSearchPlaceholder')}
         inputId="student-search"
-        inputClassName="w-full px-4 py-1 text-base border border-neutral-300 dark:border-neutral-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 dark:bg-neutral-700 dark:text-white dark:placeholder-neutral-400"
+        inputClassName="w-full py-1 pl-4 pr-8 text-base border border-neutral-300 dark:border-neutral-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 dark:bg-neutral-700 dark:text-white dark:placeholder-neutral-400"
         className="relative w-full"
         itemCount={filteredStudents.length}
         onSelectIndex={(i) => handleSelectStudent(parseInt(filteredStudents[i][0]))}
-        inputSuffix={
-          <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
-            <svg className={`h-5 w-5 text-neutral-400 dark:text-neutral-500 transform transition-transform duration-200 ${showDropdown ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor">
-              <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
-            </svg>
-          </div>
-        }
       >
         {(highlightedIndex, onHighlight) => (
           <ul className="absolute z-50 w-full mt-1 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg max-h-60 overflow-auto transition-colors duration-300">

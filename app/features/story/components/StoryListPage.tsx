@@ -3,6 +3,7 @@ import { StoryList } from './StoryList';
 import { StoryShell } from './StoryShell';
 import { useStoryIndex, useStoryLang } from './useStoryIndex';
 import { useStoryListScroll } from './useStoryListScroll';
+import { resolveCharacter } from '../logic/storyIndex';
 
 export function StoryListPage() {
   const { index, releases, error } = useStoryIndex();
@@ -10,7 +11,7 @@ export function StoryListPage() {
   useStoryListScroll(index !== null);
   const [params] = useSearchParams();
   const requested = params.get('character');
-  const character = index && requested && index.chars[requested] ? requested : null;
+  const character = index ? resolveCharacter(index, requested) : null;
 
   return (
     <StoryShell lang={lang} onLang={setLang} langQuery={query} error={error} loading={!index}>

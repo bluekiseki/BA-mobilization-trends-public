@@ -36,7 +36,7 @@ interface EventPlanStoreState {
   setAlreadyPurchasedCounts: (eventId: number, counts: Record<number, number>) => void;
   setRunCounts: (eventId: number, counts: Record<number, number>) => void;
   setFirstClears: (eventId: number, clears: Record<number, boolean>) => void;
-  setClearedStages: (eventId: number, cleared: Record<string, boolean>) => void;
+  setAllFirstClaimed: (eventId: number, claimed: boolean) => void;
   setStagePrio: (eventId: number, prio: Record<number, StagePrio>) => void;
   setPriorityItemId: (eventId: number, itemId: number | null) => void;
   setCompletedMissions: (eventId: number, missions: Set<number>) => void;
@@ -78,10 +78,7 @@ interface EventPlanStoreState {
   setTotalRewardCurrentAmount: (eventId: number, amount: number) => void;
   setTotalRewardTargetAmount: (eventId: number, amount: number) => void;
 
-  setCachedTotalItems: (
-    eventId: number,
-    cached: { savedAt: number; gained: Record<string, { amount: number; isBonusApplied: boolean }>; spent: Record<string, { amount: number; isBonusApplied: boolean }>; availableAp: number },
-  ) => void;
+  setCachedTotalItems: (eventId: number, cached: NonNullable<EventPlan['cachedTotalItems']>) => void;
 
   // Action to reset all plans (for data import/export)
   resetAllPlans: (allPlans: Record<string, Partial<EventPlan>>) => void;
@@ -130,7 +127,7 @@ export const useEventPlanStore = create<EventPlanStoreState>()(
         setAlreadyPurchasedCounts: (eventId, counts) => updatePlanForEvent(eventId, { alreadyPurchasedCounts: counts }),
         setRunCounts: (eventId, counts) => updatePlanForEvent(eventId, { runCounts: counts }),
         setFirstClears: (eventId, clears) => updatePlanForEvent(eventId, { firstClears: clears }),
-        setClearedStages: (eventId, cleared) => updatePlanForEvent(eventId, { clearedStages: cleared }),
+        setAllFirstClaimed: (eventId, claimed) => updatePlanForEvent(eventId, { allFirstClaimed: claimed }),
         setStagePrio: (eventId, prio) => updatePlanForEvent(eventId, { stagePrio: prio }),
         setPriorityItemId: (eventId, itemId) => updatePlanForEvent(eventId, { priorityItemId: itemId }),
         setCompletedMissions: (eventId, missions) =>
@@ -218,7 +215,7 @@ export const usePlanForEvent = (eventId: number) => {
     setFirstClears: (updater: (prev: Record<number, boolean>) => Record<number, boolean>) => {
       if (eventId) actions.setFirstClears(eventId, updater(plan.firstClears || {}));
     },
-    setClearedStages: (cleared: Record<string, boolean>) => eventId && actions.setClearedStages(eventId, cleared),
+    setAllFirstClaimed: (claimed: boolean) => eventId && actions.setAllFirstClaimed(eventId, claimed),
     setStagePrio: (updater: (prev: Record<number, StagePrio>) => Record<number, StagePrio>) => {
       if (eventId) actions.setStagePrio(eventId, updater(plan.stagePrio || {}));
     },
@@ -282,12 +279,7 @@ export const usePlanForEvent = (eventId: number) => {
     },
     setTotalRewardCurrentAmount: (amount: number) => eventId && actions.setTotalRewardCurrentAmount(eventId, amount),
     setTotalRewardTargetAmount: (amount: number) => eventId && actions.setTotalRewardTargetAmount(eventId, amount),
-    setCachedTotalItems: (cached: {
-      savedAt: number;
-      gained: Record<string, { amount: number; isBonusApplied: boolean }>;
-      spent: Record<string, { amount: number; isBonusApplied: boolean }>;
-      availableAp: number;
-    }) => eventId && actions.setCachedTotalItems(eventId, cached),
+    setCachedTotalItems: (cached: NonNullable<EventPlan['cachedTotalItems']>) => eventId && actions.setCachedTotalItems(eventId, cached),
     setMinigameCCGConfig: (config: CcgRunInput[]) => {
       if (eventId) actions.setMinigameCCGConfig(eventId, config);
     },
@@ -301,7 +293,7 @@ export const usePlanForEvent = (eventId: number) => {
     ...plan,
     // Farming optimization priority item
     priorityItemId: plan.priorityItemId ?? null,
-    clearedStages: plan.clearedStages ?? {},
+    allFirstClaimed: plan.allFirstClaimed ?? false,
     // Minigame fields: provide defaults so consumers always get a valid value
     finalCardFlips: plan.finalCardFlips ?? 0,
     treasureStartRound: plan.treasureStartRound ?? 1,

@@ -1,11 +1,13 @@
 // components/planner/resources/ItemIncomeSection.tsx
+import { useScheduleDay } from '~/utils/displayTime';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import PvpCoinSection from '~/features/inventory/components/PvpCoinSection';
 import { RaidConfigFields } from './RaidConfigFields';
+import { JfdCoinSelect } from './JfdCoinSelect';
 import { MULTIFLOOR_WB_KEYS } from '~/features/inventory/logic/resourceEventAdapters';
 import { multifloorSeasonTotals, type MultifloorRewards, type RewardServer } from '~/utils/itemOutlook';
-import { DEFAULT_RAID_CONFIG } from '~/data/raidCoinData';
+import { DEFAULT_RAID_CONFIG, seasonCaps } from '~/data/raidCoinData';
 import type { RaidDetailConfig } from '~/data/raidCoinData';
 import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
 import type { Locale } from '~/utils/i18n/config';
@@ -67,21 +69,19 @@ export interface ItemIncomeSectionProps {
 // ─── Sub-sections ─────────────────────────────────────────────────────────────
 
 function JfdSection({ jfd }: { jfd: JfdProps }) {
-  const { t } = useTranslation('resources');
+  const day = useScheduleDay();
+  const { t } = useTranslation(['resources', 'ui']);
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-3">
-        <label className="text-xs text-neutral-500 dark:text-neutral-400 whitespace-nowrap">{t('income.defaultDailyCoins')}</label>
-        <input
-          type="number"
-          min={40}
-          max={140}
-          step={5}
+        <label className="text-xs text-neutral-500 dark:text-neutral-400 whitespace-nowrap">{t('income.defaultCoinsPerRun')}</label>
+        <JfdCoinSelect
           value={jfd.jfdDefaultDailyCoins}
-          onChange={(e) => jfd.onUpdate({ jfdDefaultDailyCoins: Math.min(140, Math.max(40, Number(e.target.value) || 80)) })}
+          onChange={(coins) => coins !== null && jfd.onUpdate({ jfdDefaultDailyCoins: coins })}
+          ariaLabel={t('income.defaultCoinsPerRun')}
           className={`w-24 ${INPUT_CLS}`}
         />
-        <span className="text-xs text-neutral-400 dark:text-neutral-500">{t('income.coinsPerDay')}</span>
+        <span className="text-xs text-neutral-400 dark:text-neutral-500">{t('income.coinsPerRun')}</span>
       </div>
 
       {jfd.jfdConfigItems.length > 0 && (
@@ -93,23 +93,20 @@ function JfdSection({ jfd }: { jfd: JfdProps }) {
               <div key={item.id} className="flex items-center gap-2">
                 <span className="text-xs text-neutral-600 dark:text-neutral-300 shrink-0">S{item.id.replace('jfd-', '')}</span>
                 <span className="text-xs text-neutral-400 dark:text-neutral-500 shrink-0">
-                  {item.startTime.slice(0, 10)} – {item.endTime?.slice(0, 10) ?? item.startTime.slice(0, 10)}
+                  {day(item.startTime)} – {day(item.endTime ?? item.startTime)}
                 </span>
-                <input
-                  type="number"
-                  min={40}
-                  max={140}
-                  step={5}
-                  placeholder={String(jfd.jfdDefaultDailyCoins)}
-                  value={override ?? ''}
-                  onChange={(e) => {
-                    const v = e.target.value === '' ? null : Math.min(140, Math.max(40, Number(e.target.value)));
+                <JfdCoinSelect
+                  value={override ?? null}
+                  fallback={jfd.jfdDefaultDailyCoins}
+                  defaultLabel={t('ui:default')}
+                  ariaLabel={`S${item.id.replace('jfd-', '')} ${t('income.coinsPerRun')}`}
+                  onChange={(v) => {
                     const next = { ...jfd.jfdPerPeriodCoins };
                     if (v === null) delete next[item.id];
                     else next[item.id] = v;
                     jfd.onUpdate({ jfdPerPeriodCoins: next });
                   }}
-                  className={`w-20 ${INPUT_CLS}`}
+                  className={`w-28 ${INPUT_CLS}`}
                 />
               </div>
             );
@@ -121,6 +118,7 @@ function JfdSection({ jfd }: { jfd: JfdProps }) {
 }
 
 function RaidSection({ raid }: { raid: RaidProps }) {
+  const day = useScheduleDay();
   const { t, i18n } = useTranslation('resources');
   const { t: t_ui } = useTranslation('ui');
 
@@ -167,7 +165,7 @@ function RaidSection({ raid }: { raid: RaidProps }) {
                     <span className="text-xs font-semibold text-neutral-700 dark:text-neutral-200 truncate" title={title}>
                       {title}
                     </span>
-                    <span className="ml-2 text-[10px] text-neutral-400 dark:text-neutral-500">{item.startTime.slice(0, 10)}</span>
+                    <span className="ml-2 text-[10px] text-neutral-400 dark:text-neutral-500">{day(item.startTime)}</span>
                   </div>
                   <button
                     onClick={() => raid.setRaidDetailConfig(item.id, hasOverride ? null : (globalConfig ?? DEFAULT_RAID_CONFIG))}
@@ -182,7 +180,7 @@ function RaidSection({ raid }: { raid: RaidProps }) {
                 </div>
                 {!hasOverride && !globalConfig && <p className="text-[11px] text-neutral-400 dark:text-neutral-500">{t('income.noDefaultSet')}</p>}
                 {!hasOverride && globalConfig && <p className="text-[11px] text-neutral-400 dark:text-neutral-500">{t('income.usingDefaultConfig')}</p>}
-                {hasOverride && config && <RaidConfigFields config={config} isRaid={isRaid} onChange={(c) => raid.setRaidDetailConfig(item.id, c)} />}
+                {hasOverride && config && <RaidConfigFields config={config} isRaid={isRaid} caps={seasonCaps(item)} onChange={(c) => raid.setRaidDetailConfig(item.id, c)} />}
               </div>
             );
           })}
@@ -237,6 +235,7 @@ function ExpertPermitSection({ expertPermit }: { expertPermit: ExpertPermitProps
 }
 
 function WBSection({ wb }: { wb: WBProps }) {
+  const day = useScheduleDay();
   const { t, i18n } = useTranslation('resources');
   const locale = i18n.language as Locale;
   const maxFloorCap = Math.max(97, ...Object.values(wb.rewards ?? {}).flatMap((floors) => Object.keys(floors).map(Number)));
@@ -275,7 +274,7 @@ function WBSection({ wb }: { wb: WBProps }) {
                 <span className="text-xs text-neutral-700 dark:text-neutral-200 min-w-0 shrink truncate" title={title}>
                   {title}
                 </span>
-                <span className="text-[10px] text-neutral-400 dark:text-neutral-500 shrink-0">{item.startTime.slice(0, 10)}</span>
+                <span className="text-[10px] text-neutral-400 dark:text-neutral-500 shrink-0">{day(item.startTime)}</span>
                 <div className="flex items-center gap-2 ml-auto shrink-0">
                   <label className="text-xs text-neutral-500 dark:text-neutral-400">{t('income.override')}</label>
                   <input

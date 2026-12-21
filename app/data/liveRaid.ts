@@ -1,3 +1,5 @@
+import { getTerrainLabel } from '~/components/raid/teran';
+import { typecolor } from '~/components/raid/raidToString';
 import type { GameServer, RaidInfo } from '~/types/data';
 import type { Locale } from '~/utils/i18n/config';
 import bossData from '~/data/bossdata.json';
@@ -56,22 +58,34 @@ type BossDataMap = Record<string, BossDataEntry>;
 // ] as RaidInfo[];
 
 // Cutoff scores / max level are not part of the schedule; the /live page pulls the real numbers from R2.
-const PLACEHOLDER_CNT: RaidInfo['Cnt'] = { All: 20000, Lunatic: 1, Torment: 1, Insane: 1 };
 const PLACEHOLDER_MAX_LV = 90;
+const PLACEHOLDER_TOP_DIFFICULTIES = ['Lunatic', 'Torment', 'Insane'] as const;
+
+// Placeholder clear counts: 1 for the schedule's max difficulty and every lower top difficulty, 0 above it.
+// An unknown or missing difficulty falls back to Lunatic (all three available).
+function placeholderCnt(maxDifficulty: string | undefined): RaidInfo['Cnt'] {
+  const found = PLACEHOLDER_TOP_DIFFICULTIES.findIndex((name) => name === maxDifficulty);
+  const start = found < 0 ? 0 : found;
+  const [Lunatic, Torment, Insane] = PLACEHOLDER_TOP_DIFFICULTIES.map((_, i) => (i >= start ? 1 : 0));
+  return { All: 20000, Lunatic, Torment, Insane };
+}
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 // GMT+9 wall-clock string ("YYYY-MM-DD HH:mm:ss"), matching the format the entries used to be written in by hand.
-const toKstDateString = (iso: string) => new Date(new Date(iso).getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ');
+const toGmt9DateString = (iso: string) => new Date(new Date(iso).getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ');
 
 // Derived from the JP raid schedule instead of a hand-maintained list: the most recently started raid.
 function getCurrentLiveRaid(server: GameServer = 'jp') {
-  const now = Date.now();
-  const raidTrack = loadScheduleDataV2({ server, tracksToLoad: ['raid'] }).tracks.raid ?? [];
+  return findCurrentLiveRaid(server).current;
+}
 
-  return raidTrack
-    .filter((item) => (item.type === 'raid' || item.type === 'eraid') && new Date(item.startTime).getTime() <= now)
-    .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
-    .at(-1);
+// `nextStartMs` is when the current season stops being the latest started one (Infinity if none is scheduled).
+function findCurrentLiveRaid(server: GameServer) {
+  const now = Date.now();
+  const raidTrack = (loadScheduleDataV2({ server, tracksToLoad: ['raid'] }).tracks.raid ?? []).filter((item) => item.type === 'raid' || item.type === 'eraid');
+  const started = raidTrack.filter((item) => new Date(item.startTime).getTime() <= now).sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
+  const nextStartMs = Math.min(Infinity, ...raidTrack.map((item) => new Date(item.startTime).getTime()).filter((ms) => ms > now));
+  return { current: started.at(-1), nextStartMs };
 }
 
 // Round a partial day up: a 4-day, 4-hour raid is displayed as 5 days.
@@ -90,7 +104,7 @@ export function getRaidSeasonPeriods(type: 'raid' | 'eraid'): Record<string, { s
   const periods: Record<string, { start: string; end: string }> = {};
   for (const item of track) {
     if (item.type !== type) continue;
-    periods[item.id.split('-')[1]] = { start: toKstDateString(item.startTime).slice(0, 10), end: toKstDateString(item.endTime).slice(0, 10) };
+    periods[item.id.split('-')[1]] = { start: toGmt9DateString(item.startTime).slice(0, 10), end: toGmt9DateString(item.endTime).slice(0, 10) };
   }
   return periods;
 }
@@ -100,11 +114,23 @@ function buildLiveRaidInfos(server: GameServer = 'jp', scheduled?: ReturnType<ty
   if (!current) return [];
 
   const season = current.id.split('-')[1];
-  const date = toKstDateString(current.startTime);
+  const date = toGmt9DateString(current.startTime);
   const location = current.details?.terrain ?? '';
 
   if (current.type === 'raid') {
-    return [{ Id: `R${season}`, Boss: current.bossKey ?? '', Location: location, Date: date, Alias: '', MaxLv: PLACEHOLDER_MAX_LV, Cnt: PLACEHOLDER_CNT }];
+    const armor = current.details?.armorType;
+    return [
+      {
+        Id: `R${season}`,
+        ArmorTypes: armor && Object.hasOwn(typecolor, armor) ? [armor] : undefined,
+        Boss: current.bossKey ?? '',
+        Location: location,
+        Date: date,
+        Alias: '',
+        MaxLv: PLACEHOLDER_MAX_LV,
+        Cnt: placeholderCnt(current.details?.maxDifficulty),
+      },
+    ];
   }
 
   // Grand Assault — one entry per defense type.
@@ -116,13 +142,22 @@ function buildLiveRaidInfos(server: GameServer = 'jp', scheduled?: ReturnType<ty
     Date: date,
     Alias: '',
     MaxLv: PLACEHOLDER_MAX_LV,
-    Cnt: PLACEHOLDER_CNT,
+    Cnt: placeholderCnt(boss.difficulty),
   }));
 }
 
-const cached: Partial<Record<GameServer, RaidInfo[]>> = {};
+// The current season only changes when the next season starts, so a memo valid until that instant never serves a
+// stale season to a long-lived process (dev server, warm Worker isolate), and SSR and the client agree until then.
+const cached: Partial<Record<GameServer, { infos: RaidInfo[]; expiresAt: number }>> = {};
 // Lazy + memoized: keeps schedule data out of client bundles that only need live raid metadata.
-const getLiveRaidInfos = (server: GameServer = 'jp') => (cached[server] ??= buildLiveRaidInfos(server));
+const getLiveRaidInfos = (server: GameServer = 'jp') => {
+  const hit = cached[server];
+  if (hit && hit.expiresAt > Date.now()) return hit.infos;
+  const { current, nextStartMs } = findCurrentLiveRaid(server);
+  const infos = buildLiveRaidInfos(server, current);
+  cached[server] = { infos, expiresAt: nextStartMs };
+  return infos;
+};
 
 /** Schedule-derived placeholder for the season currently running on `server`, so it can be selected before statistics exist. */
 export const getLiveRaidInfo = (locale: Locale, server: GameServer = 'jp') => {
@@ -157,5 +192,9 @@ export function getScheduledRaidInfo(locale: Locale, server: GameServer = 'jp'):
   return (loadScheduleDataV2({ server, tracksToLoad: ['raid'] }).tracks.raid ?? [])
     .filter((item) => item.type === 'raid' || item.type === 'eraid')
     .flatMap((item) => buildLiveRaidInfos(server, item))
-    .map((raid) => ({ ...raid, Boss: bosses[raid.Boss]?.name[language] ?? raid.Boss }));
+    .map((raid) => ({
+      ...raid,
+      Boss: bosses[raid.Boss]?.name[language] ?? raid.Boss,
+      Location: Array.isArray(raid.Location) ? raid.Location.map((terrain) => getTerrainLabel(terrain, locale)) : getTerrainLabel(raid.Location, locale),
+    }));
 }

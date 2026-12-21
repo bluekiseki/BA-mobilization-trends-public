@@ -50,12 +50,13 @@ function ApSelect({ value, onChange, placeholder }: { value: number | undefined;
   );
 }
 
-function normalizeCampaignStorageKey(value: string | undefined): 'Normal' | 'Hard' | 'Commission' | null {
+function normalizeCampaignStorageKey(value: string | undefined): 'Normal' | 'Hard' | 'Commission' | 'TacticalRelay' | null {
   if (!value) return null;
   const normalized = value.toLowerCase();
   if (normalized === 'normal') return 'Normal';
   if (normalized === 'hard') return 'Hard';
   if (normalized === 'commission') return 'Commission';
+  if (normalized === 'tacticalrelay') return 'TacticalRelay';
   return null;
 }
 
@@ -104,7 +105,7 @@ export default function APSchedulePanel_v2({
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  const CAMPAIGN_TYPES = ['Normal', 'Hard', 'Commission'];
+  const CAMPAIGN_TYPES = ['Normal', 'Hard', 'Commission', 'TacticalRelay'];
 
   const sorted = useMemo(() => schedules.filter((s) => new Date(s.end) >= today).sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime()), [schedules]);
 
@@ -144,14 +145,14 @@ export default function APSchedulePanel_v2({
             {showCampaignBulk && (
               <div className="mt-3 space-y-2">
                 {/* ×2 / ×3 header */}
-                <div className="grid grid-cols-[3rem_1fr_1fr] gap-2 text-[10px] text-neutral-400 dark:text-neutral-500 text-center" style={monoStyle}>
+                <div className="grid grid-cols-[5rem_1fr_1fr] gap-2 text-[10px] text-neutral-400 dark:text-neutral-500 text-center" style={monoStyle}>
                   <div />
                   <div>×2</div>
                   <div>×3</div>
                 </div>
                 {CAMPAIGN_TYPES.map((key) => (
-                  <div key={key} className="grid grid-cols-[3rem_1fr_1fr] gap-2 items-center">
-                    <span className="text-xs text-neutral-500 dark:text-neutral-400 whitespace-nowrap" style={monoStyle}>
+                  <div key={key} className="grid grid-cols-[5rem_1fr_1fr] gap-2 items-center">
+                    <span className="text-xs text-neutral-500 dark:text-neutral-400 truncate" title={getLocalizedCampaignLabel(key, tCal as (key: string) => string)} style={monoStyle}>
                       {getLocalizedCampaignLabel(key, tCal as (key: string) => string)}
                     </span>
                     {[2, 3].map((mult) => {

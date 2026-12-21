@@ -2,7 +2,7 @@ import { acceptEditOrder, clearEditOrder, currentEditIds, nextEditId, observeEdi
 import { SYNC_STORES, SYNC_TRACKED_STORES, type MirroredStore } from './crossTabPersistence';
 import { editHistory } from './history/history';
 import { readLocalProfile } from './history/profileSnapshot';
-import { eventPlanEditValue, isEventCacheOnly } from '~/utils/eventPlanValue';
+import { eventPlanEditValue, isEventCacheOnly, withEventPlanDeviceCache } from '~/utils/eventPlanValue';
 import { sameProfileValue } from '~/utils/profileDataComparison';
 import {
   getPersistenceContext,
@@ -20,6 +20,7 @@ import { useEventPlanStore, type EventPlan } from './planner/useEventPlanStore';
 import { useEquipmentPlanStore } from './planner/useEquipmentPlanStore';
 import { useResourcePlanStore } from './planner/useResourcePlanStore';
 import { useRaidHistoryStore } from './planner/useRaidHistoryStore';
+import { useRaidPlanStore } from './planner/useRaidPlanStore';
 import { useGachaHistoryStore } from './planner/useGachaHistoryStore';
 import { ProfileDataSchemas, type ProfileDataKey } from '~/schemas/profileDataValidation';
 
@@ -378,6 +379,7 @@ function clearPlannerStores(): void {
   useResourcePlanStore.getState().resetAll();
   useEventPlanStore.setState({ plans: {} });
   useRaidHistoryStore.setState({ entries: [] });
+  useRaidPlanStore.setState({ plans: [] });
   useGachaHistoryStore.setState({ entries: [] });
 }
 
@@ -387,6 +389,7 @@ export function applyProfileData(key: string, value: unknown, origin: 'local' | 
     else if (key === 'equipmentPlan') useEquipmentPlanStore.setState({ runCounts: {}, farmingDays: 1, normalMultiplier: 2, hardMultiplier: 2, campaignSource: 'jp' });
     else if (key === 'resourcePlan') useResourcePlanStore.getState().resetAll();
     else if (key === 'raidHistory') useRaidHistoryStore.setState({ entries: [] });
+    else if (key === 'raidPlans') useRaidPlanStore.setState({ plans: [] });
     else if (key === 'gachaHistory') useGachaHistoryStore.setState({ entries: [] });
     else if (key.startsWith('eventPlans:')) {
       const eventId = key.slice(11);
@@ -405,7 +408,7 @@ export function applyProfileData(key: string, value: unknown, origin: 'local' | 
   }
   if (key.startsWith('eventPlans:')) {
     const eventId = key.slice(11);
-    useEventPlanStore.setState((state) => ({ plans: { ...state.plans, [eventId]: value } }));
+    useEventPlanStore.setState((state) => ({ plans: { ...state.plans, [eventId]: withEventPlanDeviceCache(value, state.plans[eventId]) as Partial<EventPlan> } }));
   } else if (key === 'growthPlans' && typeof value === 'object' && value !== null) {
     useGlobalStore.setState(value as Record<string, unknown>);
   } else if (key === 'equipmentPlan' && typeof value === 'object' && value !== null) {
@@ -418,6 +421,9 @@ export function applyProfileData(key: string, value: unknown, origin: 'local' | 
   } else if (key === 'raidHistory') {
     const validated = ProfileDataSchemas.raidHistory.safeParse(value);
     if (validated.success) useRaidHistoryStore.setState(validated.data);
+  } else if (key === 'raidPlans') {
+    const validated = ProfileDataSchemas.raidPlans.safeParse(value);
+    if (validated.success) useRaidPlanStore.setState(validated.data);
   } else if (key === 'gachaHistory') {
     const validated = ProfileDataSchemas.gachaHistory.safeParse(value);
     if (validated.success) useGachaHistoryStore.setState(validated.data);
@@ -426,7 +432,28 @@ export function applyProfileData(key: string, value: unknown, origin: 'local' | 
   }
 }
 
+/** Event plans this device persisted for the current profile; device caches survive the in-memory reset there. */
+function readDeviceEventPlans(): Record<string, unknown> {
+  const name = useEventPlanStore.persist.getOptions().name;
+  const raw = name ? safeLocalStorage.getItem(name) : null;
+  const context = getPersistenceContext(raw);
+  const { currentUserId, currentProfileId } = useSyncStore.getState();
+  if (!raw || !context || context.userId !== currentUserId || context.profileId !== currentProfileId) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !('state' in parsed)) return {};
+    const state = parsed.state;
+    if (!state || typeof state !== 'object' || !('plans' in state)) return {};
+    const plans = state.plans;
+    return plans && typeof plans === 'object' && !Array.isArray(plans) ? (plans as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
 function applyRows(rows: ProfileDataRow[], preservedValues: Map<string, unknown>): void {
+  const memoryPlans: Record<string, unknown> = useEventPlanStore.getState().plans;
+  const devicePlans = readDeviceEventPlans();
   applyWithoutSyncPush(() => {
     withoutLocalPersistence(clearPlannerStores);
     const values = new Map(rows.map((row) => [row.key, row.value]));
@@ -438,8 +465,10 @@ function applyRows(rows: ProfileDataRow[], preservedValues: Map<string, unknown>
     for (const [key, pending] of pendingChanges) values.set(key, pending.value);
     const eventPlans: Record<string, Partial<EventPlan>> = {};
     for (const [key, value] of values) {
-      if (key.startsWith('eventPlans:') && value !== null) eventPlans[key.slice(11)] = value as Partial<EventPlan>;
-      else applyProfileData(key, value);
+      if (key.startsWith('eventPlans:') && value !== null) {
+        const eventId = key.slice(11);
+        eventPlans[eventId] = withEventPlanDeviceCache(value, memoryPlans[eventId], devicePlans[eventId]) as Partial<EventPlan>;
+      } else applyProfileData(key, value);
     }
     useEventPlanStore.setState({ plans: eventPlans });
     // Missing rows still need their final empty value published, without an intermediate reset.
@@ -448,6 +477,7 @@ function applyRows(rows: ProfileDataRow[], preservedValues: Map<string, unknown>
       ['equipmentPlan', () => useEquipmentPlanStore.setState({})],
       ['resourcePlan', () => useResourcePlanStore.setState({})],
       ['raidHistory', () => useRaidHistoryStore.setState({})],
+      ['raidPlans', () => useRaidPlanStore.setState({})],
       ['gachaHistory', () => useGachaHistoryStore.setState({})],
     ] as const)
       if (!values.has(key)) publish();

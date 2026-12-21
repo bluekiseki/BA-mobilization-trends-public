@@ -1,21 +1,13 @@
 // app/components/heatmap/ChartControls.tsx
 
-import { useState, memo, useCallback } from 'react';
+import { useState, memo, useId, useMemo } from 'react';
 import StudentSearchDropdown from '../../../../components/student/StudentSearchDropdown';
 import { StarRating } from '../../../../components/student/StarRating';
 import { useChartControlsStore } from '../chartControlsStore';
 import { useShallow } from 'zustand/react/shallow';
 import TooltipSlider from '../../../../components/common/HandleTooltip';
 import 'rc-slider/assets/index.css';
-import { raidToString, raidToStringTsx } from '../../../../components/raid/raidToString';
-
-function debounce<T extends unknown[]>(func: (...args: T) => void, wait: number) {
-  let timeout: ReturnType<typeof setTimeout> | null = null;
-  return (...args: T) => {
-    if (timeout !== null) clearTimeout(timeout);
-    timeout = setTimeout(() => func(...args), wait);
-  };
-}
+import { raidToStringDated, raidToStringTsx, useRaidDateSetting } from '../../../../components/raid/raidToString';
 
 import React from 'react';
 import { ToggleButtonGroup } from '../../../../components/common/ToggleButtonGroup';
@@ -23,6 +15,7 @@ import type { Student } from '~/types/data';
 import { useTranslation } from 'react-i18next';
 import { difficultyInfo } from '../../../../components/raid/Difficulty';
 import { getBossTypeOptions, type BossTypeSelect } from '../bossType';
+import { countRaidsByBossType, countRaidsByDifficulty } from '../raidFacetCounts';
 import { RaidPicker, type RaidPickerOption } from '../ranking/RaidPicker';
 import { CheckboxSelect, type CheckboxSelectOption } from '../../../../components/common/CheckboxSelect';
 import type { Locale } from '~/utils/i18n/config';
@@ -30,48 +23,56 @@ import { CustomNumberInput } from '../../../../components/common/CustomInput';
 import StudentProfileCard from '../StudentProfileCard';
 import { getCombatStyleGroupRosterIds, isCombatStyleMerged } from '~/utils/combatStyle';
 import { SheetIcon } from '~/components/common/SheetIcon';
+import type { UsageRankSelection } from '~/utils/studentUsageAssets';
+
+const RANK_PRESETS = [100, 1000, 5000, 10000];
 
 interface ChartControlsProps {
   students: Record<number, Student>;
   // Hide the student picker and profile card when the host page already fixes the student
   hideStudentPicker?: boolean;
+  rankFilter?: { value: UsageRankSelection; onChange: (value: UsageRankSelection) => void };
+}
+
+/** Widen a range that holds no season with records to the nearest such season. */
+function snapRangeToData([start, end]: [number, number], seasons: readonly number[]): [number, number] {
+  if (seasons.length === 0 || seasons.some((x) => x >= start && x <= end)) return [start, end];
+  const after = seasons.find((x) => x > end);
+  const before = seasons.findLast((x) => x < start);
+  const nearest = after === undefined || (before !== undefined && start - before <= after - end) ? before : after;
+  if (nearest === undefined) return [start, end];
+  return [Math.min(start, nearest), Math.max(end, nearest)];
 }
 
 const SliderComponent = ({
   fullXRange,
   labelMap,
   xRange,
-  setXRange,
+  onCommit,
 }: {
   fullXRange: [number, number];
   labelMap: Record<number, React.ReactNode>;
   xRange: [number, number];
-  setXRange: (range: [number, number]) => void;
-}) => {
-  const handleSliderChange = useCallback(
-    debounce((value: number | number[]) => {
-      if (Array.isArray(value)) {
-        setXRange([value[0], value[1]]);
-      }
-    }, 300), // Run in 300ms
-    [setXRange],
-  );
+  onCommit: (range: [number, number]) => void;
+}) => (
+  // Commit on release so a range without records can be snapped before it is applied
+  <TooltipSlider
+    range
+    showAllTipsWhileDragging
+    min={fullXRange[0]}
+    max={fullXRange[1]}
+    step={1}
+    labelMap={labelMap}
+    defaultValue={xRange}
+    tipProps={{ overlayInnerStyle: { minHeight: 'auto' } }}
+    onChangeComplete={(value) => {
+      if (Array.isArray(value)) onCommit([value[0], value[1]]);
+    }}
+  />
+);
 
-  return (
-    <TooltipSlider
-      range
-      min={fullXRange[0]}
-      max={fullXRange[1]}
-      step={1}
-      labelMap={labelMap}
-      defaultValue={xRange}
-      tipProps={{ overlayInnerStyle: { minHeight: 'auto' } }}
-      onChange={handleSliderChange}
-    />
-  );
-};
-
-const ChartControls = ({ students, hideStudentPicker = false }: ChartControlsProps) => {
+const ChartControls = ({ students, hideStudentPicker = false, rankFilter }: ChartControlsProps) => {
+  const gmt9 = useRaidDateSetting();
   const { t, i18n } = useTranslation('charts', {
     keyPrefix: 'heatmap.control',
   });
@@ -79,7 +80,9 @@ const ChartControls = ({ students, hideStudentPicker = false }: ChartControlsPro
   const { t: t_g } = useTranslation('game');
   const { t: t_raids } = useTranslation('raidInfo');
   const locale = i18n.language as Locale;
-  const difficultyOptions = difficultyInfo.filter(({ name }) => name !== 'Extreme').map(({ name }) => ({ value: name, label: t_raids(name) })) satisfies CheckboxSelectOption<string>[];
+  const rankLimitId = useId();
+  const [editingRank, setEditingRank] = useState(false);
+  const customRank = editingRank || (typeof rankFilter?.value === 'number' && !RANK_PRESETS.includes(rankFilter.value));
 
   const {
     selectedStudentId,
@@ -98,12 +101,14 @@ const ChartControls = ({ students, hideStudentPicker = false }: ChartControlsPro
     xRange,
     setXRange,
     fullXRange,
+    seasonsWithData,
     availableZValueCounter,
     selectedDifficulties,
     setSelectedDifficulties,
     selectedBossTypes,
     setSelectedBossTypes,
     getFilteredRaidInfoByDifficulty,
+    raidInfo,
     combatStyleViewMode,
     setCombatStyleViewMode,
   } = useChartControlsStore(
@@ -124,16 +129,29 @@ const ChartControls = ({ students, hideStudentPicker = false }: ChartControlsPro
       xRange: state.xRange,
       setXRange: state.setXRange,
       fullXRange: state.fullXRange,
+      seasonsWithData: state.seasonsWithData,
       availableZValueCounter: state.availableZValueCounter,
       selectedDifficulties: state.selectedDifficulties,
       setSelectedDifficulties: state.setSelectedDifficulties,
       selectedBossTypes: state.selectedBossTypes,
       setSelectedBossTypes: state.setSelectedBossTypes,
       getFilteredRaidInfoByDifficulty: state.getFilteredRaidInfoByDifficulty,
+      raidInfo: state.raidInfo,
       combatStyleViewMode: state.combatStyleViewMode,
       setCombatStyleViewMode: state.setCombatStyleViewMode,
     })),
   );
+
+  const difficultyCounts = useMemo(() => countRaidsByDifficulty(raidInfo, selectedBossTypes), [raidInfo, selectedBossTypes]);
+  const bossTypeCounts = useMemo(() => countRaidsByBossType(raidInfo, selectedDifficulties), [raidInfo, selectedDifficulties]);
+  const difficultyOptions = useMemo(
+    () =>
+      difficultyInfo
+        .filter(({ name }) => name !== 'Extreme')
+        .map(({ name }) => ({ value: name, label: t_raids(name), count: difficultyCounts.get(name) ?? 0 })) satisfies CheckboxSelectOption<string>[],
+    [t_raids, difficultyCounts],
+  );
+  const bossTypeOptions = useMemo(() => getBossTypeOptions(locale).map((option) => ({ ...option, count: bossTypeCounts.get(option.value) ?? 0 })), [locale, bossTypeCounts]);
 
   const [tempRankWidth, setTempRankWidth] = useState<number>(rankwidth);
   // The slider is uncontrolled (defaultValue), so remount it when the range is set from a picker
@@ -142,21 +160,32 @@ const ChartControls = ({ students, hideStudentPicker = false }: ChartControlsPro
   const formRosterIds = selectedStudentId && isCombatStyleMerged(selectedStudentId) ? getCombatStyleGroupRosterIds(selectedStudentId) : [];
 
   const labelMap: Record<number, React.ReactNode> = xLabels.reduce<Record<number, React.ReactNode>>((map, raid, index) => {
-    map[index] = raidToString(raid, locale, true);
+    map[index] = raidToStringDated(raid, locale, gmt9);
     return map;
   }, {});
 
-  const pickerOptions: RaidPickerOption[] = xLabels.map((raid, index) => ({
-    index,
-    text: `${raid.Id} ${raidToString(raid, locale, true)}`,
-    label: (
-      <>
-        <span className="font-bold text-blue-600 dark:text-blue-400">{raid.Id}</span> {raidToString(raid, locale, true)}
-      </>
-    ),
-  }));
-  const rangeStart = Math.max(fullXRange[0], xRange[0]);
-  const rangeEnd = Math.min(fullXRange[1], xRange[1]);
+  // Only seasons with records can bound the range, so the picked range is never empty
+  const seasonSet = new Set(seasonsWithData);
+  const pickerOptions: RaidPickerOption[] = xLabels.flatMap((raid, index) =>
+    seasonsWithData.length > 0 && !seasonSet.has(index)
+      ? []
+      : [
+          {
+            index,
+            text: `${raid.Id} ${raidToStringDated(raid, locale, gmt9)}`,
+            label: (
+              <>
+                <span className="font-bold text-blue-600 dark:text-blue-400">{raid.Id}</span> {raidToStringDated(raid, locale, gmt9)}
+              </>
+            ),
+          },
+        ],
+  );
+  // Mirror the processor: a range without records (e.g. kept from another student) shows every season
+  const rangeHasData = seasonsWithData.length === 0 || seasonsWithData.some((x) => x >= xRange[0] && x <= xRange[1]);
+  const shownRange: [number, number] = rangeHasData ? xRange : fullXRange;
+  const rangeStart = Math.max(fullXRange[0], shownRange[0]);
+  const rangeEnd = Math.min(fullXRange[1], shownRange[1]);
   // Keep the range ordered by moving the opposite handle when the handles would cross
   const pickRange = (start: number, end: number) => {
     setXRange([start, end]);
@@ -170,7 +199,7 @@ const ChartControls = ({ students, hideStudentPicker = false }: ChartControlsPro
   };
 
   // The two buttons light up for the state they describe, so an empty selection does not look like everything is picked
-  const allZSelected = availableZValueCounter.size > 0 && selectedZValues.size === availableZValueCounter.size;
+  const allZSelected = availableZValueCounter.size > 0 && [...availableZValueCounter.keys()].every((grade) => selectedZValues.has(grade));
   const noneZSelected = selectedZValues.size === 0;
   const zButtonOn = 'text-black bg-ba-btn-blue hover:bg-sky-400 dark:hover:bg-sky-500';
   const zButtonOff = 'text-neutral-700 dark:text-neutral-300 bg-ba-btn-gray dark:bg-neutral-600 hover:bg-neutral-300 dark:hover:bg-neutral-500';
@@ -181,7 +210,7 @@ const ChartControls = ({ students, hideStudentPicker = false }: ChartControlsPro
 
   return (
     <div data-component-name="ChartControls">
-      <hr className="border-neutral-300 dark:border-neutral-700 my-3 transition-colors duration-300" />
+      {(!hideStudentPicker || formRosterIds.length > 0) && <hr className="border-neutral-300 dark:border-neutral-700 my-3 transition-colors duration-300" />}
       {/* Student Search + Profile Card */}
       {!hideStudentPicker && (
         <div className="mb-2">
@@ -269,6 +298,56 @@ const ChartControls = ({ students, hideStudentPicker = false }: ChartControlsPro
                 </button>
               </div>
             </div>
+            {rankFilter && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor={rankLimitId} className="text-sm font-medium text-neutral-600 dark:text-neutral-400">
+                  {t('displayOptions.rankLimit')}
+                </label>
+                <select
+                  id={rankLimitId}
+                  value={customRank ? 'custom' : rankFilter.value}
+                  onChange={(event) => {
+                    const value = event.currentTarget.value;
+                    setEditingRank(value === 'custom');
+                    if (value !== 'custom') rankFilter.onChange(value === 'platinum' ? 'platinum' : Number(value));
+                  }}
+                  className="rounded-md border border-neutral-300 px-2 py-1 text-sm dark:border-neutral-600 dark:bg-neutral-700"
+                >
+                  <option value="platinum">{t('displayOptions.rankPlatinum')}</option>
+                  {RANK_PRESETS.map((rank) => (
+                    <option key={rank} value={rank}>
+                      {t('displayOptions.rankTop', { rank: rank.toLocaleString(locale) })}
+                    </option>
+                  ))}
+                  <option value="custom">{t('displayOptions.rankCustom')}</option>
+                </select>
+                {customRank && (
+                  <form
+                    className="flex w-full justify-end"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const rank = Number(new FormData(event.currentTarget).get('rankLimit'));
+                      if (Number.isSafeInteger(rank) && rank > 0) rankFilter.onChange(rank);
+                    }}
+                  >
+                    <input
+                      aria-label={t('displayOptions.rankLimit')}
+                      name="rankLimit"
+                      type="number"
+                      min={1}
+                      max={Number.MAX_SAFE_INTEGER}
+                      step={1}
+                      required
+                      defaultValue={typeof rankFilter.value === 'number' ? rankFilter.value : ''}
+                      className="w-24 rounded-l-md border border-neutral-300 px-2 py-0.5 text-sm tabular-nums dark:border-neutral-600 dark:bg-neutral-700"
+                    />
+                    <button type="submit" className="rounded-r-md bg-ba-btn-blue px-3 py-1 text-xs font-semibold text-neutral-900 hover:bg-ba-btn-blue-dark">
+                      {t_ui('apply')}
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
             <div className="flex justify-between items-center">
               <label className="text-sm font-medium text-neutral-600 dark:text-neutral-400 transition-colors duration-300">{t('displayOptions.X-Threshold')}</label>
               <div className="flex items-center">
@@ -294,7 +373,7 @@ const ChartControls = ({ students, hideStudentPicker = false }: ChartControlsPro
                 options={difficultyOptions}
                 selectedValues={selectedDifficulties}
                 onChange={(next) => setSelectedDifficulties(next.size === 0 ? new Set(['All']) : next)}
-                allOption={{ value: 'All', label: t_ui('all') }}
+                allOption={{ value: 'All', label: t_ui('all'), count: difficultyCounts.get('All') ?? 0 }}
                 className="w-32"
               />
             </div>
@@ -302,11 +381,11 @@ const ChartControls = ({ students, hideStudentPicker = false }: ChartControlsPro
               <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300 whitespace-nowrap">{t_g('boss_armor_type')}</label>
               <CheckboxSelect<BossTypeSelect>
                 ariaLabel={t_g('boss_armor_type')}
-                options={getBossTypeOptions(locale)}
+                options={bossTypeOptions}
                 colorDotsInTrigger={false}
                 selectedValues={selectedBossTypes}
                 onChange={(next) => setSelectedBossTypes(next.size === 0 ? new Set(['All']) : next)}
-                allOption={{ value: 'All', label: t_ui('all') }}
+                allOption={{ value: 'All', label: t_ui('all'), count: bossTypeCounts.get('All') ?? 0 }}
                 className="w-32"
               />
             </div>
@@ -368,27 +447,37 @@ const ChartControls = ({ students, hideStudentPicker = false }: ChartControlsPro
         <div>
           <h3 className="text-sm font-semibold text-neutral-700 dark:text-neutral-200 mb-2">{t('raidRange.title')}</h3>
           <div className="w-full text-center text-sm text-neutral-700 dark:text-neutral-400 mb-2 transition-colors duration-300 flex flex-col sm:flex-row justify-center">
-            <RaidPicker options={pickerOptions} value={rangeEnd} onSelect={pickEnd} align="left" ariaLabel={t_ui('end')}>
-              {(chevron) => (
-                <span>
-                  <span className="font-semibold text-blue-600 dark:text-blue-400 transition-colors duration-300">{xLabels[rangeEnd]?.Id}</span>
-                  {chevron}
-                  <span className="text-xs text-neutral-500 dark:text-neutral-400 ml-1 transition-colors duration-300">{raidToStringTsx(xLabels[rangeEnd], locale, true)}</span>
-                </span>
-              )}
-            </RaidPicker>
-            <span className="mx-2 font-medium">—</span>
-            <RaidPicker options={pickerOptions} value={rangeStart} onSelect={pickStart} align="right" ariaLabel={t_ui('start')}>
+            <RaidPicker options={pickerOptions} value={rangeStart} otherValue={rangeEnd} onSelect={pickStart} align="left" ariaLabel={t_ui('start')}>
               {(chevron) => (
                 <span>
                   <span className="font-semibold text-blue-600 dark:text-blue-400 transition-colors duration-300">{xLabels[rangeStart]?.Id}</span>
                   {chevron}
-                  <span className="text-xs text-neutral-500 dark:text-neutral-400 ml-1 transition-colors duration-300">{raidToStringTsx(xLabels[rangeStart], locale, true)}</span>
+                  <span className="text-xs text-neutral-500 dark:text-neutral-400 ml-1 transition-colors duration-300">{raidToStringTsx(xLabels[rangeStart], locale, true, false, gmt9)}</span>
+                </span>
+              )}
+            </RaidPicker>
+            <span className="mx-2 font-medium">—</span>
+            <RaidPicker options={pickerOptions} value={rangeEnd} otherValue={rangeStart} onSelect={pickEnd} align="right" ariaLabel={t_ui('end')}>
+              {(chevron) => (
+                <span>
+                  <span className="font-semibold text-blue-600 dark:text-blue-400 transition-colors duration-300">{xLabels[rangeEnd]?.Id}</span>
+                  {chevron}
+                  <span className="text-xs text-neutral-500 dark:text-neutral-400 ml-1 transition-colors duration-300">{raidToStringTsx(xLabels[rangeEnd], locale, true, false, gmt9)}</span>
                 </span>
               )}
             </RaidPicker>
           </div>
-          <SliderComponent key={sliderKey} fullXRange={fullXRange} labelMap={labelMap} xRange={xRange} setXRange={setXRange} />
+          <SliderComponent
+            key={`${sliderKey}-${rangeHasData}`}
+            fullXRange={fullXRange}
+            labelMap={labelMap}
+            xRange={shownRange}
+            onCommit={(range) => {
+              const snapped = snapRangeToData(range, seasonsWithData);
+              if (snapped[0] !== range[0] || snapped[1] !== range[1]) setSliderKey((key) => key + 1);
+              setXRange(snapped);
+            }}
+          />
           <hr className="border-neutral-300 dark:border-neutral-700 my-3 transition-colors duration-300" />
         </div>
       </div>

@@ -63,7 +63,7 @@ export function NoticeWidget() {
   ];
 
   return (
-    <div className="w-full border-y md:border md:rounded-xl border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 overflow-hidden">
+    <div className="w-full border-y md:border md:rounded-sm border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 overflow-hidden">
       {/* Toolbar */}
       <div className="flex flex-col border-b border-neutral-100 dark:border-neutral-700 px-3 sm:flex-row sm:items-center sm:justify-between">
         {/* Server Tab */}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useScheduleDay } from '~/utils/displayTime';
 import { data, useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import { Trans, useTranslation } from 'react-i18next';
 import 'rc-tooltip/assets/bootstrap.css';
@@ -89,6 +90,7 @@ export function links() {
 }
 
 export default function MyGachaHistoryPage() {
+  const day = useScheduleDay();
   const { title, description, locale } = useLoaderData<typeof loader>();
   const { t } = useTranslation(['mypage', 'ui', 'game', 'planner', 'common']);
   const { t: t_planner } = useTranslation('planner');
@@ -194,7 +196,7 @@ export default function MyGachaHistoryPage() {
       return [
         {
           id: bannerId,
-          label: `${SERVER_LABEL[banner.server]} · ${bannerLabel(banner, studentNames)}`,
+          label: `${SERVER_LABEL[banner.server]} · ${bannerLabel(banner, studentNames, day)}`,
           date: banner.startTime.slice(0, 10),
           students: representativeStudentIds.map((studentId) => ({
             id: studentId,
@@ -253,7 +255,7 @@ export default function MyGachaHistoryPage() {
     const query = bannerQuery.trim();
     const now = Date.now();
     const matchesQuery = (banner: HistoryBanner) =>
-      !query || matcher(bannerLabel(banner, studentNames), query) || banner.pickupStudents.some((student) => (studentAliases.get(student.id) ?? []).some((tag) => matcher(tag, query)));
+      !query || matcher(bannerLabel(banner, studentNames, day), query) || banner.pickupStudents.some((student) => (studentAliases.get(student.id) ?? []).some((tag) => matcher(tag, query)));
     return bannerOptions
       .filter((banner) => banner.server === form.server && new Date(banner.startTime).getTime() <= now && matchesQuery(banner))
       .sort((left, right) => right.startTime.localeCompare(left.startTime))
@@ -530,7 +532,7 @@ export default function MyGachaHistoryPage() {
                     <div className="font-semibold text-neutral-900 dark:text-neutral-100">
                       {banner ? (
                         <>
-                          {banner.startTime.slice(0, 10)} ·{' '}
+                          {day(banner.startTime)} ·{' '}
                           {banner.pickupStudents.map((student, index) => (
                             <span key={student.id}>
                               {index > 0 && ' / '}
@@ -634,7 +636,7 @@ export default function MyGachaHistoryPage() {
                       onClick={() => setSelectedStatsEntryId(entry.id)}
                       className={`inline-flex items-center gap-2 rounded border px-2 py-2 text-sm ${activeStatsEntryId === entry.id ? 'border-blue-600 bg-blue-50 dark:border-blue-400 dark:bg-blue-950/30' : 'border-neutral-300 dark:border-neutral-700'}`}
                     >
-                      <span className="flex -space-x-1.5" aria-label={banner ? bannerLabel(banner, studentNames) : entry.date}>
+                      <span className="flex -space-x-1.5" aria-label={banner ? bannerLabel(banner, studentNames, day) : entry.date}>
                         {icons.map((student, index) => {
                           return (
                             <div
@@ -864,7 +866,7 @@ export default function MyGachaHistoryPage() {
                             {banner.pickupStudents.map((student) => studentNames.get(student.id) ?? student.name).join(' / ')}
                           </span>
                           <span className="mt-0.5 block text-xs text-neutral-500 dark:text-neutral-400">
-                            {banner.startTime.slice(0, 10)} · {bannerTypeLabel(banner, true)}
+                            {day(banner.startTime)} · {bannerTypeLabel(banner, true)}
                           </span>
                         </span>
                       </span>

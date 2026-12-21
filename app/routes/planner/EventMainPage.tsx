@@ -1,4 +1,5 @@
 // app/routes/planner/EventMainPage.tsx
+import { useDisplayFormat } from '~/utils/displayTime';
 import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { data, Link, useLoaderData, type LoaderFunctionArgs } from 'react-router';
@@ -12,12 +13,13 @@ import { DEFAULT_LOCALE, type Locale } from '~/utils/i18n/config';
 import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/components/shell/head';
 import { getGlobalEventDates } from '~/data/globalEventDates';
 import { getGlEventStatus } from '~/utils/glEventStatus';
+import { getEventPickupStudentIds } from '~/features/home/eventPickups';
 import { getInstance } from '~/middleware/i18next';
 import type { Route } from './+types/EventMainPage';
 import { localeLink } from '~/utils/localeLink';
 import { FaSortAmountUp, FaSortAmountDown } from 'react-icons/fa';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
-import { getKstTime } from '~/data/globalRaidDates';
+import { getGmt9Time } from '~/data/globalRaidDates';
 import { EventCard } from '~/features/home/EventStatusCard';
 import type { StatusEvent } from '~/types/eventStatus';
 import { PageHeader } from '~/components/common/PageHeader';
@@ -58,10 +60,24 @@ export function loader({ context }: LoaderFunctionArgs) {
       }));
     const current = events.find((e) => now >= e.openTime && now <= e.closeTime);
     if (current) {
-      jpEvent = { id: current.id, name: current.name, status: 'active', dateIso: current.closeTime.toISOString() };
+      jpEvent = {
+        id: current.id,
+        name: current.name,
+        status: 'active',
+        dateIso: current.closeTime.toISOString(),
+        pickupStudentIds: getEventPickupStudentIds('jp', current.openTime.getTime(), current.closeTime.getTime()),
+      };
     } else {
       const upcoming = events.filter((e) => e.openTime > now).sort((a, b) => a.openTime.getTime() - b.openTime.getTime())[0];
-      if (upcoming) jpEvent = { id: upcoming.id, name: upcoming.name, status: 'upcoming', dateIso: upcoming.openTime.toISOString() };
+      if (upcoming) {
+        jpEvent = {
+          id: upcoming.id,
+          name: upcoming.name,
+          status: 'upcoming',
+          dateIso: upcoming.openTime.toISOString(),
+          pickupStudentIds: getEventPickupStudentIds('jp', upcoming.openTime.getTime(), upcoming.closeTime.getTime()),
+        };
+      }
     }
   }
 
@@ -111,11 +127,6 @@ const PAST_VISIBLE_MS = 7 * 24 * 60 * 60 * 1000;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function formatKstShort(isoStr: string): string {
-  const d = new Date(new Date(isoStr).getTime() + 9 * 60 * 60 * 1000);
-  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
-}
-
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export const EventMainPage = () => {
@@ -125,6 +136,7 @@ export const EventMainPage = () => {
   const { t: tg } = useTranslation('game');
   const { t: t_ui } = useTranslation('ui');
   const locale = i18n.language as Locale;
+  const fmt = useDisplayFormat();
   const { jpEvent, glEvent, pickupScheduleData } = useLoaderData<typeof loader>();
   const plans = useEventPlanStore((state) => state.plans);
   const activeProfile = useAuthStore((s) => s.user?.profiles?.find((p) => p.id === s.activeProfileId));
@@ -190,7 +202,7 @@ export const EventMainPage = () => {
     const cutoffMs = now.getTime() - PAST_VISIBLE_MS;
     return allEvents.filter((e) => {
       const glInfo = glDates[e.id];
-      const lastEndMs = Math.max(e.closeTime.getTime(), glInfo ? getKstTime(glInfo.end) : 0);
+      const lastEndMs = Math.max(e.closeTime.getTime(), glInfo ? getGmt9Time(glInfo.end) : 0);
       return lastEndMs >= cutoffMs;
     });
   }, [allEvents, glDates, now]);
@@ -240,8 +252,8 @@ export const EventMainPage = () => {
       if (pickupMode === 'kr') {
         const glInfo = glDates[eventId];
         if (!glInfo) return [];
-        openMs = getKstTime(glInfo.start);
-        closeMs = getKstTime(glInfo.end);
+        openMs = getGmt9Time(glInfo.start);
+        closeMs = getGmt9Time(glInfo.end);
       } else {
         openMs = jpOpenTime.getTime();
         closeMs = jpCloseTime.getTime();
@@ -264,7 +276,7 @@ export const EventMainPage = () => {
     const glStart = glInfo ? formatInTimeZone(glInfo.start) : null;
     const glEnd = glInfo ? formatInTimeZone(glInfo.end) : null;
     // Dim based on whichever server's dates are currently shown (same server selection used for pickups below)
-    const effectiveCloseMs = pickupMode === 'kr' && glInfo ? getKstTime(glInfo.end) : event.closeTime.getTime();
+    const effectiveCloseMs = pickupMode === 'kr' && glInfo ? getGmt9Time(glInfo.end) : event.closeTime.getTime();
     const isPast = effectiveCloseMs < now.getTime();
     const pickups = pickupMode !== 'none' ? getPickupsForEvent(event.id, event.openTime, event.closeTime) : [];
 
@@ -296,14 +308,14 @@ export const EventMainPage = () => {
               <>
                 <span suppressHydrationWarning className={`whitespace-nowrap ${jpActive ? 'font-bold text-blue-600 dark:text-blue-400' : 'text-neutral-400 dark:text-neutral-500'}`}>
                   <span className="font-bold mr-0.5">JP</span>
-                  {event.openTime.toLocaleDateString()}
+                  {fmt.date(event.openTime)}
                 </span>
                 {glInfo && glStart && (
                   <span
                     className={`whitespace-nowrap ${glActive ? 'font-bold text-blue-600 dark:text-blue-400' : glInfo.prediction ? 'text-neutral-400 italic' : 'text-neutral-400 dark:text-neutral-500'}`}
                   >
                     <span className="font-bold mr-0.5">GL</span>
-                    {glStart.toLocaleDateString()}
+                    {fmt.date(glStart)}
                     {glInfo.prediction && <span className="ml-0.5 text-[8px] border border-neutral-300 dark:border-neutral-600 px-0.5 rounded font-normal">{tc('pred')}</span>}
                   </span>
                 )}
@@ -313,11 +325,11 @@ export const EventMainPage = () => {
               glInfo && glStart && glEnd ? (
                 <>
                   <span suppressHydrationWarning className={`whitespace-nowrap ${glActive ? 'font-bold text-blue-600 dark:text-blue-400' : 'text-neutral-400 dark:text-neutral-500'}`}>
-                    {glStart.toLocaleDateString()} {t('ui.dateSeparator')} {glEnd.toLocaleDateString()}
+                    {fmt.date(glStart)} {t('ui.dateSeparator')} {fmt.date(glEnd)}
                     {glInfo.prediction && <span className="ml-0.5 text-[8px] border border-neutral-300 dark:border-neutral-600 px-0.5 rounded font-normal">{tc('pred')}</span>}
                   </span>
                   <RemainingTime
-                    targetDate={glActive ? new Date(getKstTime(glInfo.end)) : new Date(getKstTime(glInfo.start))}
+                    targetDate={glActive ? new Date(getGmt9Time(glInfo.end)) : new Date(getGmt9Time(glInfo.start))}
                     isUpcoming={!glActive}
                     compact
                     className="text-neutral-400 dark:text-neutral-500"
@@ -328,7 +340,7 @@ export const EventMainPage = () => {
               // JP pickup mode: show JP date range + remaining time
               <>
                 <span suppressHydrationWarning className={`whitespace-nowrap ${jpActive ? 'font-bold text-blue-600 dark:text-blue-400' : 'text-neutral-400 dark:text-neutral-500'}`}>
-                  {event.openTime.toLocaleDateString()} {t('ui.dateSeparator')} {event.closeTime.toLocaleDateString()}
+                  {fmt.date(event.openTime)} {t('ui.dateSeparator')} {fmt.date(event.closeTime)}
                 </span>
                 <RemainingTime targetDate={jpActive ? event.closeTime : event.openTime} isUpcoming={!jpActive} compact className="text-neutral-400 dark:text-neutral-500" />
               </>
@@ -349,8 +361,8 @@ export const EventMainPage = () => {
             {pickups.map((pickup) => {
               const count = pickup.details?.students?.length ?? 3;
               const HOUR_MS = 60 * 60 * 1000;
-              const eStartMs = pickupMode === 'kr' && glInfo ? getKstTime(glInfo.start) : event.openTime.getTime();
-              const eEndMs = pickupMode === 'kr' && glInfo ? getKstTime(glInfo.end) : event.closeTime.getTime();
+              const eStartMs = pickupMode === 'kr' && glInfo ? getGmt9Time(glInfo.start) : event.openTime.getTime();
+              const eEndMs = pickupMode === 'kr' && glInfo ? getGmt9Time(glInfo.end) : event.closeTime.getTime();
               const isDifferentPeriod = Math.abs(new Date(pickup.startTime).getTime() - eStartMs) > HOUR_MS || Math.abs(new Date(pickup.endTime).getTime() - eEndMs) > HOUR_MS;
               return (
                 <div key={pickup.id}>
@@ -372,14 +384,14 @@ export const EventMainPage = () => {
               const HOUR_MS = 60 * 60 * 1000;
               const pStart = new Date(pickup.startTime).getTime();
               const pEnd = new Date(pickup.endTime).getTime();
-              const eStart = pickupMode === 'kr' && glInfo ? getKstTime(glInfo.start) : event.openTime.getTime();
-              const eEnd = pickupMode === 'kr' && glInfo ? getKstTime(glInfo.end) : event.closeTime.getTime();
+              const eStart = pickupMode === 'kr' && glInfo ? getGmt9Time(glInfo.start) : event.openTime.getTime();
+              const eEnd = pickupMode === 'kr' && glInfo ? getGmt9Time(glInfo.end) : event.closeTime.getTime();
               const isDifferentPeriod = Math.abs(pStart - eStart) > HOUR_MS || Math.abs(pEnd - eEnd) > HOUR_MS;
               return (
                 <div key={pickup.id}>
                   {isDifferentPeriod && (
                     <p suppressHydrationWarning className="text-[9px] text-neutral-400 dark:text-neutral-500 mb-0.5">
-                      {formatKstShort(pickup.startTime)} {t('ui.dateSeparator')} {formatKstShort(pickup.endTime)}
+                      {fmt.shortDate(new Date(pickup.startTime).getTime())} {t('ui.dateSeparator')} {fmt.shortDate(new Date(pickup.endTime).getTime())}
                     </p>
                   )}
                   <div className="flex items-end gap-1.5 flex-wrap">

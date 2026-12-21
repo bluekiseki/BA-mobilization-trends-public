@@ -33,8 +33,8 @@ export default function BugReportModal({ onClose, issuesURL }: BugReportModalPro
     const env: Record<string, string | undefined> = data?.env || import.meta.env;
     formData.append('access_key', env.VITE_WEB3FORMS_ACCESS_KEY || 'YOUR_ACCESS_KEY_HERE');
     const typeLabel = formData.get('type') === 'bug' ? t('bugReport.typeBug') : t('bugReport.typeSuggestion');
-    // eslint-disable-next-line @typescript-eslint/no-base-to-string
-    formData.append('subject', `[Feedback] ${typeLabel} - ${String(formData.get('title'))}`);
+    const title = formData.get('title');
+    formData.append('subject', `[Feedback] ${typeLabel} - ${typeof title === 'string' ? title : ''}`);
     formData.append('from_name', 'Web Feedback Form');
     formData.append('URL', window.location.href);
 

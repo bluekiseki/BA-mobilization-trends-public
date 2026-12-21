@@ -1,5 +1,6 @@
 import { cdn } from '~/utils/cdn';
-import type { CoinShopMonthly, EventDropIndex, EventFixedTotals, MultifloorRewards, RaidSeasonRewards } from '~/utils/itemOutlook';
+import type { IconInfos } from '~/types/plannerData';
+import type { CoinShopMonthly, MultifloorRewards, RaidSeasonRewards } from '~/utils/itemOutlook';
 
 const cache = new Map<string, Promise<unknown>>();
 
@@ -21,12 +22,11 @@ function loadOnce<T>(path: string, fallback: T): Promise<T> {
   return request;
 }
 
-export const loadEventDropIndex = () => loadOnce<EventDropIndex>('/ew/event_drop_index.json', {});
-
 export const loadRaidSeasonRewards = () => loadOnce<RaidSeasonRewards | null>('/ew/raid_season_rewards.json', null);
-
-export const loadEventFixedTotals = () => loadOnce<EventFixedTotals | null>('/ew/event_fixed_totals.json', null);
 
 export const loadMultifloorRewards = () => loadOnce<MultifloorRewards | null>('/ew/multifloor_floor_rewards.json', null);
 
 export const loadCoinShopMonthly = () => loadOnce<CoinShopMonthly | null>('/ew/coin_shop_monthly.json', null);
+
+/** Contents of the random boxes campaign stages drop, kept apart from the item catalog (JP data covers both servers). */
+export const loadCampaignGachaGroups = () => loadOnce<Partial<IconInfos> | null>('/w/jp/campaign_icon_info.json', null).then((info) => info?.GachaGroup ?? {});

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiTrash2 } from 'react-icons/fi';
 import { ConfirmDialog } from '~/components/common/ConfirmDialog';
@@ -39,20 +39,16 @@ function GrowthSectionBody({ studentId, starGrade, contentItems, schedules, toda
   // Looking a plan up never creates one; it is only created by the explicit button below.
   const groupId = getCombatStylePlanGroupId(studentId);
   const plan = useMemo(() => growthPlans.find((p) => p.studentId !== null && getCombatStylePlanGroupId(p.studentId) === groupId), [growthPlans, groupId]);
+  // The materials grid is the heaviest part, so it follows the edit at low priority and the edited control paints first
+  const needsPlans = useMemo(() => (plan ? [plan] : []), [plan]);
+  const deferredNeedsPlans = useDeferredValue(needsPlans);
+  const eventData = useMemo(() => (assets ? ({ icons: assets.iconInfo } as EventData) : undefined), [assets]);
 
   if (failed) return <p className="py-6 text-sm text-red-600 dark:text-red-400">{t('growthLoadFailed')}</p>;
   if (!assets) return <p className="py-6 text-sm text-neutral-500 dark:text-neutral-400">{t('growthLoading')}</p>;
 
   return (
     <div className="space-y-4 py-4">
-      {plan && (
-        <div className="flex justify-end">
-          <button type="button" className="flex items-center gap-1.5 text-sm text-red-600 hover:underline dark:text-red-400" onClick={() => setConfirmOpen(true)}>
-            <FiTrash2 aria-hidden size={14} />
-            {t('growthDelete')}
-          </button>
-        </div>
-      )}
       {plan ? (
         <div className="space-y-3">
           <StudentGrowthPlanCard
@@ -61,14 +57,25 @@ function GrowthSectionBody({ studentId, starGrade, contentItems, schedules, toda
             allStudents={assets.allStudents}
             studentOptions={[]}
             iconData={assets.iconData}
-            eventData={{ icons: assets.iconInfo } as EventData}
+            eventData={eventData}
             contentItems={contentItems[server]}
             onClose={() => undefined}
+            toolbarEnd={
+              <button
+                type="button"
+                title={t('growthDelete')}
+                aria-label={t('growthDelete')}
+                onClick={() => setConfirmOpen(true)}
+                className="flex h-7 w-7 items-center justify-center rounded text-neutral-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-neutral-500 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+              >
+                <FiTrash2 aria-hidden size={14} />
+              </button>
+            }
           />
-          <StudentPlanNeeds plans={[plan]} assets={assets} schedule={schedules?.[server] ?? NO_SCHEDULE} today={today} title={planner('ui.totalNeededTitle')} />
+          <StudentPlanNeeds plans={deferredNeedsPlans} assets={assets} schedule={schedules?.[server] ?? NO_SCHEDULE} today={today} title={planner('ui.totalNeededTitle')} />
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-3 border-t border-neutral-200 pt-4 dark:border-neutral-700">
+        <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm">{t('growthNoPlan')}</p>
           <button
             type="button"

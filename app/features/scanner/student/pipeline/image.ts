@@ -45,6 +45,13 @@ export const fractionBox = (reference: Box, values: readonly [number, number, nu
   height: values[3] * reference.height,
 });
 
+/** Re-shapes a box around its centre: height scaled by heightScale, width forced to height * aspect. */
+export const reshapeBox = (box: Box, aspect: number, heightScale = 1): Box => {
+  const height = box.height * heightScale;
+  const width = height * aspect;
+  return { x: box.x + box.width / 2 - width / 2, y: box.y + box.height / 2 - height / 2, width, height };
+};
+
 export const unionBoxes = (boxes: Box[]): Box => {
   const x = Math.min(...boxes.map((box) => box.x));
   const y = Math.min(...boxes.map((box) => box.y));

@@ -30,6 +30,7 @@ export const CAMPAIGN_COLORS: Record<string, string> = {
   Normal: 'bg-[#f43f5e]',
   Hard: 'bg-[#7c3aed]',
   Exp: 'bg-[#0e7490]',
+  TacticalRelay: 'bg-[#a16207]',
   default: 'bg-[#9ca3af]',
 };
 

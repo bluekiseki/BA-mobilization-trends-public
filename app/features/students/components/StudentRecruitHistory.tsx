@@ -1,4 +1,5 @@
 import { SegmentedToggle } from '~/components/common/SegmentedToggle';
+import { useScheduleDay } from '~/utils/displayTime';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { serverLabel } from '../logic/serverLabel';
@@ -12,6 +13,7 @@ const statusClass: Record<RecruitStatus, string> = {
 };
 
 export function StudentRecruitHistory({ history, events, locale }: { history: Record<RecruitServer, RecruitHistoryEntry[]>; events: Record<RecruitServer, EventRewardEntry[]>; locale: string }) {
+  const day = useScheduleDay();
   const { t } = useTranslation(['students', 'game']);
   // Korean defaults to GL, everything else to JP
   const [server, setServer] = useState<RecruitServer>(locale === 'ko' ? 'gl' : 'jp');
@@ -40,7 +42,7 @@ export function StudentRecruitHistory({ history, events, locale }: { history: Re
               return (
                 <li key={row.eventId} className="flex flex-wrap items-baseline gap-x-3 border-t border-neutral-200 py-2 dark:border-neutral-700">
                   <span className="tabular-nums">
-                    {row.startTime.slice(0, 10)} ~ {row.endTime.slice(0, 10)}
+                    {day(row.startTime)} ~ {day(row.endTime)}
                   </span>
                   <span className="font-medium">{row.name}</span>
                   {status && status !== 'ended' && <span className={`text-xs font-semibold ${statusClass[status]}`}>{t(`recruitStatus.${status}`)}</span>}
@@ -60,7 +62,7 @@ export function StudentRecruitHistory({ history, events, locale }: { history: Re
             return (
               <li key={`${row.startTime}|${row.endTime}`} className="flex flex-wrap items-baseline gap-x-3 border-t border-neutral-200 py-2 dark:border-neutral-700">
                 <span className="tabular-nums">
-                  {row.startTime.slice(0, 10)} ~ {row.endTime.slice(0, 10)}
+                  {day(row.startTime)} ~ {day(row.endTime)}
                 </span>
                 {status && status !== 'ended' && <span className={`text-xs font-semibold ${statusClass[status]}`}>{t(`recruitStatus.${status}`)}</span>}
                 {!!tags.length && <span className="text-xs text-neutral-500 dark:text-neutral-400">{tags.join(' · ')}</span>}

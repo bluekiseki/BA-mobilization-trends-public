@@ -3,6 +3,7 @@ import { RiFileLine, RiVideoLine } from 'react-icons/ri';
 import { useTranslation } from 'react-i18next';
 import type { Locale } from '~/utils/i18n/config';
 import { getRelativeTime } from '~/utils/time';
+import { useTimeZoneOption } from '~/utils/displayTime';
 import { decodeHtmlEntities } from '~/utils/decodeHtmlEntities';
 import type { Notice } from '~/features/notices/types';
 import { NoticeImg } from '~/features/notices/NoticeImg';
@@ -25,6 +26,7 @@ interface NoticeListItemProps {
 export function NoticeListItem({ post, to, sort, locale, variant = 'list' }: NoticeListItemProps) {
   const { t } = useTranslation('notices');
   const isWidget = variant === 'widget';
+  const zone = useTimeZoneOption();
 
   return (
     <Link
@@ -63,14 +65,14 @@ export function NoticeListItem({ post, to, sort, locale, variant = 'list' }: Not
             {post.category}
           </p>
           <p className="sm:hidden shrink-0 ml-2 text-[11px] font-bold text-neutral-400 dark:text-neutral-500 tabular-nums whitespace-nowrap">
-            {sort === 'new' ? getRelativeTime(post.api_create_date, locale) : getRelativeTime(post.api_modify_date, locale)}
+            {sort === 'new' ? getRelativeTime(post.api_create_date, locale, undefined, zone) : getRelativeTime(post.api_modify_date, locale, undefined, zone)}
           </p>
         </div>
       </div>
 
       <div className="shrink-0 text-right hidden sm:block">
         <p className="text-xs font-bold text-neutral-500 dark:text-neutral-400 tabular-nums whitespace-nowrap">
-          {sort === 'new' ? getRelativeTime(post.api_create_date, locale) : getRelativeTime(post.api_modify_date, locale)}
+          {sort === 'new' ? getRelativeTime(post.api_create_date, locale, undefined, zone) : getRelativeTime(post.api_modify_date, locale, undefined, zone)}
         </p>
         <p className="text-[10px] text-neutral-300 dark:text-neutral-700">{sort === 'new' ? t('postedAt') : t('modifiedAt')}</p>
       </div>

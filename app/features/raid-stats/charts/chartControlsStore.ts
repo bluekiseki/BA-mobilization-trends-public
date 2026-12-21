@@ -6,6 +6,7 @@ import type { fetchCacheProcessor } from '~/hooks/cache';
 import type { ColumnTable } from '~/utils/columnTable';
 import { getStudentTablesForCombatStyleView, processChartData } from '~/features/raid-stats/charts/chartDataProcessor';
 import type { Locale } from '~/utils/i18n/config';
+import type { UsageRankLimit } from '~/utils/studentUsageAssets';
 import { matchesBossType, type BossTypeSelect } from './bossType';
 
 interface State {
@@ -17,6 +18,8 @@ interface State {
   hideXThreshold: number;
   xRange: [number, number];
   fullXRange: [number, number];
+  /** Seasons with records under the current filters, regardless of xRange */
+  seasonsWithData: number[];
   availableZValueCounter: Map<number, number>;
   isLoading: boolean;
   chartDataByZ: Map<number, ChartData>;
@@ -25,6 +28,8 @@ interface State {
   selectedBossTypes: Set<BossTypeSelect>;
   raidInfo: RaidInfo[];
   combatStyleViewMode: 'separate' | 'combined';
+  /** Whether the 3D view of the charts is open; its button sits above the charts, the view inside the heatmap. */
+  show3d: boolean;
 }
 
 interface Actions {
@@ -39,7 +44,8 @@ interface Actions {
   setSelectedDifficulties: (difficulties: Set<DifficultySelect>) => void;
   setSelectedBossTypes: (types: Set<BossTypeSelect>) => void;
   setCombatStyleViewMode: (mode: 'separate' | 'combined') => void;
-  fetchAndProcessChartData: (server: GameServer, fetchAndProcessWithCache: fetchCacheProcessor<ColumnTable>, locale: Locale) => Promise<void>;
+  setShow3d: (open: boolean) => void;
+  fetchAndProcessChartData: (server: GameServer, fetchAndProcessWithCache: fetchCacheProcessor<ColumnTable>, locale: Locale, rankLimit?: UsageRankLimit) => Promise<void>;
   getFilteredRaidInfoByDifficulty: () => RaidInfoFiltered[];
   setRaidInfo: (raidInfo: RaidInfo[]) => void;
 }
@@ -54,6 +60,7 @@ const initialState: State = {
   hideXThreshold: 0,
   xRange: [0, 999],
   fullXRange: [0, 999],
+  seasonsWithData: [],
   availableZValueCounter: new Map<number, number>(),
   isLoading: false,
   chartDataByZ: new Map(),
@@ -62,6 +69,7 @@ const initialState: State = {
   selectedBossTypes: new Set(['All']),
   raidInfo: [],
   combatStyleViewMode: 'combined',
+  show3d: false,
 };
 
 // Monotonic id of the latest chart request; older responses are discarded
@@ -72,7 +80,8 @@ export const useChartControlsStore = create<State & Actions>()(
   devtools((set, get) => ({
     ...initialState,
 
-    setSelectedStudentId: (id) => set({ selectedStudentId: id }),
+    // Another student's charts must not linger while the new student loads, since stale data stays drawn during loading
+    setSelectedStudentId: (id) => set((state) => (state.selectedStudentId === id ? {} : { selectedStudentId: id, chartDataByZ: new Map(), availableZValueCounter: new Map(), seasonsWithData: [] })),
     setRankWidth: (width) => set({ rankWidth: width }),
     setHeatmapMode: (mode) => set({ heatmapMode: mode }),
     setHistogramMode: (mode) => set({ histogramMode: mode }),
@@ -81,6 +90,7 @@ export const useChartControlsStore = create<State & Actions>()(
     setSelectedDifficulties: (difficulties) => set({ selectedDifficulties: difficulties }),
     setSelectedBossTypes: (types) => set({ selectedBossTypes: types }),
     setCombatStyleViewMode: (mode) => set({ combatStyleViewMode: mode }),
+    setShow3d: (open) => set({ show3d: open }),
     handleZSelectionChange: (z) =>
       set((state) => {
         const newSet = new Set(state.selectedZValues);
@@ -112,7 +122,7 @@ export const useChartControlsStore = create<State & Actions>()(
     setRaidInfo: (raidInfo: RaidInfo[]) => {
       set({ raidInfo });
     },
-    fetchAndProcessChartData: async (server, fetchAndProcessWithCache, locale) => {
+    fetchAndProcessChartData: async (server, fetchAndProcessWithCache, locale, rankLimit) => {
       const { selectedStudentId, rankWidth, hideXThreshold, xRange, heatmapMode, histogramMode, selectedDifficulties, combatStyleViewMode, getFilteredRaidInfoByDifficulty } = get();
 
       const xLabels = getFilteredRaidInfoByDifficulty();
@@ -132,6 +142,7 @@ export const useChartControlsStore = create<State & Actions>()(
 
         const result = processChartData({
           rankWidth,
+          rankLimit,
           hideXThreshold,
           xRange,
           heatmapMode,
@@ -148,6 +159,7 @@ export const useChartControlsStore = create<State & Actions>()(
           chartDataByZ: result.chartDataByZ,
           availableZValueCounter: result.availableZValueCounter,
           fullXRange: result.fullXRange,
+          seasonsWithData: result.seasonsWithData,
         });
       } catch (e) {
         if (requestId !== latestRequestId) return;

@@ -15,14 +15,13 @@ import { getResourceDistributionMean, getResourceDistributionPercentile } from '
 import type { ResourceDistributionEntry, ResourceEvent, ResourcePlanEvent } from '~/features/inventory/logic/resourceTimeline';
 import { RESOURCE_SOURCES, type ResourceSource } from '~/data/resourceSources';
 import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
-import type { IncomeByKey, IncomeKind } from '~/utils/itemOutlook';
+import { isUpcoming, type IncomeByKey, type IncomeKind } from '~/utils/itemOutlook';
 import { asSimMetricAccumulator, type DistributionData, type GlobalAggregatedResult } from '~/utils/gachaEngine';
 import type { EventPlan } from '~/types/eventPlan';
 import type { StageFarmingPlan } from '~/types/resourcePlan';
 import type { CampaignData } from '~/types/plannerData';
 import { isoAddDays } from '~/utils/dateUtils';
-import { calcRaidCoins, rankToDailyCoins } from '~/data/raidCoinData';
-import type { RaidDetailConfig } from '~/data/raidCoinData';
+import { calcRaidCoins, JFD_COIN_KEY, rankToDailyCoins, seasonClearRewards, seasonClearSettingFor, type RaidModeSettings } from '~/data/raidCoinData';
 import { normalizeBluprintToEquipment } from '../../../utils/blueprintUtils';
 
 // ---------------------------------------------------------------------------
@@ -344,10 +343,14 @@ export function eventsFromEventEleph(eventPlans: Record<string, Partial<EventPla
 const INCOME_LABELS: Record<IncomeKind, { labelKey: string; param?: 'title' | 'boss' }> = {
   coinShop: { labelKey: 'resources:eventLabels.coinShopAuto' },
   event: { labelKey: 'resources:eventLabels.title', param: 'title' },
-  eventFixed: { labelKey: 'resources:eventLabels.title', param: 'title' },
+  eventAuto: { labelKey: 'resources:eventLabels.title', param: 'title' },
   raid: { labelKey: 'resources:eventLabels.raidBoss', param: 'boss' },
   eraid: { labelKey: 'resources:eventLabels.eraidBoss', param: 'boss' },
+  jfd: { labelKey: 'resources:eventLabels.title', param: 'title' },
   multifloor: { labelKey: 'resources:eventLabels.mfBoss', param: 'boss' },
+  farming: { labelKey: 'resources:eventLabels.title', param: 'title' },
+  bounty: { labelKey: 'resources:eventLabels.title', param: 'title' },
+  scrimmage: { labelKey: 'resources:eventLabels.title', param: 'title' },
 };
 
 /** Dated lump sums from expected income (event plans, assumed shop/raid/multifloor rewards) for any item. */
@@ -475,47 +478,27 @@ export function eventsFromPvpIncome(pvpAverageRank: number, pvpDailyDefenseWins:
 }
 
 // ---------------------------------------------------------------------------
-// JOINT FIRING DRILL (Item_60) adapter
+// RAID / ELIMINATION / JOINT FIRING DRILL period-end rewards adapter
 // ---------------------------------------------------------------------------
 
-export function eventsFromJfdCoins(jfdItems: ScheduleItemV2[], defaultDailyCoins: number, perPeriodCoins: Record<string, number>, startDate: string): ResourceEvent[] {
-  const result: ResourceEvent[] = [];
-  for (const item of jfdItems) {
-    const dailyCoins = perPeriodCoins[item.id] ?? defaultDailyCoins;
-    if (dailyCoins <= 0) continue;
-    const periodStart = item.startTime.slice(0, 10);
-    const periodEnd = item.endTime ? item.endTime.slice(0, 10) : periodStart;
-    let cur = periodStart < startDate ? startDate : periodStart;
-    const season = item.id.replace('jfd-', '');
-    while (cur <= periodEnd) {
-      result.push({ itemKey: 'Item_60', delta: dailyCoins, date: cur, source: 'jfd_daily', labelKey: 'resources:eventLabels.jfdSeason', labelParams: { season } });
-      cur = isoAddDays(cur, 1);
-    }
-  }
-  return result;
-}
-
-// ---------------------------------------------------------------------------
-// RAID / ELIMINATION period-end rewards adapter
-// ---------------------------------------------------------------------------
-
-export function eventsFromRaidRewards(
-  raidItems: ScheduleItemV2[],
-  globalRaidConfig: RaidDetailConfig | null,
-  globalEraidConfig: RaidDetailConfig | null,
-  detailConfigs: Record<string, RaidDetailConfig>,
-  startDate: string,
-  getScheduleTitle: (item: ScheduleItemV2) => string,
-): ResourceEvent[] {
+export function eventsFromRaidRewards(raidItems: ScheduleItemV2[], settings: RaidModeSettings, startDate: string, getScheduleTitle: (item: ScheduleItemV2) => string, now?: number): ResourceEvent[] {
   const result: ResourceEvent[] = [];
   for (const item of raidItems) {
-    const isRaid = item.id.startsWith('raid-');
-    if (!isRaid && !item.id.startsWith('eraid-')) continue;
-    const config = detailConfigs[item.id] ?? (isRaid ? globalRaidConfig : globalEraidConfig);
-    if (!config) continue;
+    const setting = seasonClearSettingFor(item, settings);
+    if (!setting) continue;
     const endDate = item.endTime ? item.endTime.slice(0, 10) : item.startTime.slice(0, 10);
-    if (endDate < startDate) continue;
-    const { normalCoin, premiumCoin, eligma } = calcRaidCoins(config, isRaid);
+    // A season already over (its end time passed, e.g. 03:59 this morning) has paid out; with no `now`, by date.
+    if (endDate < startDate || !isUpcoming(item, startDate, now)) continue;
+    if (setting.kind === 'jfd') {
+      // Paid on the season's last day like the raid modes; the credits come with the expected income (buildRaidIncome).
+      const coins = seasonClearRewards(setting)[JFD_COIN_KEY] ?? 0;
+      const season = String(item.season ?? item.id.replace('jfd-', ''));
+      if (coins > 0) result.push({ itemKey: JFD_COIN_KEY, delta: coins, date: endDate, source: 'jfd_reward', labelKey: 'resources:eventLabels.jfdSeason', labelParams: { season } });
+      continue;
+    }
+    const { config, caps } = setting;
+    const isRaid = setting.kind === 'raid';
+    const { normalCoin, premiumCoin, eligma } = calcRaidCoins(config, isRaid, caps);
     const normalKey = isRaid ? 'Item_7' : 'Item_70';
     const premKey = isRaid ? 'Item_9' : 'Item_71';
     const raidLabelKey = isRaid ? 'resources:eventLabels.raidBoss' : 'resources:eventLabels.eraidBoss';

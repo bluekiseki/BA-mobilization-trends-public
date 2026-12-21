@@ -88,7 +88,7 @@ export async function classifyBatch(
   bitmap: FrameSource,
   cells: CellBbox[],
   onMetrics?: (timings: ClassificationTimings) => void,
-  batchSize: 1 | 4 = 1,
+  batchSize: 1 | 4 | 8 = 1,
   // Closed-set mode: only these inventory keys are candidates, the best one always wins and the similarity threshold is skipped.
   allowedKeys?: ReadonlySet<string>,
 ): Promise<Array<{ icon: IconEntry | null; similarity: number }>> {

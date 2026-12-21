@@ -5,6 +5,16 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { resolveResourceApProfile, buildCumulativeCurve, type StageWithType } from '~/features/event-planner/logic/resourceApCost';
 import type { EventData } from '~/types/plannerData';
 
+// Simulations run on seeded streams (createSeededRandom), so dice rolls are forced through that factory.
+const forcedRandom = vi.hoisted(() => ({ value: null as number | null }));
+vi.mock('~/utils/rng', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/utils/rng')>();
+  return { ...actual, createSeededRandom: (seed: number) => (forcedRandom.value === null ? actual.createSeededRandom(seed) : () => forcedRandom.value ?? 0) };
+});
+const forceRandom = (value: number) => {
+  forcedRandom.value = value;
+};
+
 const BOARD_SIZE = 6;
 const COST_PER_ROLL = 100;
 const TICKET_ITEM_ID = 999;
@@ -48,11 +58,11 @@ function baseEventData(diceRace: NonNullable<EventData['dice_race']>): EventData
 
 function mockRollSix() {
   // Math.floor(0.99 * 6) + 1 === 6 — every roll wraps the 6-tile board exactly once (1 roll == 1 lap).
-  return vi.spyOn(Math, 'random').mockReturnValue(0.99);
+  forceRandom(0.99);
 }
 
 afterEach(() => {
-  vi.restoreAllMocks();
+  forcedRandom.value = null;
 });
 
 describe('extractDiceRace', () => {
@@ -125,7 +135,7 @@ describe('extractDiceRace', () => {
   it('separates the finite per-lap milestones from an open-ended repeatsForever tail sourced from race_node alone', () => {
     // Roll a fixed 1 (not 6) here: a constant roll of 6 always wraps the 6-tile board back to the same
     // position, so position 2 would never actually be visited to collect its reward.
-    vi.spyOn(Math, 'random').mockReturnValue(0.01); // floor(0.01 * 6) + 1 === 1
+    forceRandom(0.01); // floor(0.01 * 6) + 1 === 1
     const diceRace = buildDiceRace([{ RequiredLapFinishCount: 2, itemId: 1, amount: 10 }]);
     // race_node tile at position 2 drops Item_2 every lap, including every lap of the open-ended tail.
     diceRace.race_node[2] = { ...diceRace.race_node[2], RewardParcelTypeStr: ['Item'], RewardParcelId: [2], RewardAmount: [1] };
@@ -159,7 +169,7 @@ describe('extractDiceRace', () => {
   });
   it('passes allowDoubleFixedDice routing through so a pair of owned dice lowers the lap cost', () => {
     // Every plain roll is 1. From tile 0, two 3s land on priority tile 0 again (one full lap) without paying for rolls.
-    vi.spyOn(Math, 'random').mockReturnValue(0);
+    forceRandom(0);
     const diceRace = buildDiceRace([{ RequiredLapFinishCount: 2, itemId: 1, amount: 10 }]);
     const eventData = baseEventData(diceRace);
     const lapApCost = (allowDoubleFixedDice: boolean) => {

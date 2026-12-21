@@ -4,6 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { RemainingTime } from '~/components/common/RemainingTime';
 import { localeLink } from '~/utils/localeLink';
 import type { Locale } from '~/utils/i18n/config';
+import { SheetIcon } from '~/components/common/SheetIcon';
+
+// With this many pickup students or more the header has no room for their icons, so they are hidden.
+const MAX_PICKUP_ICONS = 5;
 
 export type RaidStatus = 'live' | 'active' | 'upcoming';
 
@@ -26,12 +30,23 @@ export function StatusBadge({ status }: { status: RaidStatus | EventStatus }) {
 
 export function EventCard({ event, server, locale }: { event: StatusEvent | null; server: 'JP' | 'GL/KR'; locale: Locale }) {
   if (!event) return <EmptyEventCard server={server} />;
+  const pickupIds = event.pickupStudentIds ?? [];
 
   const inner = (
     <>
-      <div className="flex items-center gap-1.5">
+      {/* Fixed row height so the icons loading in later do not shift the card */}
+      <div className="flex min-h-5 items-center gap-1.5">
         <ServerBadge server={server} />
         <StatusBadge status={event.status} />
+        {pickupIds.length > 0 && pickupIds.length <= MAX_PICKUP_ICONS && (
+          <span className="ml-auto flex min-w-0 shrink-0 items-center">
+            {pickupIds.map((id, index) => (
+              <span key={id} style={{ zIndex: pickupIds.length - index }} className="relative -ml-1.5 size-5 shrink-0 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-700 first:ml-0">
+                <SheetIcon sheet="student" id={id} alt="" className="size-full" />
+              </span>
+            ))}
+          </span>
+        )}
       </div>
       <p className="text-sm font-semibold text-neutral-800 dark:text-neutral-100 line-clamp-2 leading-snug grow" title={event.name}>
         {event.name}
@@ -61,7 +76,7 @@ export function EventCard({ event, server, locale }: { event: StatusEvent | null
 export function EmptyEventCard({ server }: { server: 'JP' | 'GL/KR' }) {
   const { t } = useTranslation('common');
   return (
-    <div className="rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white/70 dark:bg-neutral-800/70 backdrop-blur-sm p-3.5 flex flex-col gap-2 min-h-24">
+    <div className="rounded-sm border border-neutral-200 dark:border-neutral-700 bg-white/70 dark:bg-neutral-800/70 backdrop-blur-sm p-3.5 flex flex-col gap-2 min-h-24">
       <div className="flex items-center gap-1.5">
         <ServerBadge server={server} />
       </div>

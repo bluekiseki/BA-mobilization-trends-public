@@ -1,7 +1,7 @@
 import type { MinigameDreamData, MinigameDreamParameter, MinigameDreamScheduleResult } from '~/types/plannerData';
 import type { DreamMakerSimConfig, DreamMakerSimResult } from './type';
 
-export const runSimulation = (dreamData: MinigameDreamData, simConfig: DreamMakerSimConfig): DreamMakerSimResult => {
+export const runSimulation = (dreamData: MinigameDreamData, simConfig: DreamMakerSimConfig, rng: () => number = Math.random): DreamMakerSimResult => {
   if (!dreamData || simConfig.simRuns <= 0)
     return {
       avgCost: {},
@@ -181,7 +181,7 @@ export const runSimulation = (dreamData: MinigameDreamData, simConfig: DreamMake
           const possibleResults = scheduleResultsByGroup[scheduleGroupId];
           if (!possibleResults) continue;
 
-          const randomProb = Math.random() * 10000;
+          const randomProb = rng() * 10000;
           let cumulativeProb = 0;
           let outcome: MinigameDreamScheduleResult | null = null;
           for (const res of possibleResults) {

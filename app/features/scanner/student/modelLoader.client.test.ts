@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   classifier: vi.fn(),
   ocr: vi.fn(),
+  tier: vi.fn(),
   icons: vi.fn(),
   portraits: vi.fn(),
   roles: vi.fn(),
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('onnxruntime-web', () => ({ env: { wasm: {} } }));
 vi.mock('~/features/scanner/core/classifier.client', () => ({ initClassifier: mocks.classifier }));
 vi.mock('./pipeline/ocr', () => ({ initOCR: mocks.ocr }));
+vi.mock('./pipeline/tierBadge', () => ({ initTierCnn: mocks.tier }));
 vi.mock('~/features/scanner/core/iconLoader', () => ({ loadIcons: mocks.icons }));
 vi.mock('./portraitLoader', () => ({ loadPortraitHistograms: mocks.portraits }));
 vi.mock('./pipeline/tactic-role', () => ({ loadTacticRoleTemplates: mocks.roles }));
@@ -52,7 +54,9 @@ describe('student shared runtime initialization', () => {
     expect(mocks.paths).toHaveBeenCalledOnce();
     expect(mocks.classifier).toHaveBeenCalledOnce();
     expect(mocks.ocr).toHaveBeenCalledOnce();
+    expect(mocks.tier).toHaveBeenCalledOnce();
     expect(mocks.classifier.mock.invocationCallOrder[0]).toBeLessThan(mocks.ocr.mock.invocationCallOrder[0]);
+    expect(mocks.ocr.mock.invocationCallOrder[0]).toBeLessThan(mocks.tier.mock.invocationCallOrder[0]);
     await loadAllModels(vi.fn(), vi.fn(), messages);
     expect(mocks.ocr).toHaveBeenCalledOnce();
   });

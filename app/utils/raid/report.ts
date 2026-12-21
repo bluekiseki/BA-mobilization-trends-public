@@ -3,17 +3,17 @@ import type { RaidInfo } from '~/types/data';
 
 export const Transparent_Image = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
 
-const ratingColors: { [key: number]: string } = {
+export const ratingColors: Readonly<Record<number, string>> = {
   1: '#D90429',
   2: '#F46F00',
   3: '#F7B801',
   4: '#00A36C',
-  5: '#00829B',
+  5: '#008494',
   6: '#0052A2',
-  7: '#4A4293',
-  8: '#8C008C',
-  9: '#D40078',
-  10: '#E32249',
+  7: '#353E85',
+  8: '#783EC0',
+  9: '#8c008c',
+  10: '#D40078',
 };
 
 export function isTotalAssault(raid: RaidInfo) {

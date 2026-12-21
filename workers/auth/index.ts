@@ -278,8 +278,18 @@ async function handleInternalSession(request: Request, env: Env): Promise<Respon
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) return new Response(null, { status: 204 });
 
-  const res = await env.ba_user.prepare('SELECT * FROM user_profiles WHERE user_id = ? ORDER BY sort_order').bind(session.user.id).all();
-  let profiles = res.results ?? [];
+  // The in-game nickname lives in each profile's gameInfo row; joining it here (a primary-key lookup per profile) lets the
+  // home greeting skip an extra request and this handler a second D1 round trip. json_valid guards against non-JSON values,
+  // which would otherwise make json_extract fail the whole session.
+  const res = await env.ba_user
+    .prepare(
+      `SELECT p.*, CASE WHEN json_valid(d.value) THEN json_extract(d.value, '$.nickname') END AS nickname
+       FROM user_profiles p LEFT JOIN profile_data d ON d.profile_id = p.id AND d.key = 'gameInfo'
+       WHERE p.user_id = ? ORDER BY p.sort_order`,
+    )
+    .bind(session.user.id)
+    .all<Record<string, unknown> & { nickname: unknown }>();
+  let profiles: Array<Record<string, unknown> & { nickname?: unknown }> = res.results ?? [];
 
   if (profiles.length === 0) {
     const profileId = crypto.randomUUID();
@@ -308,7 +318,7 @@ async function handleInternalSession(request: Request, env: Env): Promise<Respon
       username: session.user.username ?? null,
       email: session.user.email ?? undefined,
     },
-    profiles,
+    profiles: profiles.map((profile) => ({ ...profile, nickname: typeof profile.nickname === 'string' ? profile.nickname : null })),
   });
 
   return new Response(payload, { status: 200, headers: { 'Content-Type': 'application/json' } });

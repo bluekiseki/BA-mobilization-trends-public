@@ -1,76 +1,101 @@
-import { getCombatStyleGroupRosterIds } from '~/utils/combatStyle';
-import { z } from 'zod';
-import { cdn } from '~/data/livedataServer.json';
+import { cdn } from '~/utils/cdn';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
-import { publicStudentSchema, studentSummary, studentSummarySchema, summonDisplay, summonSchema, type StudentSummary } from './publicStudent';
+import { gzipDecodeStream } from '~/utils/xorProcess';
+import { studentSummarySchema, type StudentSummary } from './publicStudent';
+import { buildStudentDetail, parseFullArtIndex, parsePosterIndex, parseSummonCatalog, studentDetailPaths } from './studentDetail';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 // The catalog is kept as it was read: checking every student against the schema costs more CPU than a request may use,
 // so only the students a page shows are checked.
-const cache = new Map<string, { expires: number; value: Promise<Record<string, unknown>> }>();
-const summaryCache = new Map<string, { expires: number; value: Promise<StudentSummary[]> }>();
+// The caches hold finished values, never a pending read: the request that started a read can end (and cancel it) first.
+const CACHE_TTL = 300000;
+const summaryCache = new Map<string, { expires: number; value: StudentSummary[] }>();
 
-const assetCache = new Map<string, { expires: number; value: Promise<unknown> }>();
+const assetCache = new Map<string, { expires: number; value: unknown }>();
+// Reads in flight by URL, so concurrent cold requests do not each download and parse the same file. Another request
+// waits on one only for a bounded time, then reads for itself: a cancelled read would otherwise leave it hanging.
+const inflightReads = new Map<string, Promise<unknown>>();
+const SHARED_READ_WAIT_MS = 3000;
+
+// The shared read's value, or null when it failed or did not settle in time.
+async function waitForSharedRead(read: Promise<unknown>): Promise<{ value: unknown } | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), SHARED_READ_WAIT_MS);
+  });
+  try {
+    return await Promise.race([
+      read.then(
+        (value) => ({ value }),
+        () => null,
+      ),
+      timeout,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // Reads through the CDN_BUCKET binding, which skips the public CDN domain's uncached round trip; null when the object is unavailable.
-async function readFromBucket(path: string): Promise<unknown> {
+async function readFromBucket(path: string): Promise<Response | null> {
   try {
     const { env } = await import('cloudflare:workers');
     const object = await env.CDN_BUCKET?.get(`assets${path}`);
-    return object ? await object.json() : null;
+    return object ? new Response(object.body) : null;
   } catch {
     return null;
   }
 }
 
-export async function fetchStudentJson(request: Request, path: string): Promise<unknown> {
-  const url = import.meta.env.DEV ? new URL(path, request.url).href : `https://${cdn}/assets${path}`;
+export async function fetchStudentAsset(request: Request, path: string, compressed = false): Promise<Response> {
+  // cdn() picks the CDN or the local path; the base only resolves the local one
+  const url = new URL(cdn(path), request.url).href;
+  const response = (!import.meta.env.DEV ? await readFromBucket(path) : null) ?? (await fetch(url, { signal: AbortSignal.timeout(15000), cf: { cacheEverything: true, cacheTtl: 300 } }));
+  if (!response.ok || !response.body) throw new Response('Student data unavailable', { status: 503 });
+  return compressed ? new Response(gzipDecodeStream(response.body)) : response;
+}
+
+export async function fetchStudentJson(request: Request, path: string, compressed = false): Promise<unknown> {
+  const url = new URL(path, request.url).href;
   const cached = assetCache.get(url);
   if (cached && cached.expires > Date.now()) return cached.value;
-  const value = (import.meta.env.DEV ? Promise.resolve(null) : readFromBucket(path))
-    .then(async (fromBucket): Promise<unknown> => {
-      if (fromBucket !== null) return fromBucket;
-      const response = await fetch(url, { signal: AbortSignal.timeout(15000), cf: { cacheEverything: true, cacheTtl: 300 } });
-      if (!response.ok) throw new Response('Student data unavailable', { status: 503 });
-      return response.json();
-    })
-    .catch(() => {
-      assetCache.delete(url);
-      throw new Response('Student data unavailable', { status: 503 });
-    });
-  assetCache.set(url, { expires: Date.now() + 300000, value });
+  const shared = inflightReads.get(url);
+  if (shared) {
+    const result = await waitForSharedRead(shared);
+    if (result) return result.value;
+  }
+  const read = (async (): Promise<unknown> => (await fetchStudentAsset(request, path, compressed)).json())();
+  inflightReads.set(url, read);
+  let value: unknown;
+  try {
+    value = await read;
+  } catch {
+    throw new Response('Student data unavailable', { status: 503 });
+  } finally {
+    if (inflightReads.get(url) === read) inflightReads.delete(url);
+  }
+  assetCache.set(url, { expires: Date.now() + CACHE_TTL, value });
   return value;
 }
 
-export function loadStudentCatalog(request: Request, locale: Locale) {
-  const key = `${new URL(request.url).origin}:${locale}`;
-  const cached = cache.get(key);
-  if (cached && cached.expires > Date.now()) return cached.value;
-  const value = fetchStudentJson(request, `/schaledb.com/${getLocaleShortName(locale)}.students.min.json`)
-    .then((json) => {
-      if (!isRecord(json)) throw new Response('Student data unavailable', { status: 503 });
-      return json;
-    })
-    .catch((error: unknown) => {
-      cache.delete(key);
-      throw error;
-    });
-  cache.set(key, { expires: Date.now() + 300000, value });
-  return value;
+// Cached by fetchStudentJson.
+export async function loadStudentCatalog(request: Request, locale: Locale): Promise<Record<string, unknown>> {
+  const json = await fetchStudentJson(request, `/schaledb.com/${getLocaleShortName(locale)}.students.min.json`);
+  if (!isRecord(json)) throw new Response('Student data unavailable', { status: 503 });
+  return json;
 }
 
 /** The listing fields of every student, read once per cache period. */
-export function loadStudentSummaries(request: Request, locale: Locale) {
+export async function loadStudentSummaries(request: Request, locale: Locale): Promise<StudentSummary[]> {
   const key = `${new URL(request.url).origin}:${locale}`;
   const cached = summaryCache.get(key);
   if (cached && cached.expires > Date.now()) return cached.value;
-  const value = loadStudentCatalog(request, locale)
-    .then((catalog) => Object.values(catalog).flatMap((raw) => studentSummarySchema.safeParse(raw).data ?? []))
-    .catch((error: unknown) => {
-      summaryCache.delete(key);
-      throw error;
-    });
-  summaryCache.set(key, { expires: Date.now() + 300000, value });
+  const catalog = await loadStudentCatalog(request, locale);
+  // Concurrent requests that waited on the same catalog read resume one by one; only the first one parses it.
+  const filled = summaryCache.get(key);
+  if (filled && filled.expires > Date.now()) return filled.value;
+  const value = Object.values(catalog).flatMap((raw) => studentSummarySchema.safeParse(raw).data ?? []);
+  summaryCache.set(key, { expires: Date.now() + CACHE_TTL, value });
   return value;
 }
 
@@ -79,49 +104,15 @@ export async function loadStudentDetail(request: Request, locale: Locale, id: st
   // The catalog and the small enrichment files are independent, so they are fetched together instead of one after the other.
   // Optional enrichment must not prevent the public profile from loading. The large ones (stories, jukebox, item icons) are
   // read in the browser, see studentExtras.ts.
-  const [catalog, [posterIndex, fullArtIndex, summonCatalog]] = await Promise.all([
+  const paths = studentDetailPaths(locale);
+  const [catalog, [posterIndex, fullArtIndex, summons]] = await Promise.all([
     loadStudentCatalog(request, locale),
     Promise.allSettled([
-      fetchStudentJson(request, '/schaledb.com/poster/index.json').then((json) =>
-        z
-          .record(z.string(), z.array(z.object({ lang: z.enum(['kr', 'en', 'jp']), file: z.string(), thumb: z.string().optional(), date: z.string().nullable(), w: z.number(), h: z.number() })))
-          .parse(json),
-      ),
-      fetchStudentJson(request, '/schaledb.com/img/student/full/index.json').then((json) => z.record(z.string(), z.object({ w: z.number(), h: z.number(), anim: z.boolean() })).parse(json)),
-      fetchStudentJson(request, `/schaledb.com/${getLocaleShortName(locale)}.summons.min.json`).then((json) => z.array(summonSchema).parse(json)),
+      fetchStudentJson(request, paths.posters).then(parsePosterIndex),
+      fetchStudentJson(request, paths.fullArt).then(parseFullArtIndex),
+      fetchStudentJson(request, paths.summons).then(parseSummonCatalog),
     ]),
   ]);
-  if (!(id in catalog)) throw new Response('Student not found', { status: 404 });
-  const parsed = publicStudentSchema.safeParse(catalog[id]);
-  if (!parsed.success) throw new Response('Student data unavailable', { status: 503 });
-  const student = parsed.data;
-  // Only the students this page shows are read from the catalog
-  const read = (studentId: number) => publicStudentSchema.safeParse(catalog[studentId]).data;
-  // Only some students have a full-body render; the page shows none for the rest
-  const fullArt = fullArtIndex.status === 'fulfilled' ? (fullArtIndex.value[id] ?? null) : null;
-  const posters = posterIndex.status === 'fulfilled' ? (posterIndex.value[id] ?? []) : [];
-  // Summons keep the order of the student's skills; obstacles and plain attackers without skill text are left out
-  const summons =
-    summonCatalog.status === 'fulfilled'
-      ? student.Summons.flatMap(({ Id }) => {
-          const found = summonCatalog.value.find((summon) => summon.Id === Id);
-          const summon = found ? summonDisplay(found) : null;
-          return summon && summon.skills.length ? [summon] : [];
-        })
-      : [];
-  const styleIds = getCombatStyleGroupRosterIds(student.Id);
-  return {
-    student,
-    summons,
-    // The other combat style of a student the game shows as one (the student themself included, in group order)
-    styles: styleIds.length > 1 ? styleIds.flatMap((styleId) => studentSummaryOf(read(styleId))) : [],
-    related: student.FavorAlts.flatMap((alt) => {
-      const outfit = read(alt);
-      return outfit ? [{ ...studentSummary(outfit), FavorStatType: outfit.FavorStatType, FavorStatValue: outfit.FavorStatValue }] : [];
-    }),
-    posters,
-    fullArt,
-  };
+  const settled = <T>(result: PromiseSettledResult<T>) => (result.status === 'fulfilled' ? result.value : null);
+  return buildStudentDetail({ catalog, posterIndex: settled(posterIndex), fullArtIndex: settled(fullArtIndex), summons: settled(summons) }, id);
 }
-
-const studentSummaryOf = (student: z.infer<typeof publicStudentSchema> | undefined) => (student ? [studentSummary(student)] : []);

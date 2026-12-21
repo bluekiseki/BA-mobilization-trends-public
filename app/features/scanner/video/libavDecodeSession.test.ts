@@ -94,6 +94,31 @@ describe('software decoder resource lifecycle', () => {
       imageSmoothingEnabled: undefined,
       copyoutFrame: undefined,
     });
+    expect(DecoderWorker.instances[0].startRequest).not.toHaveProperty('range');
+    session.dispose();
+  });
+
+  it('passes optional keyframe range boundaries to the decoder worker', async () => {
+    const session = await LibAVDecodeSession.open(new Blob(), 2560, {
+      range: { startSeconds: 4.25, endSeconds: 9.5 },
+      maxQueuedFrames: 1,
+      maxConvertedAhead: 1,
+    });
+    expect(DecoderWorker.instances[0].startRequest).toMatchObject({
+      range: { startSeconds: 4.25, endSeconds: 9.5 },
+      maxQueuedFrames: 1,
+      maxConvertedAhead: 1,
+    });
+    session.dispose();
+  });
+
+  it('passes a start-only range through to EOF', async () => {
+    const session = await LibAVDecodeSession.open(new Blob(), 2560, {
+      range: { startSeconds: 4.25 },
+      maxQueuedFrames: 2,
+      maxConvertedAhead: 1,
+    });
+    expect(DecoderWorker.instances[0].startRequest?.range).toEqual({ startSeconds: 4.25 });
     session.dispose();
   });
 });

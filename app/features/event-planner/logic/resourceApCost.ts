@@ -1,13 +1,25 @@
 // Resolves AP cost per resource unit. Extract* functions (per-source) + Dijkstra resolution.
 import type { ClueSearchData, EventData, Stage, StageReward, MinigameDefenseStage, MinigameJankenStage, MinigameTankStage } from '~/types/plannerData';
 import { buildJointCurve, solveJointDetail, type JointClear, type JointColumn, type JointCurvePoint, type JointModel } from './jointGoalCurve';
-import { planJointAtAp, type JointStep } from './jointPlan';
-import { runSimulation as runDiceRaceSimulation } from '~/features/event-planner/logic/diceRaceSim';
-import { runSingleSimulation as runTreasureSimulation } from '~/features/event-planner/logic/treasureSimulation';
-import { simulateAverageFlips } from '~/features/event-planner/logic/cardMatchSim';
-import { runSimulation as runFortuneGachaSimulation } from '~/features/event-planner/logic/fortuneGachaSim';
-import { buildRoundInfos as buildRoadPuzzleRoundInfos, simulateRoadPuzzleMapDraws } from '~/features/event-planner/logic/roadPuzzleSim';
-import { calculateExpectedContents } from '~/utils/gachaIcon';
+import { planFiniteEnd, planJointAtAp, planTotalsAt, stepShareAt, type JointPlan, type JointStep } from './jointPlan';
+import { buildRoundInfos as buildRoadPuzzleRoundInfos } from '~/features/event-planner/logic/roadPuzzleSim';
+import {
+  cardMatchFlipsSim,
+  diceRaceArgs,
+  diceRaceSim,
+  dreamEndingsSim,
+  fortuneGachaSim,
+  roadPuzzleMapArgs,
+  roadPuzzleMapSim,
+  runSimDef,
+  SimMissError,
+  treasureRoundArgs,
+  treasureRoundSim,
+  type SimSource,
+} from '~/features/event-planner/sim/simDefs';
+import { expandGachaGroupReward } from './lotteryBoxes';
+import { getTotalRewardItemId } from './planSources/goals';
+import { scheduleMs } from '~/features/inventory/logic/plannerDate';
 import { DefaultDiceRaceSimConfig, type DiceRaceSimConfig } from '~/types/minigame/diceRace';
 import { getStageCost } from '~/types/minigame/fieldEvent';
 import type { TotalBonusMap } from '~/features/event-planner/types';
@@ -41,6 +53,9 @@ export interface Ctx {
   allStages: StageWithType[];
   eventData: EventData;
   eventId: number;
+  // The run of the event in the server's schedule (KST "YYYY-MM-DD HH:MM:SS"). The event data keeps the dates of its
+  // first release, so a scheduled run (a rerun, the other server) should pass its own window.
+  window?: { open: string; close: string };
   totalBonus?: TotalBonusMap;
   // Gates Monte-Carlo extractors (expensive: 1.5-3s+ per event); UI opts in explicitly, not auto on mount.
   includeSimulations?: boolean;
@@ -54,8 +69,12 @@ export interface Ctx {
   includeStoryClears?: boolean;
   // Repeat farming only areas 9-12 (their by-product top-tier ooparts); lower areas count as a single clear each.
   highAreaFirst?: boolean;
+  // Count the event's cumulative-point milestones: collecting its points pays each milestone's rewards in order.
+  includeTotalReward?: boolean;
   // Result of computeSimulatedSources, reused so plan-only changes (e.g. shop goals) skip re-simulating.
   simulatedSources?: SimulatedSources;
+  // Precomputed simulation results (CDN bundle) consulted before simulating locally.
+  simSource?: SimSource;
 }
 
 // ---------------------------------------------------------------------------
@@ -93,7 +112,8 @@ export type SourceRef =
   | { type: 'road_puzzle_rail_set' }
   | { type: 'dice_race' }
   | { type: 'dice_race_lap'; lap: number }
-  | { type: 'treasure' }
+  | { type: 'treasure_round'; round: number; repeat?: boolean }
+  | { type: 'total_reward' }
   | { type: 'concentration' }
   | { type: 'minigame_dream' }
   | { type: 'fortune_gacha' }
@@ -257,29 +277,52 @@ function formatSourceLabel(source: SourceRef): SourceLabelKey {
       return {
         parts: [
           { type: 'key', value: 'dice_race.title' },
-          { type: 'text', value: ' (post-completion tail, simulation average approximation)' },
+          { type: 'text', value: ' (' },
+          { type: 'key', value: 'dice_race.afterCompletion' },
+          { type: 'text', value: ', ' },
+          { type: 'key', value: 'ui.resourceEfficiencyApproximated' },
+          { type: 'text', value: ')' },
         ],
       };
     case 'dice_race_lap':
       return {
         parts: [
           { type: 'key', value: 'dice_race.title' },
-          { type: 'text', value: ' lap {{lap}} (simulation average approximation)' },
+          { type: 'text', value: ' ' },
+          { type: 'key', value: 'dice_race.lapLabel' },
+          { type: 'text', value: ' (' },
+          { type: 'key', value: 'ui.resourceEfficiencyApproximated' },
+          { type: 'text', value: ')' },
         ],
         params: { lap: source.lap },
       };
-    case 'treasure':
+    case 'total_reward':
+      return { parts: [{ type: 'key', value: 'label.cumulativeRewards' }] };
+    case 'treasure_round':
       return {
         parts: [
           { type: 'key', value: 'treasure.title' },
-          { type: 'text', value: ' (assumes full clear, simulation approximation)' },
+          { type: 'text', value: ' ' },
+          { type: 'key', value: 'treasure.roundLabel' },
+          { type: 'text', value: ' (' },
+          ...(source.repeat
+            ? ([
+                { type: 'key', value: 'ui.resourceEfficiencyRepeats' },
+                { type: 'text', value: ', ' },
+              ] as const)
+            : []),
+          { type: 'key', value: 'ui.resourceEfficiencyApproximated' },
+          { type: 'text', value: ')' },
         ],
+        params: { round: source.round },
       };
     case 'concentration':
       return {
         parts: [
           { type: 'key', value: 'cardmatch.page.cardMatchSimulator' },
-          { type: 'text', value: ' (simulation average approximation)' },
+          { type: 'text', value: ' (' },
+          { type: 'key', value: 'ui.resourceEfficiencyApproximated' },
+          { type: 'text', value: ')' },
         ],
       };
     case 'minigame_dream':
@@ -293,7 +336,9 @@ function formatSourceLabel(source: SourceRef): SourceLabelKey {
       return {
         parts: [
           { type: 'key', value: 'fortune_gacha.title' },
-          { type: 'text', value: ' (simulation average, pity system approximation)' },
+          { type: 'text', value: ' (' },
+          { type: 'key', value: 'ui.resourceEfficiencyApproximated' },
+          { type: 'text', value: ')' },
         ],
       };
     case 'mission': {
@@ -402,6 +447,8 @@ interface RawSegment {
   source: SourceRef;
   repeatsForever?: boolean;
   isApproximated?: boolean;
+  // The activity is played whole (a treasure round): its average cost is approximate, but it cannot run a fractional number of times.
+  wholeRuns?: boolean;
   // Extra one-time amount of this same producesKey granted alongside the segment's first run (e.g. a stage's
   // FirstClear bonus for a resource it also drops repeatably) — folded in here since it costs no extra AP.
   firstRunBonusAmount?: number;
@@ -423,17 +470,6 @@ interface Extracted {
 
 function merge(...parts: Extracted[]): Extracted {
   return { segments: parts.flatMap((p) => p.segments), oneTime: parts.flatMap((p) => p.oneTime) };
-}
-
-// GachaGroup rewards are opaque boxes — reuse Icon.tsx's expected-value decomposition (calculateExpectedContents)
-// so a box chains into the resource graph as its real contents instead of an unusable GachaGroup_* key.
-function expandGachaGroupReward(producesKey: string, amount: number, eventData: EventData): { producesKey: string; amount: number }[] {
-  if (!producesKey.startsWith('GachaGroup_') || amount <= 0) return [{ producesKey, amount }];
-  const groupId = producesKey.slice('GachaGroup_'.length);
-  const contents = calculateExpectedContents(groupId, amount, eventData.icons, {}, 'en');
-  return Object.values(contents)
-    .filter((c) => c.expectedAmount > 0)
-    .map((c) => ({ producesKey: keyOf(c.type, Number(c.id)), amount: c.expectedAmount }));
 }
 
 // Decompose GachaGroup boxes and re-merge by producesKey to sum duplicate same-cost rows.
@@ -463,7 +499,7 @@ function emitSegments(
   costAmount: number,
   rewards: { producesKey: string; amount: number }[],
   source: SourceRef,
-  extra?: Pick<RawSegment, 'repeatsForever' | 'isApproximated'>,
+  extra?: Pick<RawSegment, 'repeatsForever' | 'isApproximated' | 'wholeRuns'>,
 ): void {
   if (costAmount <= 0) return;
   for (const { producesKey, amount } of rewards) {
@@ -473,7 +509,8 @@ function emitSegments(
 
 // Event's total day count (open -> close/extension) — used to project daily-repeating rewards
 // (daily missions/quests) over the full event, mirroring MissionPlanner.tsx's `durationDays` idea.
-export function getEventDurationDays(ctx: Ctx): number {
+export function getEventDurationDays(ctx: Pick<Ctx, 'eventData' | 'window'>): number {
+  if (ctx.window) return Math.max(1, Math.round((scheduleMs(ctx.window.close) - scheduleMs(ctx.window.open)) / 86400000));
   const season = ctx.eventData.season;
   const closeTime = season?.EventContentCloseTime || season?.ExtensionTime;
   if (!season?.EventContentOpenTime || !closeTime) return 1;
@@ -537,7 +574,20 @@ function extractStage(ctx: Ctx): Extracted {
     rewards: s.EventContentStageReward,
     bonusEligible: s.type === 'stage',
   }));
-  const extracted = extractStageLike(entries, ctx);
+  const raw = extractStageLike(entries, ctx);
+  // Story stages are cleared once for their rewards and never farmed, so their single-run yield is one-time only.
+  const extracted: Extracted = { segments: [], oneTime: [...raw.oneTime] };
+  for (const seg of raw.segments) {
+    if (seg.source.type === 'stage_like' && seg.source.category === 'story') {
+      extracted.oneTime.push({
+        producesKey: seg.producesKey,
+        amount: seg.amount + (seg.firstRunBonusAmount ?? 0),
+        costKey: seg.costKey,
+        costAmount: seg.costAmount,
+        source: { ...seg.source, oneTimeClear: true },
+      });
+    } else extracted.segments.push(seg);
+  }
   if (!ctx.highAreaFirst) return extracted;
   // Outside areas 9-12 a stage is cleared once (prerequisite + first-clear bonuses) but never farmed, so its
   // single-run yield becomes a one-time contribution instead of a repeatable segment.
@@ -969,7 +1019,7 @@ function extractRoadPuzzle(ctx: Ctx): Extracted {
       if (!mapData) continue;
       const solveResult = solveRoadPuzzle(mapData.grid, mapData.rowOffset, undefined, mapData.goalEntry, mapData.startEntry);
       if (!solveResult.found) continue;
-      drawCounts.push(simulateRoadPuzzleMapDraws(m.name, m.toPlace, solveResult.minTiles, ROAD_PUZZLE_SIM_TRIALS).avg);
+      drawCounts.push(runSimDef(roadPuzzleMapSim, roadPuzzleMapArgs(m.name, m.toPlace, solveResult.minTiles), ROAD_PUZZLE_SIM_TRIALS, ctx.simSource).output.avg);
     }
     if (drawCounts.length === 0) continue;
     const avgDraws = drawCounts.reduce((a, b) => a + b, 0) / drawCounts.length;
@@ -1010,6 +1060,9 @@ function extractRoadPuzzle(ctx: Ctx): Extracted {
 
 // Laps simulated past the last total_reward milestone, to sample the post-completion steady-state rate.
 const DICE_RACE_TAIL_LAPS = 200;
+const DICE_RACE_SIM_RUNS = 300;
+// Games per treasure round; precomputed bundles carry far more.
+const TREASURE_SIM_RUNS = 100;
 
 function extractDiceRace(ctx: Ctx): Extracted {
   const diceRace = ctx.eventData.dice_race;
@@ -1024,10 +1077,10 @@ function extractDiceRace(ctx: Ctx): Extracted {
   // Routing (which tile a fixed die targets) comes from the user's saved calculator-tab setting; unset
   // defaults to a currency-neutral "always advance as far as possible" strategy (every tile eligible).
   const routing = ctx.diceRaceRouting ?? { fixedDicePriority: Array.from({ length: boardSize }, (_, i) => i), ownedFixedDice: DefaultDiceRaceSimConfig.ownedFixedDice };
-  const simConfig = { ...DefaultDiceRaceSimConfig, ...routing, simRuns: 300, startLap: 1, targetLap: maxLap + DICE_RACE_TAIL_LAPS };
+  const simConfig = { ...DefaultDiceRaceSimConfig, ...routing, simRuns: DICE_RACE_SIM_RUNS, startLap: 1, targetLap: maxLap + DICE_RACE_TAIL_LAPS };
   // Single continuous simulation (lap 1 -> maxLap + tail) so fixed-dice/position state carries naturally
   // from the completion phase into the tail phase, instead of resetting on a second simulation call.
-  const result = runDiceRaceSimulation(diceRace, simConfig, { ...ctx.eventData, dice_race: diceRace, currency }, { checkpoints: milestones });
+  const { output: result } = runSimDef(diceRaceSim, diceRaceArgs({ ...ctx.eventData, dice_race: diceRace, currency }, simConfig, milestones), DICE_RACE_SIM_RUNS, ctx.simSource);
   const costEntries = Object.entries(result.avgCost);
   if (costEntries.length === 0) return { segments: [], oneTime: [] };
   const [costKey] = costEntries[0];
@@ -1072,30 +1125,34 @@ function extractDiceRace(ctx: Ctx): Extracted {
 function extractTreasure(ctx: Ctx): Extracted {
   const treasure = ctx.eventData.treasure;
   if (!treasure) return { segments: [], oneTime: [] };
-  let totalCells = 0;
-  const totalAmountByKey = new Map<string, number>();
-  let costKey: string | null = null;
-  let costPerCell = 0;
+  const loopRound = treasure.info[0]?.LoopRound ?? 0;
+  const segments: RawSegment[] = [];
+  // A round is cleared whole and in order, so each round is its own activity (a fraction of a round cannot be played).
   for (const round of treasure.round) {
-    const cells = runTreasureSimulation({ roundData: round, treasureRewards: treasure.reward, strategy: 'heuristic', goal: 'clear_all' });
-    totalCells += cells;
+    // Same guaranteed-open handling as the treasure tab's default ('bank'), so both views agree on cells per round
+    const cells = runSimDef(treasureRoundSim, treasureRoundArgs(treasure, round, { strategy: 'heuristic', goal: 'clear_all', mode: 'bank' }), TREASURE_SIM_RUNS, ctx.simSource).output.avg;
+    const goods = round.CellCheckGoods;
+    if (!goods.ConsumeParcelTypeStr?.length || !goods.ConsumeParcelId?.length) continue;
+    const costKey = keyOf(goods.ConsumeParcelTypeStr[0], goods.ConsumeParcelId[0]);
+    const costAmount = goods.ConsumeParcelAmount[0] * cells;
+    if (!Number.isFinite(costAmount)) continue;
+    const rewards = new Map<string, number>();
     round.RewardId.forEach((rid, idx) => {
       const reward = treasure.reward[rid];
       reward?.RewardParcelId.forEach((pid, i) => {
         const producesKey = keyOf(reward.RewardParcelTypeStr[i], pid);
-        totalAmountByKey.set(producesKey, (totalAmountByKey.get(producesKey) ?? 0) + reward.RewardParcelAmount[i] * round.RewardAmount[idx]);
+        rewards.set(producesKey, (rewards.get(producesKey) ?? 0) + reward.RewardParcelAmount[i] * round.RewardAmount[idx]);
       });
     });
-    if (!costKey) {
-      costKey = keyOf(round.CellCheckGoods.ConsumeParcelTypeStr[0], round.CellCheckGoods.ConsumeParcelId[0]);
-      costPerCell = round.CellCheckGoods.ConsumeParcelAmount[0];
-    }
-  }
-  if (!costKey || totalCells <= 0) return { segments: [], oneTime: [] };
-  const repeatsForever = (treasure.info[0]?.LoopRound ?? 0) > 0;
-  const segments: RawSegment[] = [];
-  for (const [producesKey, amount] of totalAmountByKey) {
-    if (amount > 0) segments.push({ costKey, costAmount: costPerCell * totalCells, producesKey, amount, source: { type: 'treasure' }, repeatsForever, isApproximated: true });
+    const repeat = loopRound > 0 && round.TreasureRound === loopRound;
+    emitSegments(
+      segments,
+      costKey,
+      costAmount,
+      [...rewards].map(([producesKey, amount]) => ({ producesKey, amount })),
+      { type: 'treasure_round', round: round.TreasureRound, repeat },
+      { repeatsForever: repeat, isApproximated: true, wholeRuns: true },
+    );
   }
   return { segments, oneTime: [] };
 }
@@ -1113,7 +1170,7 @@ function extractConcentration(ctx: Ctx): Extracted {
     });
   }
   if (amountByKey.size === 0) return { segments: [], oneTime: [] };
-  const avgFlips = simulateAverageFlips(300, info.MaxCardOpenCount);
+  const avgFlips = runSimDef(cardMatchFlipsSim, { maxOpenCount: info.MaxCardOpenCount }, 300, ctx.simSource).output.avg;
   const costKey = keyOf(info.CostGoods.ConsumeParcelTypeStr[0], info.CostGoods.ConsumeParcelId[0]);
   const costAmount = avgFlips * info.CostGoods.ConsumeParcelAmount[0];
   const segments: RawSegment[] = [];
@@ -1129,30 +1186,12 @@ function extractMinigameDream(ctx: Ctx): Extracted {
   const dream = ctx.eventData.minigame_dream;
   if (!dream || dream.info.length === 0) return { segments: [], oneTime: [] };
   const info = dream.info[0];
-  const trials = 300;
-  const sumByKey = new Map<string, number>();
-  for (let t = 0; t < trials; t++) {
-    let roll = Math.random() * 10000;
-    let chosen = dream.schedule_result[0];
-    for (const outcome of dream.schedule_result) {
-      roll -= outcome.Prob;
-      if (roll <= 0) {
-        chosen = outcome;
-        break;
-      }
-    }
-    const endingReward = dream.ending_reward.find((e) => e.DreamMakerEndingType === chosen.DreamMakerResult);
-    endingReward?.RewardParcelId.forEach((pid, idx) => {
-      const producesKey = keyOf(endingReward.RewardParcelTypeStr[idx], pid);
-      sumByKey.set(producesKey, (sumByKey.get(producesKey) ?? 0) + endingReward.RewardParcelAmount[idx]);
-    });
-  }
-  if (sumByKey.size === 0) return { segments: [], oneTime: [] };
+  const avgByKey = runSimDef(dreamEndingsSim, { scheduleResult: dream.schedule_result, endingReward: dream.ending_reward }, 300, ctx.simSource).output;
+  if (Object.keys(avgByKey).length === 0) return { segments: [], oneTime: [] };
   const costKey = keyOf(info.ScheduleCostGoods.ConsumeParcelTypeStr[0], info.ScheduleCostGoods.ConsumeParcelId[0]);
   const costAmount = info.ScheduleCostGoods.ConsumeParcelAmount[0] * info.DreamMakerDays;
   const segments: RawSegment[] = [];
-  for (const [producesKey, sum] of sumByKey) {
-    const amount = sum / trials;
+  for (const [producesKey, amount] of Object.entries(avgByKey)) {
     if (amount > 0) segments.push({ costKey, costAmount, producesKey, amount, source: { type: 'minigame_dream' }, repeatsForever: true, isApproximated: true });
   }
   return { segments, oneTime: [] };
@@ -1163,7 +1202,7 @@ function extractMinigameDream(ctx: Ctx): Extracted {
 function extractFortuneGacha(ctx: Ctx): Extracted {
   const gacha = ctx.eventData.fortune_gacha;
   if (!gacha || gacha.shop.length === 0) return { segments: [], oneTime: [] };
-  const result = runFortuneGachaSimulation(gacha, 2000);
+  const { output: result } = runSimDef(fortuneGachaSim, { gacha }, 2000, ctx.simSource);
   if (result.avgCost <= 0) return { segments: [], oneTime: [] };
   const costGoods = gacha.shop[0].CostGoods;
   const costKey = keyOf(costGoods.ConsumeParcelTypeStr[0], costGoods.ConsumeParcelId[0]);
@@ -1320,6 +1359,18 @@ export function computeSimulatedSources(ctx: Ctx): SimulatedSources {
   return merge(extractRoadPuzzle(ctx), extractDiceRace(ctx), extractTreasure(ctx), extractConcentration(ctx), extractMinigameDream(ctx), extractFortuneGacha(ctx));
 }
 
+/** The simulated sources when every simulation is in the precomputed bundle; null on any miss (nothing is simulated). */
+export function precomputedSimulatedSources(ctx: Ctx, bundle: NonNullable<SimSource['bundle']>): SimulatedSources | null {
+  // An empty bundle (no file for the event) misses every lookup; skip the road-puzzle solves that run before the first.
+  if (Object.keys(bundle).length === 0) return null;
+  try {
+    return computeSimulatedSources({ ...ctx, simSource: { bundle, precomputedOnly: true } });
+  } catch (error) {
+    if (error instanceof SimMissError) return null;
+    throw error;
+  }
+}
+
 function extractAll(ctx: Ctx): Extracted {
   // Monte-Carlo-simulation-based extractors only run when explicitly opted into (see Ctx.includeSimulations)
   // — road_puzzle alone measured ~2.3s per event, far too slow to run on every render/tab-open.
@@ -1458,6 +1509,37 @@ function sequencedFamilyPrefix(
   };
 }
 
+/**
+ * Reserved entry of the "already cleared" set meaning "every first-time reward is claimed". Besides the per-stage
+ * clear ids it also drops the one-time rewards that no stage chain carries (see isFirstTimeOnlyReward).
+ */
+export const ALL_FIRST_CLAIMED_ID = 'all:first-claimed';
+
+// One-time rewards collected without spending AP or a stage clear chain: score ladder, rail-set bonus, field
+// mastery levels and field-stage first clears. Daily/mission-style rewards are not first-time rewards.
+function isFirstTimeOnlyReward(source: SourceRef): boolean {
+  switch (source.type) {
+    case 'minigame_janken_score':
+    case 'road_puzzle_rail_set':
+    case 'field_mastery':
+      return true;
+    case 'field_stage':
+      return source.oneTimeClear === true;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Whether a one-time reward is already claimed under the "already cleared" set: its own stage is marked cleared, or
+ * the reserved "everything claimed" entry covers it. Lets lists outside the joint model hide claimed rewards.
+ */
+export function isFirstTimeRewardClaimed(source: SourceRef, cleared: ReadonlySet<string>): boolean {
+  const clearId = stageClearIdOf(source);
+  if (clearId !== null && cleared.has(clearId)) return true;
+  return cleared.has(ALL_FIRST_CLAIMED_ID) && (isFirstTimeOnlyReward(source) || clearId !== null);
+}
+
 function stageClearIdOf(source: SourceRef): string | null {
   return source.type === 'stage_like' && source.stageNumber !== undefined ? `${source.category}:${source.stageNumber}` : null;
 }
@@ -1580,6 +1662,7 @@ function sequenceFamilyOf(source: SourceRef): string | null {
     case 'road_puzzle_round':
     case 'card_shop_round':
     case 'box_gacha_round':
+    case 'treasure_round':
     case 'minigame_ccg_point':
     case 'location_schedule':
     case 'dice_race_lap':
@@ -1605,6 +1688,7 @@ function sequenceOrderOf(source: SourceRef): number | null {
     case 'road_puzzle_round':
     case 'card_shop_round':
     case 'box_gacha_round':
+    case 'treasure_round':
       return source.round;
     case 'minigame_ccg_point':
       return source.point;
@@ -1853,10 +1937,41 @@ function unlockClearSegments(extracted: Extracted, segments: ApSegment[], oneTim
   return unlocks;
 }
 
+interface TotalRewardBundle {
+  costKey: string;
+  points: number;
+  rewards: Map<string, number>;
+}
+
+// Every cumulative-point milestone of the event as one all-or-nothing bundle: the points up to the last milestone
+// buy every milestone reward.
+function totalRewardBundleOf(ctx: Ctx): TotalRewardBundle | null {
+  const rewards = ctx.includeTotalReward ? ctx.eventData.total_reward : undefined;
+  const itemId = getTotalRewardItemId(ctx.eventData);
+  if (!rewards || !itemId) return null;
+  const out = new Map<string, number>();
+  let points = 0;
+  for (const reward of rewards) {
+    points = Math.max(points, reward.RequiredEventItemAmount);
+    reward.RewardParcelId.forEach((id, index) => {
+      const key = `${reward.RewardParcelTypeStr[index]}_${id}`;
+      out.set(key, (out.get(key) ?? 0) + reward.RewardParcelAmount[index]);
+    });
+  }
+  return points > 0 && out.size > 0 ? { costKey: `Item_${itemId}`, points, rewards: out } : null;
+}
+
 // Re-groups extracted sources into the joint model: stage-like segments of one stage become one activity that
 // co-produces everything the stage drops, and each stage's clear (first-clear bonuses, first-run bonuses) sits in
 // its sequence chain so earlier clears are prerequisites of later ones.
-function buildJointModel(extracted: Extracted, targetKey: string, owned: Record<string, number>, refs: JointRefLabel[] = [], cleared: ReadonlySet<string> = new Set()): JointModel {
+function buildJointModel(
+  extracted: Extracted,
+  targetKey: string,
+  owned: Record<string, number>,
+  refs: JointRefLabel[] = [],
+  cleared: ReadonlySet<string> = new Set(),
+  totalRewardBundle: TotalRewardBundle | null = null,
+): JointModel {
   const refOf = (source: SourceRef, clearId?: string, costKey?: string): number => refs.push({ source, sourceLabel: formatSourceLabel(source), clearId, costKey }) - 1;
   interface StageGroup {
     source: StageLikeSourceRef;
@@ -1884,6 +1999,10 @@ function buildJointModel(extracted: Extracted, targetKey: string, owned: Record<
   const constants = new Map<string, number>();
   for (const [key, amount] of Object.entries(owned)) if (amount > 0) constants.set(key, amount);
 
+  // Extractors emit one segment per output of a run (a box round, a card draw, a goods entry with several parcels).
+  // Segments of the same source and cost are the same run, so they become one column with every output; otherwise
+  // the solver would pay the full cost once per output and drop the by-products it was not aiming for.
+  const activities = new Map<string, { seg: RawSegment; out: Map<string, number>; isGoal: boolean }>();
   for (const seg of extracted.segments) {
     if (seg.amount <= 0 || seg.costAmount <= 0) continue;
     if (seg.source.type === 'stage_like') {
@@ -1894,15 +2013,22 @@ function buildJointModel(extracted: Extracted, targetKey: string, owned: Record<
       if (seg.firstRunBonusAmount) addTo(g.clearOut, seg.producesKey, seg.firstRunBonusAmount);
       continue;
     }
-    const inFlow = new Map([[seg.costKey, seg.costAmount]]);
-    const outFlow = new Map([[seg.producesKey, seg.amount]]);
-    const isGoalPurchase = (seg.source.type === 'shop_tier' || seg.source.type === 'shop_flat_limit') && seg.source.goal !== undefined;
-    // A purchase the plan aims for is bought first as far as the budget allows; everything else is optional.
-    if (isGoalPurchase) goals.push({ in: inFlow, out: outFlow, cap: 1, ref: refOf(seg.source, undefined, seg.costKey) });
-    else columns.push({ in: inFlow, out: outFlow, cap: seg.repeatsForever ? Infinity : 1, ref: refOf(seg.source), divisible: seg.isApproximated });
+    const isGoal = (seg.source.type === 'shop_tier' || seg.source.type === 'shop_flat_limit') && seg.source.goal !== undefined;
+    const id = JSON.stringify([seg.source, seg.costKey, seg.costAmount, !!seg.repeatsForever, !!seg.isApproximated, !!seg.wholeRuns, isGoal]);
+    const activity = activities.get(id);
+    if (activity) addTo(activity.out, seg.producesKey, seg.amount);
+    else activities.set(id, { seg, out: new Map([[seg.producesKey, seg.amount]]), isGoal });
   }
+  for (const { seg, out, isGoal } of activities.values()) {
+    const inFlow = new Map([[seg.costKey, seg.costAmount]]);
+    // A purchase the plan aims for is bought first as far as the budget allows; everything else is optional.
+    if (isGoal) goals.push({ in: inFlow, out, cap: 1, ref: refOf(seg.source, undefined, seg.costKey) });
+    else columns.push({ in: inFlow, out, cap: seg.repeatsForever ? Infinity : 1, ref: refOf(seg.source), divisible: seg.isApproximated && !seg.wholeRuns });
+  }
+  const allFirstClaimed = cleared.has(ALL_FIRST_CLAIMED_ID);
   for (const one of extracted.oneTime) {
     if (one.amount <= 0) continue;
+    if (allFirstClaimed && isFirstTimeOnlyReward(one.source)) continue;
     if (one.source.type === 'stage_like' && one.costKey !== undefined && one.costAmount !== undefined && one.costAmount > 0) {
       addTo(groupOf(one.source, one.costKey, one.costAmount).clearOut, one.producesKey, one.amount);
     } else if (one.costKey === undefined || one.costAmount === undefined) {
@@ -1939,7 +2065,8 @@ function buildJointModel(extracted: Extracted, targetKey: string, owned: Record<
     let lastCleared = -1;
     sorted.forEach((clear, j) => {
       const id = clear.ref !== undefined ? refs[clear.ref]?.clearId : undefined;
-      if (id !== undefined && cleared.has(id)) lastCleared = j;
+      // "Every first-time reward claimed" clears the whole chain.
+      if (allFirstClaimed || (id !== undefined && cleared.has(id))) lastCleared = j;
     });
     for (let j = 0; j <= lastCleared; j++) {
       const repeat = sorted[j].repeat;
@@ -1948,6 +2075,8 @@ function buildJointModel(extracted: Extracted, targetKey: string, owned: Record<
     const rest = sorted.slice(lastCleared + 1);
     if (rest.length > 0) chains.push(rest);
   }
+  // Optional, like any other conversion: the event points buy the whole bundle once.
+  if (totalRewardBundle) columns.push({ in: new Map([[totalRewardBundle.costKey, totalRewardBundle.points]]), out: new Map(totalRewardBundle.rewards), cap: 1, ref: refOf({ type: 'total_reward' }) });
   return { apKey: AP, targetKey, columns, chains, fixed, goals, constants };
 }
 
@@ -1964,6 +2093,8 @@ export interface JointGoalPlan {
   steps: JointStep[];
   target: number;
   startTarget: number;
+  /** Every resource held before any step (see JointPlan.start). */
+  start?: Record<string, number>;
   apUsed: number;
   /** Label table the steps' `ref` indexes into. */
   labels: JointRefLabel[];
@@ -1979,7 +2110,32 @@ export interface ResourceApIndex {
   buildJointGoalPlan: (targetKey: string, owned: Record<string, number>, cleared?: ReadonlySet<string>, stopAtGoals?: boolean) => JointGoalPlan | null;
   /** Stage chains in clear order, for the "already cleared" checklist. */
   listJointClearChains: (targetKey: string, owned: Record<string, number>) => { id: string; sourceLabel: SourceLabelKey }[][];
+  /** Everything the event yields under a plan (see EventIncomeRequest); null when no plan is feasible. */
+  buildEventIncomePlan: (request: EventIncomeRequest) => EventIncomePlan | null;
 }
+
+export interface EventIncomeRequest {
+  /**
+   * null: buy the goal purchases (Ctx.shopGoals) with the least AP and stop there.
+   * A key: buy the goal purchases, then spend the rest of `apBudget` on as much of this resource as possible.
+   * If the budget cannot cover every purchase, buy as much as the budget allows.
+   */
+  targetKey: string | null;
+  apBudget: number;
+  cleared?: ReadonlySet<string>;
+}
+
+export interface EventIncomePlan {
+  /** Net amount of every resource the plan ends with (currencies it spends net to about zero). */
+  totals: Record<string, number>;
+  apUsed: number;
+  /** Clears, repeats and purchases in plan order; `ref` indexes `labels`. */
+  steps: JointStep[];
+  labels: JointRefLabel[];
+}
+
+// Stand-in target for a plan that only buys the goal purchases.
+const NO_TARGET_KEY = '__none__';
 
 // Relative AP discount per area step that breaks ties between equally efficient stages.
 const AREA_TIE_BREAK = 1e-8;
@@ -1988,84 +2144,95 @@ const AREA_TIE_BREAK = 1e-8;
 const OPEN_PLAN_AP = 1_000_000;
 
 /**
+ * The resource the calculator opens on: 1) a farmable student Eleph, 2) Eligma (Item_23, next most broadly useful) if
+ * the event farms it, 3) a one-time Character_id, 4) whatever's first.
+ */
+export function defaultResourceTarget(index: Pick<ResourceApIndex, 'resourceKeys' | 'resolveProfile'>, isStudentEleph: (itemId: number) => boolean): string | null {
+  const { resourceKeys } = index;
+  const farmable = (key: string) => index.resolveProfile(key).segments.length > 0;
+  const studentElephKey = resourceKeys.find((key) => key.startsWith('Item_') && isStudentEleph(Number(key.slice('Item_'.length))) && farmable(key));
+  if (studentElephKey) return studentElephKey;
+  if (resourceKeys.includes('Item_23') && farmable('Item_23')) return 'Item_23';
+  return resourceKeys.find((key) => key.startsWith('Character_')) ?? resourceKeys[0] ?? null;
+}
+
+/**
  * Runs extraction + rate resolution once; caches result so callers can resolve multiple profiles efficiently.
  */
 export function buildResourceApIndex(ctx: Ctx): ResourceApIndex {
   const extracted = extractAll(ctx);
+  const totalRewardBundle = totalRewardBundleOf(ctx);
   const { apCostPerUnit: rateMap, chosenEdge } = computeApRateMap(extracted.segments);
   const resourceKeys = [...new Set([...extracted.segments.map((s) => s.producesKey), ...extracted.oneTime.map((o) => o.producesKey)])];
+  // The resource efficiency tab's plan: the order in which it farms and buys, read along the AP axis by its chart.
+  const jointGoalPlan = (targetKey: string, owned: Record<string, number>, cleared?: ReadonlySet<string>, stopAtGoals?: boolean): JointGoalPlan | null => {
+    const labels: JointRefLabel[] = [];
+    const model = buildJointModel(extracted, targetKey, owned, labels, cleared, totalRewardBundle);
+    const goalCount = model.goals?.length ?? 0;
+    if (stopAtGoals && goalCount > 0) {
+      // Goals that no budget completes (e.g. the target cannot be farmed back out of debt) fall through to the open plan.
+      const found = cheapestGoalBudget(model);
+      const plan = found ? planJointAtAp(model, found.ks, found.ap, { integerRuns: true }) : null;
+      if (plan) return { ...plan, labels };
+    }
+    // Unlimited AP: the plan at a very large budget is (finite prerequisites) + (one stage repeated without end).
+    // Planning at two budgets and extrapolating each repeat count linearly separates the two parts.
+    const plans = [OPEN_PLAN_AP, OPEN_PLAN_AP * 2].map((ap) => {
+      const last = buildJointCurve(model, ap, 2)[1];
+      return last?.ks ? planJointAtAp(model, last.ks, ap) : null;
+    });
+    const [near, far] = plans;
+    if (!near || !far) return null;
+    const stepKey = (st: JointStep) => `${st.kind}|${st.ref}|${st.chain}|${st.index}`;
+    const farCount = new Map(far.steps.map((st) => [stepKey(st), st.count]));
+    const steps: JointStep[] = [];
+    const forever: JointStep[] = [];
+    let cum = 0;
+    for (const st of near.steps) {
+      const growth = (farCount.get(stepKey(st)) ?? st.count) - st.count;
+      const grows = growth > 0.5;
+      // An AP-free currency column (e.g. the omikuji draw) that keeps growing with the budget is open-ended too.
+      const isForever = (st.kind === 'repeat' || st.kind === 'column') && grows;
+      const count = isForever ? Math.max(0, st.count - growth) : st.count;
+      // Whatever scales with the budget (the repeat itself and the exchanges its output feeds) is open-ended: only the
+      // part present without extra AP belongs to the finite stretch, the rest is the per-AP rate below.
+      const finiteShare = grows && st.count > 0 ? Math.max(0, st.count - growth) / st.count : 1;
+      if (isForever) forever.push({ ...st, count: Infinity, ap: 0, forever: true, runAp: st.count > 0 ? st.ap / st.count : 0, targetDelta: 0, deltas: undefined });
+      if (isForever && count < 0.5) continue;
+      const stepAp = isForever && st.count > 0 ? (st.ap * count) / st.count : st.ap;
+      const deltas = st.deltas && Object.fromEntries(Object.entries(st.deltas).map(([key, amount]) => [key, amount * finiteShare]));
+      steps.push({ ...st, count, ap: stepAp, targetDelta: st.targetDelta * finiteShare, deltas, apStart: cum, apEnd: cum + stepAp });
+      cum += stepAp;
+    }
+    // Beyond the finite stretch the target keeps rising at the slope between the two budgets.
+    if (forever.length > 0) {
+      forever[0].targetPerAp = (far.target - near.target) / OPEN_PLAN_AP;
+      // Every other resource moves along with it at its own slope between the two budgets.
+      const keys = new Set([...Object.keys(near.totals), ...Object.keys(far.totals)]);
+      forever[0].perAp = Object.fromEntries([...keys].map((key) => [key, ((far.totals[key] ?? 0) - (near.totals[key] ?? 0)) / OPEN_PLAN_AP]));
+    }
+    // Steps that spend only currency were paced along the (huge) near budget; keep them inside the finite stretch.
+    const clampAp = (ap: number) => Math.min(ap, cum);
+    for (const st of steps) {
+      if (st.ap > 0) continue;
+      st.apStart = clampAp(st.apStart);
+      st.apEnd = clampAp(st.apEnd);
+      st.progress = st.progress?.map(([ap, share]): [number, number] => [clampAp(ap), share]);
+    }
+    for (const st of forever) steps.push({ ...st, apStart: cum, apEnd: cum });
+    return { steps, target: near.target, startTarget: near.startTarget, start: near.start, apUsed: cum, labels };
+  };
+
   return {
     resourceKeys,
     resolveProfile: (targetKey) => profileFromExtracted(extracted, rateMap, chosenEdge, targetKey),
     buildSankey: (targetKey, targetAmount) => sankeyFlowFromExtracted(extracted, chosenEdge, targetKey, targetAmount),
     buildFarmingPlan: (targetKey) => farmingPlanFromExtracted(extracted, chosenEdge, targetKey),
-    buildJointGoalCurve: (targetKey, owned, maxAp, points, cleared) => buildJointCurve(buildJointModel(extracted, targetKey, owned, [], cleared), maxAp, points),
-    buildJointGoalPlan: (targetKey, owned, cleared, stopAtGoals) => {
-      const labels: JointRefLabel[] = [];
-      const model = buildJointModel(extracted, targetKey, owned, labels, cleared);
-      const goalCount = model.goals?.length ?? 0;
-      if (stopAtGoals && goalCount > 0) {
-        // Cheapest budget that still buys every goal purchase: the target is not farmed any further than that.
-        const solveAt = (ap: number) => {
-          const ks = buildJointCurve(model, ap, 2)[1]?.ks;
-          return ks ? { ks, done: (solveJointDetail(model, ks, ap)?.goal ?? 0) >= goalCount - 1e-6 } : null;
-        };
-        let hi = 1000;
-        while (hi < OPEN_PLAN_AP && !solveAt(hi)?.done) hi *= 2;
-        let lo = hi / 2;
-        // A 0.25% window is far below what the chart can show and halves the number of solves.
-        while (hi - lo > Math.max(1, hi * 0.0025)) {
-          const mid = (lo + hi) / 2;
-          if (solveAt(mid)?.done) hi = mid;
-          else lo = mid;
-        }
-        const found = solveAt(hi);
-        const plan = found ? planJointAtAp(model, found.ks, hi, { integerRuns: true }) : null;
-        if (plan) return { ...plan, labels };
-      }
-      // Unlimited AP: the plan at a very large budget is (finite prerequisites) + (one stage repeated without end).
-      // Planning at two budgets and extrapolating each repeat count linearly separates the two parts.
-      const plans = [OPEN_PLAN_AP, OPEN_PLAN_AP * 2].map((ap) => {
-        const last = buildJointCurve(model, ap, 2)[1];
-        return last?.ks ? planJointAtAp(model, last.ks, ap) : null;
-      });
-      const [near, far] = plans;
-      if (!near || !far) return null;
-      const stepKey = (st: JointStep) => `${st.kind}|${st.ref}|${st.chain}|${st.index}`;
-      const farCount = new Map(far.steps.map((st) => [stepKey(st), st.count]));
-      const steps: JointStep[] = [];
-      const forever: JointStep[] = [];
-      let cum = 0;
-      for (const st of near.steps) {
-        const growth = (farCount.get(stepKey(st)) ?? st.count) - st.count;
-        const grows = growth > 0.5;
-        const isForever = st.kind === 'repeat' && grows;
-        const count = isForever ? Math.max(0, st.count - growth) : st.count;
-        // Whatever scales with the budget (the repeat itself and the exchanges its output feeds) is open-ended: only the
-        // part present without extra AP belongs to the finite stretch, the rest is the per-AP rate below.
-        const finiteShare = grows && st.count > 0 ? Math.max(0, st.count - growth) / st.count : 1;
-        if (isForever) forever.push({ ...st, count: Infinity, ap: 0, forever: true, runAp: st.count > 0 ? st.ap / st.count : 0, targetDelta: 0 });
-        if (isForever && count < 0.5) continue;
-        const stepAp = isForever && st.count > 0 ? (st.ap * count) / st.count : st.ap;
-        steps.push({ ...st, count, ap: stepAp, targetDelta: st.targetDelta * finiteShare, apStart: cum, apEnd: cum + stepAp });
-        cum += stepAp;
-      }
-      // Beyond the finite stretch the target keeps rising at the slope between the two budgets.
-      if (forever.length > 0) forever[0].targetPerAp = (far.target - near.target) / OPEN_PLAN_AP;
-      // Steps that spend only currency were paced along the (huge) near budget; keep them inside the finite stretch.
-      const clampAp = (ap: number) => Math.min(ap, cum);
-      for (const st of steps) {
-        if (st.ap > 0) continue;
-        st.apStart = clampAp(st.apStart);
-        st.apEnd = clampAp(st.apEnd);
-        st.progress = st.progress?.map(([ap, share]): [number, number] => [clampAp(ap), share]);
-      }
-      for (const st of forever) steps.push({ ...st, apStart: cum, apEnd: cum });
-      return { steps, target: near.target, startTarget: near.startTarget, apUsed: cum, labels };
-    },
+    buildJointGoalCurve: (targetKey, owned, maxAp, points, cleared) => buildJointCurve(buildJointModel(extracted, targetKey, owned, [], cleared, totalRewardBundle), maxAp, points),
+    buildJointGoalPlan: jointGoalPlan,
     listJointClearChains: (targetKey, owned) => {
       const labels: JointRefLabel[] = [];
-      const model = buildJointModel(extracted, targetKey, owned, labels);
+      const model = buildJointModel(extracted, targetKey, owned, labels, undefined, totalRewardBundle);
       return model.chains.map((chain) =>
         chain.flatMap((clear) => {
           const label = clear.ref !== undefined ? labels[clear.ref] : undefined;
@@ -2073,7 +2240,87 @@ export function buildResourceApIndex(ctx: Ctx): ResourceApIndex {
         }),
       );
     },
+    buildEventIncomePlan: ({ targetKey, apBudget, cleared }) => {
+      const key = targetKey ?? NO_TARGET_KEY;
+      // "Every first-time reward claimed" also clears every stage, as the planner's "all cleared" checkbox marks them.
+      let claimed = cleared;
+      if (cleared?.has(ALL_FIRST_CLAIMED_ID)) {
+        const stageLabels: JointRefLabel[] = [];
+        buildJointModel(extracted, key, {}, stageLabels);
+        claimed = new Set([...cleared, ...stageLabels.flatMap((label) => (label.clearId !== undefined ? [label.clearId] : []))]);
+      }
+      const budget = Math.max(0, apBudget);
+      // Farming a target: the resource efficiency tab's own plan, read at the budget the way its chart reads it.
+      if (targetKey !== null) {
+        const plan = jointGoalPlan(targetKey, {}, claimed, false);
+        if (!plan) return null;
+        const totals: Record<string, number> = {};
+        for (const [key, amount] of Object.entries(planTotalsAt(plan, budget))) if (Math.abs(amount) > 1e-6) totals[key] = amount;
+        const finiteEnd = planFiniteEnd(plan);
+        const farmsForever = plan.steps.some((step) => step.forever && (step.runAp ?? 0) > 0);
+        // The steps as far as the budget reaches: each finite one by the share done there, and the open-ended farming as
+        // the runs the AP past the finite stretch pays for.
+        const openAp = Math.max(0, budget - finiteEnd);
+        const steps = plan.steps.flatMap((step): JointStep[] => {
+          if (step.forever) {
+            const runs = (step.runAp ?? 0) > 0 ? openAp / (step.runAp ?? 1) : 0;
+            return runs > 0 ? [{ ...step, forever: undefined, count: runs, ap: openAp, apStart: finiteEnd, apEnd: budget }] : [];
+          }
+          const share = stepShareAt(step, budget, true);
+          if (share < 1e-9) return [];
+          return share >= 1 ? [step] : [{ ...step, count: step.count * share, ap: step.ap * share, targetDelta: step.targetDelta * share, apEnd: Math.min(step.apEnd, budget) }];
+        });
+        return { totals, apUsed: farmsForever ? budget : Math.min(budget, finiteEnd), steps, labels: plan.labels };
+      }
+      // Owned items are left out: the result is what the event itself adds.
+      const labels: JointRefLabel[] = [];
+      const model = { ...buildJointModel(extracted, key, {}, labels, claimed), requireTargetBalance: true };
+      const hasGoals = (model.goals?.length ?? 0) > 0;
+      const cheapest = targetKey === null && hasGoals ? cheapestGoalBudget(model, budget) : null;
+      const ap = targetKey === null && !hasGoals ? 0 : (cheapest?.ap ?? budget);
+      const ks = cheapest?.ks ?? buildJointCurve(model, ap, 2).at(-1)?.ks;
+      const plan: JointPlan | null = ks ? planJointAtAp(model, ks, ap) : null;
+      if (!plan) return null;
+      const totals: Record<string, number> = {};
+      for (const [key, amount] of Object.entries(plan.totals)) if (key !== NO_TARGET_KEY && Math.abs(amount) > 1e-6) totals[key] = amount;
+      return { totals, apUsed: plan.apUsed, steps: plan.steps, labels };
+    },
   };
+}
+
+/**
+ * Cheapest budget that buys every goal purchase, with the clear depths found at it; null if the AP limit is too low.
+ */
+function cheapestGoalBudget(model: JointModel, maxAp = OPEN_PLAN_AP): { ap: number; ks: number[] } | null {
+  const goalCount = model.goals?.length ?? 0;
+  const solveAt = (ap: number) => {
+    const ks = buildJointCurve(model, ap, 2)[1]?.ks;
+    const solution = ks ? solveJointDetail(model, ks, ap) : null;
+    return ks ? { ks, done: !!solution && solution.goal >= goalCount - 1e-6 && solution.target >= -1e-6 } : null;
+  };
+  let lo = 0;
+  let hi = Math.min(1000, maxAp);
+  let found = solveAt(hi);
+  while (hi < maxAp && !found?.done) {
+    lo = hi;
+    hi = Math.min(hi * 2, maxAp);
+    found = solveAt(hi);
+  }
+  if (!found?.done) return null;
+  if (lo === 0) {
+    const free = solveAt(0);
+    if (free?.done) return { ap: 0, ks: free.ks };
+  }
+  // A 0.25% window is far below what the chart can show and halves the number of solves.
+  while (hi - lo > Math.max(1, hi * 0.0025)) {
+    const mid = (lo + hi) / 2;
+    const candidate = solveAt(mid);
+    if (candidate?.done) {
+      hi = mid;
+      found = candidate;
+    } else lo = mid;
+  }
+  return { ap: hi, ks: found.ks };
 }
 
 export function resolveResourceApProfile(targetKey: string, ctx: Ctx): ResourceApProfile {
@@ -2120,6 +2367,10 @@ function sankeyNodeLabel(source: SourceRef): string {
       return `Card shop round ${source.round}`;
     case 'box_gacha_round':
       return `Box gacha round ${source.round}`;
+    case 'treasure_round':
+      return `Treasure round ${source.round}`;
+    case 'total_reward':
+      return 'Cumulative rewards';
     case 'mission':
       return source.category === 'minigame_mission' ? 'Minigame mission' : 'Mission';
     case 'field_quest':
@@ -2585,7 +2836,7 @@ export function debugSourceCoverage(ctx: Ctx): SourceCoverageEntry[] {
       note: "Reuses RoadPuzzlePlanner.tsx's own draw-without-replacement simulation (real per-map tile pool, not a free-choice minimum); gated behind includeSimulations since it is too slow (~2.3s/event) to run automatically.",
     },
     { source: 'dice_race', existsInData: has(d.dice_race), status: 'partially_modeled', note: 'Reuses the existing simulation, average approximation (isApproximated).' },
-    { source: 'treasure', existsInData: has(d.treasure), status: 'partially_modeled', note: 'Reuses the existing simulation, assumes full clear + average approximation.' },
+    { source: 'treasure', existsInData: has(d.treasure), status: 'partially_modeled', note: 'Reuses the existing simulation: one activity per round, full clear + average approximation.' },
     { source: 'concentration (card matching)', existsInData: has(d.concentration), status: 'partially_modeled', note: 'Reuses the existing simulation, average approximation.' },
     { source: 'minigame_dream', existsInData: has(d.minigame_dream), status: 'partially_modeled', note: 'Custom small Monte Carlo over schedule_result.Prob.' },
     {

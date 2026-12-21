@@ -1,12 +1,16 @@
 // app/store/planner/useSettingsStore.ts
 import { create } from 'zustand';
-import type { SimulationResult as CardSimulationResult } from '~/types/minigame/cardShop';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { safeLocalStorage } from '~/store/history/localPersistence';
+import type { CardShopRates, CardShopStrategy, SimulationResult as CardSimulationResult } from '~/types/minigame/cardShop';
+import type { TreasureCertainOpenMode, TreasureRoundStats } from '~/features/event-planner/sim/simDefs';
 import type { FarmingTab } from '~/features/event-planner/components/FarmingPlannerTypes';
 import type { DiceRaceTab } from '~/types/minigame/diceRace';
 import type { AvgPtDisplayMode, DreamMakerResult, DreamMakerSimResult, DreamMakerTab } from '~/features/event-planner/minigames/dreamMaker/type';
 import type { CardMatchResult, CardMatchTab, CardMatchViewMode } from '~/types/minigame/cardMatch';
-import type { ClueSearchResult, ClueSearchTab } from '~/types/minigame/clueSearch';
-import type { FieldEventResult, FieldEventTab } from '~/types/minigame/fieldEvent';
+import type { FortuneGachaAvgRates } from '~/types/minigame/fortuneGacha';
+import type { ClueSearchTab } from '~/types/minigame/clueSearch';
+import type { FieldEventTab } from '~/types/minigame/fieldEvent';
 
 interface EventSettings {
   // FarmingPlanner.tsx
@@ -20,9 +24,15 @@ interface EventSettings {
 
   // CardShopPlanner.tsx
   cardSimResult: CardSimulationResult | null;
+  // Per-round averages of the last card shop run, and the strategy they were run with; the event totals read them too
+  cardShopRates: CardShopRates | null;
+  cardShopRatesStrategy: CardShopStrategy | null;
 
-  // TreasurePlanner.tsx
-  treasureSimResult: Record<number, number> | null;
+  // TreasurePlanner.tsx: cells-per-round figures per simulation settings key, so changing a setting never shows
+  // figures computed under another one. Kept on this device only (they can be recomputed, and the plan store syncs).
+  treasureSimResults: Record<string, Record<number, TreasureRoundStats>>;
+  // How the simulation spends guaranteed-open charges; saving charges needs the fewest cells, so 'bank' is the default.
+  treasureCertainOpenMode: TreasureCertainOpenMode;
 
   // DiceRacePlanner.tsx
   diceRaceActiveTab: DiceRaceTab;
@@ -30,6 +40,8 @@ interface EventSettings {
     avgCost: Record<string, number>;
     avgRewards: Record<string, number>;
     avgRolls: number;
+    // Standard deviation of the rolls one run takes
+    stdRolls?: number;
     // Snapshot of the inputs the result was computed for, to flag results that no longer match the form
     inputKey?: string;
   } | null;
@@ -46,13 +58,16 @@ interface EventSettings {
   cardMatchViewMode: CardMatchViewMode;
   cardMatchDisplayResult: CardMatchResult | null;
 
+  // FortuneGachaPlanner: per-pull rates of the last run. Kept here, not in the synced plan, like the other minigame results.
+  fortuneGachaAvgRates: FortuneGachaAvgRates | null;
+  // Simulation settings key the rates were computed for; rates for other settings count as missing.
+  fortuneGachaRatesKey: string | null;
+
   // ClueSearchPlanner.tsx
   clueSearchActiveTab: ClueSearchTab;
-  clueSearchDisplayResult: ClueSearchResult | null;
 
   // FieldEventPlanner.tsx
   fieldEventActiveTab: FieldEventTab;
-  fieldEventDisplayResult: FieldEventResult | null;
 }
 
 // Store Status Type
@@ -82,8 +97,11 @@ interface SettingsState {
   // Regarding CardShopPlanner
   setCardSimResult: (eventId: number, result: CardSimulationResult | null) => void;
 
+  setCardShopRates: (eventId: number, rates: CardShopRates | null, strategy: CardShopStrategy | null) => void;
+
   // Regarding TreasurePlanner
-  setTreasureSimResult: (eventId: number, result: Record<number, number> | null) => void;
+  setTreasureSimResults: (eventId: number, settingsKey: string, stats: Record<number, TreasureRoundStats>) => void;
+  setTreasureCertainOpenMode: (eventId: number, mode: TreasureCertainOpenMode) => void;
 
   // Regarding DiceRacePlanner
   setDiceRaceActiveTab: (eventId: number, tab: DiceRaceTab) => void;
@@ -98,12 +116,11 @@ interface SettingsState {
   setCardMatchActiveTab: (eventId: number, tab: CardMatchTab) => void;
   setCardMatchViewMode: (eventId: number, mode: CardMatchViewMode) => void;
   setCardMatchDisplayResult: (eventId: number, result: CardMatchResult | null) => void;
+  setFortuneGachaAvgRates: (eventId: number, rates: FortuneGachaAvgRates | null, settingsKey: string | null) => void;
 
   setClueSearchActiveTab: (eventId: number, tab: ClueSearchTab) => void;
-  setClueSearchDisplayResult: (eventId: number, result: ClueSearchResult | null) => void;
 
   setFieldEventActiveTab: (eventId: number, tab: FieldEventTab) => void;
-  setFieldEventDisplayResult: (eventId: number, result: FieldEventResult | null) => void;
 }
 
 const initialSettings: EventSettings = {
@@ -113,7 +130,10 @@ const initialSettings: EventSettings = {
   farmingActiveTab: 'repeatable',
   shopActiveTab: null,
   cardSimResult: null,
-  treasureSimResult: null,
+  cardShopRates: null,
+  cardShopRatesStrategy: null,
+  treasureSimResults: {},
+  treasureCertainOpenMode: 'bank',
   diceRaceActiveTab: 'overview',
   diceRaceSimResult: null,
   // diceRaceFinalRolls: 0,
@@ -126,91 +146,123 @@ const initialSettings: EventSettings = {
   cardMatchActiveTab: 'simulation',
   cardMatchViewMode: 'total',
   cardMatchDisplayResult: null,
+  fortuneGachaAvgRates: null,
+  fortuneGachaRatesKey: null,
   clueSearchActiveTab: 'info',
-  clueSearchDisplayResult: null,
   fieldEventActiveTab: 'quest',
-  fieldEventDisplayResult: null,
 };
 
-export const useSettingsStore = create<SettingsState>((set, get) => ({
-  settings: {},
+// Simulation figures the event totals are computed from (and the settings that pick them), kept on this device so the
+// totals survive a reload without running the simulations again. Results are keyed by their simulation inputs, so they
+// hold for any profile. Tab and view choices stay in memory, and so does the card match result: its tab shows totals
+// for the start round and clears it ran with and reruns only when it has none, so a stored one would show stale totals.
+const PERSISTED_KEYS = [
+  'cardSimResult',
+  'cardShopRates',
+  'cardShopRatesStrategy',
+  'treasureSimResults',
+  'treasureCertainOpenMode',
+  'diceRaceSimResult',
+  'fortuneGachaAvgRates',
+  'fortuneGachaRatesKey',
+] as const satisfies readonly (keyof EventSettings)[];
+type PersistedSettings = Pick<EventSettings, (typeof PERSISTED_KEYS)[number]>;
 
-  getDefaultSettings: () => initialSettings,
+const pickPersisted = (settings: EventSettings): PersistedSettings => Object.fromEntries(PERSISTED_KEYS.map((key) => [key, settings[key]])) as PersistedSettings;
 
-  getSettings: (eventId) => {
-    // Returns default values if no settings are saved in the eventId
-    return get().settings[eventId] || initialSettings;
-  },
+export const useSettingsStore = create<SettingsState>()(
+  persist(
+    (set, get) => ({
+      settings: {},
 
-  updateSettings: (eventId, partialState) => {
-    set((state) => ({
-      settings: {
-        ...state.settings,
-        [eventId]: {
-          // Merge Existing State + Default + Merge New Partial State
-          ...initialSettings,
-          ...state.settings[eventId],
-          ...partialState,
-        },
+      getDefaultSettings: () => initialSettings,
+
+      getSettings: (eventId) => {
+        // Returns default values if no settings are saved in the eventId
+        return get().settings[eventId] || initialSettings;
       },
-    }));
-  },
 
-  // related FarmingPlanner
-  setFarmingActiveTab: (eventId, tab) => {
-    get().updateSettings(eventId, { farmingActiveTab: tab });
-  },
+      updateSettings: (eventId, partialState) => {
+        set((state) => ({
+          settings: {
+            ...state.settings,
+            [eventId]: {
+              // Merge Existing State + Default + Merge New Partial State
+              ...initialSettings,
+              ...state.settings[eventId],
+              ...partialState,
+            },
+          },
+        }));
+      },
 
-  setShowOneTimeRewards: (eventId, show) => {
-    get().updateSettings(eventId, { showOneTimeRewards: show });
-  },
-  setMinimizeRepeatableInfo: (eventId, show) => {
-    get().updateSettings(eventId, { minimizeRepeatableInfo: show });
-  },
+      // related FarmingPlanner
+      setFarmingActiveTab: (eventId, tab) => {
+        get().updateSettings(eventId, { farmingActiveTab: tab });
+      },
 
-  // related ShopPlanner
-  setShopActiveTab: (eventId, tab) => {
-    get().updateSettings(eventId, { shopActiveTab: tab });
-  },
+      setShowOneTimeRewards: (eventId, show) => {
+        get().updateSettings(eventId, { showOneTimeRewards: show });
+      },
+      setMinimizeRepeatableInfo: (eventId, show) => {
+        get().updateSettings(eventId, { minimizeRepeatableInfo: show });
+      },
 
-  setShopDisplayUnit: (eventId, displayUnit) => {
-    get().updateSettings(eventId, { shopDisplayUnit: displayUnit });
-  },
+      // related ShopPlanner
+      setShopActiveTab: (eventId, tab) => {
+        get().updateSettings(eventId, { shopActiveTab: tab });
+      },
 
-  // related CardShopPlanner
-  setCardSimResult: (eventId, result) => {
-    get().updateSettings(eventId, { cardSimResult: result });
-  },
+      setShopDisplayUnit: (eventId, displayUnit) => {
+        get().updateSettings(eventId, { shopDisplayUnit: displayUnit });
+      },
 
-  // related TreasurePlanner
-  setTreasureSimResult: (eventId, result) => {
-    get().updateSettings(eventId, { treasureSimResult: result });
-  },
+      // related CardShopPlanner
+      setCardSimResult: (eventId, result) => {
+        get().updateSettings(eventId, { cardSimResult: result });
+      },
 
-  // related DiceRacePlanner
-  setDiceRaceActiveTab: (eventId, tab) => {
-    get().updateSettings(eventId, { diceRaceActiveTab: tab });
-  },
-  setDiceRaceSimResult: (eventId, result) => {
-    get().updateSettings(eventId, { diceRaceSimResult: result });
-  },
+      setCardShopRates: (eventId, rates, strategy) => get().updateSettings(eventId, { cardShopRates: rates, cardShopRatesStrategy: strategy }),
 
-  setDreamMakerActiveTab: (eventId, tab) => get().updateSettings(eventId, { dreamMakerActiveTab: tab }),
-  setDreamMakerSimResult: (eventId, result) => get().updateSettings(eventId, { dreamMakerSimResult: result }),
-  setDreamMakerResult: (eventId, result) => get().updateSettings(eventId, { dreamMakerResult: result }),
-  setDreamMakerAvgPtDisplayMode: (eventId, mode) => get().updateSettings(eventId, { dreamMakerAvgPtDisplayMode: mode }),
-  setDreamMakerShowInteractiveSim: (eventId, show) => get().updateSettings(eventId, { dreamMakerShowInteractiveSim: show }),
+      // related TreasurePlanner
+      setTreasureSimResults: (eventId, settingsKey, stats) => get().updateSettings(eventId, { treasureSimResults: { ...get().getSettings(eventId).treasureSimResults, [settingsKey]: stats } }),
+      setTreasureCertainOpenMode: (eventId, mode) => get().updateSettings(eventId, { treasureCertainOpenMode: mode }),
 
-  setCardMatchActiveTab: (eventId, tab) => get().updateSettings(eventId, { cardMatchActiveTab: tab }),
-  setCardMatchViewMode: (eventId, mode) => get().updateSettings(eventId, { cardMatchViewMode: mode }),
-  setCardMatchDisplayResult: (eventId, result) => get().updateSettings(eventId, { cardMatchDisplayResult: result }),
+      // related DiceRacePlanner
+      setDiceRaceActiveTab: (eventId, tab) => {
+        get().updateSettings(eventId, { diceRaceActiveTab: tab });
+      },
+      setDiceRaceSimResult: (eventId, result) => {
+        get().updateSettings(eventId, { diceRaceSimResult: result });
+      },
 
-  setClueSearchActiveTab: (eventId, tab) => get().updateSettings(eventId, { clueSearchActiveTab: tab }),
-  setClueSearchDisplayResult: (eventId, result) => get().updateSettings(eventId, { clueSearchDisplayResult: result }),
+      setDreamMakerActiveTab: (eventId, tab) => get().updateSettings(eventId, { dreamMakerActiveTab: tab }),
+      setDreamMakerSimResult: (eventId, result) => get().updateSettings(eventId, { dreamMakerSimResult: result }),
+      setDreamMakerResult: (eventId, result) => get().updateSettings(eventId, { dreamMakerResult: result }),
+      setDreamMakerAvgPtDisplayMode: (eventId, mode) => get().updateSettings(eventId, { dreamMakerAvgPtDisplayMode: mode }),
+      setDreamMakerShowInteractiveSim: (eventId, show) => get().updateSettings(eventId, { dreamMakerShowInteractiveSim: show }),
 
-  setFieldEventActiveTab: (eventId, tab) => get().updateSettings(eventId, { fieldEventActiveTab: tab }),
-  setFieldEventDisplayResult: (eventId, result) => get().updateSettings(eventId, { fieldEventDisplayResult: result }),
-}));
+      setCardMatchActiveTab: (eventId, tab) => get().updateSettings(eventId, { cardMatchActiveTab: tab }),
+      setCardMatchViewMode: (eventId, mode) => get().updateSettings(eventId, { cardMatchViewMode: mode }),
+      setCardMatchDisplayResult: (eventId, result) => get().updateSettings(eventId, { cardMatchDisplayResult: result }),
+      setFortuneGachaAvgRates: (eventId, rates, settingsKey) => get().updateSettings(eventId, { fortuneGachaAvgRates: rates, fortuneGachaRatesKey: settingsKey }),
+
+      setClueSearchActiveTab: (eventId, tab) => get().updateSettings(eventId, { clueSearchActiveTab: tab }),
+
+      setFieldEventActiveTab: (eventId, tab) => get().updateSettings(eventId, { fieldEventActiveTab: tab }),
+    }),
+    {
+      name: 'event-sim-results-v1',
+      storage: createJSONStorage(() => safeLocalStorage),
+      partialize: (state) => ({ settings: Object.fromEntries(Object.entries(state.settings).map(([eventId, settings]) => [eventId, pickPersisted(settings)])) }),
+      // Stored events hold only the persisted fields; the rest start from the defaults.
+      merge: (persisted, current) => {
+        const stored = (persisted as { settings?: Record<string, Partial<EventSettings>> } | undefined)?.settings ?? {};
+        return { ...current, settings: Object.fromEntries(Object.entries(stored).map(([eventId, settings]) => [eventId, { ...initialSettings, ...settings }])) };
+      },
+    },
+  ),
+);
 
 export const useEventSettings = (eventId: number) => {
   // Get the entire store (not to follow Zustand's selector pattern)
@@ -247,10 +299,11 @@ export const useEventSettings = (eventId: number) => {
       store.setCardSimResult(eventId, result);
     },
 
+    setCardShopRates: (rates: CardShopRates | null, strategy: CardShopStrategy | null) => store.setCardShopRates(eventId, rates, strategy),
+
     // TreasurePlanner
-    setTreasureSimResult: (result: Record<number, number> | null) => {
-      store.setTreasureSimResult(eventId, result);
-    },
+    setTreasureSimResults: (settingsKey: string, stats: Record<number, TreasureRoundStats>) => store.setTreasureSimResults(eventId, settingsKey, stats),
+    setTreasureCertainOpenMode: (mode: TreasureCertainOpenMode) => store.setTreasureCertainOpenMode(eventId, mode),
 
     // DiceRacePlanner
     setDiceRaceActiveTab: (tab: DiceRaceTab) => {
@@ -269,12 +322,11 @@ export const useEventSettings = (eventId: number) => {
     setCardMatchActiveTab: (tab: CardMatchTab) => store.setCardMatchActiveTab(eventId, tab),
     setCardMatchViewMode: (mode: CardMatchViewMode) => store.setCardMatchViewMode(eventId, mode),
     setCardMatchDisplayResult: (result: CardMatchResult | null) => store.setCardMatchDisplayResult(eventId, result),
+    setFortuneGachaAvgRates: (rates: FortuneGachaAvgRates | null, settingsKey: string | null) => store.setFortuneGachaAvgRates(eventId, rates, settingsKey),
 
     setClueSearchActiveTab: (tab: ClueSearchTab) => store.setClueSearchActiveTab(eventId, tab),
-    setClueSearchDisplayResult: (result: ClueSearchResult | null) => store.setClueSearchDisplayResult(eventId, result),
 
     setFieldEventActiveTab: (tab: FieldEventTab) => store.setFieldEventActiveTab(eventId, tab),
-    setFieldEventDisplayResult: (result: FieldEventResult | null) => store.setFieldEventDisplayResult(eventId, result),
   };
 
   return {

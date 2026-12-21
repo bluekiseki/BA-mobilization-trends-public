@@ -30,10 +30,14 @@ interface ResourceIconButtonProps {
   title: string;
   status: ResourceStatus;
   isActive?: boolean;
+  /** Show a ×0 badge instead of hiding it (tiers of a pooled item, where 0 is a real part of the split). */
+  showZero?: boolean;
   onEditItem: (itemKey: string) => void;
 }
 
 function formatAmount(amount: number): string {
+  // Negative diffs (owned + expected income - needed) can be fractional too
+  if (amount < 0) return `-${formatAmount(-amount)}`;
   if (amount >= 10_000_000) return `${(amount / 1_000_000).toFixed(0)}M`;
   if (amount >= 10_000) return `${(amount / 1_000).toFixed(0)}k`;
   if (amount >= 100) return amount.toFixed(0);
@@ -43,12 +47,12 @@ function formatAmount(amount: number): string {
   return amount.toLocaleString();
 }
 
-function ResourceIconButtonComponent({ itemKey, category, id, amount, icons, iconData, size, title, status, isActive = false, onEditItem }: ResourceIconButtonProps) {
+function ResourceIconButtonComponent({ itemKey, category, id, amount, icons, iconData, size, title, status, isActive = false, showZero = false, onEditItem }: ResourceIconButtonProps) {
   const info = icons[category as keyof IconInfos]?.[id] as IconInfo | undefined;
   const src = (iconData as Record<string, Record<string, string>>)[category]?.[id];
   const plainBackground =
     category === 'Currency' || info?.ItemCategory === 2 || itemKey === 'Item_23' || (info != null && 'ExpiryChangeParcelTypeStr' in info && info.ExpiryChangeParcelTypeStr === 'Currency');
-  const rarityClass = plainBackground ? 'bg-[#eee] dark:bg-transparent' : RARITY_BG_CLASSES[Math.min(Math.max(info?.Rarity ?? 0, 0), 3)];
+  const rarityClass = plainBackground ? 'bg-[#eee] dark:bg-neutral-700' : RARITY_BG_CLASSES[Math.min(Math.max(info?.Rarity ?? 0, 0), 3)];
 
   return (
     <button
@@ -64,12 +68,12 @@ function ResourceIconButtonComponent({ itemKey, category, id, amount, icons, ico
         ) : (
           <span className="absolute inset-0 flex items-center justify-center text-xs text-neutral-500">?</span>
         )}
-        {amount !== 0 && (
+        {(amount !== 0 || showZero) && (
           <span
             className="absolute bottom-0.5 right-0.5 text-black text-xs font-bold leading-none"
             style={{ textShadow: '1px 1px 0 #fff, -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 0 0 #fff, -1px 0 0 #fff, 0 1px 0 #fff, 0 -1px 0 #fff' }}
           >
-            {amount > 0 ? `×${formatAmount(amount)}` : amount}
+            {`${amount >= 0 ? '×' : ''}${formatAmount(amount)}`}
           </span>
         )}
       </span>

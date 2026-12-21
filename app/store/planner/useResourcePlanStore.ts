@@ -3,7 +3,8 @@ import { safeLocalStorage } from '../history/localPersistence';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { isoAddDays } from '~/utils/dateUtils';
-import { DEFAULT_RAID_CONFIG } from '~/data/raidCoinData';
+import { DEFAULT_RAID_CONFIG, JFD_DEFAULT_COINS } from '~/data/raidCoinData';
+import { DEFAULT_DUNGEON_SETTINGS } from '~/utils/dungeonTickets';
 import type { CoinShopItem } from '~/data/elephSources';
 import type { RaidDetailConfig, ResourcePlanData, ResourcePlanEvent, StageFarmingPlan, StudentTargetGoal } from '~/types/resourcePlan';
 
@@ -80,10 +81,11 @@ const defaults: ResourcePlanData = {
   eraidGlobalConfig: DEFAULT_RAID_CONFIG,
   raidDetailConfigs: {},
 
-  jfdDefaultDailyCoins: 80,
+  jfdDefaultDailyCoins: JFD_DEFAULT_COINS,
   jfdPerPeriodCoins: {},
 
-  multifloorDefaultMaxFloor: 0,
+  // Every floor up to 97 by default; 0 leaves the multifloor rewards out.
+  multifloorDefaultMaxFloor: 97,
   multifloorMaxFloors: {},
 
   expertPermitMode: 'weekly_max',
@@ -92,6 +94,12 @@ const defaults: ResourcePlanData = {
   assumeAllIncome: {},
   eventIncomeMode: 'planner',
   autoBuyShopItems: {},
+  // Spelled out so a server switch, which spreads the target server's copy over the flat fields, never keeps the other server's values.
+  monthlyPass: DEFAULT_DUNGEON_SETTINGS.monthlyPass,
+  halfPass: DEFAULT_DUNGEON_SETTINGS.halfPass,
+  bountyDifficulty: DEFAULT_DUNGEON_SETTINGS.bountyDifficulty,
+  scrimmageDifficulty: DEFAULT_DUNGEON_SETTINGS.scrimmageDifficulty,
+  tempAutoEventIncomeV1: {},
 };
 
 // ─── Sync export ──────────────────────────────────────────────────────────────
