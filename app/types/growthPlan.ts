@@ -13,6 +13,8 @@ const statBlockSchema = z.object({
   equipment: z.tuple([z.number(), z.number(), z.number()]),
   gear: z.number(),
   potential: z.object({ hp: z.number(), atk: z.number(), heal: z.number() }),
+  /** Deep consultation level, 0-46 (46 = EX skill cap raised). Missing = 0. */
+  engrave: z.number().optional(),
 });
 
 export const growthPlanSchema = z.object({

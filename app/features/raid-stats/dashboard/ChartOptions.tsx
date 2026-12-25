@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuSlidersHorizontal } from 'react-icons/lu';
-import { CheckboxSelect } from '~/components/common/CheckboxSelect';
+import { CheckboxSelect } from '~/components/ui/CheckboxSelect';
 import { Y_SCALES } from './yScale';
 import type { YScale } from './yScale';
 import type { XLabelKind } from './xLabel';
+import { IconButton } from '~/components/ui/IconButton';
 
 interface ChartOptionsProps {
   yScale: YScale;
@@ -29,20 +30,13 @@ export default function ChartOptions({ yScale, onYScaleChange, xLabels, onXLabel
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen]);
 
-  const fieldClass = 'h-7 w-full rounded bg-neutral-200 px-2 text-xs dark:bg-neutral-600';
+  const fieldClass = 'h-7 w-full rounded-control bg-neutral-200 px-2 text-xs dark:bg-neutral-600';
 
   return (
     <div className="relative" ref={rootRef}>
-      <button
-        type="button"
-        onClick={() => setIsOpen((open) => !open)}
-        aria-expanded={isOpen}
-        aria-label={t('chartOptions')}
-        title={t('chartOptions')}
-        className="flex h-7 w-7 items-center justify-center rounded-md bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 transition-colors"
-      >
+      <IconButton onClick={() => setIsOpen((open) => !open)} aria-expanded={isOpen} label={t('chartOptions')} variant="outline">
         <LuSlidersHorizontal size={16} />
-      </button>
+      </IconButton>
       {isOpen && (
         <div className="absolute right-0 top-full z-20 mt-1 w-56 space-y-3 rounded-md border border-neutral-300 bg-white p-3 dark:border-neutral-600 dark:bg-neutral-700">
           <label className="flex flex-col gap-1">

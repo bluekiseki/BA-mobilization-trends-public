@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
 import { formatDisplayDate } from '~/utils/displayTime';
-import { SearchableDropdown } from '~/components/common/SearchableDropdown';
+import { SearchableDropdown } from '~/components/ui/SearchableDropdown';
 import type { Student } from '~/types/plannerData';
 import type { Locale } from '~/utils/i18n/config';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';

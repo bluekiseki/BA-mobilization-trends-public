@@ -7,6 +7,7 @@ import { useIsDarkState } from '~/store/isDarkState';
 import { useTranslation } from 'react-i18next';
 import { CombatStylePortrait } from '~/components/student/CombatStylePortrait';
 import { getCombatStyleGroupRosterIds } from '~/utils/combatStyle';
+import { Open3dButton } from '~/features/raid-stats/charts/heatmap/Open3dButton';
 import { StudentReviewPanel } from '~/features/students/components/StudentReviewButton';
 import { getBackgroundRatingColor, ratingColors } from '~/utils/raid/report';
 import type { Locale } from '~/utils/i18n/config';
@@ -148,8 +149,9 @@ export const RankingChart = ({ svgWidth, containerRef, processedData, displayMod
 
   return (
     <>
-      <div className="mb-4">
+      <div className="mb-4 flex items-center justify-between gap-3">
         <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 transition-colors duration-300">{isRelativeMode ? t('desp_percent') : t('desp_absolute')}</p>
+        <Open3dButton ready={processedData.length > 0} />
       </div>
       <div data-component-name="RankingChart" className="mb-4" ref={containerRef}>
         <svg

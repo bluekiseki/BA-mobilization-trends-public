@@ -11,7 +11,7 @@ import DifficultyLegend from './DifficultyLegend';
 import { DistributionTooltip } from './DistributionTooltip';
 import ChartOptions from './ChartOptions';
 import StackedTick from './StackedTick';
-import { formatScoreInMillions, useXTickCount, X_AXIS_HEIGHT, xLabelLines } from './xLabel';
+import { formatScoreInMillions, scorePrecision, timePrecision, useXTickCount, X_AXIS_HEIGHT, xLabelLines } from './xLabel';
 import type { XLabelKind } from './xLabel';
 import { plotValues, yAxisConfig } from './yScale';
 import type { YScale } from './yScale';
@@ -78,7 +78,9 @@ export default function DifficultyHistogram({ chartData, controls, markers, heig
   const getTickLines = (value: string): string[] => {
     const entry = pointByKey.get(value);
     if (!entry) return [value];
-    return xLabelLines(xLabels, formatScoreInMillions(entry.axisScore), entry.axisTime, groupStartNames.has(value) ? t_raidInfo(entry.difficulty, entry.difficulty) : undefined, entry.showFractions);
+    const tickStep = Math.max(1, Math.round(chartData.length / tickCount));
+    const score = formatScoreInMillions(entry.axisScore, scorePrecision((entry.maxScore - entry.minScore + 1) * tickStep));
+    return xLabelLines(xLabels, score, entry.axisTime, groupStartNames.has(value) ? t_raidInfo(entry.difficulty, entry.difficulty) : undefined, timePrecision(entry.seconds * tickStep));
   };
 
   return (

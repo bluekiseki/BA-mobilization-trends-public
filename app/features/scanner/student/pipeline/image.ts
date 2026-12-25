@@ -18,24 +18,44 @@ export const crop = (image: ImageData, box: Box): ImageData => {
   return out;
 };
 
-export const imageDataFromBitmap = (bitmap: ImageBitmap): ImageData => {
-  const canvas = document.createElement('canvas');
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
+// OffscreenCanvas throughout, so the extraction pipeline also runs inside the scanner worker.
+export const offscreen2d = (width: number, height: number, options?: CanvasRenderingContext2DSettings): OffscreenCanvasRenderingContext2D => {
+  const context = new OffscreenCanvas(width, height).getContext('2d', options);
   if (!context) throw new Error('2D canvas context not available');
-  context.drawImage(bitmap, 0, 0);
-  return context.getImageData(0, 0, canvas.width, canvas.height);
+  return context;
 };
 
-export const imageDataToCanvas = (image: ImageData): HTMLCanvasElement => {
-  const canvas = document.createElement('canvas');
-  canvas.width = image.width;
-  canvas.height = image.height;
-  const context = canvas.getContext('2d');
+export const canvas2d = (canvas: HTMLCanvasElement, options?: CanvasRenderingContext2DSettings): CanvasRenderingContext2D => {
+  const context = canvas.getContext('2d', options);
   if (!context) throw new Error('2D canvas context not available');
+  return context;
+};
+
+export const JPEG_QUALITY = 0.92;
+
+export const imageDataFromBitmap = (bitmap: ImageBitmap): ImageData => {
+  const context = offscreen2d(bitmap.width, bitmap.height, { willReadFrequently: true });
+  context.drawImage(bitmap, 0, 0);
+  return context.getImageData(0, 0, bitmap.width, bitmap.height);
+};
+
+export const loadImageData = async (blob: Blob): Promise<ImageData> => {
+  const bitmap = await createImageBitmap(blob);
+  const image = imageDataFromBitmap(bitmap);
+  bitmap.close();
+  return image;
+};
+
+export const encodeJpeg = (image: ImageData, quality = JPEG_QUALITY): Promise<Blob> => {
+  const context = offscreen2d(image.width, image.height);
   context.putImageData(image, 0, 0);
-  return canvas;
+  return context.canvas.convertToBlob({ type: 'image/jpeg', quality });
+};
+
+export const imageDataToCanvas = (image: ImageData): OffscreenCanvas => {
+  const context = offscreen2d(image.width, image.height);
+  context.putImageData(image, 0, 0);
+  return context.canvas;
 };
 
 export const fractionBox = (reference: Box, values: readonly [number, number, number, number]): Box => ({

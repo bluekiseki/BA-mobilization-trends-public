@@ -5,14 +5,14 @@ import { useTranslation } from 'react-i18next';
 import { HiOutlineFunnel } from 'react-icons/hi2';
 import { MdTranslate } from 'react-icons/md';
 import { useStudentFilterSearch } from '../../dashboard/useStudentFilterSearch';
-import { FilterModal } from '~/components/common/FilterModal';
+import { FilterDialog } from '~/components/ui/FilterDialog';
 import { VideoQuickControls, VideoAdvancedFilters } from './VideoFilterControls';
 import { createStudentFilter } from '../../dashboard/studentFilter';
 import { createVideoFilters, getActiveVideoFilterCount, getVideoPartyMembers, matchesVideoFilters, matchesVideoScore, type VideoFilterState, type VideoSort } from './videoFilters';
 import type { Locale } from '~/utils/i18n/config';
-import { Pagination } from '~/components/common/Pagination';
+import { Pagination } from '~/components/ui/Pagination';
 import { usePagination } from '~/hooks/usePagination';
-import { CheckboxSelect } from '~/components/common/CheckboxSelect';
+import { CheckboxSelect } from '~/components/ui/CheckboxSelect';
 import { VideoStatsPanel } from './VideoStatsPanel';
 import { useTitleDictionary } from './VideoTitle';
 import { loadScheduleDataV2 } from '~/utils/calender.data.v2';
@@ -21,6 +21,11 @@ import { useMergedVideos } from './useMergedVideos';
 import { matchesScope, type VideoScope } from './videoMerge';
 import { useJpRankStats } from './useJpRankStats';
 import { VideoCard } from './VideoCard';
+import { useGlobalStore } from '~/store/planner/useGlobalStore';
+import { useIsHydrated } from '~/hooks/useIsHydrated';
+import { useGachaPlannedPulls } from '~/hooks/useGachaPlannedPulls';
+import { getCombatStyleRepresentativeId } from '~/utils/combatStyle';
+import { Button } from '~/components/ui/Button';
 
 // Multiples of 24 fill the 1-4 column grid evenly
 const VIDEO_PAGE_SIZES = [24, 48, 96, 192];
@@ -51,7 +56,21 @@ export const VideoPageView: React.FC<{
   const loading = !merged.done;
   const [scope, setScope] = useState<VideoScope>('all');
   const [storedFilters, setFilters] = useState<VideoFilterState>(createVideoFilters);
-  const filters = React.useMemo(() => (isGrandAssault ? storedFilters : { ...storedFilters, targetTypeOnly: false }), [storedFilters, isGrandAssault]);
+  const growthPlans = useGlobalStore((state) => state.growthPlans);
+  const isHydrated = useIsHydrated();
+  const gachaPulls = useGachaPlannedPulls(server);
+  // Students with a growth plan (recruited or planned) plus students planned in the gacha planner for this server;
+  // null hides the recruited-only option (also before hydration, to match the server render).
+  const myStudentIds = React.useMemo(() => {
+    if (!isHydrated) return null;
+    const ids = new Set(growthPlans.flatMap((plan) => (plan.studentId === null ? [] : [getCombatStyleRepresentativeId(plan.studentId)])));
+    for (const [, students] of gachaPulls) for (const id of students) ids.add(getCombatStyleRepresentativeId(Number(id)));
+    return ids.size > 0 ? ids : null;
+  }, [growthPlans, gachaPulls, isHydrated]);
+  const filters = React.useMemo(
+    () => ({ ...storedFilters, targetTypeOnly: isGrandAssault && storedFilters.targetTypeOnly, recruitedOnly: myStudentIds !== null && storedFilters.recruitedOnly }),
+    [storedFilters, isGrandAssault, myStudentIds],
+  );
   const [sortBy, setSortBy] = useState<VideoSort>('score_desc');
   const resultsRef = useRef<HTMLDivElement>(null);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -83,7 +102,7 @@ export const VideoPageView: React.FC<{
     const stars = new Map<number, Map<number, number>>();
     const otherFilters = { ...filters, students: createStudentFilter() };
     for (const video of videoData ?? []) {
-      if (!matchesScope(video, scope) || !matchesVideoFilters(video, otherFilters, activeTab) || !matchesVideoScore(video, otherFilters)) continue;
+      if (!matchesScope(video, scope) || !matchesVideoFilters(video, otherFilters, activeTab, myStudentIds) || !matchesVideoScore(video, otherFilters)) continue;
       for (const party of getVideoPartyMembers(video)) {
         for (const member of party) {
           const counts = stars.get(member.id) ?? new Map<number, number>();
@@ -93,7 +112,7 @@ export const VideoPageView: React.FC<{
       }
     }
     return stars;
-  }, [videoData, scope, filters, activeTab]);
+  }, [videoData, scope, filters, activeTab, myStudentIds]);
 
   const { studentNames, searchFn } = useStudentFilterSearch(studentData, locale, videoStudentCounts);
   const updateFilters = (patch: Partial<VideoFilterState>) => setFilters((current) => ({ ...current, ...patch }));
@@ -118,8 +137,8 @@ export const VideoPageView: React.FC<{
 
   // Apply score bounds after the remaining filters.
   const videosBeforeScoreFilter = React.useMemo(
-    () => (videoData ?? []).filter((video) => matchesScope(video, scope) && matchesVideoFilters(video, filters, activeTab)),
-    [videoData, scope, filters, activeTab],
+    () => (videoData ?? []).filter((video) => matchesScope(video, scope) && matchesVideoFilters(video, filters, activeTab, myStudentIds)),
+    [videoData, scope, filters, activeTab, myStudentIds],
   );
   const filteredVideos = React.useMemo(() => videosBeforeScoreFilter.filter((video) => matchesVideoScore(video, filters)), [videosBeforeScoreFilter, filters]);
 
@@ -128,12 +147,12 @@ export const VideoPageView: React.FC<{
     let current = 0;
     let reference = 0;
     for (const video of videoData ?? []) {
-      if (!matchesVideoFilters(video, filters, activeTab) || !matchesVideoScore(video, filters)) continue;
+      if (!matchesVideoFilters(video, filters, activeTab, myStudentIds) || !matchesVideoScore(video, filters)) continue;
       if (video.isReference) reference += 1;
       else current += 1;
     }
     return { current, reference };
-  }, [videoData, filters, activeTab]);
+  }, [videoData, filters, activeTab, myStudentIds]);
 
   // Cross-server videos are never part of this season's statistics.
   const statsVideos = React.useMemo(() => filteredVideos.filter((video) => !video.isReference), [filteredVideos]);
@@ -174,17 +193,18 @@ export const VideoPageView: React.FC<{
   const difficultyCounts = React.useMemo(() => {
     const map = new Map<string, number>([['All', 0]]);
     for (const video of videoData ?? []) {
-      if (!matchesScope(video, scope) || !matchesVideoFilters(video, { ...filters, difficulty: 'All' }, activeTab) || !matchesVideoScore(video, filters)) continue;
+      if (!matchesScope(video, scope) || !matchesVideoFilters(video, { ...filters, difficulty: 'All' }, activeTab, myStudentIds) || !matchesVideoScore(video, filters)) continue;
       map.set('All', (map.get('All') ?? 0) + 1);
       if (video.difficulty) map.set(video.difficulty, (map.get(video.difficulty) ?? 0) + 1);
     }
     return map;
-  }, [videoData, scope, filters, activeTab]);
+  }, [videoData, scope, filters, activeTab, myStudentIds]);
 
   const activeFilterCount = getActiveVideoFilterCount(filters) + (scope !== 'all' ? 1 : 0);
   const advancedProps = {
     filters,
     isGrandAssault,
+    hasMyStudents: myStudentIds !== null,
     onChange: updateFilters,
     studentNames,
     starOptions: videoStudentStars,
@@ -243,7 +263,7 @@ export const VideoPageView: React.FC<{
             aria-haspopup="dialog"
             aria-expanded={mobileFiltersOpen}
             onClick={() => setMobileFiltersOpen(true)}
-            className="relative flex h-9 w-9 items-center justify-center bg-ba-btn-gray text-neutral-950 max-[359px]:col-start-2 max-[359px]:row-start-1"
+            className="relative flex h-9 w-9 items-center justify-center rounded-control bg-ba-btn-gray text-neutral-950 max-[359px]:col-start-2 max-[359px]:row-start-1"
           >
             <HiOutlineFunnel className="h-5 w-5" aria-hidden="true" />
             {activeFilterCount > 0 && (
@@ -255,7 +275,7 @@ export const VideoPageView: React.FC<{
       <div className="hidden space-y-2 border border-neutral-200 bg-white p-3 dark:border-neutral-700 dark:bg-neutral-800 sm:sticky sm:top-14 sm:z-10 sm:block">
         <VideoAdvancedFilters {...advancedProps} quickControls={<VideoQuickControls {...quickProps} />} />
       </div>
-      <FilterModal
+      <FilterDialog
         open={mobileFiltersOpen}
         onClose={closeMobileFilters}
         title={t_ui('filter')}
@@ -267,7 +287,7 @@ export const VideoPageView: React.FC<{
         fitVisualViewport
       >
         <VideoAdvancedFilters {...advancedProps} resultsPresentation="inline" quickControls={<VideoQuickControls {...quickProps} />} />
-      </FilterModal>
+      </FilterDialog>
       <div ref={resultsRef} className="scroll-mt-44 space-y-2 sm:scroll-mt-64">
         <div className="flex flex-wrap items-center justify-between gap-2 text-neutral-600 dark:text-neutral-300">
           <span aria-live="polite">
@@ -340,9 +360,9 @@ export const VideoPageView: React.FC<{
         ) : (
           <div className="space-y-2 py-12 text-center text-neutral-500 dark:text-neutral-400">
             <p>{t_ui('noResults')}</p>
-            <button type="button" onClick={resetFilters} className="min-h-9 bg-ba-btn-gray px-4 text-neutral-950">
+            <Button onClick={resetFilters} size="md">
               {t_ui('resetAll')}
-            </button>
+            </Button>
           </div>
         )}
       </>

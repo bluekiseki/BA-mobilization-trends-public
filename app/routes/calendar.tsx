@@ -11,7 +11,7 @@ import { useLazySchedule } from '~/features/calendar/gantt/useLazySchedule';
 import { GanttChart } from '~/features/calendar/gantt/GanttChart';
 import type { Student } from '~/types/plannerData';
 import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/components/shell/head';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { textFeedUrl } from '~/data/textFeeds.meta';
 import type { AppHandle } from '~/types/link';
 import type { GameServer } from '~/types/data';
@@ -23,8 +23,10 @@ import { MS_PER_HOUR } from '~/utils/time';
 import { localeLink } from '~/utils/localeLink';
 import { getItemTitle } from '~/utils/scheduleDisplay';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
-import { SegmentedToggle } from '~/components/common/SegmentedToggle';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { ScheduleList } from '~/features/calendar/ScheduleList';
+import { Button } from '~/components/ui/Button';
+import { Select } from '~/components/ui/Select';
 
 type CalendarView = 'gantt' | 'list';
 const useIsomorphicLayoutEffect = typeof document !== 'undefined' ? useLayoutEffect : useEffect;
@@ -299,34 +301,24 @@ export default function SchedulePageGantt() {
               ]}
               value={view}
               onChange={handleViewChange}
-              className="h-[38px] items-stretch [&>button]:h-auto [&>button]:px-3 [&>button]:text-sm"
+              size="md"
             />
-            <div className="relative">
-              <select
-                value={loadedServer}
-                onChange={handleServerChange}
-                className="appearance-none bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-white py-2 pl-4 pr-10 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm transition-all hover:bg-neutral-50 dark:hover:bg-neutral-700"
-              >
-                <option value="jp">Japan (JP)</option>
-                <option value="kr">Global (KR)</option>
-              </select>
-              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-neutral-500">
-                <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-                  <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
-                </svg>
-              </div>
-            </div>
+            <Select value={loadedServer} onChange={handleServerChange} size="md">
+              <option value="jp">Japan (JP)</option>
+              <option value="kr">Global (KR)</option>
+            </Select>
 
             <MonthPicker value={shownMonth} min={minMonth} max={maxMonth} onChange={handleMonthJump} ariaLabel={t('jumpMonth')} locale={locale.replace('_', '-')} />
 
-            <button
+            <Button
               onClick={view === 'list' ? () => setListJump({ ms: Date.now(), key: Date.now() }) : ganttController.jumpToNow}
               title={t('scrollToNow', 'Scroll to current time')}
-              className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors flex items-center gap-1.5 active:scale-95"
+              variant="primary"
+              size="md"
             >
               <FiClock className="w-4 h-4" />
               <span className="hidden sm:inline">Now</span>
-            </button>
+            </Button>
           </div>
         </div>
       </div>

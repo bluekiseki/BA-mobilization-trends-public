@@ -1,14 +1,16 @@
 import { useTranslation } from 'react-i18next';
 import { getFavorStatAt } from '~/utils/student/favorStats';
+import { PLAN_STAT_LABEL_KEYS, type PlanStatKey } from '~/utils/student/planStats';
 
-const STAT_KEYS = { AttackPower: 'Buff_ATK', MaxHP: 'Buff_MAXHP', DefensePower: 'Buff_DEF', HealPower: 'Buff_HealPower' } as const;
+// Column order of this table
+const STAT_ORDER: PlanStatKey[] = ['AttackPower', 'MaxHP', 'DefensePower', 'HealPower'];
 type Outfit = { Id: number; Name: string; FavorStatType: string[]; FavorStatValue: number[][] };
 
 /** Which stats each outfit raises with bond rank, at the chosen rank, with the gain from the previous rank. */
 export function StudentFavorTable({ rank, currentId, outfits }: { rank: number; currentId: number; outfits: Outfit[] }) {
   const { t } = useTranslation('students');
   const { t: stat } = useTranslation('stat');
-  const types = (Object.keys(STAT_KEYS) as (keyof typeof STAT_KEYS)[]).filter((type) => outfits.some((outfit) => outfit.FavorStatType.includes(type)));
+  const types = STAT_ORDER.filter((type) => outfits.some((outfit) => outfit.FavorStatType.includes(type)));
   const rows = outfits.map((outfit) => {
     const bonuses = getFavorStatAt(outfit.FavorStatValue, rank);
     const previous = getFavorStatAt(outfit.FavorStatValue, rank - 1);
@@ -32,7 +34,7 @@ export function StudentFavorTable({ rank, currentId, outfits }: { rank: number; 
             </th>
             {types.map((type) => (
               <th key={type} scope="col" className="px-3 py-1 font-semibold">
-                {stat(STAT_KEYS[type])}
+                {stat(PLAN_STAT_LABEL_KEYS[type])}
               </th>
             ))}
           </tr>

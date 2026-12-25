@@ -7,7 +7,8 @@ import { resolveIconName } from '~/features/scanner/core/iconLoader';
 import type { ItemDetection, ItemScanOutput } from '~/lib/item-scanner-v2';
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import { groupMaterialNeeds } from '~/utils/groupMaterialNeeds';
-import { isReliableReviewDetection, resolveProvisionalQuantity, resolveRepeatedQuantity, type ProvisionalQuantity } from './reviewRules';
+import { PYROXENE_KEY } from '~/utils/ownedPyroxene';
+import { isReliableReviewDetection, resolveCurrencies, resolveProvisionalQuantity, resolveRepeatedQuantity, type ProvisionalQuantity } from './reviewRules';
 
 export interface ItemReviewRow {
   key: string;
@@ -19,6 +20,8 @@ export interface ItemReviewRow {
   uncertain: boolean;
   confidence: number;
   crops: string[];
+  /** Owned item that the scan did not detect; applying it sets the amount to the chosen value (0 by default). */
+  missing: boolean;
 }
 
 const GROUP_ORDER = ['credits', 'eligma', 'eleph', 'xpReports', 'equipEnh', 'uwGrowth', 'potential', 'opart', 'tacticalBD', 'techNote', 'equipment', 'skill', 'gifts', 'other'];
@@ -89,6 +92,7 @@ export function useItemReview(results: ItemScanOutput[]) {
         urls.set(key, [...(urls.get(key) ?? []), URL.createObjectURL(detection.crop)]);
       }
     }
+    for (const { key, crop } of resolveCurrencies(results)) if (crop) urls.set(key, [URL.createObjectURL(crop)]);
     setCropUrls(urls);
     return () => {
       for (const urlsForKey of urls.values()) urlsForKey.forEach((url) => URL.revokeObjectURL(url));
@@ -175,6 +179,7 @@ export function useItemReview(results: ItemScanOutput[]) {
         equipEnh: t('categoryEquipEnh'),
         uwGrowth: t('categoryUwGrowth'),
         potential: tGame('potential'),
+        engrave: tGame('engrave'),
         opart: tGame('opart'),
         tacticalBD: t('categoryTacticalBD'),
         techNote: t('categoryTechNote'),
@@ -196,14 +201,82 @@ export function useItemReview(results: ItemScanOutput[]) {
           uncertain: aggregates.uncertainKeys.has(key) || !hasReliableDetection,
           confidence: aggregates.confidence.get(key) ?? 0,
           crops: cropUrls.get(key) ?? [],
+          missing: false,
         },
       ];
     });
-    return rows.sort((a, b) => {
-      const rankA = categoryOrder.get(a.key) ?? GROUP_ORDER.length;
-      const rankB = categoryOrder.get(b.key) ?? GROUP_ORDER.length;
-      return rankA - rankB || a.name.localeCompare(b.name, i18n.language.replace('_', '-'));
+    // Owned items in a scanned category that never appeared: the game hides zero-quantity items, so they may be used up.
+    const foundCategories = new Set<string>();
+    const foundMaterialKeys = new Set<string>();
+    for (const key of keys) {
+      const icon = iconMap.get(key);
+      if (!icon) continue;
+      foundCategories.add(groupCategory(icon));
+      foundMaterialKeys.add(icon.isGift ? `gift:${icon.numericId}` : materialKeyFor(icon));
+    }
+    const missingIcons = new Map<string, IconEntry>();
+    for (const icon of iconMap.values()) {
+      if (keys.has(icon.inventoryKey)) continue;
+      const materialKey = icon.isGift ? `gift:${icon.numericId}` : materialKeyFor(icon);
+      if (foundMaterialKeys.has(materialKey) || !foundCategories.has(groupCategory(icon))) continue;
+      if (currentValue(icon, materialInventory, ownedGifts) <= 0) continue;
+      const existing = missingIcons.get(materialKey);
+      if (!existing || icon.inventoryKey === materialKey) missingIcons.set(materialKey, icon);
+    }
+    const groupLabelsFor = (category: string): string =>
+      ({
+        credits: tGame('credit'),
+        eligma: tGame('eligma'),
+        eleph: tGame('eleph'),
+        xpReports: tGame('report'),
+        equipEnh: t('categoryEquipEnh'),
+        uwGrowth: t('categoryUwGrowth'),
+        potential: tGame('potential'),
+        engrave: tGame('engrave'),
+        opart: tGame('opart'),
+        tacticalBD: t('categoryTacticalBD'),
+        techNote: t('categoryTechNote'),
+        equipment: tGame('equipment'),
+        skill: t('categorySkill'),
+        gifts: tGame('gift'),
+      })[category] ?? tUi('etc');
+    for (const icon of missingIcons.values()) {
+      const category = groupCategory(icon);
+      categoryOrder.set(icon.inventoryKey, GROUP_ORDER.indexOf(category));
+      rows.push({
+        key: icon.inventoryKey,
+        name: resolveIconName(icon, i18n.language),
+        group: groupLabelsFor(category),
+        current: currentValue(icon, materialInventory, ownedGifts),
+        quantity: quantityOverrides[icon.inventoryKey] ?? 0,
+        selected: selectedOverrides[icon.inventoryKey] ?? false,
+        uncertain: false,
+        confidence: 0,
+        crops: [],
+        missing: true,
+      });
+    }
+    // Top bar amounts are kept out of `keys`: they say nothing about which item categories the scan covered.
+    const currencyRows = resolveCurrencies(results).flatMap<ItemReviewRow>(({ key, quantity, uncertain }) => {
+      const icon = iconMap.get(key);
+      if (!icon) return [];
+      return [
+        {
+          key,
+          name: resolveIconName(icon, i18n.language),
+          group: key === PYROXENE_KEY ? tGame('pyroxene') : tGame('credit'),
+          current: currentValue(icon, materialInventory, ownedGifts),
+          quantity: quantityOverrides[key] ?? quantity,
+          selected: selectedOverrides[key] ?? !uncertain,
+          uncertain,
+          confidence: uncertain ? 0 : 1,
+          crops: cropUrls.get(key) ?? [],
+          missing: false,
+        },
+      ];
     });
+    // Stable sort by category only: within a category, rows keep recognition order (missing rows last).
+    return [...currencyRows, ...rows.sort((a, b) => (categoryOrder.get(a.key) ?? GROUP_ORDER.length) - (categoryOrder.get(b.key) ?? GROUP_ORDER.length))];
   }, [results, iconMap, aggregates, selectedOverrides, quantityOverrides, materialInventory, ownedGifts, cropUrls, i18n.language, t, tGame, tUi]);
 
   function setSelected(key: string, selected: boolean): void {
@@ -223,8 +296,10 @@ export function useItemReview(results: ItemScanOutput[]) {
   }
 
   function apply(): number {
-    // A 0 only counts when the user typed it, so an unread row does not wipe the saved amount.
-    const targets = rows.filter((row) => row.selected && (row.quantity > 0 || row.key in quantityOverrides));
+    // The top bar always shows both currencies, so a clearly read 0 there is a real amount.
+    const readCurrencies = new Set<string>(resolveCurrencies(results).flatMap(({ key, uncertain }) => (uncertain ? [] : [key])));
+    // Any other 0 only counts when the user typed it or the row is a selected 'missing' row, so an unread row does not wipe the saved amount.
+    const targets = rows.filter((row) => row.selected && (row.missing || row.quantity > 0 || row.key in quantityOverrides || readCurrencies.has(row.key)));
     for (const row of targets) {
       const icon = iconMap.get(row.key);
       if (!icon) continue;

@@ -16,6 +16,18 @@ export interface VideoTracksResult {
   dy: number;
   /** Motion confidence, reduced when phase correlation needed grid-phase recovery. */
   confidence: number;
+  /** True when neither cell matching nor motion could place this frame, so rows may be off by whole pitches. */
+  recovered: boolean;
+  /** Identity range of this frame's ids; grows on each tracking loss when `splitOnLoss` is set, otherwise always 0. */
+  segment: number;
+}
+
+export interface VideoTracksOptions {
+  /**
+   * Give every cell new ids after a tracking loss (rows guessed from grid phase only). Without it, a jump reuses the ids of
+   * whatever rows the guess lands on, so different items share one id. Live capture uses it; file decoding keeps one range.
+   */
+  splitOnLoss?: boolean;
 }
 
 interface GrayFrame {
@@ -45,8 +57,13 @@ interface Candidate {
 export class VideoTracks {
   private readonly gridDetector: (image: RgbaImage) => GridResult | null;
 
-  constructor(gridDetector: (image: RgbaImage) => GridResult | null = detectGrid) {
+  private readonly splitOnLoss: boolean;
+  private segment = 0;
+  private lost = false;
+
+  constructor(gridDetector: (image: RgbaImage) => GridResult | null = detectGrid, options: VideoTracksOptions = {}) {
     this.gridDetector = gridDetector;
+    this.splitOnLoss = options.splitOnLoss ?? false;
   }
 
   private readonly correlator = new PhaseCorrelator(PROXY_WIDTH, PROXY_HEIGHT);
@@ -70,7 +87,7 @@ export class VideoTracks {
       if (onTiming) onTiming('grid-detection', performance.now() - detectStarted);
     }
     if (!grid) {
-      return { observations: [], dy: 0, confidence: 0 };
+      return { observations: [], dy: 0, confidence: 0, recovered: false, segment: this.segment };
     }
     const trackStarted = onTiming ? performance.now() : 0;
     try {
@@ -93,6 +110,7 @@ export class VideoTracks {
     const candidates = this.candidates(image, grid);
     let dy = 0;
     let confidence = 1;
+    let recovered = false;
     let matchedRows = new Map<Candidate, number>();
     if (this.previous) {
       const { gray: oldGray, grid: oldGrid } = this.previous;
@@ -115,19 +133,25 @@ export class VideoTracks {
         } else {
           // Grid phase recovers small moves and motion-correlator failures. It cannot reveal a whole-pitch skip.
           dy = phase;
+          recovered = true;
           confidence = Math.max(0.1, Math.min(0.45, motion.confidence * 0.5));
         }
         this.displacement += dy;
       }
     }
 
+    if (this.splitOnLoss) {
+      // One new range per loss; it continues until cells match across frames again.
+      if (recovered && !this.lost) this.segment++;
+      this.lost = recovered;
+    }
     const observations: VideoObservation[] = [];
     const currentCells: TrackedCell[] = [];
     for (const candidate of candidates) {
       const { cell, col, centerY, signature } = candidate;
       const row = matchedRows.get(candidate) ?? Math.round((centerY - this.displacement - this.referenceOriginY - this.referencePitchY / 2) / this.referencePitchY);
       currentCells.push({ col, row, centerY, signature });
-      const key = `${row}:${col}`;
+      const key = `${this.segment}:${row}:${col}`;
       let id = this.ids.get(key);
       if (id === undefined) {
         id = this.nextId++;
@@ -137,7 +161,7 @@ export class VideoTracks {
     }
     this.previousCells = currentCells;
     this.previous = { gray, grid };
-    return { observations, dy, confidence };
+    return { observations, dy, confidence, recovered, segment: this.segment };
   }
 
   private candidates(image: RgbaImage, grid: GridResult): Candidate[] {

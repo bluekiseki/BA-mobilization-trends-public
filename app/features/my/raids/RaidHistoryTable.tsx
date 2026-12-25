@@ -13,6 +13,7 @@ import type { GameServer } from '~/types/data';
 import type { Locale } from '~/utils/i18n/config';
 import { getLocaleShortName } from '~/utils/i18n/config';
 import type { RaidTrophy } from '~/types/resourcePlan';
+import { IconButton } from '~/components/ui/IconButton';
 
 const TROPHY_COLOR: Record<RaidTrophy, string> = {
   platinum: 'var(--color-ba-platinum)',
@@ -167,19 +168,6 @@ function RaidPartyPreview({ entry, raidInfo, students, locale }: { entry: RaidHi
 
   const renderTeam = (team: RaidHistoryTeam, groupKey: string, teamIndex: number) => {
     const totalSlots = team.m.length + team.s.length;
-    if (entry.raidType === 'multifloor') {
-      const allSlots = [...team.m.map((slot, index) => ({ slot, index, role: 'm' as const })), ...team.s.map((slot, index) => ({ slot, index, role: 's' as const }))];
-      return (
-        <div key={`${groupKey}-${teamIndex}`} className="grid w-fit grid-cols-5 gap-1 lg:grid-cols-10">
-          {allSlots.map(({ slot, index, role }) => (
-            <div key={`${role}-wrap-${groupKey}-${teamIndex}-${index}`} className="w-12 min-w-0 sm:w-14 xl:w-16">
-              {renderSlot(slot, index, role)}
-            </div>
-          ))}
-        </div>
-      );
-    }
-
     if (totalSlots <= 6) {
       const allSlots = [...team.m.map((slot, index) => ({ slot, index, role: 'm' as const })), ...team.s.map((slot, index) => ({ slot, index, role: 's' as const }))];
       return (
@@ -291,28 +279,28 @@ export function RaidHistoryTable({ entries, raidOptions, students, locale, onEdi
                     {raidInfo?.label ?? entry.raidId}
                   </div>
                   <div className="mt-1 flex items-center gap-1.5 text-sm text-neutral-500 dark:text-neutral-400">
-                    <button
-                      type="button"
+                    <IconButton
                       onClick={(event) => {
                         event.stopPropagation();
                         onEdit(entry);
                       }}
-                      className="inline-flex items-center justify-center text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-100 sm:h-auto sm:w-auto"
-                      aria-label={t('raids.action.editRecord')}
+                      label={t('raids.action.editRecord')}
+                      size="xs"
                     >
                       <HiOutlinePencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
+                    </IconButton>
+                    <IconButton
                       onClick={(event) => {
                         event.stopPropagation();
                         onDelete(entry.id);
                       }}
-                      className="hidden items-center text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 sm:inline-flex"
-                      aria-label={t('raids.action.deleteRecord')}
+                      label={t('raids.action.deleteRecord')}
+                      variant="danger"
+                      size="xs"
+                      className="max-sm:hidden"
                     >
                       <HiOutlineTrash className="h-3.5 w-3.5" />
-                    </button>
+                    </IconButton>
                     <span className="min-w-0 truncate">
                       · {formatServer(entry.server)} {raidInfo ? `· ${day(raidInfo.startTime)} - ${day(raidInfo.endTime)}` : ''}
                     </span>

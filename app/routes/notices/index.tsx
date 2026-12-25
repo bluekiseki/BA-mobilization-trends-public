@@ -5,13 +5,16 @@ import { useTranslation } from 'react-i18next';
 import { RiSearchLine, RiArrowLeftSLine, RiArrowRightSLine } from 'react-icons/ri';
 import type { Locale } from '~/utils/i18n/config';
 import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/components/shell/head';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
+import { Tabs } from '~/components/ui/Tabs';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import type { Route } from './+types';
 import { getInstance } from '~/middleware/i18next';
 import { queryNotices } from '~/features/notices/server/notices-query.server';
 import { NoticeListItem } from '~/features/notices/NoticeListItem';
 import type { AppHandle } from '~/types/link';
 import { NOTICES_CACHE_CONTROL } from '~/utils/cacheControl';
+import { Select } from '~/components/ui/Select';
 
 const LIMIT = 20;
 
@@ -135,47 +138,15 @@ export default function NoticesIndex() {
       {/* Filter Toolbar */}
       <div className="flex flex-col gap-2 mb-1 sm:flex-row sm:gap-0 sm:items-center sm:justify-between">
         {/* Server Tab */}
-        <div className="flex gap-0">
-          {servers.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => setFilter({ region: s.id })}
-              className={`px-3 py-1.5 text-xs font-bold border-b-2 transition-all ${
-                region === s.id
-                  ? 'border-neutral-900 dark:border-neutral-100 text-neutral-900 dark:text-neutral-100'
-                  : 'border-transparent text-neutral-400 dark:text-neutral-500 hover:text-neutral-600 dark:hover:text-neutral-300'
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
+        <Tabs size="sm" line={false} options={servers.map((s) => ({ value: s.id, label: s.label }))} value={region} onChange={(id) => setFilter({ region: id })} />
 
         {/* Type + Sort */}
         <div className="flex items-center gap-3 pb-1 sm:pb-0">
-          <div className="flex gap-0.5">
-            {types.map((type) => (
-              <button
-                key={type.id}
-                onClick={() => setFilter({ type: type.id })}
-                className={`px-2.5 py-1 text-[11px] font-bold rounded transition-all ${
-                  postType === type.id
-                    ? 'bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900'
-                    : 'text-neutral-400 dark:text-neutral-500 hover:text-neutral-600 dark:hover:text-neutral-300'
-                }`}
-              >
-                {type.label}
-              </button>
-            ))}
-          </div>
-          <select
-            value={sort}
-            onChange={(e) => setFilter({ sort: e.target.value })}
-            className="text-[11px] ios-compact-11 font-bold text-neutral-400 dark:text-neutral-500 bg-transparent outline-none cursor-pointer hover:text-neutral-600 dark:hover:text-neutral-300"
-          >
+          <SegmentedToggle options={types.map((type) => ({ value: type.id, label: type.label }))} value={postType} onChange={(id) => setFilter({ type: id })} size="xs" />
+          <Select value={sort} onChange={(e) => setFilter({ sort: e.target.value })} variant="plain" size="xs" className="ios-compact-12">
             <option value="new">{t('sort.new')}</option>
             <option value="modified">{t('sort.modified')}</option>
-          </select>
+          </Select>
         </div>
       </div>
 

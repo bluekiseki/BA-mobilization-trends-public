@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
+import { Button } from '~/components/ui/Button';
+import { useDialogKeys } from '~/hooks/useDialogKeys';
 
 interface Props {
   title: string;
@@ -17,12 +19,8 @@ export function ApplySuccessDialog({ title, description, stayLabel, doneLabel, r
   useEffect(() => {
     if (returnTo) closeRef.current?.focus();
     else confirmRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [returnTo]);
+  useDialogKeys(true, onClose);
 
   return (
     <div
@@ -40,22 +38,17 @@ export function ApplySuccessDialog({ title, description, stayLabel, doneLabel, r
         <div className="mt-4 flex justify-end gap-2">
           {returnTo ? (
             <>
-              <button
-                ref={closeRef}
-                type="button"
-                onClick={onClose}
-                className="border border-neutral-300 bg-white px-4 py-1.5 text-sm font-semibold text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
-              >
+              <Button ref={closeRef} onClick={onClose} size="md">
                 {stayLabel}
-              </button>
-              <Link to={returnTo} className="bg-ba-btn-blue px-4 py-1.5 text-sm font-semibold text-neutral-900 hover:bg-ba-btn-blue-dark">
+              </Button>
+              <Link to={returnTo} className="rounded bg-ba-btn-blue px-3 py-1.5 text-sm font-semibold text-neutral-900 hover:bg-ba-btn-blue-dark">
                 {doneLabel}
               </Link>
             </>
           ) : (
-            <button ref={confirmRef} type="button" onClick={onClose} className="bg-ba-btn-blue px-4 py-1.5 text-sm font-semibold text-neutral-900 hover:bg-ba-btn-blue-dark">
+            <Button ref={confirmRef} onClick={onClose} variant="primary" size="md">
               {doneLabel}
-            </button>
+            </Button>
           )}
         </div>
       </div>

@@ -157,6 +157,9 @@
     "dimUnrecruited": "미모집 흐리게"
   },
   "planViews": {
+    "planOverview": "편성 계획 현황",
+    "unplanned": "미편성",
+    "partyCount": "{{count}}파티",
     "contentMatrix": "콘텐츠별 목표 표",
     "cards": "카드",
     "content": "콘텐츠별",

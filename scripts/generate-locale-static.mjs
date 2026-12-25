@@ -3,7 +3,7 @@
 // static assets (served via the existing CDN pipeline) instead of a Worker route.
 //
 // Layout convention (matches app/locales/*/index.ts):
-// - The file named after the locale itself (e.g. en/en.json) bundles several namespaces
+// - The base.json file bundles several namespaces
 //   as top-level keys and must be split apart.
 // - Every other *.json file in the locale directory is already a single namespace
 //   (filename minus extension = namespace name).
@@ -30,7 +30,7 @@ for (const locale of LOCALES) {
 
   for (const file of files) {
     const raw = JSON.parse(await readFile(new URL(file, localeDir), 'utf8'));
-    if (file === `${locale}.json`) {
+    if (file === 'base.json') {
       // Merged file: each top-level key is its own namespace.
       Object.assign(namespaces, raw);
     } else {

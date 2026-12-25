@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ConfirmDialog } from '~/components/common/ConfirmDialog';
+import { ConfirmDialog } from '~/components/ui/ConfirmDialog';
 import type { ReportEntry } from '../../../types/raidReport';
 
 interface DownloadButtonProps {

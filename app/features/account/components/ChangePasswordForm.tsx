@@ -6,6 +6,7 @@ import { PASSWORD_MIN_SCORE } from '~/utils/passwordValidate';
 import { PasswordStrengthInput, usePasswordScore } from './PasswordStrengthInput.client';
 import { UsernameField, useUsernameField, USERNAME_ERROR_KEYS } from './UsernameField';
 import { ConfirmPasswordField } from './ConfirmPasswordField';
+import { Button } from '~/components/ui/Button';
 
 interface Props {
   mode: 'change' | 'set';
@@ -135,20 +136,18 @@ export function ChangePasswordForm({ mode, storedUsername, onSuccess, onCancel }
       {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
 
       <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="flex-1 py-1.5 text-sm text-neutral-600 dark:text-neutral-400 border border-neutral-200 dark:border-neutral-700 rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-700/50 transition"
-        >
+        <Button onClick={onCancel} size="md" className="flex-1">
           {t_ui('cancel')}
-        </button>
-        <button
+        </Button>
+        <Button
           type="submit"
           disabled={isLoading || (mode === 'set' ? !username || !!usernameError : !storedUsername) || (passwordScore !== null && passwordScore < PASSWORD_MIN_SCORE)}
-          className="flex-1 py-1.5 text-sm bg-blue-600 hover:bg-blue-700 disabled:bg-neutral-400 text-white font-medium rounded-md transition"
+          variant="primary"
+          size="md"
+          className="flex-1"
         >
           {isLoading ? t('common.saving') : mode === 'change' ? t('passwordForm.changePassword') : t('passwordForm.setPassword')}
-        </button>
+        </Button>
       </div>
     </form>
   );

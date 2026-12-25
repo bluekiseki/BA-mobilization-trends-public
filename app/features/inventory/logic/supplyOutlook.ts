@@ -4,6 +4,9 @@ import type { CampaignData, CampaignStage, IconInfos } from '~/types/plannerData
 import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
 import { calculateExpectedContents } from '~/utils/gachaIcon';
 import { normalizeBluprintToEquipment } from '~/utils/blueprintUtils';
+import { TACTICAL_RELAY_RUN_AP } from '~/data/tacticalRelayDrops';
+import { runDungeonDays, type DungeonStage } from '~/utils/dungeonFarming';
+import type { DungeonMode } from '~/utils/dungeonTickets';
 import { isoAddDays } from '~/utils/dateUtils';
 import { creditsPerAp, factoryReportsPerRun, factoryRunAp } from '~/features/event-planner/logic/shopBenefit';
 import { rankToDailyCoins } from '~/data/raidCoinData';
@@ -13,9 +16,12 @@ import type { OptionalOffer } from '~/utils/itemOutlook';
 
 /** Where a week's AP left after events goes. 'auto' follows the boosts: each day's AP goes to whichever campaign runs
  *  boosted that day, the rest to Normal. */
-export type LeftoverDest = 'auto' | 'none' | 'normal' | 'hard' | 'credit' | 'report';
+export type LeftoverDest = 'auto' | 'none' | 'normal' | 'hard' | 'credit' | 'report' | 'relay';
 export type FixedLeftoverDest = Exclude<LeftoverDest, 'auto'>;
-export const LEFTOVER_DESTS: readonly LeftoverDest[] = ['auto', 'normal', 'hard', 'credit', 'report', 'none'];
+/** The saved default: its list is fixed by the synced schema, so the Virtual Aptitude Test is picked per week or by its boost. */
+export type DefaultLeftoverDest = Exclude<LeftoverDest, 'relay'>;
+export const DEFAULT_LEFTOVER_DESTS: readonly DefaultLeftoverDest[] = ['auto', 'normal', 'hard', 'credit', 'report', 'none'];
+export const LEFTOVER_DESTS: readonly LeftoverDest[] = ['auto', 'normal', 'hard', 'credit', 'report', 'relay', 'none'];
 
 /** Normal chapters farmed evenly with leftover AP (every stage of each). */
 export const NORMAL_FARM_CHAPTERS: readonly number[] = [29, 28, 26, 25];
@@ -86,11 +92,25 @@ export function stageDropsPerRun(stage: CampaignStage, icons: IconInfos): Record
   return drops;
 }
 
+/** The Virtual Aptitude Test as a farming destination. */
+export interface RelayFarm {
+  /** First day it can be run; '' when it is open already. */
+  from: string;
+  /** The stage run for each material color. */
+  stages: Readonly<Record<string, DungeonStage>>;
+  mode: DungeonMode;
+  /** On days boosted alike: before the campaign boosts, or after them. */
+  first: boolean;
+  /** What the goals lack; the runs take their drops off it, so later days move on to what is still short. */
+  shortage: Record<string, number>;
+}
+
 export interface FarmContext {
   campaigns: CampaignData;
   icons: IconInfos;
   /** Campaign multipliers by game day, per campaign type. */
-  multipliers: { Normal: Record<string, number>; Hard: Record<string, number>; Commission: Record<string, number> };
+  multipliers: { Normal: Record<string, number>; Hard: Record<string, number>; Commission: Record<string, number>; TacticalRelay?: Record<string, number> };
+  relay?: RelayFarm;
   /** Hard AP a day the AP settings already spend (their daily Hard runs); those clears are taken before the leftover gets any. */
   routineHardAp?: number;
   /** Clears of a Hard stage on a day the stage farming plans take (counted as their own income). */
@@ -99,7 +119,10 @@ export interface FarmContext {
 
 export interface FarmResult {
   apUsed: number;
+  /** Drops of the campaign stages. */
   drops: Record<string, number>;
+  /** Drops of the Virtual Aptitude Test runs, an income source of their own. */
+  relayDrops?: Record<string, number>;
   /** AP each destination took (filled by 'auto', which may split a week across several). */
   apByDest?: Partial<Record<FixedLeftoverDest, number>>;
   /** Hard clears farmed, by day and stage id, so the optional Hard range leaves them out. */
@@ -129,30 +152,36 @@ const BOOST_DESTS = [
   ['Normal', 'normal'],
   ['Commission', 'report'],
 ] as const;
+const RELAY_BOOST = ['TacticalRelay', 'relay'] as const;
 
 function farmAuto(apByDay: Record<string, number>, ctx: FarmContext): FarmResult {
   const drops: Record<string, number> = {};
+  const relayDrops: Record<string, number> = {};
   const apByDest: Partial<Record<FixedLeftoverDest, number>> = {};
   const hardRuns: HardRunsByDay = {};
   let apUsed = 0;
   for (const [day, ap] of Object.entries(apByDay)) {
-    const boosted = BOOST_DESTS.filter(([type]) => (ctx.multipliers[type][day] ?? 1) > 1)
-      .sort(([a], [b]) => (ctx.multipliers[b][day] ?? 1) - (ctx.multipliers[a][day] ?? 1))
+    const candidates = !ctx.relay || ctx.relay.mode === 'off' ? BOOST_DESTS : ctx.relay.first ? [RELAY_BOOST, ...BOOST_DESTS] : [...BOOST_DESTS, RELAY_BOOST];
+    const boostOf = (type: (typeof candidates)[number][0]) => ctx.multipliers[type]?.[day] ?? 1;
+    const boosted = candidates
+      .filter(([type]) => boostOf(type) > 1)
+      .sort(([a], [b]) => boostOf(b) - boostOf(a))
       .map(([, dest]) => dest);
     let left = ap;
     // Hard stops at three clears a stage, so what it cannot take moves on to the next destination.
     for (const dest of [...boosted, 'normal' as const]) {
       if (left <= 0) break;
       // Hard without its fall-through, so what it cannot take moves on to the next boosted destination.
-      const result = dest === 'hard' ? farmHardRuns({ [day]: left }, ctx) : farmLeftoverAp(dest, { [day]: left }, ctx);
+      const result = dest === 'hard' ? farmHardRuns({ [day]: left }, ctx) : dest === 'relay' ? farmRelayRuns({ [day]: left }, ctx) : farmLeftoverAp(dest, { [day]: left }, ctx);
       addInto(drops, result.drops, 1);
+      addInto(relayDrops, result.relayDrops ?? {}, 1);
       addRuns(hardRuns, result.hardRuns);
       left -= result.apUsed;
       apUsed += result.apUsed;
       apByDest[dest] = (apByDest[dest] ?? 0) + result.apUsed;
     }
   }
-  return { apUsed, drops, apByDest, hardRuns };
+  return { apUsed, drops, relayDrops, apByDest, hardRuns };
 }
 
 function farmNormal(apByDay: Record<string, number>, ctx: FarmContext): FarmResult {
@@ -215,11 +244,38 @@ function farmHard(apByDay: Record<string, number>, ctx: FarmContext): FarmResult
   return { apUsed: apUsed + normal.apUsed, drops, apByDest: { hard: apUsed, normal: normal.apUsed }, hardRuns };
 }
 
+/** Virtual Aptitude Test runs alone: AP of the days before it opens stays in `overflow`. */
+function farmRelayRuns(apByDay: Record<string, number>, ctx: FarmContext): FarmResult & { overflow: Record<string, number> } {
+  const relayDrops: Record<string, number> = {};
+  const overflow: Record<string, number> = {};
+  let apUsed = 0;
+  for (const [day, ap] of Object.entries(apByDay)) {
+    if (!ctx.relay || day < ctx.relay.from) {
+      overflow[day] = ap;
+      continue;
+    }
+    const { stages, mode, shortage } = ctx.relay;
+    // Chosen for the week while off on boosts: spread evenly
+    const result = runDungeonDays([{ day, tickets: ap / TACTICAL_RELAY_RUN_AP, stages, multiplier: ctx.multipliers.TacticalRelay?.[day] ?? 1 }], mode === 'off' ? 'even' : mode, shortage);
+    for (const { drops: dayDrops } of Object.values(result)) addInto(relayDrops, dayDrops, 1);
+    apUsed += ap;
+  }
+  return { apUsed, drops: {}, relayDrops, overflow };
+}
+
+function farmRelay(apByDay: Record<string, number>, ctx: FarmContext): FarmResult {
+  const { apUsed, drops, relayDrops, overflow } = farmRelayRuns(apByDay, ctx);
+  if (Object.keys(overflow).length === 0) return { apUsed, drops, relayDrops, apByDest: { relay: apUsed } };
+  const normal = farmNormal(overflow, ctx);
+  return { apUsed: apUsed + normal.apUsed, drops: normal.drops, relayDrops, apByDest: { relay: apUsed, normal: normal.apUsed } };
+}
+
 /** Yield of spending each day's AP on a destination. Hard stages cap at three clears a day; what they cannot take goes to Normal. */
 export function farmLeftoverAp(dest: LeftoverDest, apByDay: Record<string, number>, ctx: FarmContext): FarmResult {
   if (dest === 'auto') return farmAuto(apByDay, ctx);
   if (dest === 'normal') return farmNormal(apByDay, ctx);
   if (dest === 'hard') return farmHard(apByDay, ctx);
+  if (dest === 'relay') return farmRelay(apByDay, ctx);
   if (dest === 'none') return { apUsed: 0, drops: {} };
   const drops: Record<string, number> = {};
   let apUsed = 0;

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HiMiniChartBar } from 'react-icons/hi2';
 import { PartyIconRow } from '~/components/student/PartyIconRow';
+import { Tabs } from '~/components/ui/Tabs';
 import { TIER_COLORS } from '~/data/raidInfo';
 import { useIsDarkState } from '~/store/isDarkState';
 import type { ReportStudentData } from '~/types/raidReport';
@@ -14,6 +15,7 @@ import type { VideoEntry } from './types';
 import type { JpPartyIndex, JpRankContext } from './useJpRankStats';
 import { VideoDialog } from './VideoDialog';
 import { compositionKey, contiguousRankEnd, countWithinRank, estimateRank, medianOf, tierOfRank, videoLineupKey, videoPartyKeys, type CompositionIndex, type RankEstimate } from './rankEstimate';
+import { Select } from '~/components/ui/Select';
 
 const ZOOM_RANKS = [1000];
 // The tier color is too pale for a thin line on white, so light mode uses a deeper shade of it.
@@ -273,18 +275,13 @@ function RankStatsBody({
           <>
             <div className="flex flex-wrap items-center gap-2">
               {ranges.length > 1 && (
-                <select
-                  aria-label={t('videos_rank_range')}
-                  value={range.key}
-                  onChange={(event) => setRangeKey(event.target.value)}
-                  className="h-7 rounded border border-neutral-300 bg-white px-1.5 text-xs dark:border-neutral-600 dark:bg-neutral-900"
-                >
+                <Select aria-label={t('videos_rank_range')} value={range.key} onChange={(event) => setRangeKey(event.target.value)}>
                   {ranges.map((option) => (
                     <option key={option.key} value={option.key}>
                       {option.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
             </div>
 
@@ -315,20 +312,7 @@ function RankStatsBody({
 
             <div className="flex flex-col gap-2">
               {tabs.length > 0 && (
-                <div role="tablist" aria-label={selected ? targetLabel(selected) : undefined} className="flex flex-wrap border-b border-neutral-200 text-xs dark:border-neutral-700">
-                  {tabs.map((option) => (
-                    <button
-                      key={option.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTab === option.key}
-                      onClick={() => setTab(option.key)}
-                      className={`-mb-px border-b-2 px-3 py-1.5 ${activeTab === option.key ? 'border-ba-btn-blue font-semibold text-neutral-900 dark:text-neutral-100' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200'}`}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
+                <Tabs size="sm" label={selected ? targetLabel(selected) : undefined} options={tabs.map((option) => ({ value: option.key, label: option.label }))} value={activeTab} onChange={setTab} />
               )}
               {activeTab === 'everyone' ? (
                 <ScoreDistributionChart data={rangeEntries} raid={context.raid} server="jp" markers={scoreMarkers} height={SCORE_CHART_HEIGHT} />

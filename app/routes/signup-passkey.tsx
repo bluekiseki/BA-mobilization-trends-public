@@ -5,6 +5,7 @@ import { useParams } from 'react-router';
 import { DEFAULT_LOCALE } from '~/utils/i18n/config';
 import type { Route } from './+types/signup-passkey';
 import { localeLink } from '~/utils/localeLink';
+import { PasskeyRegisterShell } from '~/features/account/components/PasskeyRegisterShell';
 import { ClientOnly } from '~/components/common/ClientOnly';
 import { LuFingerprint, LuCheck, LuArrowRight } from 'react-icons/lu';
 import { env } from 'cloudflare:workers';
@@ -76,8 +77,8 @@ export default function SignupPasskeyPage() {
           {/* Passkey Register Component */}
           {/* ClientOnly keeps the lazy boundary from being evaluated during SSR,
               where the .client module's export resolves to undefined. */}
-          <ClientOnly>
-            <Suspense fallback={null}>
+          <ClientOnly fallback={<PasskeyRegisterShell />}>
+            <Suspense fallback={<PasskeyRegisterShell />}>
               <PasskeyRegisterButton onSuccess={handleSuccess} showNameInput={true} />
             </Suspense>
           </ClientOnly>

@@ -17,7 +17,7 @@ import {
   HiOutlineUserGroup,
   HiOutlineVideoCamera,
 } from 'react-icons/hi2';
-import { SearchableDropdown } from '~/components/common/SearchableDropdown';
+import { SearchableDropdown } from '~/components/ui/SearchableDropdown';
 import { useIsDarkState } from '~/store/isDarkState';
 import { RaidIndicators } from '~/components/raid/RaidIndicators';
 import { recruitTypeLabel, recruitTypeOf } from '~/features/students/logic/recruitType';
@@ -25,6 +25,7 @@ import { estimateRaidClearTimes } from '~/utils/calculateTimeFromScore';
 import { formatTimeToTimestamp } from '~/utils/time';
 import { type_translation } from '~/components/raid/raidToString';
 import { searchSiteEntries, type SearchEntry } from '~/utils/siteSearch';
+import { isTypingTarget } from '~/utils/typingTarget';
 import { needsDocumentLoad } from '~/hooks/isolatedRoutes';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
@@ -314,10 +315,6 @@ function SearchDialog({ locale, onClose }: { locale: Locale; onClose: () => void
       />
     </dialog>
   );
-}
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 }
 
 /** Search dialog; Ctrl/Cmd+K toggles it from anywhere, and a bare "/" opens it unless a field has focus. The opener lives in the mobile menu (Navigation), not the header bar. */

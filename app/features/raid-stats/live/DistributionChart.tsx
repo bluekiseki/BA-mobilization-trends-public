@@ -42,6 +42,7 @@ const calculateDistribution = (rankData: ReportEntry[]): { score: number; densit
 import { AreaChart, Area, XAxis, YAxis, Label, Tooltip, ResponsiveContainer } from 'recharts';
 import { type FC, useMemo, useState } from 'react';
 import { getDifficultyFromScoreAndBoss } from '~/components/raid/Difficulty';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { calculateTimeFromScore } from '~/utils/calculateTimeFromScore';
 import { formatTimeToTimestamp } from '~/utils/time';
 import type { GameServer, RaidInfo } from '~/types/data';
@@ -158,14 +159,14 @@ export const DistributionChart: FC<DistributionChartProps> = ({ title, rankData,
     <div className="p-4 bg-white dark:bg-neutral-800 rounded-xl shadow-lg">
       <div className="flex justify-between items-center">
         <h3 className="font-semibold text-lg">{title}</h3>
-        <div className="flex gap-1 rounded-lg bg-neutral-200 dark:bg-neutral-700 p-1 text-xs font-semibold">
-          <button onClick={() => setAxisType('score')} className={`px-3 py-1 rounded-md transition-colors ${axisType === 'score' ? 'bg-white dark:bg-neutral-900 shadow-sm' : ''}`}>
-            Score
-          </button>
-          <button onClick={() => setAxisType('time')} className={`px-3 py-1 rounded-md transition-colors ${axisType === 'time' ? 'bg-white dark:bg-neutral-900 shadow-sm' : ''}`}>
-            Time
-          </button>
-        </div>
+        <SegmentedToggle
+          options={[
+            { value: 'score', label: 'Score' },
+            { value: 'time', label: 'Time' },
+          ]}
+          value={axisType}
+          onChange={setAxisType}
+        />
       </div>
 
       <ResponsiveContainer width="100%" height={300}>

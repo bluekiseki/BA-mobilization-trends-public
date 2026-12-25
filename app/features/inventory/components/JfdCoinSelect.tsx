@@ -1,4 +1,5 @@
 import { JFD_COIN_LEVELS, jfdCoinLevel } from '~/data/raidCoinData';
+import { Select } from '~/components/ui/Select';
 
 interface JfdCoinSelectProps {
   /** Coins of one run; null follows `fallback`. */
@@ -7,7 +8,8 @@ interface JfdCoinSelectProps {
   fallback?: number;
   defaultLabel?: string;
   onChange: (coins: number | null) => void;
-  className: string;
+  /** Placement only. */
+  className?: string;
   ariaLabel: string;
   autoFocus?: boolean;
   onBlur?: () => void;
@@ -16,7 +18,7 @@ interface JfdCoinSelectProps {
 /** Joint Firing Drill coins of one run, picked from the levels the game pays (40, 50, 55 … 140). */
 export function JfdCoinSelect({ value, fallback, defaultLabel, onChange, className, ariaLabel, autoFocus, onBlur }: JfdCoinSelectProps) {
   return (
-    <select
+    <Select
       value={value === null ? '' : jfdCoinLevel(value)}
       onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
       aria-label={ariaLabel}
@@ -30,6 +32,6 @@ export function JfdCoinSelect({ value, fallback, defaultLabel, onChange, classNa
           {coins}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }

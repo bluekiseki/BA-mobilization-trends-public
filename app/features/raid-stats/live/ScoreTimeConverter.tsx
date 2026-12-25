@@ -9,7 +9,7 @@ import { calculateTimeExpression } from '~/utils/calculateTimeExpression';
 import { getDifficultyFromScoreAndBoss, getDifficultyInfoFromScoreAndBoss, type DifficultyName } from '~/components/raid/Difficulty';
 import { DIFFICULTY_COLORS } from '~/data/raidInfo';
 import { formatTimeToTimestamp } from '~/utils/time';
-import { NotesTip } from '~/components/common/NotesTip';
+import { InfoTip } from '~/components/ui/InfoTip';
 
 interface ScoreTimeConverterProps {
   raidInfo: RaidInfo;
@@ -92,7 +92,7 @@ export function ScoreTimeConverter({ raidInfo, server, inline = false }: ScoreTi
     <div ref={containerRef} data-component-name="ScoreTimeConverter" className="relative">
       <div className={inline ? 'sr-only' : 'mb-1 flex items-center gap-1.5 text-xs font-semibold text-neutral-600 dark:text-neutral-300'}>
         <label htmlFor={inputId}>{t('score_time_converter_title')}</label>
-        <NotesTip label={t('score_time_converter_title')} notes={[t('score_time_converter_hint')]} />
+        <InfoTip label={t('score_time_converter_title')} text={t('score_time_converter_hint')} />
       </div>
       <div className="flex items-center gap-2 p-1 border rounded-md bg-white dark:bg-neutral-700 dark:border-neutral-600 min-h-8">
         <input
@@ -104,7 +104,7 @@ export function ScoreTimeConverter({ raidInfo, server, inline = false }: ScoreTi
           placeholder={t('score_time_converter_placeholder')}
           className="w-full pl-1 pr-1 py-1 text-base md:text-sm focus:outline-none bg-transparent text-neutral-800 dark:text-neutral-200"
         />
-        {inline && <NotesTip label={t('score_time_converter_title')} notes={[t('score_time_converter_hint')]} />}
+        {inline && <InfoTip label={t('score_time_converter_title')} text={t('score_time_converter_hint')} />}
         <FiSearch className="text-neutral-400 dark:text-neutral-500 shrink-0" size={18} />
       </div>
 

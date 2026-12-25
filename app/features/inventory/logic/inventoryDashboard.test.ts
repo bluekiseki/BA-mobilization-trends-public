@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildResourceEntries, buildStudentResourceGroups, getDisplayAmount, sortResourceEntries, type ResourceEntry } from './inventoryDashboard';
+import { buildResourceEntries, buildStudentResourceGroups, getDisplayAmount, searchStudentGroups, sortResourceEntries, type ResourceEntry, type StudentResourceGroup } from './inventoryDashboard';
 import { addToInventory, sumIncomeByKey } from './inventoryView';
 import { calcLevelNeeds } from '../../../utils/calculatedGrowthNeeds';
 import { compactPoolDeficit, FUNGIBLE_POOLS } from '../../../utils/groupMaterialNeeds';
@@ -57,6 +57,7 @@ const makeEntry = (key: string, owned: number): ResourceEntry => ({
   category: key.split('_')[0],
   id: key.split('_')[1],
   itemType: 'ExpGrowth',
+  itemTypes: ['ExpGrowth'],
   rarity: 0,
   owned,
   incoming: 0,
@@ -182,5 +183,26 @@ describe('buildResourceEntries time-limited items', () => {
 
   it('leaves time-limited items out of the catalog, whatever their date', () => {
     expect(buildResourceEntries(icons, {}, {}, {}, 'ko', {}).map((entry) => entry.key)).toEqual(['Item_7']);
+  });
+});
+
+describe('searchStudentGroups', () => {
+  const group = (name: string, keys: string[]): StudentResourceGroup => ({
+    studentId: 1,
+    name,
+    entries: keys.map((key) => ({ ...makeEntry(key, 0), name: key })),
+    uwDemand: null,
+    fungibleDeficitByKey: {},
+    fungibleDiffByKey: {},
+    fungibleNeededByKey: {},
+    summaryPools: [],
+  });
+  const includes = (target: string, query: string) => target.includes(query);
+
+  it('keeps every item of a student found by name, and only the matching items of the others', () => {
+    const groups = [group('Aris', ['Item_10', 'Item_11']), group('Yuzu', ['Item_10', 'Item_12'])];
+    expect(searchStudentGroups(groups, 'Aris', includes).map((g) => [g.name, g.entries.length])).toEqual([['Aris', 2]]);
+    expect(searchStudentGroups(groups, 'Item_12', includes).map((g) => [g.name, g.entries.map((e) => e.key)])).toEqual([['Yuzu', ['Item_12']]]);
+    expect(searchStudentGroups(groups, ' ', includes)).toBe(groups);
   });
 });

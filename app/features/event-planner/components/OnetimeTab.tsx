@@ -5,8 +5,9 @@ import type { Locale } from '~/utils/i18n/config';
 import type { EventData, IconData, Mission, Stage } from '~/types/plannerData';
 import Tooltip from 'rc-tooltip';
 import 'rc-tooltip/assets/bootstrap.css';
-import { CustomNumberInput } from '../../../components/common/CustomInput';
-import { CustomCheckbox } from '../../../components/common/CustomCheckbox';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
+import { buttonClass } from '~/components/ui/Button';
+import { Checkbox } from '~/components/ui/Checkbox';
 import { ItemIcon } from '../../../components/item/Icon';
 
 interface OnetimeTabProps {
@@ -29,11 +30,8 @@ export const OnetimeTab = ({ oneTimeStages, missionsByStageId, runCounts, handle
   return (
     <>
       <div className="flex justify-end my-2">
-        <label
-          className="flex items-center gap-2 bg-indigo-500 hover:bg-indigo-600 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white font-bold py-1 px-3 rounded-md text-sm cursor-pointer"
-          data-component-name="FarmingPlanner_f2"
-        >
-          <CustomCheckbox state={allOneTimeRunsState} onChange={handleToggleAllOneTimeRuns} />
+        <label className={`cursor-pointer ${buttonClass()}`} data-component-name="FarmingPlanner_f2">
+          <Checkbox state={allOneTimeRunsState} onChange={handleToggleAllOneTimeRuns} />
           <span className="select-none">{t('button.setAllOneTime')}</span>
         </label>
       </div>
@@ -88,7 +86,7 @@ export const OnetimeTab = ({ oneTimeStages, missionsByStageId, runCounts, handle
                     </div>
                   </div>
                   <div className="sm:hidden flex items-center gap-2 shrink-0 justify-end">
-                    <CustomNumberInput
+                    <PlainNumberInput
                       min={0}
                       max={1}
                       value={runCounts[s.Id] || 0}
@@ -142,7 +140,7 @@ export const OnetimeTab = ({ oneTimeStages, missionsByStageId, runCounts, handle
 
                 <div className="hidden sm:flex items-center gap-2 shrink-0 w-full sm:w-24 justify-end">
                   <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{t_ui('count')}</label>
-                  <CustomNumberInput
+                  <PlainNumberInput
                     min={0}
                     max={1}
                     value={runCounts[s.Id] || 0}

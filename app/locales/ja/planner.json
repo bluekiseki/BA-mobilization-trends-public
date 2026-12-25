@@ -65,7 +65,7 @@
     "studentScanner": "生徒育成スキャナー",
     "description": {
       "studentGrowthPlanner": "全ての生徒の育成計画を一元管理し、必要な素材を計算します。",
-      "equipmentFarmingPlanner": "生徒の育成計画に基づき、装備ファーミングを最適化します。",
+      "equipmentFarmingPlanner": "生徒の育成計画に基づき、装備周回を最適化します。",
       "favorCalculator": "目標の絆ランクに到達するために必要な贈り物を計算します。",
       "itemScanner": "インベントリのスクリーンショット、動画、共有したゲーム画面をスキャンして所持アイテムを確認・更新します。",
       "studentScanner": "生徒のプロフィール画面を左右にスワイプしながら録画した画面録画をスキャンして、育成情報を自動的に入力します。"
@@ -77,7 +77,7 @@
     "planner": "プランナー",
     "plannerescription": "生徒成長のための財貨消耗及びイベントでの財貨獲得シミュレーション",
     "planner-go": "計画しに行く",
-    "equipmentFarmingPlanner": "装備ファーミングプランナー",
+    "equipmentFarmingPlanner": "装備周回プランナー",
     "favorCalculator": "絆ランク計算機"
   },
   "ui": {
@@ -118,7 +118,7 @@
     "resourceEfficiencyShopGoalExpectedSpend": "必要な交換素材",
     "resourceEfficiencyUnlockTag": "前提クリア",
     "resourceEfficiencyOwnedAp": "保有AP",
-    "resourceEfficiencySegments": "使用したファーミングルート(効率順)",
+    "resourceEfficiencySegments": "使用した周回ルート(効率順)",
     "resourceEfficiencyRepeats": "反復可能",
     "resourceEfficiencyOneTimeTag": "一回限定",
     "resourceEfficiencyApproximated": "近似値",
@@ -370,6 +370,8 @@
     "highAreaFirst": "9〜12エリア優先",
     "highAreaFirstHint": "9〜12エリアを先に周回して副産物の最上級オーパーツを確保し、不足分のみ他のエリアで補います。",
     "material": "素材",
+    "collectible": "コレクション",
+    "box": "ボックス",
     "furniture": "家具",
     "owned": "保有量",
     "totalConsumption": "総消費",
@@ -430,8 +432,8 @@
     "expectedVisitors": "生徒訪問期待{{count}}人",
     "expectedVisitorsTotal": "生徒訪問期待{{count}}回",
     "expectedFavorExp": "関連経験値期待{{count}} XP",
-    "expectedEleph": "生徒エレフ期待{{count}}個/回",
-    "expectedElephTotal": "生徒エレフ期待{{count}}個",
+    "expectedEleph": "神名文字の期待値：1回あたり{{count}}個",
+    "expectedElephTotal": "神名文字の期待値：合計{{count}}個",
     "counterSetZero": "ランク{{rank}} {{name}}スケジュール回数を0に",
     "counterDecrement": "ランク{{rank}} {{name}}スケジュール回数1回減少",
     "counterLabel": "ランク{{rank}} {{name}}スケジュール回数",
@@ -654,8 +656,8 @@
       "equipment3": "装備 3",
       "acquiredDate": "獲得日",
       "useEligma": "神名のカケラ使用",
-      "eligmaPrice": "神名のカケラ価格",
-      "eligmaStock": "神名のカケラ在庫"
+      "eligmaPrice": "神名文字の単価",
+      "eligmaStock": "神名文字の購入可能数"
     },
     "messages": {
       "deleteConfirm": "この計画を削除しますか？",
@@ -746,7 +748,8 @@
       "schedule": "スケジュール",
       "craftingNeeded": "製造回数",
       "lowTierConversion": "下位素材変換",
-      "toFillDeficit": "不足分を補うには"
+      "toFillDeficit": "不足分を補うには",
+      "statGain": "絆ステータス"
     },
     "labels": {
       "current": "現在",
@@ -824,16 +827,59 @@
       "credit": "クレジット",
       "time": "所要時間",
       "hours": "{{hours}}時間"
+    },
+    "outfits": {
+      "joint": "他の衣装とまとめて計算",
+      "jointHint": "所持プレゼントをこの生徒と他の衣装に分け、目標までの経験値が最大になるよう配分します。",
+      "allocation": "プレゼント比較",
+      "covered": "達成した経験値",
+      "section": "絆ステータスと衣装"
+    },
+    "statPlanner": {
+      "order": "効率ルート",
+      "orderHint": "経験値あたり最も効率よくステータスを上げる経路です。",
+      "total": "累計",
+      "gain": "上昇",
+      "efficiency": "効率",
+      "finalGain": "最終上昇",
+      "finalGainHelp": "最終ステータス = (基本 + 装備 + 愛用品 + 能力解放 + 絆 + 他の衣装の絆 + 固有武器) × (1 + %ボーナス)\n基本はレベルと星、%ボーナスは装備・愛用品の%値です。絆以外の育成は目標値で計算します。\n各値を押すと、その行の数値で計算式を表示します。",
+      "before": "現在の絆",
+      "after": "この段階",
+      "parts": {
+        "base": "基本",
+        "equipment": "装備",
+        "gear": "愛用品",
+        "potential": "能力解放",
+        "engrave": "深層相談",
+        "bond": "絆",
+        "altBond": "他の衣装の絆",
+        "passive": "パッシブ",
+        "weapon": "固有武器"
+      }
     }
   },
   "potentialTab": {
     "title": "能力解放",
-    "unlockCondition": "(目標Lv.90&専用武器装着時に活性化)",
+    "unlockCondition": "（目標Lv.90かつ固有武器装備で解放）",
     "lockedMessage": "能力解放はレベル90到達および固有武器装備後に利用可能です。",
     "reqCurrent": "現在: 生徒Lv.90と固有武器の装備が必要",
     "reqTarget": "目標: 生徒Lv.90と固有武器の装備が必要"
   },
+  "engraveTab": {
+    "level": "完了段階",
+    "stats": {
+      "healRate": "与える回復効果の強化率",
+      "synergyDamage": "攻撃タイプが同じ味方のダメージ量",
+      "streetDamage": "市街地戦ダメージ量",
+      "outdoorDamage": "屋外戦ダメージ量",
+      "indoorDamage": "屋内戦ダメージ量",
+      "resistReduction": "Resistで受けるダメージ軽減",
+      "coverReduction": "召喚した遮蔽物の受けるダメージ軽減"
+    }
+  },
   "skillsTab": {
+    "exLimitBreakCurrent": "現在: EX Lv.6には深層相談{{level}}段階の完了が必要です。",
+    "exLimitBreakTarget": "目標: EX Lv.6には深層相談{{level}}段階の完了が必要です。",
     "gearNormalHint": "愛用品 T2 + 好感度ランク20でこのスキルが強化されます。",
     "setGearGoal": "目標として設定"
   },
@@ -869,7 +915,7 @@
     "rank": "ランク:",
     "affectionRank": "絆ランク:",
     "growthOptionsTitle": "育成オプション",
-    "useEligmaForRankUp": "★ ランクアップにエリグマを使用",
+    "useEligmaForRankUp": "神秘解放に神名のカケラを使う",
     "currentElephPrice": "現在の神名文字の価格:",
     "purchasableEleph": "購入可能な神名文字:",
     "ownedEleph": "所持神名文字",
@@ -942,7 +988,7 @@
     "sim": {
       "title": "ミニゲーム手動プレイ",
       "completeTitle": "プレイ完了！",
-      "completeBody": "総{{count}回をすべて完了しました。",
+      "completeBody": "全{{count}}周が終了しました。",
       "endingHistoryLabel": "エンディング記録:",
       "saveAndClose": "結果を保存して閉じる",
       "loopLabel": "周回",
@@ -1052,7 +1098,7 @@
     "editInventory": "所持数を入力",
     "noItemsNeeded": "選択された育成計画がないか、必要な装備がありません。",
     "farmedByPlan": "計画での獲得分",
-    "noFarmingPlan": "ファーミング計画がありません。",
+    "noFarmingPlan": "周回計画がありません。",
     "remainingNeeds": "残り必要数 (最適化対象)",
     "noRemainingNeeds": "不足している装備はありません。",
     "surplusGoods": "余剰分 (所持数 + 獲得分 - 必要数)",
@@ -1090,7 +1136,7 @@
     "selectFocusStudents": "注目生徒を選択",
     "ownedEquipment": "所持装備",
     "universalBlueprint": "万能設計図",
-    "elephStudents": "象:",
+    "elephStudents": "神名文字：",
     "hardModeAggressive": "ハード貪欲",
     "hardModeOptimized": "ハード優先",
     "hardModeManual": "手動",
@@ -1121,13 +1167,13 @@
     "sortByTierOrder": "ティア順",
     "sortByIDOrder": "ID順",
     "sortByAmountOrder": "数量順",
-    "farmingPlanTitle": "ファーミング計画",
+    "farmingPlanTitle": "周回計画",
     "stageTypeNormal": "Normal",
     "stageTypeHard": "Hard",
     "sourceKR": "KR",
     "inventoryDeficient": "不足",
     "inventorySufficient": "十分",
-    "inventoryNotFarmable": "ファーミング不可",
+    "inventoryNotFarmable": "周回で入手不可",
     "students": "生徒",
     "selectedStudentsFormat": "{selected}/{total}生徒"
   },
@@ -1262,21 +1308,21 @@
       "feat3_title": "結果予測",
       "feat3_desc": "設定した戦略をもとにシミュレーションを行い、成功確率と破産リスクを分析します。",
       "feat4_title": "結果確認",
-      "feat4_desc": "タイムラインチャートで残高推移を確認し、生徒カードをクリックするとエレフ分布を確認できます。",
+      "feat4_desc": "タイムラインで残高の推移を確認できます。生徒カードを押すと、神名文字の獲得数の分布が表示されます。",
       "notes": {
         "title": "注意事項と仮定",
         "note1_pre": "このページはBETAバージョンであり、次の",
         "note1_link": "Google Spreadsheet（更新停止）",
         "note1_post": "を参照して制作されました。まだ不安定な部分があるため、スプレッドシートのご使用を推奨します。",
-        "note2": "グランドアサルトチケットの有効期限は無制限と仮定します。",
-        "note3": "グランドアサルト報酬のうち、期間限定10連リクルートチケットは本来GMT+9基準で翌日0時に付与されますが、その時点ではすでに新しいバナーが開いているため、開いた直後に引くとそのバナーに使用できない問題があります。そのため本プランナーではこのチケットのみ、グランドアサルト終了と同時にGMT+9基準で当日11時に獲得すると仮定します。青輝石報酬はこれとは別に、グランドアサルトの最終日に獲得すると仮定します。",
+        "note2": "大決戦チケットに有効期限はないものとして計算します。",
+        "note3": "大決戦報酬の期間限定10回募集チケットは、本来は翌日0時（GMT+9）に配布されるため、新しい募集の開始直後には使えません。このプランナーでは、このチケットだけは大決戦終了日の11時（GMT+9）に受け取るものとして計算します。青輝石は大決戦の最終日に受け取る想定です。",
         "note4": "メンテナンス報酬、一部ストーリー、PvPリセット、モモトーク、実績などで得る青輝石は反映されません。代わりに実際の収支に近づけるため、デフォルトで「月1,200個」の追加収入があると仮定します。",
         "note5": "すべてのイベントの青輝石消費・獲得はイベント初日に行われると仮定します。",
-        "note6": "総力戦およびグランドアサルトの青輝石獲得はその期間の最終日に行われると仮定します。",
+        "note6": "総力戦・大決戦の報酬の青輝石は、それぞれの開催最終日に受け取るものとして計算します。",
         "note7": "データのあるイベントは1回あたりの収支（スプレッドシートから手動抽出）が反映されており、データのないイベントはデフォルト値1,800個として反映されます。",
         "note8": "アロナの出席簿は今日を1日目として開始すると仮定します。",
         "note9": "戦略タブで1バナーから複数キャラを引こうとする場合、「最大予算（最大天井回数）」を適切に変更してください。",
-        "note10": "すべての10連・単発リクルートチケットは同等の青輝石（1連＝120青輝石）に変換して計算されます。",
+        "note10": "10回募集チケットと1回募集チケットは、募集1回につき青輝石120個に換算します。",
         "note11_pre": "ガチャ確率の適用確認用デバッグページ：",
         "note11_post": ""
       }
@@ -1305,8 +1351,8 @@
         },
         "empty": "予定がありません。",
         "types": {
-          "towr": "TOWR",
-          "jfd": "JFD",
+          "towr": "制約決戦",
+          "jfd": "合火演",
           "etc": "ETC",
           "camp": "CAMP",
           "elim": "大決戦",
@@ -1439,9 +1485,9 @@
         "engine_label": "エンジン",
         "manual_input_label": "手動入力",
         "sim_count_display": "{{count}}回",
-        "owned_students_toggle_label": "募集済みの生徒をエリグマ計算に反映",
+        "owned_students_toggle_label": "神名のカケラの計算に所持生徒を反映",
         "owned_students_count": "{{count}}人募集済み",
-        "owned_students_help": "生徒は初めて募集したときにはエリグマがもらえず、重複募集した時だけ手に入ります。だから何人すでに募集済みかで、シミュレーション結果のエリグマ量は大きく変わってきます。オフにすると、まだ誰も募集していない状態で計算します。"
+        "owned_students_help": "募集で神名のカケラが手に入るのは、すでに持っている生徒を引いたときだけです。オフにすると、所持生徒が0人の状態から計算します。"
       },
       "empty_state": "上のボタンを押してシミュレーションを開始してください。",
       "income_nudge": "収入計画を設定すると、タイムライン基準のより精密な予算分析が可能です",
@@ -1454,7 +1500,7 @@
     "result_view": {
       "unit_toggle": {
         "pyroxenes": "消費青輝石",
-        "pulls": "総連チャ数",
+        "pulls": "総募集回数",
         "eligma": "獲得神名のカケラ"
       },
       "disclaimer": "* 無料ガチャは優先的に消費され、青輝石の消費量には含まれません。",
@@ -1465,7 +1511,7 @@
         },
         "avg_cost": {
           "title_pyroxenes": "平均消費青輝石",
-          "title_pulls": "平均総連チャ数",
+          "title_pulls": "平均募集回数",
           "approx_pulls": "(約 {{amount}} 連分)",
           "includes_free": "(無料ガチャ含む)"
         },
@@ -1480,7 +1526,7 @@
       },
       "chart": {
         "title_pyroxenes": "予想青輝石消費分布",
-        "title_pulls": "予想総連チャ数分布",
+        "title_pulls": "総募集回数の予測分布",
         "title_eligma": "予想神名のカケラ獲得分布",
         "mode_pdf": "頻度(PDF)",
         "mode_cdf": "累積(CDF)",
@@ -1516,7 +1562,7 @@
       "search_placeholder": "名前で検索...",
       "non_pickup_badge": "非ピックアップ",
       "rate_obtain_label": "獲得率",
-      "eleph_distribution_label": "エレフ獲得分布",
+      "eleph_distribution_label": "神名文字の獲得数分布",
       "probability_unit": "確率",
       "median_label": "P50中央値",
       "pessimistic_label": "P90悲観",
@@ -1542,7 +1588,7 @@
         "now": "開催中",
         "fes": "★ FES 6%",
         "free_pulls": "無料{{count}}連",
-        "charge_system": "チャージ",
+        "charge_system": "呼び出しチャージ",
         "point_system": "募集ポイント"
       },
       "toggle": {
@@ -1563,9 +1609,9 @@
         "opportunistic": "条件付"
       },
       "condition": {
-        "label": "条件",
+        "label": "ほかの生徒を引いた後、天井まで残り",
         "remains_le": "天井まで残り ≤",
-        "try_pulls": "連なら続行",
+        "try_pulls": "連以内なら引く",
         "label_charge": "条件付き: この生徒に最大",
         "try_pulls_charge": "連まで試行"
       },
@@ -1592,15 +1638,15 @@
       "max_pity_label": "天井最大{{count}}回",
       "budget_option": "{{pulls}}連",
       "max_budget_label": "最大{{count}}連",
-      "recruit_count_bonus_note": "募集回数特典 進捗: {{count}}回(チケット・エリグマ報酬を反映済み)",
+      "recruit_count_bonus_note": "募集回数特典：{{count}}回（チケット・神名のカケラの報酬を反映済み）",
       "unit_pulls": "回",
       "rank_label": "{{priority}}番",
       "banner_avg_cost": "バナー平均消費",
       "free_pulls_label": "無料{{count}}連",
       "eraid_ticket_hint": "大決戦 {{names}} のチケット使用を推奨"
     },
-    "pulls": "Pulls",
-    "survival_rate": "Survival Rate",
+    "pulls": "募集回数",
+    "survival_rate": "生存確率",
     "sim_levels": {
       "10k": "1万",
       "100k": "10万",
@@ -1722,7 +1768,7 @@
         "title": "青輝石タイムライン"
       },
       "run": {
-        "active_past_notice": "選択中の終了済み募集{{count}}件も計算に含まれます。無料募集、チケット、募集チャージが青輝石の消費量に影響することがあります。",
+        "active_past_notice": "選択中の終了済み募集{{count}}件も計算に含まれます。無料募集、チケット、呼び出しチャージによって青輝石の消費量が変わることがあります。",
         "err_finish": "シミュレーションを完了できませんでした。再実行するか、JSエンジンを選択してください。",
         "err_start": "シミュレーションを開始できませんでした。再実行するか、JSエンジンを選択してください。",
         "recalc": "再計算",
@@ -1776,9 +1822,9 @@
         "regular_meta": "{{count}}個のパッケージ · 月 +{{amount}}",
         "monthly_extra": "月ごとの追加収入",
         "monthly_extra_note": "毎月1日に反映されます。",
-        "charge_normal": "通常募集スタック",
-        "charge_limited": "限定募集スタック",
-        "charge_unit": "スタック",
+        "charge_normal": "呼び出しチャージ",
+        "charge_limited": "限定・呼び出しチャージ",
+        "charge_unit": "回",
         "term_tickets": "期間限定チケット",
         "batch_meta": "{{count}}件のまとまり · 自動消化 {{state}}",
         "state_on": "使用",
@@ -1955,6 +2001,18 @@
     "progressDeduplicateRejected": "生徒画面でないフレームを{{rejected}}件除外 · 重複チェック中 {{current}}/{{total}}",
     "progressAnalyzingFrame": "フレーム分析中 {{current}}/{{total}}",
     "progressAnalyzingImage": "スクリーンショット分析中 {{current}}/{{total}}",
+    "uploadTitle": "生徒プロフィールのスクリーンショットまたは録画",
+    "shareHint": "ゲームウィンドウを共有し、生徒プロフィール画面で生徒ごとに少し止めてからめくると、リアルタイムで認識します。",
+    "liveWaiting": "生徒プロフィール画面を待機中",
+    "liveMoving": "めくり中",
+    "liveSettling": "静止を確認中",
+    "liveRecognizing": "認識中",
+    "liveCaptured": "キャプチャ完了",
+    "liveQueued": "待機",
+    "liveUnmatched": "認識失敗",
+    "liveNotStudent": "生徒プロフィール画面ではありません",
+    "liveCount": "認識 {{recognized}}人 · 失敗 {{unmatched}}件 · 待機 {{queued}}枚",
+    "liveLowResolution": "キャプチャ解像度が低いです ({{width}}×{{height}})。ゲームウィンドウを大きくしてから共有し直すと認識しやすくなります。",
     "resultsTitle": "認識された生徒",
     "resultsCount": "{{count}}人認識",
     "reviewListLabel": "認識された生徒一覧",
@@ -1970,7 +2028,6 @@
       "excluded": "除外",
       "unrecognized": "認識されていません"
     },
-    "confirmShortcutHint": "ショートカット: Shift+Enter",
     "expandList": "リストを展開",
     "collapseList": "リストを折りたたむ",
     "notRecognized": "認識されませんでした",
@@ -2078,11 +2135,13 @@
   "inventory": {
     "backToInventory": "インベントリに戻る",
     "title": "インベントリ",
-    "description": "保有中のすべてのリソースを一目で確認し、今後の入手見込みと成長計画に対する不足数を確認できます。",
+    "settings": "インベントリ設定",
+    "description": "保有中のリソースを確認・計画し、今後を予測します。",
     "sortByType": "タイプ + ID",
     "toggleAdvancedFilters": "高度なフィルター",
     "targetComparison": "目標と比較",
     "onlyOwned": "1個以上を表示",
+    "expectedIncomeWithin": "入手見込み（{{period}}）",
     "includeExpectedIncome": "予定収入を含む",
     "includeExpectedIncomeTooltip": "所持数に既知のスケジュール終了までの予定収入（イベント・総力戦・大決戦など）を加えて差分・不足数を計算します。収入設定はアイテム詳細で変更できます。",
     "selectPlans": "注目生徒 ({{selected}}/{{total}})",
@@ -2092,6 +2151,7 @@
     "allUsersHeading": "成長に必要な生徒 — すべて ({{count}})",
     "neededForGrowthLabel": "成長に必要な生徒",
     "noUsersForGrowth": "この素材が成長に必要な生徒はいません。",
+    "ownedWithIncome": "保有+予定",
     "displayMode": {
       "owned": "保有数",
       "needed": "目標数",
@@ -2108,6 +2168,7 @@
     },
     "helperShowOwned": "保有 {{owned}} / 必要 {{needed}}",
     "uwSummaryTooltip": "武器種ボーナスを含む・全等級合算",
+    "affectionSummaryTooltip": "選択した生徒に、目標までのEXPが最大になるよう贈り物を配分・目標を超えた分は含まない",
     "autoIncome": {
       "open": "イベント自動計算",
       "title": "イベント収入の自動計算",
@@ -2179,6 +2240,7 @@
       "hard": "ハード",
       "credit": "特別依頼 クレジット",
       "report": "特別依頼 レポート",
+      "relay": "仮想適性試験",
       "none": "使わない"
     },
     "supply": "AP供給",
@@ -2202,6 +2264,12 @@
       "even": "均等配分",
       "shortage": "不足分優先"
     },
+    "relayOrder": {
+      "label": "2倍が重なるとき",
+      "first": "仮想適性試験を優先",
+      "last": "ノーマル・ハードを優先"
+    },
+    "relayHint": "「2倍優先」では、仮想適性試験の2倍期間に残りのAPを使います。不足優先は、目標に足りない深層相談素材の色から周回します。最終Waveまでクリアした場合の期待値です。",
     "dungeonHint": "毎日チケットを最高難易度にすべて使います。均等配分は種類ごとに同じ枚数を割り当て、不足分優先は目標に足りないドロップが最も多い種類にその日のチケットをまとめます。韓国サーバーは日本サーバーで変わったドロップを、そのとき開催されたイベントが韓国で始まる日から反映します。",
     "tickets": "チケット{{count}}枚",
     "ticketsPerDay": "チケット1日{{count}}枚"
@@ -2238,6 +2306,7 @@
     "all": "すべて",
     "uncertain": "要確認",
     "changed": "数量を変更",
+    "missing": "スキャンで未検出",
     "search": "アイテムを検索",
     "selectAll": "すべて選択",
     "current": "所持数",
@@ -2254,7 +2323,7 @@
     "optIn": "今後アップロードする画像・動画をスキャナー改善のため匿名で共有します。",
     "privacy": "同意後に追加した画像・動画の原本のみ開発者に送信します。画面共有の内容は送信されません。",
     "contribution": "スキャナー改善に協力",
-    "liveItems": "最近認識したアイテム",
+    "liveItems": "認識したアイテム",
     "waiting": "アイテムの認識を待機中",
     "item": "アイテム",
     "failed": "スキャンを開始できません。ファイル形式または画面共有の権限を確認してください。",

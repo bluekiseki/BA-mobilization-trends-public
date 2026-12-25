@@ -7,7 +7,7 @@ import { formatTimeToTimestamp } from '~/utils/time';
 import type { GameServer, RaidInfo } from '~/types/data';
 import { StudentIcon } from '../../../components/student/studentIcon';
 import { getDifficultyFromScoreAndBoss } from '~/components/raid/Difficulty';
-import { Pagination } from '~/components/common/Pagination';
+import { Pagination } from '~/components/ui/Pagination';
 import React from 'react';
 import { AddToPartyPlanButton } from './AddToPartyPlanButton';
 import { teamsFromReport } from './partyPlanTeams';

@@ -4,6 +4,8 @@ import type { RaidHistoryStudent } from '~/types/raidHistory';
 import type { Student } from '~/types/plannerData';
 import type { Locale } from '~/utils/i18n/config';
 import { HiOutlineXMark } from 'react-icons/hi2';
+import { useDialogKeys } from '~/hooks/useDialogKeys';
+import { IconButton } from '~/components/ui/IconButton';
 
 interface StudentPickerBottomSheetProps {
   isOpen: boolean;
@@ -16,6 +18,7 @@ interface StudentPickerBottomSheetProps {
 export function StudentPickerBottomSheet({ isOpen, students, locale, onSelect, onClose }: StudentPickerBottomSheetProps) {
   const { t: t_ui } = useTranslation('ui');
   const { t: tch } = useTranslation('charts');
+  useDialogKeys(isOpen, onClose);
   if (!isOpen) return null;
 
   return (
@@ -28,9 +31,9 @@ export function StudentPickerBottomSheet({ isOpen, students, locale, onSelect, o
         {/* Header */}
         <div className="sticky top-0 flex items-center justify-between border-b border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-neutral-950">
           <h3 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{tch('heatmap.control.selectStudent')}</h3>
-          <button type="button" onClick={onClose} className="rounded-full p-2 text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800" aria-label={t_ui('close')}>
+          <IconButton onClick={onClose} label={t_ui('close')} size="md">
             <HiOutlineXMark className="h-5 w-5" />
-          </button>
+          </IconButton>
         </div>
 
         {/* Content */}

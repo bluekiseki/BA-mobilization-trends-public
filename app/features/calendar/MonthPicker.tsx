@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { ChevronIcon } from '~/components/common/SvgIcons';
+import { IconButton } from '~/components/ui/IconButton';
 
 /** A month is encoded as `year * 12 + monthIndex` (monthIndex is 0-11) so ranges compare as plain numbers. */
 export const toMonthIndex = (ms: number): number => {
@@ -20,7 +21,7 @@ interface MonthPickerProps {
   locale: string;
 }
 
-const buttonBase = 'rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm font-medium text-neutral-900 dark:text-white';
+const buttonBase = 'rounded border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-sm text-neutral-900 dark:text-neutral-100';
 
 export function MonthPicker({ value, min, max, onChange, ariaLabel, locale }: MonthPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -65,7 +66,7 @@ export function MonthPicker({ value, min, max, onChange, ariaLabel, locale }: Mo
         aria-label={ariaLabel}
         aria-expanded={isOpen}
         aria-haspopup="dialog"
-        className={`${buttonBase} flex items-center gap-2 py-2 pl-4 pr-3 hover:bg-neutral-50 dark:hover:bg-neutral-700`}
+        className={`${buttonBase} flex h-8 items-center gap-2 px-2 hover:bg-neutral-50 dark:hover:bg-neutral-700`}
       >
         <span className="tabular-nums">{triggerFormatter.format(new Date(Math.floor(value / 12), value % 12, 1))}</span>
         <ChevronIcon className={`h-3! w-3! text-neutral-500 duration-150 ${isOpen ? 'rotate-180' : ''}`} />
@@ -74,25 +75,13 @@ export function MonthPicker({ value, min, max, onChange, ariaLabel, locale }: Mo
       {isOpen && (
         <div role="dialog" aria-label={ariaLabel} className="absolute left-0 top-full z-50 mt-1 w-56 rounded-lg border border-neutral-300 bg-white p-2 dark:border-neutral-700 dark:bg-neutral-800">
           <div className="flex items-center justify-between pb-2">
-            <button
-              type="button"
-              onClick={() => setViewYear((y) => y - 1)}
-              disabled={viewYear <= minYear}
-              aria-label={yearFormatter.format(new Date(viewYear - 1, 0, 1))}
-              className="rounded p-1.5 text-neutral-700 hover:bg-neutral-100 disabled:opacity-30 disabled:hover:bg-transparent dark:text-neutral-300 dark:hover:bg-neutral-700"
-            >
+            <IconButton onClick={() => setViewYear((y) => y - 1)} disabled={viewYear <= minYear} label={yearFormatter.format(new Date(viewYear - 1, 0, 1))}>
               <FiChevronLeft className="h-4 w-4" />
-            </button>
+            </IconButton>
             <span className="text-sm font-semibold tabular-nums">{yearFormatter.format(new Date(viewYear, 0, 1))}</span>
-            <button
-              type="button"
-              onClick={() => setViewYear((y) => y + 1)}
-              disabled={viewYear >= maxYear}
-              aria-label={yearFormatter.format(new Date(viewYear + 1, 0, 1))}
-              className="rounded p-1.5 text-neutral-700 hover:bg-neutral-100 disabled:opacity-30 disabled:hover:bg-transparent dark:text-neutral-300 dark:hover:bg-neutral-700"
-            >
+            <IconButton onClick={() => setViewYear((y) => y + 1)} disabled={viewYear >= maxYear} label={yearFormatter.format(new Date(viewYear + 1, 0, 1))}>
               <FiChevronRight className="h-4 w-4" />
-            </button>
+            </IconButton>
           </div>
           <div className="grid grid-cols-3 gap-1 border-t border-neutral-200 pt-2 dark:border-neutral-700">
             {Array.from({ length: 12 }, (_, m) => {

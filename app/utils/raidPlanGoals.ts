@@ -6,6 +6,7 @@ import { buildGrowthPlanForStudent } from '~/utils/growthPlanFactory';
 import { planHasGrowthTarget } from '~/utils/calculatedGrowthNeeds';
 import { isUnrecruited } from '~/utils/student/recruitState';
 import type { StudentData } from '~/types/plannerData';
+import type { SuggestedStudentBuild } from '~/types/raidHistory';
 import type { StudentTargetGoal } from '~/types/resourcePlan';
 
 /** Goals written from a raid plan carry this id prefix, so they can be told apart from goals the user made. */
@@ -117,6 +118,25 @@ const maxRank = (a: number | undefined, b: number | undefined): number | undefin
 /** Star rank used for comparison: 1-5 stars, then 6 + unique weapon rank. */
 const rank = (goal: RaidPlanStarGoal): number => (goal.targetUw > 0 ? 5 + goal.targetUw : goal.targetStar);
 
+/** The higher of two goals, value by value; a value neither goal has stays absent. */
+function higherStarGoal(a: RaidPlanStarGoal, b: RaidPlanStarGoal): RaidPlanStarGoal {
+  const best = rank(b) > rank(a) ? b : a;
+  const level = maxRank(a.targetLevel, b.targetLevel);
+  const equipment = maxEquipment(a.targetEquipment, b.targetEquipment);
+  const skills = maxSkills(a.targetSkills, b.targetSkills);
+  const affection = maxRank(a.targetAffection, b.targetAffection);
+  const potential = maxPotential(a.targetPotential, b.targetPotential);
+  return {
+    targetStar: best.targetStar,
+    targetUw: best.targetUw,
+    ...(level !== undefined ? { targetLevel: level } : {}),
+    ...(equipment ? { targetEquipment: equipment } : {}),
+    ...(skills ? { targetSkills: skills } : {}),
+    ...(affection !== undefined ? { targetAffection: affection } : {}),
+    ...(potential ? { targetPotential: potential } : {}),
+  };
+}
+
 /**
  * Highest star / unique weapon rank each student needs across the included parties.
  * Assist students are borrowed from friends, so they never create a goal.
@@ -206,25 +226,71 @@ export function resolveRaidPlanGoals(plans: readonly RaidPlan[], server: string,
       // Plans of the same raid (one per armor type) share a deadline: a student needs the highest of them once
       const same = list.find((existing) => existing.date === goal.date && existing.contentRef?.id === goal.contentRef?.id && existing.contentRef?.timing === goal.contentRef?.timing);
       if (!same) list.push({ ...goal, id: raidGoalId(plan.id) });
-      else {
-        if (rank(goal) > rank(same)) {
-          same.targetStar = goal.targetStar;
-          same.targetUw = goal.targetUw;
-        }
-        const level = Math.max(same.targetLevel ?? 0, goal.targetLevel ?? 0);
-        if (level > 0) same.targetLevel = level;
-        const equipment = maxEquipment(same.targetEquipment, goal.targetEquipment);
-        if (equipment) same.targetEquipment = equipment;
-        const skills = maxSkills(same.targetSkills, goal.targetSkills);
-        if (skills) same.targetSkills = skills;
-        const affection = maxRank(same.targetAffection, goal.targetAffection);
-        if (affection !== undefined) same.targetAffection = affection;
-        const potential = maxPotential(same.targetPotential, goal.targetPotential);
-        if (potential) same.targetPotential = potential;
-      }
+      else Object.assign(same, higherStarGoal(same, goal));
     }
   }
   return result;
+}
+
+/** The growth a student already has, in the goal shape. An unrecruited student only has the star they are recruited at. */
+function currentStarGoal({ current, recruited }: GrowthPlan): RaidPlanStarGoal {
+  const star = { targetStar: current.star, targetUw: current.uw };
+  if (isUnrecruited({ recruited })) return star;
+  return {
+    ...star,
+    targetLevel: current.level,
+    targetEquipment: current.equipment,
+    targetSkills: { ex: current.ex, normal: current.normal, passive: current.passive, sub: current.sub },
+    targetAffection: current.affection,
+    targetPotential: current.potential,
+  };
+}
+
+/**
+ * Default growth of a student picked into a party plan: the higher of the current growth and the goals of the plans
+ * that start earlier on the same server (counted and not ended, like every plan goal). Values known from neither are
+ * absent. The optional values start checked only when an earlier plan asks for them, so the current growth alone never
+ * becomes a requirement.
+ */
+export function suggestPartyStudentBuild(
+  studentId: number,
+  {
+    server,
+    startDate,
+    plans,
+    growthPlans,
+    today,
+    periodOf,
+  }: { server: string; startDate: string | undefined; plans: readonly RaidPlan[]; growthPlans: readonly GrowthPlan[]; today: string; periodOf: RaidPeriodOf },
+): SuggestedStudentBuild {
+  const groupId = getCombatStylePlanGroupId(studentId);
+  const own = growthPlans.find((plan) => plan.studentId != null && getCombatStylePlanGroupId(plan.studentId) === groupId);
+  const earlierPlans = plans.filter((plan) => {
+    const period = periodOf(plan);
+    return startDate !== undefined && period !== undefined && period.startDate < startDate;
+  });
+  const earlier = Object.entries(resolveRaidPlanGoals(earlierPlans, server, today, periodOf)).flatMap(([id, goals]) => (getCombatStylePlanGroupId(Number(id)) === groupId ? goals : []));
+  const include = {
+    equipment: earlier.some((goal) => goal.targetEquipment),
+    skills: earlier.some((goal) => goal.targetSkills),
+    affection: earlier.some((goal) => goal.targetAffection !== undefined),
+    potential: earlier.some((goal) => goal.targetPotential),
+  };
+  const known: RaidPlanStarGoal[] = [...(own ? [currentStarGoal(own)] : []), ...earlier];
+  if (known.length === 0) return { id: studentId, include };
+  const best = known.reduce(higherStarGoal);
+  return {
+    id: studentId,
+    star: best.targetStar,
+    hasWeapon: best.targetUw > 0,
+    weaponStar: best.targetUw,
+    level: best.targetLevel,
+    equipment: best.targetEquipment,
+    skills: best.targetSkills,
+    affection: best.targetAffection,
+    potential: best.targetPotential,
+    include,
+  };
 }
 
 /**

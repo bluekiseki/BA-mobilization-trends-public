@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { localeLink } from '~/utils/localeLink';
 import type { RaidInfo } from '~/types/data';
 import type { ReportStudentData } from '~/types/raidReport';
-import { NotesTip } from '~/components/common/NotesTip';
+import { InfoTip } from '~/components/ui/InfoTip';
 import { VideoPageView } from '~/features/raid-stats/common/video/VideoPageView';
 import { isTotalAssault } from '~/utils/raid/report';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
@@ -48,7 +48,7 @@ export function LiveVideoSection({ raidInfos, studentData }: { raidInfos: RaidIn
         </Link>
         <span className="ml-2 text-sm font-normal text-neutral-500 dark:text-neutral-400">(Experimental)</span>
         <span className="ml-1.5">
-          <NotesTip label={t_ui('clearVideos')} notes={[t_d('videos_missing_note'), t_d('video_extraction_note')]} />
+          <InfoTip label={t_ui('clearVideos')} text={[t_d('videos_missing_note'), t_d('video_extraction_note')]} />
         </span>
       </h2>
 

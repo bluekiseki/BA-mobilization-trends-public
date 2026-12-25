@@ -6,6 +6,8 @@ import { terrain_translation, terrainKeyOf } from '~/components/raid/teran';
 import { getLocaleShortName, type Locale, type LocaleShortName } from '~/utils/i18n/config';
 import bossdata from '~/data/bossdata.json';
 import type { NetworkFilters, SeasonItem } from './types';
+import { Select } from '~/components/ui/Select';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 interface NetworkControlsProps {
   filters: NetworkFilters;
@@ -27,14 +29,9 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 function ToggleBtn({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button
-      onClick={onClick}
-      className={`text-sm px-2 py-0.5 rounded transition-colors ${
-        active ? 'bg-neutral-200 dark:bg-neutral-700 font-medium text-neutral-900 dark:text-neutral-100' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-      }`}
-    >
+    <ToggleButton onClick={onClick} active={active}>
       {children}
-    </button>
+    </ToggleButton>
   );
 }
 
@@ -54,7 +51,12 @@ function resolveSeasonLabel(item: SeasonItem, locale: LocaleShortName): string {
   const entry = bossdata[item.bossKey as keyof typeof bossdata];
   const bossName = entry?.name[locale] ?? item.label.split(' · ')[0];
   const rawTerrains = [entry?.teran ?? item.label.split(' · ')[1] ?? ''].flat();
-  const terrain = rawTerrains.map((raw) => terrain_translation[terrainKeyOf(raw) ?? '']?.[locale] ?? raw).join(' ');
+  const terrain = rawTerrains
+    .map((raw) => {
+      const key = terrainKeyOf(raw);
+      return key ? terrain_translation[key][locale] : raw;
+    })
+    .join(' ');
   return `${bossName} · ${terrain}`;
 }
 
@@ -177,8 +179,6 @@ export function NetworkControls({ filters, onChange, seasons, initialSeasonId, s
 
   const hasEraid = typeFilter !== 'raid' && filters.selectedSeasons.some((id) => seasons.find((s) => s.id === id)?.tag === 'eraid');
 
-  const selectCls = 'w-full rounded border border-neutral-300 dark:border-neutral-700 bg-transparent px-2 py-1.5 text-sm focus:outline-none';
-
   return (
     <div className="flex flex-col text-sm text-neutral-800 dark:text-neutral-200">
       {!studentMode && (
@@ -187,37 +187,39 @@ export function NetworkControls({ filters, onChange, seasons, initialSeasonId, s
           <div className="flex flex-col gap-2 px-4 pb-3">
             <label className="flex flex-col gap-1">
               <span className="text-sm ios-compact-14 text-neutral-500">{t('controls.from')}</span>
-              <select
+              <Select
                 value={fromId}
                 onChange={(e) => {
                   setFromId(e.target.value);
                   clearRaidQuery();
                 }}
-                className={selectCls}
+                size="md"
+                className="w-full"
               >
                 {seasons.map((s) => (
                   <option key={s.id} value={s.id}>
                     {seasonLabel(s, t_game('raid'), t_game('eraid'), locale, day)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-sm ios-compact-14 text-neutral-500">{t('controls.to')}</span>
-              <select
+              <Select
                 value={toId}
                 onChange={(e) => {
                   setToId(e.target.value);
                   clearRaidQuery();
                 }}
-                className={selectCls}
+                size="md"
+                className="w-full"
               >
                 {seasons.map((s) => (
                   <option key={s.id} value={s.id}>
                     {seasonLabel(s, t_game('raid'), t_game('eraid'), locale, day)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <div className="text-sm text-neutral-400">{t('controls.seasonsInRange', { count: filters.selectedSeasons.length })}</div>
           </div>
@@ -313,14 +315,9 @@ export function NetworkControls({ filters, onChange, seasons, initialSeasonId, s
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <span className="text-sm text-neutral-500">{t('controls.topNPerNode')}</span>
-            <button
-              onClick={() => set('topNPerNode', filters.topNPerNode === null ? 20 : null)}
-              className={`text-sm px-2 py-0.5 rounded transition-colors ${
-                filters.topNPerNode !== null ? 'bg-neutral-700 dark:bg-neutral-300 text-white dark:text-neutral-900 font-medium' : 'border border-neutral-300 dark:border-neutral-600 text-neutral-500'
-              }`}
-            >
+            <ToggleButton onClick={() => set('topNPerNode', filters.topNPerNode === null ? 20 : null)} active={filters.topNPerNode !== null}>
               {filters.topNPerNode !== null ? t('controls.on') : t('controls.off')}
-            </button>
+            </ToggleButton>
           </div>
           {filters.topNPerNode !== null && (
             <div className="flex items-center gap-2">

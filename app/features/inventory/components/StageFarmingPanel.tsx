@@ -6,7 +6,8 @@ import { useResourcePlanStore } from '~/store/planner/useResourcePlanStore';
 import { resolveGachaGroup } from '~/components/common/equipmentCommon';
 import { normalizeBluprintToEquipment } from '~/utils/blueprintUtils';
 import { normalizeStageLabel } from '~/features/inventory/logic/campaignUtils';
-import { NumberInput } from '~/components/common/NumberInput';
+import { NumberStepper } from '~/components/ui/NumberStepper';
+import { Button } from '~/components/ui/Button';
 
 interface StageFarmingPanelProps {
   selectedItemKey: string;
@@ -104,39 +105,24 @@ function StageRow({ stageId, stage, plan, rangeMin, rangeMax, renderItemIcon, ic
       <div className="space-y-1.5 border-t border-neutral-100 dark:border-neutral-800 pt-1.5">
         <div className="flex items-center gap-1.5 flex-wrap">
           <div className="w-28">
-            <NumberInput value={count} onChange={setCount} min={0} max={6} narrowButtonType="plus_only" />
+            <NumberStepper value={count} onChange={setCount} min={0} max={6} narrowButtonType="plus_only" />
           </div>
           <span className="text-[10px] text-neutral-500 dark:text-neutral-400">{t('stageFarming.runsPerDay')}</span>
-          <button
-            onClick={handleApply}
-            disabled={!effectiveStart || !effectiveEnd}
-            className="px-2 py-0.5 rounded bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
+          <Button onClick={handleApply} disabled={!effectiveStart || !effectiveEnd} variant="primary">
             {t_ui('apply')}
-          </button>
+          </Button>
           {isHard && (
-            <button
-              onClick={() => setCount(3)}
-              disabled={!effectiveStart || !effectiveEnd}
-              className="px-2 py-0.5 rounded bg-neutral-200 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-300 dark:hover:bg-neutral-600 text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
+            <Button onClick={() => setCount(3)} disabled={!effectiveStart || !effectiveEnd}>
               3
-            </button>
+            </Button>
           )}
-          <button
-            onClick={() => setCount(6)}
-            disabled={!effectiveStart || !effectiveEnd}
-            className="px-2 py-0.5 rounded bg-neutral-200 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-300 dark:hover:bg-neutral-600 text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
+          <Button onClick={() => setCount(6)} disabled={!effectiveStart || !effectiveEnd}>
             M
-          </button>
+          </Button>
           {plan && (
-            <button
-              onClick={handleRemove}
-              className="px-2 py-0.5 rounded bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-900/50 text-xs font-semibold transition-colors"
-            >
+            <Button onClick={handleRemove} variant="danger">
               {t('stageFarming.remove')}
-            </button>
+            </Button>
           )}
           {plannedRuns > 0 && <span className="ml-auto text-[10px] text-neutral-600 dark:text-neutral-300">{t('stageFarming.runsScheduled', { count: plannedRuns })}</span>}
         </div>

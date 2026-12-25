@@ -345,7 +345,7 @@ export default function RaidDetailsPage() {
   const anyDashboardData = currentDashboardData || Object.values(cachedData)[0];
 
   return (
-    <div className="py-2 gap-y-40 px-0 sm:px-4">
+    <div data-controls="square" className="py-2 gap-y-40 px-0 sm:px-4">
       {/* --- Common Header --- */}
       <div className="grid grid-cols-1 lg:grid-cols-1 xl:grid-cols-1 mb-8 ">
         <RaidHeader raidInfo={currentRaidInfo} server={server} isGrandAssault={isGrandAssault} allData={anyDashboardData} showType={isGrandAssault && activeTab !== 'All'} />

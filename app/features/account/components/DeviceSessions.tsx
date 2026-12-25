@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTimeZoneOption } from '~/utils/displayTime';
 import { useTranslation } from 'react-i18next';
-import { ConfirmDialog } from '~/components/common/ConfirmDialog';
+import { ConfirmDialog } from '~/components/ui/ConfirmDialog';
 import { describeUserAgent } from '~/features/account/logic/userAgent';
 import { getRelativeTime } from '~/utils/time';
 import type { Locale } from '~/utils/i18n/config';
+import { Button } from '~/components/ui/Button';
 
 interface DeviceSession {
   userAgent: string | null;
@@ -104,14 +105,9 @@ export function DeviceSessions() {
         )}
         {hasOthers && (
           <div className="flex justify-end border-t border-neutral-200 py-2 dark:border-neutral-800">
-            <button
-              type="button"
-              onClick={() => setConfirmOpen(true)}
-              disabled={revoking}
-              className="min-h-10 rounded-md border border-neutral-200 px-3 text-sm font-medium text-neutral-800 transition hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
-            >
+            <Button onClick={() => setConfirmOpen(true)} disabled={revoking} size="md">
               {t('settings.devices.signOutOthers')}
-            </button>
+            </Button>
           </div>
         )}
       </div>

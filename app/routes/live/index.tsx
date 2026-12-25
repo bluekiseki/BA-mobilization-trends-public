@@ -29,12 +29,13 @@ import type { AppHandle } from '~/types/link';
 import ContactButton from '~/components/shell/ContactButton';
 import BugReportModal from '~/components/common/BugReportModal';
 import { ExpandCard } from '~/features/raid-stats/live/ExpandCard';
-import { NotesTip } from '~/components/common/NotesTip';
+import { InfoTip } from '~/components/ui/InfoTip';
 import { LiveVideoSection } from '~/features/raid-stats/live/LiveVideoSection';
 import { PlatinumCutWidget } from '~/features/raid-stats/live/PlatinumCutWidget';
 import { ScoreTimeConverter } from '~/features/raid-stats/live/ScoreTimeConverter';
 import { countAbnormalRecords, filterAbnormalRecords } from '~/features/raid-stats/live/abnormalRecords';
 import { toLocations } from '~/utils/raidLocation';
+import { Button } from '~/components/ui/Button';
 
 const RANKS_TO_PLOT = [
   1,
@@ -254,7 +255,7 @@ export default function LiveDashboardPage() {
   const lastUpdateBlock = dataAvailable ? (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400">
       Last Update: <span className="font-medium text-neutral-800 dark:text-neutral-300">{formatDateToDayString(new Date(lastData.time.replace(' ', 'T') + 'Z'), raidInfos[0])}</span>
-      <NotesTip label={t('service_discontinuation_notice')} notes={[t('service_discontinuation_notice'), t('irregular_update_notice')]} />
+      <InfoTip label={t('service_discontinuation_notice')} text={[t('service_discontinuation_notice'), t('irregular_update_notice')]} />
     </span>
   ) : null;
   const abnormalToggle =
@@ -310,12 +311,7 @@ export default function LiveDashboardPage() {
                 {t('data_unavailable_contact_email')}
               </span>
             </ContactButton>
-            <button
-              onClick={() => setIsBugModalOpen(true)}
-              className="px-3 py-1 text-xs border border-neutral-300 dark:border-neutral-600 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded transition-colors whitespace-nowrap"
-            >
-              {t('data_unavailable_contact_anon')}
-            </button>
+            <Button onClick={() => setIsBugModalOpen(true)}>{t('data_unavailable_contact_anon')}</Button>
           </div>
         </div>
       )}

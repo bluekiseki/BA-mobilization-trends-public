@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { SheetIcon } from '~/components/common/SheetIcon';
+import { Tabs } from '~/components/ui/Tabs';
 import { useTranslation } from 'react-i18next';
 import { computeRankings } from './computeRankings';
 import type { NetworkGraph, NetworkNode } from './types';
@@ -56,21 +57,7 @@ export function RankingPanel({ graph, focusId, onFocus }: RankingPanelProps) {
 
   return (
     <div className="flex flex-col">
-      <div className="flex border-b border-neutral-200 dark:border-neutral-800 shrink-0">
-        {(Object.keys(METRIC_LABELS) as Metric[]).map((m) => (
-          <button
-            key={m}
-            onClick={() => setMetric(m)}
-            className={`flex-1 text-xs py-1.5 transition-colors ${
-              metric === m
-                ? 'text-neutral-900 dark:text-neutral-100 font-semibold border-b-2 border-neutral-700 dark:border-neutral-300'
-                : 'text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300'
-            }`}
-          >
-            {METRIC_LABELS[m]}
-          </button>
-        ))}
-      </div>
+      <Tabs fill size="sm" className="shrink-0" options={(Object.keys(METRIC_LABELS) as Metric[]).map((m) => ({ value: m, label: METRIC_LABELS[m] }))} value={metric} onChange={setMetric} />
       <p className="px-3 py-1.5 text-xs text-neutral-400 dark:text-neutral-500 border-b border-neutral-200 dark:border-neutral-800">{METRIC_DESCS[metric]}</p>
 
       <div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ClearableInput } from '~/components/common/ClearableInput';
+import { ClearableInput } from '~/components/ui/ClearableInput';
 import { useTranslation } from 'react-i18next';
 import { FiFilter, FiSearch } from 'react-icons/fi';
 import { EMPTY_REVIEW_FILTER, isReviewFilterActive, REVIEW_FILTER_KEYS, type ReviewFilter, type ReviewFilterKey } from './reviewFilter';

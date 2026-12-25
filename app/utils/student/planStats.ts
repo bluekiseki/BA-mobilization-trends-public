@@ -2,6 +2,7 @@ import { z } from 'zod';
 import equipmentStats from '~/data/equipmentStats.json';
 import type { GrowthPlan } from '~/types/growthPlan';
 import { getCombatStylePlanGroupId } from '~/utils/combatStyle';
+import { engraveStatGain } from '~/utils/student/engrave';
 import { getFavorStatAt } from '~/utils/student/favorStats';
 import { isUnrecruited } from '~/utils/student/recruitState';
 
@@ -9,6 +10,8 @@ import { isUnrecruited } from '~/utils/student/recruitState';
 // and skill buffs unless `includePassive` is set.
 export const PLAN_STAT_KEYS = ['MaxHP', 'AttackPower', 'DefensePower', 'HealPower'] as const;
 export type PlanStatKey = (typeof PLAN_STAT_KEYS)[number];
+/** Keys of the `stat` i18n namespace that label each stat. */
+export const PLAN_STAT_LABEL_KEYS = { MaxHP: 'Buff_MAXHP', AttackPower: 'Buff_ATK', DefensePower: 'Buff_DEF', HealPower: 'Buff_HealPower' } as const satisfies Record<PlanStatKey, string>;
 export type PlanStats = Record<PlanStatKey, number>;
 
 // Star bonus per star, in 1/10000 (attack, hp, heal); defense does not grow with stars
@@ -24,6 +27,7 @@ const skillSchema = z.object({ Effects: z.array(effectSchema).default([]) });
 const equipmentTable = z.record(z.string(), z.array(z.array(z.tuple([z.string(), z.number()])))).parse(equipmentStats);
 
 const statStudentSchema = z.object({
+  Id: z.number().optional(),
   AttackPower1: z.number(),
   AttackPower100: z.number(),
   MaxHP1: z.number(),
@@ -64,7 +68,7 @@ export function parseStatStudent(raw: unknown): StatStudent | null {
   return student;
 }
 
-type StatBlock = Pick<GrowthPlan['current'], 'level' | 'star' | 'uw' | 'uwLevel' | 'passive' | 'affection' | 'equipment' | 'gear' | 'potential'>;
+type StatBlock = Pick<GrowthPlan['current'], 'level' | 'star' | 'uw' | 'uwLevel' | 'passive' | 'affection' | 'equipment' | 'gear' | 'potential' | 'engrave'>;
 
 const levelScale = (level: number, standard: boolean) => (standard ? Number(((level - 1) / 99).toFixed(4)) : (level - 1) / 99);
 
@@ -86,33 +90,57 @@ export interface PlanStatOptions {
   includePassive?: boolean;
 }
 
+/** Where a flat stat bonus comes from. */
+export const STAT_SOURCES = ['equipment', 'gear', 'potential', 'engrave', 'bond', 'altBond', 'passive', 'weapon'] as const;
+export type StatSource = (typeof STAT_SOURCES)[number];
+
+/** One stat as the game works it out: (base + the flat bonuses) × coefficient, rounded. */
+export interface StatBreakdown {
+  /** Level-scaled base stat with the star bonus */
+  base: number;
+  flat: Record<StatSource, number>;
+  /** Percentage bonuses by source, as fractions (0.5 = +50%) */
+  percent: Record<StatSource, number>;
+  /** 1 plus the percentage bonuses (floored at 0.2) */
+  coefficient: number;
+  total: number;
+}
+
+const emptyFlat = (): Record<StatSource, number> => ({ equipment: 0, gear: 0, potential: 0, engrave: 0, bond: 0, altBond: 0, passive: 0, weapon: 0 });
+
 export function computePlanStats(student: StatStudent, block: StatBlock, altBonds: readonly AltBond[] = [], options: PlanStatOptions = {}): PlanStats {
+  const parts = computePlanStatBreakdown(student, block, altBonds, options);
+  return { MaxHP: parts.MaxHP.total, AttackPower: parts.AttackPower.total, DefensePower: parts.DefensePower.total, HealPower: parts.HealPower.total };
+}
+
+/** Each stat of `computePlanStats` with the parts it is made of. */
+export function computePlanStatBreakdown(student: StatStudent, block: StatBlock, altBonds: readonly AltBond[] = [], options: PlanStatOptions = {}): Record<PlanStatKey, StatBreakdown> {
   const level = block.level;
-  // [base, flat bonus, coefficient]
-  const parts: Record<PlanStatKey, [number, number, number]> = {
-    MaxHP: [interpolate(student.MaxHP1, student.MaxHP100, level, starMultiplier(STAR_BONUS.MaxHP, block.star)), 0, 1],
-    AttackPower: [interpolate(student.AttackPower1, student.AttackPower100, level, starMultiplier(STAR_BONUS.AttackPower, block.star)), 0, 1],
-    DefensePower: [interpolate(student.DefensePower1, student.DefensePower100, level), 0, 1],
-    HealPower: [interpolate(student.HealPower1, student.HealPower100, level, starMultiplier(STAR_BONUS.HealPower, block.star)), 0, 1],
+  const part = (base: number) => ({ base, flat: emptyFlat(), percent: emptyFlat() });
+  const parts: Record<PlanStatKey, { base: number; flat: Record<StatSource, number>; percent: Record<StatSource, number> }> = {
+    MaxHP: part(interpolate(student.MaxHP1, student.MaxHP100, level, starMultiplier(STAR_BONUS.MaxHP, block.star))),
+    AttackPower: part(interpolate(student.AttackPower1, student.AttackPower100, level, starMultiplier(STAR_BONUS.AttackPower, block.star))),
+    DefensePower: part(interpolate(student.DefensePower1, student.DefensePower100, level)),
+    HealPower: part(interpolate(student.HealPower1, student.HealPower100, level, starMultiplier(STAR_BONUS.HealPower, block.star))),
   };
   const isKey = (name: string): name is PlanStatKey => PLAN_STAT_KEYS.some((key) => key === name);
   // "X_Base" and a bare "X" add a flat amount, "X_Coefficient" a percentage in 1/10000; other stats are not shown
-  const addBuff = (stat: string, amount: number) => {
+  const addBuff = (stat: string, amount: number, source: StatSource) => {
     const [name = '', kind] = stat.split('_');
     if (!isKey(name)) return;
-    if (kind === 'Coefficient') parts[name][2] += amount / 10000;
-    else parts[name][1] += amount;
+    if (kind === 'Coefficient') parts[name].percent[source] += amount / 10000;
+    else parts[name].flat[source] += amount;
   };
 
   // Equipment is taken at its tier's maximum level; the plan does not track equipment levels
   for (const [slot, category] of student.Equipment.entries()) {
     const tier = block.equipment[slot] ?? 0;
     if (tier < 1 || level < (SLOT_MIN_LEVEL[slot] ?? 0)) continue;
-    for (const [stat, value] of equipmentTable[category]?.[tier - 1] ?? []) addBuff(stat, value);
+    for (const [stat, value] of equipmentTable[category]?.[tier - 1] ?? []) addBuff(stat, value, 'equipment');
   }
 
   if (block.gear >= 1 && student.Gear?.StatType) {
-    student.Gear.StatType.forEach((stat, index) => addBuff(stat, student.Gear?.StatValue?.[index]?.[1] ?? 0));
+    student.Gear.StatType.forEach((stat, index) => addBuff(stat, student.Gear?.StatValue?.[index]?.[1] ?? 0, 'gear'));
   }
 
   if (level >= POTENTIAL_MIN_LEVEL) {
@@ -122,20 +150,24 @@ export function computePlanStats(student: StatStudent, block: StatBlock, altBond
       ['HealPower', block.potential.heal],
     ];
     for (const [stat, potentialLevel] of potential) {
-      addBuff(`${stat}_Base`, Math.round(interpolate(student[`${stat}1`], student[`${stat}100`], level) * (potentialLevel * 0.002)));
+      addBuff(`${stat}_Base`, Math.round(interpolate(student[`${stat}1`], student[`${stat}100`], level) * (potentialLevel * 0.002)), 'potential');
     }
   }
 
+  if (student.Id !== undefined && block.engrave) {
+    for (const [stat, value] of Object.entries(engraveStatGain(student.Id, 0, block.engrave))) addBuff(stat, value, 'engrave');
+  }
+
   const bond = getFavorStatAt(student.FavorStatValue, block.affection);
-  student.FavorStatType.forEach((stat, index) => addBuff(stat, bond[index] ?? 0));
+  student.FavorStatType.forEach((stat, index) => addBuff(stat, bond[index] ?? 0, 'bond'));
   for (const alt of altBonds) {
     const altBond = getFavorStatAt(alt.student.FavorStatValue, alt.rank);
-    alt.student.FavorStatType.forEach((stat, index) => addBuff(stat, altBond[index] ?? 0));
+    alt.student.FavorStatType.forEach((stat, index) => addBuff(stat, altBond[index] ?? 0, 'altBond'));
   }
 
   if (options.includePassive) {
     const addPassive = (skill: z.infer<typeof skillSchema> | undefined) => {
-      for (const effect of skill?.Effects ?? []) addBuff(effect.Stat ?? '', effect.Value?.[0]?.[block.passive - 1] ?? 0);
+      for (const effect of skill?.Effects ?? []) addBuff(effect.Stat ?? '', effect.Value?.[0]?.[block.passive - 1] ?? 0, 'passive');
     };
     addPassive(student.Skills?.Passive);
     if (block.uw >= 2) addPassive(student.Skills?.WeaponPassive);
@@ -145,13 +177,17 @@ export function computePlanStats(student: StatStudent, block: StatBlock, altBond
     const weapon = student.Weapon;
     const scale = levelScale(block.uwLevel, weapon.StatLevelUpType === undefined || weapon.StatLevelUpType === 'Standard');
     const at = (stat1: number, stat100: number) => Math.round(stat1 + (stat100 - stat1) * scale);
-    addBuff('AttackPower_Base', at(weapon.AttackPower1, weapon.AttackPower100));
-    addBuff('MaxHP_Base', at(weapon.MaxHP1, weapon.MaxHP100));
-    addBuff('HealPower_Base', at(weapon.HealPower1, weapon.HealPower100));
+    addBuff('AttackPower_Base', at(weapon.AttackPower1, weapon.AttackPower100), 'weapon');
+    addBuff('MaxHP_Base', at(weapon.MaxHP1, weapon.MaxHP100), 'weapon');
+    addBuff('HealPower_Base', at(weapon.HealPower1, weapon.HealPower100), 'weapon');
   }
 
-  const total = ([base, flat, coefficient]: [number, number, number]) => Math.max(Math.round(Number(((base + flat) * Math.max(coefficient, 0.2)).toFixed(4))), 0);
-  return { MaxHP: total(parts.MaxHP), AttackPower: total(parts.AttackPower), DefensePower: total(parts.DefensePower), HealPower: total(parts.HealPower) };
+  const finish = ({ base, flat, percent }: (typeof parts)[PlanStatKey]): StatBreakdown => {
+    const sum = base + STAT_SOURCES.reduce((acc, source) => acc + flat[source], 0);
+    const factor = Math.max(1 + STAT_SOURCES.reduce((acc, source) => acc + percent[source], 0), 0.2);
+    return { base, flat, percent, coefficient: factor, total: Math.max(Math.round(Number((sum * factor).toFixed(4))), 0) };
+  };
+  return { MaxHP: finish(parts.MaxHP), AttackPower: finish(parts.AttackPower), DefensePower: finish(parts.DefensePower), HealPower: finish(parts.HealPower) };
 }
 
 /**

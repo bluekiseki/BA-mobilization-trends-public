@@ -519,20 +519,39 @@ export function loadScheduleDataV2({ server, tracksToLoad, dateRangeMs }: LoadSc
   if (tracksToLoadArray.includes('misc')) {
     const minDate = allStartTimes.length > 0 ? new Date(Math.min(...allStartTimes)) : new Date(nowMs - (365 / 2) * 24 * MS_PER_HOUR);
     const maxDate = allEndTimes.length > 0 ? new Date(Math.max(...allEndTimes)) : new Date(nowMs + (365 / 2) * 24 * MS_PER_HOUR);
-    const currentMonth = new Date(minDate.getFullYear(), minDate.getMonth(), 1);
-    while (currentMonth <= maxDate) {
-      const resetTime = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1, 4, 0, 0);
+    // Shop reset is the 1st of each month at 04:00 GMT+9. Compute it with UTC arithmetic so the result
+    // does not depend on the runtime's local time zone.
+    const GMT9_OFFSET_HOURS = 9;
+    const minShifted = new Date(minDate.getTime() + GMT9_OFFSET_HOURS * MS_PER_HOUR);
+    let year = minShifted.getUTCFullYear();
+    let month = minShifted.getUTCMonth();
+    // Only resets inside [minDate, maxDate] are emitted so they never widen the time range.
+    while (Date.UTC(year, month, 1, 4 - GMT9_OFFSET_HOURS, 0, 0) <= maxDate.getTime()) {
+      const resetMs = Date.UTC(year, month, 1, 4 - GMT9_OFFSET_HOURS, 0, 0);
+      if (resetMs < minDate.getTime()) {
+        month += 1;
+        if (month > 11) {
+          month = 0;
+          year += 1;
+        }
+        continue;
+      }
+      const resetTime = new Date(resetMs);
       tracks['misc'].push({
-        id: `shop-reset-${resetTime.getFullYear()}-${resetTime.getMonth() + 1}`,
+        id: `shop-reset-${year}-${month + 1}`,
         type: 'shop-reset',
         startTime: resetTime.toISOString(),
-        endTime: new Date(resetTime.getTime() + MS_PER_HOUR).toISOString(),
+        endTime: new Date(resetMs + MS_PER_HOUR).toISOString(),
         i18nKey: 'calendar:misc.shop-reset',
         details: { isPointEvent: true, prediction: false },
       });
-      allStartTimes.push(resetTime.getTime());
-      allEndTimes.push(resetTime.getTime() + MS_PER_HOUR);
-      currentMonth.setMonth(currentMonth.getMonth() + 1);
+      allStartTimes.push(resetMs);
+      allEndTimes.push(resetMs + MS_PER_HOUR);
+      month += 1;
+      if (month > 11) {
+        month = 0;
+        year += 1;
+      }
     }
   }
 

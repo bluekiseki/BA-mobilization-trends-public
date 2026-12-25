@@ -138,7 +138,8 @@ export const skillLevelUpCredit = [5000, 8000, 60000, 90000, 300000, 450000, 150
 
 // EX Skill level-up credit costs
 // Index 0 = cost for Lvl 1->2, Index 3 = cost for Lvl 4->5
-export const exSkillLevelUpCredit = [80000, 500000, 3000000, 10000000];
+// The last entry (Lv.5 -> 6) applies only to students whose EX skill cap can be raised
+export const exSkillLevelUpCredit = [80000, 500000, 3000000, 10000000, 15000000];
 
 export const uwLevelGrowthData: Record<number, { xp: number }> = {
   1: { xp: 0 },

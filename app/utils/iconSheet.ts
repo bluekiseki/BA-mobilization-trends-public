@@ -120,23 +120,52 @@ export function loadFinalIconSheet(name: IconSheetName): Promise<IconSheet> {
   return getSheetLoad(name).final;
 }
 
+export interface ReadableSheet {
+  index: IconSheetIndex;
+  image: HTMLImageElement;
+}
+
+let readableStudentSheet: Promise<ReadableSheet> | null = null;
+
 /**
- * Background style that shows one icon of the sheet, whatever the element size is.
- * Percent-based, so a `w-full h-full` square box scales the icon without knowing its pixel size.
- * Returns null when the key is not on the sheet.
+ * The student sheet as an image a canvas or WebGL texture may read. The icons' own copy is loaded without CORS, which
+ * would taint the canvas, so this is a separate download of the small sheet, made only when something asks for it.
  */
+export function loadReadableStudentSheet(): Promise<ReadableSheet> {
+  if (!readableStudentSheet) {
+    readableStudentSheet = fetchSheet('student').then(async ({ index, url }) => {
+      const image = new Image();
+      image.crossOrigin = 'anonymous';
+      image.src = url;
+      await image.decode();
+      return { index, image };
+    });
+    readableStudentSheet.catch(() => {
+      readableStudentSheet = null; // allow a retry on the next call
+    });
+  }
+  return readableStudentSheet;
+}
+
+/**
+ * Background style that shows one cell of a sheet, whatever the element size is.
+ * Percent-based, so a `w-full h-full` box scales the icon without knowing its pixel size.
+ */
+export function sheetCellStyle({ url, columns, rows, column, row }: { url: string; columns: number; rows: number; column: number; row: number }): CSSProperties {
+  // A percentage position is relative to the sheet minus one cell; a sheet one cell wide has nowhere to move.
+  const position = (index: number, count: number) => (count > 1 ? (index / (count - 1)) * 100 : 0);
+  return {
+    backgroundImage: `url(${url})`,
+    backgroundSize: `${columns * 100}% ${rows * 100}%`,
+    backgroundPosition: `${position(column, columns)}% ${position(row, rows)}%`,
+    backgroundRepeat: 'no-repeat',
+  };
+}
+
+/** Background style of one icon of the sheet; null when the key is not on it. */
 export function iconSheetStyle(sheet: IconSheet, key: string | number): CSSProperties | null {
   const { cell, columns, size, items } = sheet.index;
   const pos = items[String(key)];
   if (!pos) return null;
-  const rows = size[1] / cell[1];
-  // background-position % is relative to (sheet - element); the single-cell sheet edge case has no offset.
-  const px = size[0] === cell[0] ? 0 : (pos[0] / (size[0] - cell[0])) * 100;
-  const py = size[1] === cell[1] ? 0 : (pos[1] / (size[1] - cell[1])) * 100;
-  return {
-    backgroundImage: `url(${sheet.url})`,
-    backgroundSize: `${columns * 100}% ${rows * 100}%`,
-    backgroundPosition: `${px}% ${py}%`,
-    backgroundRepeat: 'no-repeat',
-  };
+  return sheetCellStyle({ url: sheet.url, columns, rows: size[1] / cell[1], column: pos[0] / cell[0], row: pos[1] / cell[1] });
 }

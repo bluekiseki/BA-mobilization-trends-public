@@ -1,6 +1,7 @@
 // app/components/planner/resources/PvpCoinSection.tsx
 import { useTranslation } from 'react-i18next';
 import { rankToDailyCoins } from '~/data/raidCoinData';
+import { Select } from '~/components/ui/Select';
 
 const RANK_TIER_OPTIONS: { value: number; label: string }[] = [
   { value: 1, label: '1st' },
@@ -33,7 +34,7 @@ export default function PvpCoinSection({ pvpAverageRank, pvpDailyDefenseWins, pv
   const weeklyIncome = dailyIncome * 7 + pvpExtraWeeklyIncome;
 
   const inputCls =
-    'text-sm border border-neutral-200 dark:border-neutral-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400';
+    'h-8 text-sm border border-neutral-300 dark:border-neutral-600 rounded px-2 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400';
   const labelCls = 'block text-xs font-medium text-neutral-500 dark:text-neutral-400 mb-1';
 
   return (
@@ -41,13 +42,13 @@ export default function PvpCoinSection({ pvpAverageRank, pvpDailyDefenseWins, pv
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <label className={labelCls}>{t('pvp.rankingTier')}</label>
-          <select className={`${inputCls} w-full`} value={pvpAverageRank} onChange={(e) => onUpdate({ pvpAverageRank: Number(e.target.value) })}>
+          <Select size="md" className="w-full" value={pvpAverageRank} onChange={(e) => onUpdate({ pvpAverageRank: Number(e.target.value) })}>
             {RANK_TIER_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label} — {rankToDailyCoins(opt.value)}/day
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div>
           <label className={labelCls}>{t('pvp.defenseWins')}</label>

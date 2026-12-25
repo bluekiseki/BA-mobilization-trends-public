@@ -3,6 +3,7 @@ import { LineChart, Line, XAxis, YAxis, Label, Tooltip, ResponsiveContainer, Leg
 import { type FC, useEffect, useMemo, useState, useRef } from 'react';
 import type { ERaidTimelinePoint, RaidTimelinePoint, TimelineData } from '~/features/raid-stats/live/livetype';
 import { getDifficultyFromScoreAndBoss } from '~/components/raid/Difficulty';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { calculateTimeFromScore } from '~/utils/calculateTimeFromScore';
 import { formatTimeToTimestamp } from '~/utils/time';
 import type { GameServer, RaidInfo } from '~/types/data';
@@ -256,21 +257,15 @@ export const MaxScoreTimelineChart: FC<MaxScoreTimelineChartProps> = ({ isRaid, 
             {!isRaid && <BossTabButton active={selectedBoss === 'total'} raidInfos={raidInfos} id="total" name={t_ui('totalScore')} onClick={() => setSelectedBoss('total')} />}
           </nav>
 
-          <div className="flex gap-1 rounded-lg bg-neutral-100 dark:bg-neutral-700 p-1 ml-auto">
-            <button
-              onClick={() => setAxisType('score')}
-              className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${axisType === 'score' ? 'bg-white dark:bg-neutral-900 shadow-sm' : ''}`}
-            >
-              {t_dash('byScore')}
-            </button>
-            <button
-              onClick={() => setAxisType('time')}
-              disabled={isTotal}
-              className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${axisType === 'time' ? 'bg-white dark:bg-neutral-900 shadow-sm' : ''}`}
-            >
-              {t_ui('time')}
-            </button>
-          </div>
+          <SegmentedToggle
+            options={[
+              { value: 'score', label: t_dash('byScore') },
+              { value: 'time', label: t_ui('time'), disabled: isTotal },
+            ]}
+            value={axisType}
+            onChange={setAxisType}
+            className="ml-auto"
+          />
         </div>
 
         {!compact && (
@@ -406,12 +401,14 @@ export const MaxAxisToggle: FC = () => {
   const { t: t_ui } = useTranslation('ui');
   const [axisType, setAxisType] = useMaxAxis();
   return (
-    <div className="flex gap-0.5 rounded-md bg-neutral-100 p-0.5 dark:bg-neutral-700">
-      {(['score', 'time'] as const).map((type) => (
-        <button key={type} type="button" onClick={() => setAxisType(type)} className={`rounded px-1.5 py-0.5 text-xs font-semibold ${axisType === type ? 'bg-white dark:bg-neutral-900' : ''}`}>
-          {type === 'score' ? t_dash('byScore') : t_ui('time')}
-        </button>
-      ))}
-    </div>
+    <SegmentedToggle
+      options={[
+        { value: 'score', label: t_dash('byScore') },
+        { value: 'time', label: t_ui('time') },
+      ]}
+      value={axisType}
+      onChange={setAxisType}
+      size="xs"
+    />
   );
 };

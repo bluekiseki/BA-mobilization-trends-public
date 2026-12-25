@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import Tooltip from 'rc-tooltip';
 import { FaChevronDown, FaChevronRight, FaSort, FaSortDown, FaSortUp } from 'react-icons/fa6';
 import { IoCloseSharp, IoEllipse, IoTriangle, IoTriangleOutline } from 'react-icons/io5';
@@ -8,12 +8,11 @@ import { TYPE_DISPLAY_ORDER } from '~/features/inventory/logic/inventoryDashboar
 import { useTypeLabel } from '~/features/inventory/components/InventoryFilterBar';
 import { INCOME_KIND_LABEL_KEYS } from '~/components/item/MaterialItemTable';
 import { isCoveredByIncome, type IncomeByKey, type IncomeKind } from '~/utils/itemOutlook';
-import { INCOME_KIND_ORDER } from '~/utils/materialTable';
+import { formatNumber, INCOME_KIND_ORDER } from '~/utils/materialTable';
 import type { ItemType } from '~/utils/itemType';
-import { FUNGIBLE_POOLS, UW_GROWTH_KEYS, computeSubPoolXp, type FungibleSubPool } from '~/utils/groupMaterialNeeds';
-import { calcUwMaterialXp } from '~/utils/uwMaterialXp';
+import { FUNGIBLE_POOLS } from '~/utils/groupMaterialNeeds';
 import { calculateBlueprintCost, getTierFromEquipmentId } from '~/utils/blueprintUtils';
-import type { Student } from '~/types/plannerData';
+import type { SheetPoolTotal } from '~/features/inventory/types';
 import { HiddenItemsTile } from './HiddenItemsTile';
 
 export interface SheetSection {
@@ -28,8 +27,8 @@ export interface SheetSection {
   /** One student's section: the deficits of all selected students together, so a need the inventory covers alone but
    * not alongside the others is marked. `incomeDeficitByKey` is the same with all expected income owned. */
   combined?: { deficitByKey: Record<string, number>; incomeDeficitByKey: Record<string, number> };
-  /** Unique weapon materials: the whole inventory (tiers may be filtered out of `entries`) and the plans' XP demand by weapon type. */
-  uw?: { inventory: Record<string, number>; demand: Partial<Record<Student['WeaponType'], number>> };
+  /** XP totals of the pooled items (reports, enhancement stones, unique weapon materials, affection), from the goal summary. */
+  totals?: SheetPoolTotal[];
   /** Items "needed only" leaves out: each kind ends with a "+N" tile offering to show them. */
   hidden?: { entries: ResourceEntry[]; onShowAll: () => void };
 }
@@ -43,8 +42,6 @@ interface ResourceSheetTableProps {
   groupByType: boolean;
   showTarget: boolean;
   incomeByKey: IncomeByKey;
-  /** The whole inventory: a pool's XP total counts every tier owned, including tiers with no goal that are not listed. */
-  inventory: Record<string, number>;
   /** Most of each item that unspent coins could still buy; shown as a range on top of the counted income. */
   optionalByKey?: Record<string, number>;
   renderItemIcon: (key: string, size: number, amount: number) => ReactNode;
@@ -87,16 +84,9 @@ const STATUS_LABEL_KEYS = {
   short: 'planner:equipment.inventoryDeficient',
 } as const satisfies Record<DeficitStatus, string>;
 
-// Tiers that trade 1:1 by XP get a total row under their last tier, so a per-tier shortfall the other tiers make up reads right.
-const XP_POOLS: { labelKey: 'game:report' | 'game:equipEnh'; pool: FungibleSubPool }[] = [
-  { labelKey: 'game:report', pool: FUNGIBLE_POOLS.xpReports[0] },
-  { labelKey: 'game:equipEnh', pool: FUNGIBLE_POOLS.equipEnh[0] },
-];
 const POOLED_KEYS = new Set(Object.values(FUNGIBLE_POOLS).flatMap((pools) => pools.flatMap((pool) => pool.keys)));
 
-const hasUwDemand = (uw: SheetSection['uw']) => !!uw && Object.values(uw.demand).some((xp) => xp > 0);
-
-const formatNumber = (value: number) => (Math.abs(value) >= 10 || Number.isInteger(value) ? Math.round(value) : Math.round(value * 10) / 10).toLocaleString();
+const hasTotalDemand = (totals: SheetSection['totals']) => !!totals?.some((total) => total.requiredXp > 0);
 
 function incomeByKind(incomeByKey: IncomeByKey, key: string): Partial<Record<IncomeKind, number>> {
   const totals: Partial<Record<IncomeKind, number>> = {};
@@ -105,7 +95,17 @@ function incomeByKind(incomeByKey: IncomeByKey, key: string): Partial<Record<Inc
 }
 
 /** Spreadsheet view of the inventory: one row per item, its goal, expected income (by source in the tooltip) and what is still missing. */
-export function ResourceSheetTable({ sections, groupByType, showTarget, incomeByKey, inventory, optionalByKey, renderItemIcon, activeKey, onOpenItem, emptyMessage }: ResourceSheetTableProps) {
+export const ResourceSheetTable = memo(function ResourceSheetTable({
+  sections,
+  groupByType,
+  showTarget,
+  incomeByKey,
+  optionalByKey,
+  renderItemIcon,
+  activeKey,
+  onOpenItem,
+  emptyMessage,
+}: ResourceSheetTableProps) {
   const { t } = useTranslation(['planner', 'ui', 'game', 'calendar']);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const toggleCollapsed = (key: string) =>
@@ -195,68 +195,28 @@ export function ResourceSheetTable({ sections, groupByType, showTarget, incomeBy
     );
   };
 
-  const renderPoolRow = ({ labelKey, pool }: (typeof XP_POOLS)[number], entries: ResourceEntry[]) => {
-    const amounts = (pick: (entry: ResourceEntry) => number) => Object.fromEntries(entries.map((entry) => [entry.key, pick(entry)]));
-    const ownedXp = computeSubPoolXp(pool, Object.fromEntries(pool.keys.map((key) => [key, inventory[key] ?? 0])));
-    const neededXp = computeSubPoolXp(
-      pool,
-      amounts((entry) => entry.needed),
-    );
-    const incomeXp = computeSubPoolXp(pool, Object.fromEntries(pool.keys.map((key) => [key, (incomeByKey[key] ?? []).reduce((sum, income) => sum + income.amount, 0)])));
-    const deficitXp = Math.max(neededXp - ownedXp, 0);
-    const status: DeficitStatus = deficitXp <= 0 ? 'met' : deficitXp <= incomeXp ? 'income' : 'short';
-    const label = `${t(labelKey)} ${t('ui:total')} (XP)`;
+  // A pool's items trade by XP, so its total row shows whether the pool as a whole covers the goals.
+  const renderTotalRow = ({ labelKey, tooltipKey, ownedXp, requiredXp, incomeXp, incomeDeficitXp }: SheetPoolTotal) => {
+    const deficitXp = Math.max(requiredXp - ownedXp, 0);
+    const status: DeficitStatus = deficitXp <= 0 ? 'met' : incomeDeficitXp <= 0 ? 'income' : 'short';
+    // Pool labels are i18n keys picked at runtime, as the goal summary row translates them.
+    const tStr = t as (key: string) => string;
+    const label = `${tStr(labelKey)} ${t('ui:total')} (XP)`;
     return (
       <tr key={`pool-${labelKey}`} className="border-t border-neutral-300 bg-neutral-100 font-semibold dark:border-neutral-600 dark:bg-neutral-800">
         <td className="sticky left-0 z-[1] bg-neutral-100 px-2 py-1.5 dark:bg-neutral-800">
-          <span className="block truncate" title={label}>
+          <span className="block truncate" title={tooltipKey ? `${label}\n${tStr(tooltipKey)}` : label}>
             {label}
           </span>
         </td>
         <td className={CELL}>{formatNumber(ownedXp)}</td>
-        {showTarget && <td className={CELL}>{neededXp > 0 ? formatNumber(neededXp) : ''}</td>}
+        {showTarget && <td className={CELL}>{requiredXp > 0 ? formatNumber(requiredXp) : ''}</td>}
         <td className={CELL}>{incomeXp > 0 ? formatNumber(incomeXp) : ''}</td>
         {showTarget && (
           <td className={`${CELL} ${statusColor(status)}`}>
-            {neededXp > 0 && (
+            {requiredXp > 0 && (
               <span className="flex items-center justify-end gap-1.5">
                 {formatNumber(deficitXp)}
-                <StatusIndicator status={status} label={t(STATUS_LABEL_KEYS[status])} />
-              </span>
-            )}
-          </td>
-        )}
-      </tr>
-    );
-  };
-
-  // Unique weapon materials as XP with the weapon-type bonus, as the grid's summary: each series covers its own weapon
-  // types and their leftovers and firing pins cover the rest.
-  const renderUwRow = ({ inventory, demand }: NonNullable<SheetSection['uw']>) => {
-    const own = calcUwMaterialXp(inventory, demand);
-    const withIncome = calcUwMaterialXp(
-      Object.fromEntries([...UW_GROWTH_KEYS].map((key) => [key, (inventory[key] ?? 0) + (incomeByKey[key] ?? []).reduce((sum, income) => sum + income.amount, 0)])),
-      demand,
-    );
-    const ownedXp = own.effectiveOwned + own.surplus;
-    const incomeXp = withIncome.effectiveOwned + withIncome.surplus - ownedXp;
-    const status: DeficitStatus = own.deficit <= 0 ? 'met' : withIncome.deficit <= 0 ? 'income' : 'short';
-    const label = `${t('planner:label.uwEnh')} ${t('ui:total')} (XP)`;
-    return (
-      <tr key="pool-uw" className="border-t border-neutral-300 bg-neutral-100 font-semibold dark:border-neutral-600 dark:bg-neutral-800">
-        <td className="sticky left-0 z-[1] bg-neutral-100 px-2 py-1.5 dark:bg-neutral-800">
-          <span className="block truncate" title={`${label}\n${t('planner:inventory.uwSummaryTooltip')}`}>
-            {label}
-          </span>
-        </td>
-        <td className={CELL}>{formatNumber(ownedXp)}</td>
-        {showTarget && <td className={CELL}>{own.required > 0 ? formatNumber(own.required) : ''}</td>}
-        <td className={CELL}>{incomeXp > 0 ? formatNumber(incomeXp) : ''}</td>
-        {showTarget && (
-          <td className={`${CELL} ${statusColor(status)}`}>
-            {own.required > 0 && (
-              <span className="flex items-center justify-end gap-1.5">
-                {formatNumber(own.deficit)}
                 <StatusIndicator status={status} label={t(STATUS_LABEL_KEYS[status])} />
               </span>
             )}
@@ -273,25 +233,20 @@ export function ResourceSheetTable({ sections, groupByType, showTarget, incomeBy
     return column === 'obtainable' ? values.obtainable : values.deficit;
   };
 
-  // Each XP pool's total goes right after the last of its tiers in the table (wherever the sort puts it).
-  // A section that does not list the unique weapon materials (one student's) still gets their XP row at its end.
-  const renderBody = (blockEntries: ResourceEntry[], section: SheetSection, withUwTotal: boolean) => {
-    const { deficitByKey, uw } = section;
+  // Each pool's total goes right after the last of its items in the table (wherever the sort puts it).
+  // A section that does not list a pool's items (one student's) still gets its total at the end when it has a goal.
+  const renderBody = (blockEntries: ResourceEntry[], section: SheetSection, withAllTotals: boolean) => {
+    const { deficitByKey, totals = [] } = section;
     const entries = sort
       ? blockEntries
           .map((entry, index) => ({ entry, index, value: sortValue(entry, deficitByKey, sort.column) }))
           .sort((a, b) => (sort.dir === 'desc' ? b.value - a.value : a.value - b.value) || a.index - b.index)
           .map(({ entry }) => entry)
       : blockEntries;
-    const rows = entries.flatMap((entry, index) => {
-      const row = renderRow(entry, section);
-      const xpPool = XP_POOLS.find(({ pool }) => pool.keys.includes(entry.key));
-      const lastOfPool = xpPool && !entries.slice(index + 1).some((next) => xpPool.pool.keys.includes(next.key));
-      if (lastOfPool) return [row, renderPoolRow(xpPool, entries)];
-      const lastUw = uw && UW_GROWTH_KEYS.has(entry.key) && !entries.slice(index + 1).some((next) => UW_GROWTH_KEYS.has(next.key));
-      return lastUw ? [row, renderUwRow(uw)] : [row];
-    });
-    return withUwTotal && uw && !entries.some((entry) => UW_GROWTH_KEYS.has(entry.key)) ? [...rows, renderUwRow(uw)] : rows;
+    const placed = totals.map((total) => ({ total, last: entries.findLastIndex((entry) => total.keys.includes(entry.key)) }));
+    const rows = entries.flatMap((entry, index) => [renderRow(entry, section), ...placed.filter(({ last }) => last === index).map(({ total }) => renderTotalRow(total))]);
+    const unplaced = withAllTotals ? placed.filter(({ total, last }) => total.requiredXp > 0 && last < 0).map(({ total }) => total) : [];
+    return [...rows, ...unplaced.map(renderTotalRow)];
   };
 
   const sortHeader = (column: SortColumn, label: string) => {
@@ -327,7 +282,7 @@ export function ResourceSheetTable({ sections, groupByType, showTarget, incomeBy
   const blocks = sections.flatMap((section) => {
     const hiddenEntries = section.hidden?.entries ?? [];
     if (!groupByType)
-      return section.entries.length > 0 || hiddenEntries.length > 0 || hasUwDemand(section.uw)
+      return section.entries.length > 0 || hiddenEntries.length > 0 || hasTotalDemand(section.totals)
         ? [{ key: section.key, section, label: t('ui:item'), entries: section.entries, hiddenCount: hiddenEntries.length }]
         : [];
     const byType = new Map<ItemType, ResourceEntry[]>();
@@ -390,7 +345,7 @@ export function ResourceSheetTable({ sections, groupByType, showTarget, incomeBy
               <table className={tableClass} style={tableStyle}>
                 {colgroup}
                 <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
-                  {renderBody(block.entries, block.section, !groupByType && hasUwDemand(block.section.uw))}
+                  {renderBody(block.entries, block.section, !groupByType)}
                   {block.hiddenCount > 0 && block.section.hidden && (
                     <tr>
                       <td colSpan={columnCount} className="bg-neutral-50 px-2 py-1 dark:bg-neutral-900">
@@ -409,7 +364,7 @@ export function ResourceSheetTable({ sections, groupByType, showTarget, incomeBy
       })}
     </div>
   );
-}
+});
 
 /** A table body that scrolls sideways on narrow screens, with its header kept outside the scroller so it can stick vertically. */
 function SheetBlock({ header, collapsed, children }: { header: ReactNode; collapsed: boolean; children: ReactNode }) {

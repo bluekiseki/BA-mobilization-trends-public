@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { InfiniteScrollList } from '~/components/common/InfiniteScrollList';
+import { InfiniteScrollList } from '~/components/ui/InfiniteScrollList';
 import { SheetIcon } from '~/components/common/SheetIcon';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import type { ReportStudentData } from '~/types/raidReport';
 import type { AggregatedComp, MulliganVariant } from './compositionAggregate';
 
@@ -64,20 +65,15 @@ export const VariantStats: React.FC<{
         <div className="flex items-center gap-2 mb-2">
           <h4 className="font-bold text-neutral-600 dark:text-neutral-400">{t('composition.mulligan_variants')}</h4>
           {comp.hasMulliganOrder && (
-            <div className="flex border border-neutral-200 dark:border-neutral-600 overflow-hidden text-xs">
-              <button
-                onClick={() => setMulView('order')}
-                className={`px-2 py-0.5 transition-colors ${mulView === 'order' ? 'bg-ba-btn-blue text-black' : 'bg-neutral-50 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-700 cursor-pointer'}`}
-              >
-                {t('composition.mulligan_view_order')}
-              </button>
-              <button
-                onClick={() => setMulView('ox')}
-                className={`px-2 py-0.5 border-l border-neutral-200 dark:border-neutral-600 transition-colors ${mulView === 'ox' ? 'bg-ba-btn-blue text-black' : 'bg-neutral-50 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-700 cursor-pointer'}`}
-              >
-                O/X
-              </button>
-            </div>
+            <SegmentedToggle
+              options={[
+                { value: 'order', label: t('composition.mulligan_view_order') },
+                { value: 'ox', label: 'O/X' },
+              ]}
+              value={mulView}
+              onChange={setMulView}
+              size="xs"
+            />
           )}
         </div>
         <InfiniteScrollList

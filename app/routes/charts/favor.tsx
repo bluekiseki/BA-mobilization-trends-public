@@ -1,6 +1,6 @@
 import { data, useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import { EmblemCounter } from '~/features/raid-stats/charts/emblem/EmblemCounter'; // Fix path
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { createLinkHreflang, createMetaDescriptor } from '~/components/shell/head';
 
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';

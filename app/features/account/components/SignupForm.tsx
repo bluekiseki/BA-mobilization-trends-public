@@ -8,6 +8,7 @@ import { UsernameField, useUsernameField } from './UsernameField';
 import { ConfirmPasswordField } from './ConfirmPasswordField';
 import { TurnstileWidget } from './TurnstileWidget';
 import { localeLink } from '~/utils/localeLink';
+import { Button } from '~/components/ui/Button';
 
 interface Props {
   /** Consent checkboxes rendered right above the submit button. */
@@ -207,9 +208,9 @@ export function SignupForm({ consent, requireConsent }: Props) {
         </p>
       )}
 
-      <button type="submit" disabled={isLoading} className="w-full py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-medium rounded-md transition">
+      <Button type="submit" disabled={isLoading} variant="primary" size="lg" className="w-full">
         {isLoading ? t('signup.creatingAccount') : t('common.signUp')}
-      </button>
+      </Button>
     </form>
   );
 }

@@ -1,13 +1,78 @@
 [
   {
+    "date": "2026-12-25",
+    "changes": {
+      "en": [
+        "[Suggestion] Party plans: Students you add now start from the higher of their current growth and the goals of earlier plans",
+        "Item Scanner: Credits and Pyroxene in the top bar are now read too"
+      ],
+      "ko": ["[건의] 편성 계획: 학생 추가 시 현재 육성 상태와 이전 계획의 목표 중 높은 값을 기본값으로 적용", "아이템 스캐너: 상단의 크레딧·청휘석도 인식"],
+      "ja": ["[要望] パーティ計画: 生徒の追加時、現在の育成状況と以前の計画の目標のうち高い値を初期値に適用", "アイテムスキャナー: 画面上部のクレジット・青輝石も認識"],
+      "zh-Hant": ["[建議] 隊伍計畫：新增學生時，以目前養成狀態與較早計畫目標中的較高值作為預設值", "物品掃描器：可辨識畫面上方的信用貨幣與青輝石"]
+    },
+    "to": ["/students?view=content"]
+  },
+  {
+    "date": "2026-12-24",
+    "changes": {
+      "en": ["Updated the beginner’s gacha guide and corrected in-game terms across the site"],
+      "ko": ["가챠 초보자 가이드 최신화 및 사이트 전반의 게임 용어 오역 수정"],
+      "ja": ["初心者向けガチャガイドを更新し、サイト全体でゲーム用語の誤訳を修正"],
+      "zh-Hant": ["更新新手抽卡指南，並修正全站遊戲用語的翻譯錯誤"]
+    },
+    "to": ["/planner/gacha/guide"]
+  },
+  {
+    "date": "2026-12-23",
+    "changes": {
+      "en": [
+        "Student Growth Scanner: Added live screen sharing",
+        "Relationship Rank Calculator: Added comparison that includes other outfits",
+        "[Suggestion] Inventory: Gifts are now compared with your relationship rank goals, with the gifts you own shared across the selected students",
+        "Clear Videos: Added a filter for videos you can field without new recruits",
+        "Item Scanner: Improved speed when scanning through screen sharing",
+        "Inventory: Student view can now be searched by student name, and the item panel can be resized"
+      ],
+      "ko": [
+        "학생 육성 스캐너: 화면 실시간 공유 기능 추가",
+        "인연 랭크 계산기: 다른 의상을 포함한 비교 기능 추가",
+        "[건의] 인벤토리: 보유 선물을 선택한 학생들에게 배분해 인연 랭크 목표 대비 부족량 표시",
+        "공략영상: 추가 모집 없이 편성 가능한 영상 필터 추가",
+        "아이템 스캐너: 화면 공유 시 속도 개선",
+        "인벤토리: 학생별 보기에서 학생 이름 검색, 아이템 패널 너비 조절 추가"
+      ],
+      "ja": [
+        "生徒育成スキャナー: 画面のリアルタイム共有機能を追加",
+        "絆ランク計算機: 別衣装を含めた比較機能を追加",
+        "[要望] インベントリ: 所持している贈り物を選択した生徒に配分し、絆ランク目標に対する不足量を表示",
+        "攻略動画: 追加募集なしで編成できる動画のフィルターを追加",
+        "アイテムスキャナー: 画面共有時の速度を改善",
+        "インベントリ: 生徒別表示での生徒名検索、アイテムパネルの幅調整を追加"
+      ],
+      "zh-Hant": [
+        "學生培養掃描器：新增即時分享畫面功能",
+        "羈絆等級計算機：新增包含其他版本的比較功能",
+        "[建議] 庫存：將持有的禮物分配給所選學生，並顯示距離羈絆等級目標的不足量",
+        "攻略影片：新增不需額外招募即可編成的影片篩選",
+        "道具掃描器：改善分享畫面時的速度",
+        "庫存：學生檢視可搜尋學生名稱，並新增道具面板寬度調整"
+      ]
+    },
+    "to": ["/scanner/student", "/utils/favor", "/planner/inventory", "/dashboard/jp/videos", "/scanner/item", "/planner/inventory"]
+  },
+  {
     "date": "2026-12-22",
     "changes": {
-      "en": ["Student List: Added party plans to plan parties per content and check how much growth they need", "Added a setting to fix displayed times to UTC+9"],
-      "ko": ["학생 리스트: 콘텐츠별로 편성을 계획하고 필요한 육성량을 확인하는 편성 계획 추가", "표시 시간을 UTC+9로 고정하는 설정 추가"],
-      "ja": ["生徒リスト: コンテンツごとにパーティを計画し、必要な育成量を確認できるパーティ計画を追加", "表示時間をUTC+9に固定する設定を追加"],
-      "zh-Hant": ["學生列表：新增可依內容規劃隊伍並確認所需養成量的隊伍計畫", "新增將顯示時間固定為 UTC+9 的設定"]
+      "en": [
+        "Student List: Added party plans to plan parties per content and check how much growth they need",
+        "Added a setting to fix displayed times to UTC+9",
+        "[Suggestion] Item Scanner: Handling of items with a quantity of 0"
+      ],
+      "ko": ["학생 리스트: 콘텐츠별로 편성을 계획하고 필요한 육성량을 확인하는 편성 계획 추가", "표시 시각을 UTC+9로 고정하는 설정 추가", "[건의] 아이템 스캐너: 수량이 0개인 아이템 반영"],
+      "ja": ["生徒リスト: コンテンツごとにパーティを計画し、必要な育成量を確認できるパーティ計画を追加", "表示時刻をUTC+9に固定する設定を追加", "[要望] アイテムスキャナー: 数量が0個のアイテムを反映"],
+      "zh-Hant": ["學生列表：新增可依內容規劃隊伍並確認所需養成量的隊伍計畫", "新增將顯示時間固定為 UTC+9 的設定", "[建議] 道具掃描器：反映數量為 0 個的道具"]
     },
-    "to": ["/students?view=content", ""]
+    "to": ["/students?view=content", "", "/scanner/item"]
   },
   {
     "date": "2026-12-17",

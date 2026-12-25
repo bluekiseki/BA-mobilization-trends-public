@@ -5,8 +5,9 @@ import React, { type FC, useCallback, useEffect, useMemo, useRef, useState } fro
 import { FiRefreshCcw } from 'react-icons/fi';
 import { LuMagnet } from 'react-icons/lu';
 import 'rc-slider/assets/index.css';
-import TooltipSlider from '~/components/common/HandleTooltip';
+import TooltipSlider from '~/components/ui/TooltipSlider';
 import { difficultyInfo, generateScoreBrackets, getDifficultyFromScoreAndBoss, type DifficultyName } from '~/components/raid/Difficulty';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { calculateTimeFromScore, getTimeoutFromBoss } from '~/utils/calculateTimeFromScore';
 import { formatTimeToTimestamp } from '~/utils/time';
 import type { GameServer, RaidInfo } from '~/types/data';
@@ -29,6 +30,8 @@ import { interpolateAtRank } from './interpolateAtRank';
 import { useLocalStorage } from '~/hooks/useLocalStorage';
 import { useChartDensity } from './useChartDensity';
 import { createSharedState } from './sharedState';
+import { Select } from '~/components/ui/Select';
+import { IconButton } from '~/components/ui/IconButton';
 
 interface RankScatterChartProps {
   readonly isRaid: boolean;
@@ -1081,8 +1084,9 @@ export const RankScatterChart: FC<RankScatterChartProps> = ({
             {/* 3. Select Area: w-full for full-width on mobile; appropriate max-width with truncation from sm onwards */}
             {effectiveMode === 'compare' && (
               <div className="w-full sm:w-auto min-w-0 flex-1">
-                <select
-                  className="w-full sm:max-w-50 lg:max-w-62.5 px-2 py-1.5 border rounded-md bg-white dark:bg-neutral-700 dark:border-neutral-600 outline-none truncate"
+                <Select
+                  size="md"
+                  className="w-full truncate sm:max-w-50 lg:max-w-62.5"
                   value={compareRaidId}
                   onChange={(e) => setCompareRaidId(e.target.value)}
                   // Added title attribute to allow viewing full text on hover when truncated
@@ -1093,7 +1097,7 @@ export const RankScatterChart: FC<RankScatterChartProps> = ({
                       {opt.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             )}
           </div>
@@ -1108,17 +1112,16 @@ export const RankScatterChart: FC<RankScatterChartProps> = ({
         </nav>
         {!compact && (
           <div className="flex items-center gap-2">
-            <button
+            <IconButton
               onClick={() => {
                 setMagnet(!magnet);
                 setHover(null);
               }}
-              aria-pressed={magnet}
-              title={magnet ? t('tooltip_magnet_on') : t('tooltip_magnet_off')}
-              className={`p-1.5 rounded-md transition-colors ${magnet ? 'bg-neutral-200 dark:bg-neutral-700' : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-700'}`}
+              active={magnet}
+              label={magnet ? t('tooltip_magnet_on') : t('tooltip_magnet_off')}
             >
               <LuMagnet size={14} />
-            </button>
+            </IconButton>
             {isZoomed && (
               <button
                 onClick={resetZoom}
@@ -1129,14 +1132,14 @@ export const RankScatterChart: FC<RankScatterChartProps> = ({
               </button>
             )}
             {(isRaid || activeTab !== 'total') && (
-              <div className="flex gap-1 rounded-lg bg-neutral-200 dark:bg-neutral-700 p-1 text-xs font-semibold">
-                <button onClick={() => setAxisType('score')} className={`px-3 py-1 rounded-md transition-colors ${axisType === 'score' ? 'bg-white dark:bg-neutral-900 shadow-sm' : ''}`}>
-                  {t_dash('byScore')}
-                </button>
-                <button onClick={() => setAxisType('time')} className={`px-3 py-1 rounded-md transition-colors ${axisType === 'time' ? 'bg-white dark:bg-neutral-900 shadow-sm' : ''}`}>
-                  {t_ui('time')}
-                </button>
-              </div>
+              <SegmentedToggle
+                options={[
+                  { value: 'score', label: t_dash('byScore') },
+                  { value: 'time', label: t_ui('time') },
+                ]}
+                value={axisType}
+                onChange={setAxisType}
+              />
             )}
           </div>
         )}
@@ -1464,23 +1467,19 @@ export const ScatterHeaderActions: FC<{ isRaid: boolean }> = ({ isRaid }) => {
   const showAxis = isRaid || tab !== 'total';
   return (
     <div className="flex items-center gap-0.5">
-      <button
-        type="button"
-        onClick={() => setMagnet(!magnet)}
-        aria-pressed={magnet}
-        title={magnet ? t('tooltip_magnet_on') : t('tooltip_magnet_off')}
-        className={`rounded p-1 ${magnet ? 'bg-neutral-200 dark:bg-neutral-700' : 'text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}`}
-      >
+      <IconButton onClick={() => setMagnet(!magnet)} active={magnet} label={magnet ? t('tooltip_magnet_on') : t('tooltip_magnet_off')} size="xs">
         <LuMagnet size={14} />
-      </button>
+      </IconButton>
       {showAxis && (
-        <div className="flex gap-0.5 rounded-md bg-neutral-100 p-0.5 dark:bg-neutral-700">
-          {(['score', 'time'] as const).map((type) => (
-            <button key={type} type="button" onClick={() => setAxisType(type)} className={`rounded px-1.5 py-0.5 text-xs font-semibold ${axisType === type ? 'bg-white dark:bg-neutral-900' : ''}`}>
-              {type === 'score' ? t_dash('byScore') : t_ui('time')}
-            </button>
-          ))}
-        </div>
+        <SegmentedToggle
+          options={[
+            { value: 'score', label: t_dash('byScore') },
+            { value: 'time', label: t_ui('time') },
+          ]}
+          value={axisType}
+          onChange={setAxisType}
+          size="xs"
+        />
       )}
     </div>
   );

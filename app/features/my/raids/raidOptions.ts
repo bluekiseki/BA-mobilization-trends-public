@@ -57,7 +57,7 @@ function toRaidOption(server: RaidHistoryServer, item: ScheduleItemV2, locale: L
     label: buildRaidLabel(item, id, locale, i18n),
     prediction: item.details?.prediction === true,
     bossKey: item.bossKey,
-    armors: item.type === 'raid' ? totalAssaultArmors(item) : undefined,
+    armors: item.type === 'raid' ? totalAssaultArmors(item) : item.details?.armorType && (item.type === 'jointFiringDrill' || item.type === 'multifloor') ? [item.details.armorType] : undefined,
     armorTypes:
       item.type === 'eraid'
         ? item.details?.bosses
@@ -103,4 +103,9 @@ export function splitRaidOptionsByArmor(options: readonly RaidOption[]): RaidPla
       label: `${option.id} ${option.boss} (${armor.label})`,
     }));
   });
+}
+
+/** Armor types of a raid for filtering and coloring: every boss of a grand assault, the single armor of the others. */
+export function getRaidArmors(option: RaidOption): string[] {
+  return option.armorTypes?.map((armor) => armor.value) ?? option.armors ?? [];
 }

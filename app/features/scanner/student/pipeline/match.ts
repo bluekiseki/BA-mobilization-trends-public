@@ -1,4 +1,4 @@
-import { crop, rgbToHsv } from './image';
+import { crop, imageDataFromBitmap, rgbToHsv } from './image';
 import type { Box, StudentRecord } from '../types';
 
 const grade = (value: number) => (value <= 1 ? 'D' : value === 2 ? 'B' : 'A');
@@ -141,14 +141,9 @@ const getReferenceHistogram = async (id: number, loadPortrait: (id: number) => P
   try {
     const bitmap = await loadPortrait(id);
     if (bitmap) {
-      const canvas = document.createElement('canvas');
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
-      const context = canvas.getContext('2d', { willReadFrequently: true });
-      if (!context) throw new Error('2D canvas context not available');
-      context.drawImage(bitmap, 0, 0);
+      const image = imageDataFromBitmap(bitmap);
       bitmap.close();
-      result = histogram(context.getImageData(0, 0, canvas.width, canvas.height));
+      result = histogram(image);
     }
   } catch {
     result = null;

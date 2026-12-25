@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 
 interface Props {
   id?: string;
@@ -15,7 +15,7 @@ interface Props {
 // coupling. Unlike the previous table version, a missing OCR value remains editable.
 function ReviewInputCellComponent({ id, value, min, max, disabled, onCommit, className }: Props) {
   return (
-    <CustomNumberInput
+    <PlainNumberInput
       value={value}
       id={id}
       min={min}

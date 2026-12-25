@@ -7,6 +7,8 @@ import { useStorySettings } from '~/features/story/components/useStorySettings';
 import { categoryLabel, episodeRange, pickText, seriesLabel, summaryParts, toStoryLang } from '~/features/story/logic/storyIndex';
 import { serverLabel } from '../logic/serverLabel';
 import { type AppearanceScope, favorStoryIds, isStoryReleased, studentAppearances, studentCharacterKeys } from '../logic/appearances';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
+import { Button } from '~/components/ui/Button';
 
 export interface FavorStoryInfo {
   rank: number;
@@ -27,8 +29,6 @@ interface Props {
 const FAVORITE_ITEM_RANK = 15;
 
 const isFavoriteItem = (info: FavorStoryInfo) => info.rank >= FAVORITE_ITEM_RANK && !info.memorial;
-
-const buttonClass = 'rounded bg-ba-btn-gray px-3 py-1 text-xs font-medium text-neutral-900 hover:bg-neutral-300';
 
 // Bond stories and the stories a student appears in. Both give away the plot, so nothing is listed until the reader switches the
 // spoiler setting of the story preview on (the two share it). The server buttons pick whose schedule decides what is already out.
@@ -66,9 +66,7 @@ export function StudentScenarioSection({ studentId, favorStories, globalReleased
       <div className="space-y-3 py-6 text-sm">
         <h2 className="text-xl font-bold">{t('scenarioGateTitle')}</h2>
         <p className="text-neutral-600 dark:text-neutral-400">{t('scenarioGateBody')}</p>
-        <button type="button" className={buttonClass} onClick={() => setSpoilers(true)}>
-          {t('scenarioReveal')}
-        </button>
+        <Button onClick={() => setSpoilers(true)}>{t('scenarioReveal')}</Button>
       </div>
     );
   }
@@ -113,22 +111,8 @@ export function StudentScenarioSection({ studentId, favorStories, globalReleased
   return (
     <div className="space-y-6 py-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-neutral-600 dark:text-neutral-400">
-        <button type="button" className={buttonClass} onClick={() => setSpoilers(false)}>
-          {t('scenarioHide')}
-        </button>
-        <div className="flex gap-1.5">
-          {(['jp', 'gl'] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={server === value}
-              onClick={() => setServer(value)}
-              className={`rounded border px-2 py-0.5 text-xs font-semibold ${server === value ? 'border-ba-btn-blue bg-ba-btn-blue text-neutral-900' : 'border-neutral-300 dark:border-neutral-600'}`}
-            >
-              {serverLabel(value)}
-            </button>
-          ))}
-        </div>
+        <Button onClick={() => setSpoilers(false)}>{t('scenarioHide')}</Button>
+        <SegmentedToggle options={(['jp', 'gl'] as const).map((value) => ({ value, label: serverLabel(value) }))} value={server} onChange={setServer} />
       </div>
 
       <section id="bond" className="scroll-mt-24 space-y-3">
@@ -177,30 +161,23 @@ export function StudentScenarioSection({ studentId, favorStories, globalReleased
             </StoryLink>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {(['student', 'character'] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={scope === value}
-              onClick={() => setScope(value)}
-              className={`rounded border px-2 py-0.5 font-semibold ${scope === value ? 'border-ba-btn-blue bg-ba-btn-blue text-neutral-900' : 'border-neutral-300 dark:border-neutral-600'}`}
-            >
-              {t(value === 'student' ? 'scenarioScopeStudent' : 'scenarioScopeCharacter')}
-            </button>
-          ))}
-          <span className="mx-1 h-4 border-l border-neutral-300 dark:border-neutral-600" aria-hidden />
-          {(['category', 'date'] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={sort === value}
-              onClick={() => setSort(value)}
-              className={`rounded border px-2 py-0.5 font-semibold ${sort === value ? 'border-ba-btn-blue bg-ba-btn-blue text-neutral-900' : 'border-neutral-300 dark:border-neutral-600'}`}
-            >
-              {t(value === 'category' ? 'scenarioSortCategory' : 'scenarioSortDate')}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <SegmentedToggle
+            options={[
+              { value: 'student', label: t('scenarioScopeStudent') },
+              { value: 'character', label: t('scenarioScopeCharacter') },
+            ]}
+            value={scope}
+            onChange={setScope}
+          />
+          <SegmentedToggle
+            options={[
+              { value: 'category', label: t('scenarioSortCategory') },
+              { value: 'date', label: t('scenarioSortDate') },
+            ]}
+            value={sort}
+            onChange={setSort}
+          />
         </div>
         <p className="text-xs text-neutral-500 dark:text-neutral-400">{t('scenarioAppearNote')}</p>
         {sort === 'date' && byDate.length ? (

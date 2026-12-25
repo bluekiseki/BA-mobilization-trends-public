@@ -1,53 +1,55 @@
 // app/components/planner/inventory/InventoryFilterBar.tsx
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ClearableInput } from '~/components/common/ClearableInput';
-import { FaInfoCircle } from 'react-icons/fa';
-import { HiArrowNarrowUp, HiSearch } from 'react-icons/hi';
+import { ClearableInput } from '~/components/ui/ClearableInput';
+import { HiSearch } from 'react-icons/hi';
 import { HiChevronDown, HiOutlineAdjustmentsHorizontal, HiXMark } from 'react-icons/hi2';
-import { RiCharacterRecognitionLine } from 'react-icons/ri';
 import { Link } from 'react-router';
-import Tooltip from 'rc-tooltip';
-import 'rc-tooltip/assets/bootstrap.css';
 import { ChipIconFilter, ChipItemIcon } from '~/components/common/ChipItemIcon';
-import type { CheckboxSelectOption } from '~/components/common/CheckboxSelect';
-import { LabeledFilter } from '~/components/common/LabeledFilter';
-import { ToggleButton } from '~/components/common/ToggleButton';
+import { InfoTip } from '~/components/ui/InfoTip';
+import type { CheckboxSelectOption } from '~/components/ui/CheckboxSelect';
 import type { GrowthPlan } from '~/store/planner/useGlobalStore';
 import type { Student, StudentData } from '~/types/plannerData';
 import { BD_NOTE_GRADE_LABEL, type BdNoteGrade } from '~/features/inventory/logic/bdNoteSchool';
 import { planHasGrowthTarget } from '~/utils/calculatedGrowthNeeds';
 import { RARITY_BG_CLASSES, SQUAD_TYPE_COLORS } from '~/utils/gameColors';
-import { SegmentedToggle } from '~/components/common/SegmentedToggle';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import type { FacetSummary, FilterKey } from '~/features/inventory/logic/entryFilters';
 import { TYPE_DISPLAY_ORDER, type DisplayMode, type SortKey } from '~/features/inventory/logic/inventoryDashboard';
 import type { ItemType } from '~/utils/itemType';
 import type { InventoryView } from '~/features/inventory/logic/viewPreferences';
+import { Select } from '~/components/ui/Select';
+import { Button } from '~/components/ui/Button';
+import { Checkbox } from '~/components/ui/Checkbox';
+import { Tabs } from '~/components/ui/Tabs';
 
 const DISPLAY_MODE_OPTIONS: DisplayMode[] = ['owned', 'needed', 'diff', 'deficit'];
-
-/** Icon grid, spreadsheet, or the two-axis matrix of a single item type. */
 
 // Reuse existing translation keys instead of duplicating item-type names — these all exist in
 // game.json (flat) or planner.json (nested).
 export function useTypeLabel(): Record<ItemType, string> {
   const { t: t_game } = useTranslation('game');
   const { t: t_planner } = useTranslation('planner');
-  return {
-    Gem: t_game('pyroxene'),
-    Credit: t_game('credit'),
-    SecretStone: t_game('eleph'),
-    Favor: t_game('gift'),
-    Opart: t_game('opart'),
-    ExpGrowth: t_planner('common.normalReport'),
-    Equipment: t_game('equipment'),
-    TechNote: t_planner('label.techNote'),
-    TacticalBD: t_planner('label.tacticalBD'),
-    Material: t_planner('label.material'),
-    Coin: t_game('coin'),
-    Furniture: t_planner('label.furniture'),
-    AP: t_planner('common.ap'),
-  };
+  return useMemo(
+    () => ({
+      Gem: t_game('pyroxene'),
+      Credit: t_game('credit'),
+      SecretStone: t_game('eleph'),
+      Favor: t_game('gift'),
+      Opart: t_game('opart'),
+      ExpGrowth: t_planner('common.normalReport'),
+      Equipment: t_game('equipment'),
+      TechNote: t_planner('label.techNote'),
+      TacticalBD: t_planner('label.tacticalBD'),
+      Material: t_planner('label.material'),
+      Coin: t_game('coin'),
+      Furniture: t_planner('label.furniture'),
+      AP: t_planner('common.ap'),
+      Collectible: t_planner('label.collectible'),
+      Box: t_planner('label.box'),
+    }),
+    [t_game, t_planner],
+  );
 }
 
 function useSortOptions(): { value: SortKey; label: string }[] {
@@ -117,6 +119,21 @@ function chipGroup<T extends string>(key: FilterKey, label: string, options: Che
 export const chipClass = (pressed: boolean, dimmed: boolean, hasIcon = false) =>
   `inline-flex min-h-7 touch-manipulation items-center gap-1 rounded border py-0.5 text-xs ${hasIcon ? 'pl-1 pr-2' : 'px-2'} ${pressed ? (hasIcon ? 'border-ba-btn-blue-dark ring-1 ring-ba-btn-blue dark:border-ba-btn-blue' : 'border-ba-btn-blue bg-ba-btn-blue text-neutral-900') : 'border-neutral-300 dark:border-neutral-600'} ${dimmed ? 'opacity-50' : ''}`;
 
+const LINK = 'whitespace-nowrap text-xs text-blue-600 hover:underline dark:text-blue-400';
+
+/** An on/off option of the list below; `info` explains it in a tooltip on its own icon. */
+function Option({ checked, onChange, info, disabled = false, children }: { checked: boolean; onChange: (checked: boolean) => void; info?: string; disabled?: boolean; children: ReactNode }) {
+  return (
+    <span className={`inline-flex min-h-7 items-center gap-1 text-xs text-neutral-700 dark:text-neutral-200 ${disabled ? 'opacity-40' : ''}`}>
+      <label className={`flex items-center gap-1.5 whitespace-nowrap ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+        <Checkbox state={checked ? 'checked' : 'unchecked'} onChange={(e) => onChange(e.target.checked)} disabled={disabled} />
+        {children}
+      </label>
+      {info && <InfoTip text={info} />}
+    </span>
+  );
+}
+
 function SwatchDot({ option }: { option: CheckboxSelectOption<string> }) {
   if (option.colorClassName) return <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${option.colorClassName}`} />;
   if (option.color) return <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: option.color }} />;
@@ -128,8 +145,6 @@ interface InventoryFilterBarProps {
   onChangeSearchQuery: (v: string) => void;
   selectedTypes: Set<ItemType>;
   onChangeTypes: (types: Set<ItemType>) => void;
-  // Shortcut to the item scanner (/scanner/item) for auto-filling owned amounts from screenshots.
-  scannerLink: string;
   /** Party plans that are not over: how many count and how many there are. Links to the content view where they are edited. */
   raidPlanCount: { included: number; total: number };
   raidPlanLink: string;
@@ -151,7 +166,7 @@ interface InventoryFilterBarProps {
   students: StudentData;
   onTogglePlan: (uuid: string) => void;
   onSelectAllPlans: (selected: boolean) => void;
-  /** A single matrix-capable item type is picked, so the matrix layout can be offered. */
+  /** The listed item types include a matrix-capable one, so the matrix layout can be offered. */
   matrixAvailable: boolean;
   view: InventoryView;
   onChangeView: (view: InventoryView) => void;
@@ -192,7 +207,6 @@ export function InventoryFilterBar({
   onChangeSearchQuery,
   selectedTypes,
   onChangeTypes,
-  scannerLink,
   raidPlanCount,
   raidPlanLink,
   sortBy,
@@ -250,7 +264,6 @@ export function InventoryFilterBar({
   const [openGroup, setOpenGroup] = useState<FilterKey | null>(null);
   // The filter chips fold away like the student list; the active filters stay listed while folded.
   const [filtersOpen, setFiltersOpen] = useState(false);
-  // The sheet always compares with the goals, so its target controls stay on without the toggle.
   // The sheet compares with the goals and the outlook picks out what they lack, so both use them without the toggle.
   const targetActive = showTarget || view === 'table' || view === 'outlook';
   // Plans with no growth target at all (current === target everywhere) are noise in the picker —
@@ -293,7 +306,11 @@ export function InventoryFilterBar({
       const icon = iconKey ? renderItemIcon(iconKey, 5, 0) : null;
       return (
         <button key={option.value} type="button" aria-pressed={pressed} onClick={toggle} onDoubleClick={only} className={chipClass(pressed, count === 0 && !pressed, icon !== null)}>
-          {icon !== null && <ChipItemIcon picked={pressed}>{icon}</ChipItemIcon>}
+          {icon !== null && (
+            <ChipItemIcon picked={pressed} alwaysColored>
+              {icon}
+            </ChipItemIcon>
+          )}
           <SwatchDot option={option} />
           {option.label}
           <span className="tabular-nums opacity-60">{count}</span>
@@ -302,38 +319,11 @@ export function InventoryFilterBar({
     });
 
   return (
-    <div className="space-y-3 pb-3 mb-3 border-b border-neutral-100 dark:border-neutral-800">
+    <div className="mb-3 space-y-2 border-b border-neutral-200 pb-3 dark:border-neutral-800">
       <ChipIconFilter />
-      <div className="relative w-full sm:w-64">
-        <HiSearch className="absolute left-2 top-1/2 -translate-y-1/2 text-neutral-400" size={14} />
-        <ClearableInput
-          type="text"
-          value={searchQuery}
-          onValueChange={onChangeSearchQuery}
-          placeholder={t_planner('gacha.result_view.search_placeholder')}
-          className="w-full pl-7 pr-8 py-1.5 text-sm rounded-md border border-neutral-300 dark:border-neutral-600 bg-transparent dark:bg-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-400"
-        />
-      </div>
-      {/* Core controls — always visible; attribute filters live in the modal below */}
-      <div className="flex flex-wrap items-end gap-2">
-        {/* The outlook keeps its own order; the select stays in place (disabled) so the row doesn't shift between views. */}
-        <LabeledFilter label={t_mypage('raids.filters.sort')}>
-          <select
-            value={sortBy}
-            onChange={(e) => onChangeSortBy(e.target.value as SortKey)}
-            disabled={view === 'outlook'}
-            className="w-full rounded-md border border-neutral-300 dark:border-neutral-600 bg-transparent dark:bg-neutral-700 text-sm ios-compact-14 p-1 text-neutral-900 dark:text-white disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {sortOptions
-              .filter((o) => o.value !== 'deficit' || showTarget)
-              .map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-          </select>
-        </LabeledFilter>
-        <SegmentedToggle
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-1 border-b border-neutral-200 dark:border-neutral-700">
+        <Tabs
+          line={false}
           options={[
             { value: 'grid' as const, label: t_planner('materialTable.view.grid') },
             { value: 'table' as const, label: t_ui('table') },
@@ -343,111 +333,59 @@ export function InventoryFilterBar({
           value={view}
           onChange={onChangeView}
         />
-        {/* Student sections need the goals, which the sheet always compares with. */}
-        {view !== 'matrix' && view !== 'outlook' && targetActive && (
-          <SegmentedToggle
-            options={[
-              { value: 'type', label: t_planner('inventory.groupByType') },
-              { value: 'student', label: t_resources('studentGoals.byStudent') },
-            ]}
-            value={groupByStudent ? 'student' : 'type'}
-            onChange={(value) => onChangeGroupByStudent(value === 'student')}
-          />
-        )}
-        {/* Icon-only buttons with the caption above, like the sort select, so the row stays short on phones */}
-        <LabeledFilter label={t_ui('filter')}>
-          <button
-            type="button"
-            aria-expanded={filtersOpen}
-            aria-controls="inventory-filters"
-            aria-label={t_ui('filter')}
-            title={t_ui('filter')}
-            onClick={() => setFiltersOpen(!filtersOpen)}
-            className={`flex h-7 w-fit items-center gap-1 rounded border px-2 text-xs transition-colors ${filtersOpen ? 'border-neutral-900 dark:border-neutral-100' : 'border-neutral-300 text-neutral-600 hover:border-blue-400 hover:text-blue-600 dark:border-neutral-600 dark:text-neutral-300 dark:hover:text-blue-300'}`}
-          >
+        {/* The search takes the line above the tabs until both fit on one; then it sits at the right end. */}
+        <div className="order-first flex w-full items-center gap-2 sm:order-last sm:ml-auto sm:w-auto sm:pb-1">
+          <div className="relative min-w-0 flex-1 sm:w-56">
+            <HiSearch className="absolute left-2 top-1/2 z-1 -translate-y-1/2 text-neutral-400" size={14} aria-hidden />
+            <ClearableInput
+              type="text"
+              value={searchQuery}
+              onValueChange={onChangeSearchQuery}
+              placeholder={t_planner('gacha.result_view.search_placeholder')}
+              aria-label={t_planner('gacha.result_view.search_placeholder')}
+              className="h-7 w-full rounded-control border border-neutral-300 bg-white pl-7 pr-8 text-xs text-neutral-900 placeholder:text-neutral-400 dark:border-neutral-600 dark:bg-neutral-800 dark:text-white"
+            />
+          </div>
+          <Button aria-expanded={filtersOpen} aria-controls="inventory-filters" onClick={() => setFiltersOpen(!filtersOpen)} className="shrink-0">
             <HiOutlineAdjustmentsHorizontal className="h-3.5 w-3.5" aria-hidden />
+            {t_ui('filter')}
             {activeGroups.length > 0 && <span className="tabular-nums text-neutral-500 dark:text-neutral-400">{activeGroups.length}</span>}
-          </button>
-        </LabeledFilter>
-        <LabeledFilter label={t_planner('itemScanner.title')}>
-          <Link
-            to={scannerLink}
-            reloadDocument
-            aria-label={t_planner('itemScanner.title')}
-            title={t_planner('itemScanner.title')}
-            className="flex h-7 w-fit items-center rounded border border-neutral-300 px-2 text-neutral-600 transition-colors hover:border-blue-400 hover:text-blue-600 dark:border-neutral-600 dark:text-neutral-300 dark:hover:text-blue-300"
-          >
-            <RiCharacterRecognitionLine className="h-3.5 w-3.5" aria-hidden />
-          </Link>
-        </LabeledFilter>
+          </Button>
+        </div>
       </div>
 
-      {(filtersOpen || activeGroups.length > 0) && (
-        <div className="space-y-2">
-          {filtersOpen && (
-            <div id="inventory-filters" className="space-y-2">
-              <div className="flex flex-wrap items-center gap-1">
-                <span className="mr-1 text-xs text-neutral-500 dark:text-neutral-400">{typeGroup.label}</span>
-                <button type="button" aria-pressed={selectedTypes.size === 0} onClick={typeGroup.clear} className={chipClass(selectedTypes.size === 0, false)}>
-                  {t_ui('all')}
-                </button>
-                {renderChips(typeGroup)}
-              </div>
-              <div className="flex flex-wrap gap-x-3 gap-y-1">
-                {attributeGroups.map((group) => {
-                  const isOpen = openGroup === group.key;
-                  const active = group.selectedLabels.length > 0;
-                  return (
-                    <button
-                      key={group.key}
-                      type="button"
-                      aria-expanded={isOpen}
-                      aria-controls="inventory-filter-options"
-                      onClick={() => setOpenGroup(isOpen ? null : group.key)}
-                      className={`flex min-h-7 min-w-0 items-center gap-1 border-b py-0.5 text-xs ${isOpen ? 'border-ba-btn-blue-dark dark:border-ba-btn-blue' : 'border-neutral-200 dark:border-neutral-800'}`}
-                    >
-                      <span className={active ? 'font-medium' : 'text-neutral-600 dark:text-neutral-400'}>
-                        {group.label}
-                        {active && <>: {group.selectedLabels.length === 1 ? group.selectedLabels[0] : group.selectedLabels.length}</>}
-                      </span>
-                      <HiChevronDown className={`h-3 w-3 shrink-0 text-neutral-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} aria-hidden />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-          {/* While the filters are open this row keeps one line of space, so choosing or clearing filters does not shift the page. */}
-          {(filtersOpen || activeGroups.length > 0) && (
-            <div className="flex min-h-7 flex-wrap items-center gap-2" aria-label={t_students('activeFilters')}>
-              {activeGroups.map((group) => {
-                const label = `${group.label}: ${group.selectedLabels.join(' / ')}`;
-                return (
-                  <button
-                    key={group.key}
-                    type="button"
-                    onClick={group.clear}
-                    aria-label={t_students('removeFilter', { filter: label })}
-                    className="inline-flex min-h-7 items-center gap-1 rounded bg-neutral-100 px-2 text-xs dark:bg-neutral-800"
-                  >
-                    {label}
-                    <HiXMark className="h-4 w-4" aria-hidden />
-                  </button>
-                );
-              })}
-              {activeGroups.length > 1 && (
+      {filtersOpen && (
+        <div id="inventory-filters" className="space-y-2">
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-1 text-xs text-neutral-500 dark:text-neutral-400">{typeGroup.label}</span>
+            <button type="button" aria-pressed={selectedTypes.size === 0} onClick={typeGroup.clear} className={chipClass(selectedTypes.size === 0, false)}>
+              {t_ui('all')}
+            </button>
+            {renderChips(typeGroup)}
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {attributeGroups.map((group) => {
+              const isOpen = openGroup === group.key;
+              const active = group.selectedLabels.length > 0;
+              return (
                 <button
+                  key={group.key}
                   type="button"
-                  onClick={() => activeGroups.forEach((group) => group.clear())}
-                  className="inline-flex min-h-7 items-center gap-1 rounded border border-neutral-300 px-2 text-xs text-neutral-600 hover:border-ba-btn-blue dark:border-neutral-600 dark:text-neutral-300"
+                  aria-expanded={isOpen}
+                  aria-controls="inventory-filter-options"
+                  onClick={() => setOpenGroup(isOpen ? null : group.key)}
+                  className={`flex min-h-7 min-w-0 items-center gap-1 border-b py-0.5 text-xs ${isOpen ? 'border-ba-btn-blue-dark dark:border-ba-btn-blue' : 'border-neutral-200 dark:border-neutral-800'}`}
                 >
-                  {t_ui('reset')}
-                  <HiXMark className="h-4 w-4" aria-hidden />
+                  <span className={active ? 'font-medium' : 'text-neutral-600 dark:text-neutral-400'}>
+                    {group.label}
+                    {active && <>: {group.selectedLabels.length === 1 ? group.selectedLabels[0] : group.selectedLabels.length}</>}
+                  </span>
+                  <HiChevronDown className={`h-3 w-3 shrink-0 text-neutral-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} aria-hidden />
                 </button>
-              )}
-            </div>
-          )}
-          {filtersOpen && openedGroup && (
+              );
+            })}
+          </div>
+          {openedGroup && (
             <div id="inventory-filter-options" className="flex flex-wrap items-center gap-1 py-1">
               {renderChips(openedGroup)}
             </div>
@@ -455,95 +393,94 @@ export function InventoryFilterBar({
         </div>
       )}
 
-      {/* Target/goal section — visually separated so it doesn't compete with the attribute filters */}
-      <div className="flex flex-wrap items-center gap-2 pt-1">
-        {/* Always first so it keeps its place across views; disabled where the view lists items its own way. */}
-        <SegmentedToggle
-          options={[
-            { value: 'needed', label: t_planner('ui.inventoryFilterNeeded') },
-            { value: 'all', label: t_planner('ui.inventoryFilterAll') },
-          ]}
-          value={neededOnly ? 'needed' : 'all'}
-          onChange={(value) => onChangeNeededOnly(value === 'needed')}
-          disabled={neededOnlyDisabled}
-        />
-        {view !== 'table' && view !== 'outlook' && (
-          <ToggleButton active={showTarget} onClick={() => onToggleShowTarget(!showTarget)}>
-            {t_planner('inventory.targetComparison')}
-          </ToggleButton>
+      {/* How the list below is shown. What a view cannot use is disabled where it would come and go with another option. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {/* The outlook keeps its own order; the select stays in place (disabled) so the row doesn't shift between views. */}
+        <Select
+          value={sortBy}
+          onChange={(e) => onChangeSortBy(e.target.value as SortKey)}
+          disabled={view === 'outlook'}
+          aria-label={t_mypage('raids.filters.sort')}
+          title={t_mypage('raids.filters.sort')}
+          className="ios-compact-12"
+        >
+          {sortOptions
+            .filter((o) => o.value !== 'deficit' || showTarget)
+            .map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+        </Select>
+        {(view === 'grid' || view === 'matrix') && (
+          <Select value={displayMode} onChange={(e) => onChangeDisplayMode(e.target.value as DisplayMode)} disabled={!showTarget} className="ios-compact-12">
+            {DISPLAY_MODE_OPTIONS.map((m) => (
+              <option key={m} value={m}>
+                {t_planner(`inventory.displayMode.${m}`)}
+              </option>
+            ))}
+          </Select>
         )}
+        {/* Student sections need the goals, which the sheet always compares with. */}
+        {view !== 'matrix' && view !== 'outlook' && (
+          <SegmentedToggle
+            options={[
+              { value: 'type', label: t_planner('inventory.groupByType') },
+              { value: 'student', label: t_resources('studentGoals.byStudent') },
+            ]}
+            value={groupByStudent ? 'student' : 'type'}
+            onChange={(value) => onChangeGroupByStudent(value === 'student')}
+            disabled={!targetActive}
+          />
+        )}
+        <Option checked={neededOnly} onChange={onChangeNeededOnly} disabled={neededOnlyDisabled}>
+          {t_planner('ui.inventoryFilterNeeded')}
+        </Option>
         {view !== 'outlook' && (
-          <ToggleButton active={onlyNonZero} onClick={() => onToggleOnlyNonZero(!onlyNonZero)}>
+          <Option checked={onlyNonZero} onChange={onToggleOnlyNonZero}>
             {t_planner('inventory.onlyOwned')}
-          </ToggleButton>
+          </Option>
         )}
-        <ToggleButton active={carryUp} onClick={() => onToggleCarryUp(!carryUp)}>
-          <span className="flex items-center gap-1">
-            <HiArrowNarrowUp size={12} />
-            {t_planner('ui.carryUp')}
-            <Tooltip placement="top" trigger={['hover', 'click']} overlay={<span className="block max-w-xs text-[11px] leading-relaxed">{t_planner('ui.carryUpTooltip')}</span>}>
-              <span onClick={(e) => e.stopPropagation()} className="cursor-pointer opacity-60 hover:opacity-100 inline-flex items-center">
-                <FaInfoCircle size={11} />
-              </span>
-            </Tooltip>
-          </span>
-        </ToggleButton>
-        {showTarget && (view === 'grid' || view === 'matrix') && (
+        <Option checked={carryUp} onChange={onToggleCarryUp} info={t_planner('ui.carryUpTooltip')}>
+          {t_planner('ui.carryUp')}
+        </Option>
+        {(view === 'grid' || view === 'matrix') && (
           <>
-            <select
-              value={displayMode}
-              onChange={(e) => onChangeDisplayMode(e.target.value as DisplayMode)}
-              className="rounded-md border border-neutral-300 dark:border-neutral-600 bg-transparent dark:bg-neutral-700 text-xs ios-compact-12 p-1 text-neutral-900 dark:text-white"
-            >
-              {DISPLAY_MODE_OPTIONS.map((m) => (
-                <option key={m} value={m}>
-                  {t_planner(`inventory.displayMode.${m}`)}
-                </option>
-              ))}
-            </select>
-            <ToggleButton active={includeIncome} onClick={() => onToggleIncludeIncome(!includeIncome)}>
-              <span className="flex items-center gap-1">
-                {t_planner('inventory.includeExpectedIncome')}
-                <Tooltip
-                  placement="top"
-                  trigger={['hover', 'click']}
-                  overlay={<span className="block max-w-xs text-[11px] leading-relaxed">{t_planner('inventory.includeExpectedIncomeTooltip')}</span>}
-                >
-                  <span onClick={(e) => e.stopPropagation()} className="cursor-pointer opacity-60 hover:opacity-100 inline-flex items-center">
-                    <FaInfoCircle size={11} />
-                  </span>
-                </Tooltip>
-              </span>
-            </ToggleButton>
-            {includeIncome && (
-              <button onClick={onOpenAutoIncome} className="text-xs text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap">
+            <Option checked={showTarget} onChange={onToggleShowTarget}>
+              {t_planner('inventory.targetComparison')}
+            </Option>
+            <Option checked={includeIncome} onChange={onToggleIncludeIncome} disabled={!showTarget} info={t_planner('inventory.includeExpectedIncomeTooltip')}>
+              {t_planner('inventory.includeExpectedIncome')}
+            </Option>
+            {showTarget && includeIncome && (
+              <button type="button" onClick={onOpenAutoIncome} className={LINK}>
                 {t_planner('inventory.autoIncome.open')}
               </button>
             )}
           </>
         )}
         {targetActive && (
-          <>
-            <button onClick={() => setShowPlanPicker((v) => !v)} className="text-xs text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap">
+          <div className="flex min-h-7 items-center gap-3">
+            <button type="button" aria-expanded={showPlanPicker} onClick={() => setShowPlanPicker((v) => !v)} className={LINK}>
               {t_planner('inventory.selectPlans', { selected: selectedCount, total: plansWithTarget.length })}
             </button>
             {raidPlanCount.total > 0 && (
-              <Link to={raidPlanLink} className="text-xs text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap">
+              <Link to={raidPlanLink} className={LINK}>
                 {t_mypage('raids.plan.title')} ({raidPlanCount.included}/{raidPlanCount.total})
               </Link>
             )}
-          </>
+          </div>
         )}
       </div>
       {targetActive && showPlanPicker && (
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => onSelectAllPlans(true)} className="text-xs text-blue-600 dark:text-blue-400 hover:underline">
+          <button type="button" onClick={() => onSelectAllPlans(true)} className={LINK}>
             {t_ui('selectAll')}
           </button>
           <button onClick={() => onSelectAllPlans(false)} className="text-xs text-neutral-400 hover:underline">
             {t_ui('deselectAll')}
           </button>
-          <div className="flex flex-wrap justify-center gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {plansWithTarget.length === 0 && <span className="text-xs text-neutral-400 dark:text-neutral-500">{t_planner('ui.noStudentGrowthPlan')}</span>}
             {plansWithTarget.map((p) => {
               const name = p.studentId ? (students[p.studentId]?.Name ?? `#${p.studentId}`) : t_ui('none');
@@ -555,6 +492,32 @@ export function InventoryFilterBar({
               );
             })}
           </div>
+        </div>
+      )}
+      {/* While the filters are open this row keeps one line of space, so choosing or clearing filters does not shift the page. */}
+      {(filtersOpen || activeGroups.length > 0) && (
+        <div className="flex min-h-7 flex-wrap items-center gap-2" aria-label={t_students('activeFilters')}>
+          {activeGroups.map((group) => {
+            const label = `${group.label}: ${group.selectedLabels.join(' / ')}`;
+            return (
+              <button
+                key={group.key}
+                type="button"
+                onClick={group.clear}
+                aria-label={t_students('removeFilter', { filter: label })}
+                className="inline-flex min-h-7 items-center gap-1 rounded bg-neutral-100 px-2 text-xs dark:bg-neutral-800"
+              >
+                {label}
+                <HiXMark className="h-4 w-4" aria-hidden />
+              </button>
+            );
+          })}
+          {activeGroups.length > 1 && (
+            <Button onClick={() => activeGroups.forEach((group) => group.clear())}>
+              {t_ui('reset')}
+              <HiXMark className="h-4 w-4" aria-hidden />
+            </Button>
+          )}
         </div>
       )}
     </div>

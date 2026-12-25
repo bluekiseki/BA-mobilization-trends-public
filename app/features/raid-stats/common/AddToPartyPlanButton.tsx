@@ -4,13 +4,15 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { FiCheck, FiMoreHorizontal } from 'react-icons/fi';
 import { ClientOnly } from '~/components/common/ClientOnly';
-import { ConfirmDialog } from '~/components/common/ConfirmDialog';
-import { RaidIndicators } from '~/components/raid/RaidIndicators';
-import { raidArmors } from '~/components/raid/raidArmor';
+import { ConfirmDialog } from '~/components/ui/ConfirmDialog';
+import { armorColors, raidArmors } from '~/components/raid/raidArmor';
 import { buildRaidOptions, splitRaidOptionsByArmor, type RaidPlanChoice } from '~/features/my/raids/raidOptions';
 import { MAX_RAID_PLAN_PARTIES, MAX_RAID_PLANS, createRaidPlanId, useRaidPlanStore } from '~/store/planner/useRaidPlanStore';
-import { hasStudents } from '~/features/my/raids/raidTeamUtils';
-import { IconSelect, type IconSelectGroup, type IconSelectOption } from '~/features/event-planner/components/IconSelect';
+import { useGlobalStore } from '~/store/planner/useGlobalStore';
+import type { RaidOption } from '~/features/my/raids/RaidHistoryTable';
+import { copyPartiesToClipboard, hasStudents } from '~/features/my/raids/raidTeamUtils';
+import { SearchableSelect, type SearchableSelectOption } from '~/components/ui/SearchableSelect';
+import { RaidOptionContent, splitRaidLabel, useRaidModeLabel } from '~/components/raid/RaidOptionContent';
 import { PartyMetaFields } from './PartyMetaFields';
 import { RaidTeamsEditor } from '~/features/my/raids/RaidTeamsEditor';
 import { PartyGrowthLine } from '~/features/raid-stats/live/PartyGrowthDialog';
@@ -19,7 +21,8 @@ import type { Student, StudentData } from '~/types/plannerData';
 import type { RaidHistoryTeam, RaidType } from '~/types/raidHistory';
 import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
-import { RAID_PLAN_SERVER_LABEL, gmt9Today } from '~/utils/raidPlanGoals';
+import { RAID_PLAN_SERVER_LABEL, gmt9Today, suggestPartyStudentBuild } from '~/utils/raidPlanGoals';
+import { IconButton } from '~/components/ui/IconButton';
 
 type SourceType = 'raid' | 'eraid';
 
@@ -63,26 +66,31 @@ interface PlanMenuProps {
   meta?: PartyPlanMeta | (() => PartyPlanMeta);
 }
 
-/** The raid choices in schedule order, each with its kind, dates and armor shield. */
-export function choiceGroups(choices: RaidPlanChoice[], tGame: (key: RaidType) => string, predLabel: string, day: (time: string) => string): IconSelectGroup[] {
-  const options: IconSelectOption[] = choices.map((choice) => ({
-    value: choice.key,
-    label: `${tGame(choice.option.type)} ${choice.label} (${day(choice.option.startTime)}~${day(choice.option.endTime)})${choice.option.prediction ? ` · ${predLabel}` : ''}`,
-    icon: <RaidIndicators armors={choice.armorType ? [choice.armorType] : choice.option.armors?.length ? choice.option.armors : raidArmors({ Id: choice.option.id })} terrains={[]} />,
-  }));
-  return [{ options }];
+/** The raid choices in schedule order, each with its kind, dates and armor colors. */
+export function choiceOptions(choices: RaidPlanChoice[], modeLabel: (type: RaidType) => string, predLabel: string, day: (time: string) => string): SearchableSelectOption[] {
+  return choices.map((choice) => {
+    const mode = modeLabel(choice.option.type);
+    const { number, title } = splitRaidLabel(choice.label);
+    const meta = `${number} · ${day(choice.option.startTime)}~${day(choice.option.endTime)}${choice.option.prediction ? ` · ${predLabel}` : ''}`;
+    const armors = choice.armorType ? [choice.armorType] : choice.option.armors?.length ? choice.option.armors : raidArmors({ Id: choice.option.id });
+    const colors = armors.flatMap((armor) => (armorColors[armor] ? [armorColors[armor]] : []));
+    return { id: choice.key, label: [mode, title, meta].join(' · '), content: <RaidOptionContent mode={mode} title={title} colors={colors} meta={meta} /> };
+  });
 }
 
 function PlanMenuButton({ teams, sourceType, source, meta }: PlanMenuProps) {
+  const modeLabel = useRaidModeLabel();
   const day = useScheduleDay();
   const { t, i18n } = useTranslation('mypage');
   const { t: t_c } = useTranslation('common');
+  const { t: t_ui } = useTranslation('ui');
   const { t: t_g } = useTranslation('game');
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [copyResult, setCopyResult] = useState<'copied' | 'failed' | null>(null);
   const [added, setAdded] = useState<PlanServer | null>(null);
   // The raid choice that opens after a server is picked
-  const [picker, setPicker] = useState<{ server: PlanServer; choices: RaidPlanChoice[]; key: string; teams: RaidHistoryTeam[]; meta: PartyPlanMeta | undefined } | null>(null);
+  const [picker, setPicker] = useState<{ server: PlanServer; schedule: RaidOption[]; choices: RaidPlanChoice[]; key: string; teams: RaidHistoryTeam[]; meta: PartyPlanMeta | undefined } | null>(null);
   const [students, setStudents] = useState<Record<string, Student>>({});
   const [loading, setLoading] = useState(false);
   const plans = useRaidPlanStore((state) => state.plans);
@@ -129,10 +137,24 @@ function PlanMenuButton({ teams, sourceType, source, meta }: PlanMenuProps) {
     return () => window.clearTimeout(timer);
   }, [added]);
 
+  useEffect(() => {
+    if (copyResult !== 'copied') return;
+    const timer = window.setTimeout(() => setAnchor(null), 1200);
+    return () => window.clearTimeout(timer);
+  }, [copyResult]);
+
+  const copyParties = () => {
+    copyPartiesToClipboard((typeof teams === 'function' ? teams() : teams).filter(hasStudents)).then(
+      () => setCopyResult('copied'),
+      () => setCopyResult('failed'),
+    );
+  };
+
   const open = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     if (anchor) return setAnchor(null);
     setFailed(false);
+    setCopyResult(null);
     const rect = event.currentTarget.getBoundingClientRect();
     // Opens below the button, aligned to its right edge, and stays inside the viewport
     setAnchor({ x: Math.max(4, Math.min(rect.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 4)), y: rect.bottom + 2 });
@@ -145,12 +167,12 @@ function PlanMenuButton({ teams, sourceType, source, meta }: PlanMenuProps) {
     setFailed(false);
     try {
       const start = Date.now();
-      const res = await fetch(`/api/calendar/v2?type=widget&server=${server}&start=${start}&end=${start + LOOKUP_DAYS * 86_400_000}`);
+      const res = await fetch(`/api/calendar/v2?type=all&server=${server}&start=${start}&end=${start + LOOKUP_DAYS * 86_400_000}`);
       if (!res.ok) throw new Error('schedule');
-      const json: { data: { tracks: { raid?: ScheduleItemV2[] } } } = await res.json();
-      const options = buildRaidOptions(server, json.data.tracks.raid ?? [], i18n.language as Locale, i18n)
-        .filter((option) => isAssault(option.type) && option.endDate >= today)
-        .sort((a, b) => a.startDate.localeCompare(b.startDate));
+      const json: { data: { tracks: { raid?: ScheduleItemV2[]; multifloor?: ScheduleItemV2[] } } } = await res.json();
+      // Every kind of raid is kept: plans of any kind can come before the chosen raid
+      const schedule = buildRaidOptions(server, [...(json.data.tracks.raid ?? []), ...(json.data.tracks.multifloor ?? [])], i18n.language as Locale, i18n);
+      const options = schedule.filter((option) => isAssault(option.type) && option.endDate >= today).sort((a, b) => a.startDate.localeCompare(b.startDate));
       const choices = splitRaidOptionsByArmor(options);
       if (choices.length === 0) throw new Error('no raid');
       // The record's own raid is the default wherever it is still scheduled. Total assault seasons are numbered differently
@@ -163,7 +185,7 @@ function PlanMenuButton({ teams, sourceType, source, meta }: PlanMenuProps) {
       const own = sameRaid.find((choice) => choice.armorType === source?.armorType) ?? sameRaid[0];
       setAnchor(null);
       const sourceTeams = typeof teams === 'function' ? teams() : teams;
-      setPicker({ server, choices, key: (own ?? choices[0]).key, teams: sourceTeams, meta: typeof meta === 'function' ? meta() : meta });
+      setPicker({ server, schedule, choices, key: (own ?? choices[0]).key, teams: sourceTeams, meta: typeof meta === 'function' ? meta() : meta });
     } catch {
       setFailed(true);
     } finally {
@@ -216,21 +238,23 @@ function PlanMenuButton({ teams, sourceType, source, meta }: PlanMenuProps) {
   // The plan this party would join is already full, or a new plan would exceed the plan limit
   const selectedPlan =
     picker && selectedChoice ? plans.find((plan) => plan.server === picker.server && plan.raidId === selectedChoice.option.id && plan.armorType === selectedChoice.armorType) : undefined;
+  // Default growth of a student picked by hand; the students copied from the record keep the record's growth
+  const suggestBuild = (studentId: number) =>
+    suggestPartyStudentBuild(studentId, {
+      server: picker?.server ?? '',
+      startDate: selectedChoice?.option.startDate,
+      plans,
+      growthPlans: useGlobalStore.getState().growthPlans,
+      today: gmt9Today(),
+      periodOf: (plan) => picker?.schedule.find((option) => option.server === plan.server && option.id === plan.raidId),
+    });
   const planFull = selectedPlan ? selectedPlan.parties.length >= MAX_RAID_PLAN_PARTIES : plans.length >= MAX_RAID_PLANS;
 
   return (
     <>
-      <button
-        type="button"
-        onClick={open}
-        aria-label={t('raids.plan.addFromRecord')}
-        aria-haspopup="menu"
-        aria-expanded={anchor !== null}
-        title={t('raids.plan.addFromRecord')}
-        className="flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 dark:text-neutral-500 dark:hover:bg-neutral-700 dark:hover:text-neutral-200"
-      >
+      <IconButton onClick={open} aria-haspopup="menu" aria-expanded={anchor !== null} label={t('raids.plan.addFromRecord')} size="xs">
         <FiMoreHorizontal size={16} />
-      </button>
+      </IconButton>
       {anchor &&
         createPortal(
           // Portal events still bubble through the React tree, so stop them from reaching clickable cards
@@ -239,7 +263,7 @@ function PlanMenuButton({ teams, sourceType, source, meta }: PlanMenuProps) {
             style={{ left: anchor.x, top: anchor.y, width: MENU_WIDTH }}
             onPointerDown={(event) => event.nativeEvent.stopImmediatePropagation()}
             onClick={(event) => event.stopPropagation()}
-            className="fixed z-50 rounded border border-neutral-300 bg-white py-1 text-xs dark:border-neutral-600 dark:bg-neutral-900"
+            className="fixed z-10000 rounded border border-neutral-300 bg-white py-1 text-xs dark:border-neutral-600 dark:bg-neutral-900"
           >
             {SERVERS.map((server) => (
               <button
@@ -254,6 +278,14 @@ function PlanMenuButton({ teams, sourceType, source, meta }: PlanMenuProps) {
               </button>
             ))}
             {failed && <p className="px-3 py-1 text-neutral-500 dark:text-neutral-400">{t('raids.plan.noRaidToAdd')}</p>}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={copyParties}
+              className="block w-full px-3 py-1.5 text-left text-neutral-800 hover:bg-neutral-100 dark:text-neutral-100 dark:hover:bg-neutral-800"
+            >
+              {copyResult === 'copied' ? t_ui('copied') : copyResult === 'failed' ? t('externalEdit.copyFailed') : t('raids.plan.copyParty')}
+            </button>
           </div>,
           document.body,
         )}
@@ -273,7 +305,16 @@ function PlanMenuButton({ teams, sourceType, source, meta }: PlanMenuProps) {
             {added ? (
               <FiCheck aria-hidden size={16} className="mt-3 text-green-700 dark:text-green-400" />
             ) : (
-              <IconSelect className="mt-3" value={picker.key} onChange={(key) => setPicker({ ...picker, key })} groups={choiceGroups(picker.choices, t_g, t_c('pred'), day)} />
+              <SearchableSelect
+                className="relative mt-3"
+                options={choiceOptions(picker.choices, modeLabel, t_c('pred'), day)}
+                value={picker.key}
+                onSelect={(key) => setPicker({ ...picker, key })}
+                inputId="add-to-party-raid"
+                listboxId="add-to-party-raid-list"
+                placeholder={t_g('raid')}
+                noResultsText={t_ui('noResults')}
+              />
             )}
             {!added && selectedChoice && (
               <div className="mt-3 border-t border-neutral-100 pt-2 dark:border-neutral-800">
@@ -303,6 +344,7 @@ function PlanMenuButton({ teams, sourceType, source, meta }: PlanMenuProps) {
                     students={students}
                     raidType={selectedChoice.option.type}
                     activeArmorType={selectedChoice.armorType}
+                    getSuggestedStudentBuild={suggestBuild}
                     compact
                   />
                   <PartyGrowthLine
@@ -321,7 +363,7 @@ function PlanMenuButton({ teams, sourceType, source, meta }: PlanMenuProps) {
   );
 }
 
-/** A small "more" button whose context-style menu copies a recorded party into a candidate party of a planned raid. */
+/** A small "more" button whose context-style menu adds a recorded party to a planned raid or copies it to the clipboard. */
 export function AddToPartyPlanButton(props: PlanMenuProps) {
   return (
     <ClientOnly fallback={<span className="inline-block h-6 w-6" />}>

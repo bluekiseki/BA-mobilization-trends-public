@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Checkbox } from '~/components/ui/Checkbox';
 import { COIN_SHOP_DEFS } from '~/data/elephSources';
 import { AUTO_BUY_COIN_SHOPS, type CoinShopMonthly } from '~/utils/itemOutlook';
 
@@ -18,8 +19,8 @@ interface ShopAutoBuyToggleProps {
 export function ShopAutoBuyToggle({ checked, onChange }: ShopAutoBuyToggleProps) {
   const { t } = useTranslation('resources');
   return (
-    <label className="flex items-center gap-2 text-sm text-neutral-700 dark:text-neutral-200">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <label className="flex w-fit cursor-pointer items-center gap-1.5 text-xs text-neutral-700 dark:text-neutral-200">
+      <Checkbox state={checked ? 'checked' : 'unchecked'} onChange={(e) => onChange(e.target.checked)} />
       {t('autoBuy.jfd')}
     </label>
   );

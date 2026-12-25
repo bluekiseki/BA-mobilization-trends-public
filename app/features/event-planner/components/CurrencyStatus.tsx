@@ -6,8 +6,9 @@ import type { EventData, IconData } from '~/types/plannerData';
 import { getLocalizeEtcName } from '../../../utils/locale';
 import { useTranslation } from 'react-i18next';
 import type { Locale } from '~/utils/i18n/config';
-import { CustomNumberInput } from '../../../components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import type { WithNonNullable } from '~/utils/WithNonNullable';
+import { Button } from '~/components/ui/Button';
 
 interface CurrencyStatusProps {
   eventData: WithNonNullable<EventData, 'currency'>;
@@ -45,12 +46,7 @@ export const CurrencyStatus = ({
         //  ref={ref}
       >
         <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100">{t('ui.remainingCurrency')}</h2>
-        <button
-          onClick={() => setIsEditing(!isEditing)}
-          className="text-xs font-semibold bg-neutral-200 hover:bg-neutral-300 text-neutral-700 dark:bg-neutral-700 dark:hover:bg-neutral-600 dark:text-neutral-300 px-3 py-1 rounded-md transition-colors"
-        >
-          {isEditing ? t('button.confirmInput') : t('ui.initialAmount')}
-        </button>
+        <Button onClick={() => setIsEditing(!isEditing)}>{isEditing ? t('button.confirmInput') : t('ui.initialAmount')}</Button>
       </div>
 
       <div className="flex flex-wrap gap-x-6 gap-y-2">
@@ -74,7 +70,7 @@ export const CurrencyStatus = ({
                 </div>
                 {isEditing && (
                   <div className="mt-1">
-                    <CustomNumberInput
+                    <PlainNumberInput
                       // type="number"
                       value={ownedCurrency[itemId] || null}
                       onChange={(e) => handleOwnedChange(itemId, String(e))}

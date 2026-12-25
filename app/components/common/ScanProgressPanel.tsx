@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Button } from '~/components/ui/Button';
 
 interface Props {
   step: string;
@@ -20,14 +21,7 @@ export function ScanProgressPanel({ step, percent, onCancel, cancelLabel, childr
         </span>
         <span className="flex items-center gap-2 shrink-0">
           {percent != null && `${percent}%`}
-          {onCancel && (
-            <button
-              onClick={onCancel}
-              className="px-2 py-0.5 text-xs font-semibold text-neutral-600 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200 border border-neutral-300 dark:border-neutral-600 hover:border-neutral-500 dark:hover:border-neutral-400"
-            >
-              {cancelLabel}
-            </button>
-          )}
+          {onCancel && <Button onClick={onCancel}>{cancelLabel}</Button>}
         </span>
       </div>
       <div

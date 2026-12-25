@@ -4,6 +4,7 @@ import { useIsHydrated } from '~/hooks/useIsHydrated';
 import { CONTENT_START, formatDisplayDate } from '~/utils/displayTime';
 import { scheduleMs } from '~/features/inventory/logic/plannerDate';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { buildGameLabelMap, combatTypeKeys } from '~/utils/i18n/gameLabels';
 import { difficultyInfo } from './Difficulty';
 
 export const typecolor = {
@@ -14,34 +15,12 @@ export const typecolor = {
   CompositeArmor: '#137973',
 };
 
-export const type_translation = {
-  LightArmor: { en: 'Light Armor', ko: '경장갑', ja: '軽装備', zh_Hant: '輕型護甲' },
-  HeavyArmor: { en: 'Heavy Armor', ko: '중장갑', ja: '重装甲', zh_Hant: '重型裝甲' },
-  Unarmed: { en: 'Special Armor', ko: '특수장갑', ja: '特殊装甲', zh_Hant: '特殊裝甲' },
-  ElasticArmor: { en: 'Elastic Armor', ko: '탄력장갑', ja: '弾力装甲', zh_Hant: '彈性裝甲' },
-  CompositeArmor: { en: 'Composite Armor', ko: '복합장갑', ja: '複合装甲', zh_Hant: 'Composite' },
-  Explosion: { en: 'Explosive', ko: '폭발', ja: '爆発', zh_Hant: '爆炸' },
-  Pierce: { en: 'Piercing', ko: '관통', ja: '貫通', zh_Hant: '貫通' },
-  Mystic: { en: 'Mystic', ko: '신비', ja: '神秘', zh_Hant: '神祕' },
-  Sonic: { en: 'Sonic', ko: '진동', ja: '振動', zh_Hant: '振動' },
-  Chemical: { en: 'Chemical', ko: '분해', ja: '分解', zh_Hant: '分解' },
-};
-export const type_translation_sorted = {
-  LightArmor: { en: 'Light', ko: '경장', ja: '軽装', zh_Hant: '輕型' },
-  HeavyArmor: { en: 'Heavy', ko: '중장', ja: '重装', zh_Hant: '重型' },
-  Unarmed: { en: 'Special', ko: '특장', ja: '特殊', zh_Hant: '特殊' },
-  ElasticArmor: { en: 'Elastic', ko: '탄력', ja: '弾力', zh_Hant: '彈性' },
-  CompositeArmor: { en: 'Composite', ko: '복합', ja: '複合', zh_Hant: 'Composite' },
-};
+type ArmorType = keyof typeof typecolor;
 
-// Tab labels: full names, except English drops "Armor" to keep tabs short
-export const type_translation_tab = {
-  LightArmor: { ...type_translation.LightArmor, en: 'Light' },
-  HeavyArmor: { ...type_translation.HeavyArmor, en: 'Heavy' },
-  Unarmed: { ...type_translation.Unarmed, en: 'Special' },
-  ElasticArmor: { ...type_translation.ElasticArmor, en: 'Elastic' },
-  CompositeArmor: { ...type_translation.CompositeArmor, en: 'Composite' },
-};
+const armorTypes = Object.keys(typecolor) as ArmorType[];
+export const type_translation = buildGameLabelMap(combatTypeKeys, (game, type) => game.combatType[type]?.full);
+export const type_translation_sorted = buildGameLabelMap(armorTypes, (game, type) => game.combatType[type]?.short);
+export const type_translation_tab = buildGameLabelMap(armorTypes, (game, type, locale) => game.combatType[type]?.[locale === 'en' ? 'short' : 'full']);
 
 /**
  * Whether raid dates are shown in UTC+9: when forced, and before hydration so the first client render matches the cached server HTML.

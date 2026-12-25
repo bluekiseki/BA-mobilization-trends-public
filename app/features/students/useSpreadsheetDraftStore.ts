@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { isLarger, type GrowthPlan } from '../../store/planner/useGlobalStore';
+import { readStat } from './spreadsheet/statPath';
 import { normalizePlan } from '~/utils/student/recruitState';
 
 interface SpreadsheetDraftState {
@@ -33,7 +34,16 @@ export const useSpreadsheetDraftStore = create<SpreadsheetDraftState>((set, get)
       const newPlans = state.draftPlans.map((p) => {
         if (p.uuid === uuid) {
           const newPlan = JSON.parse(JSON.stringify(p)) as GrowthPlan;
-          const [main, sub] = field.split('.');
+          const [main, sub, stat] = field.split('.');
+
+          if (stat) {
+            // One number inside an object field (potential.hp); only its own target follows
+            const side = newPlan[main as 'current' | 'target'] as unknown as Record<string, Record<string, unknown>>;
+            side[sub][stat] = value;
+            const currentStat = readStat(newPlan.current, `${sub}.${stat}`);
+            if (currentStat > readStat(newPlan.target, `${sub}.${stat}`)) (newPlan.target as unknown as Record<string, Record<string, number>>)[sub][stat] = currentStat;
+            return normalizePlan(newPlan);
+          }
 
           if (sub) {
             const section = newPlan[main as keyof GrowthPlan] as Record<string, unknown>;
@@ -45,6 +55,9 @@ export const useSpreadsheetDraftStore = create<SpreadsheetDraftState>((set, get)
               newPlan.target.gear = 0;
             }
           }
+
+          // Optional on both sides, so a target that is not set yet has to follow as well
+          if (sub === 'engrave') newPlan.target.engrave = Math.max(readStat(newPlan.current, sub), readStat(newPlan.target, sub));
 
           // Clamp targets to the current values.
           const currentVal = newPlan.current[sub as keyof typeof newPlan.current];

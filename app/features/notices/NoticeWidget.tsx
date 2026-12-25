@@ -6,6 +6,9 @@ import type { Locale } from '~/utils/i18n/config';
 import { localeLink } from '~/utils/localeLink';
 import type { NoticesResponse } from '~/features/notices/types';
 import { NoticeListItem } from '~/features/notices/NoticeListItem';
+import { Tabs } from '~/components/ui/Tabs';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
+import { Select } from '~/components/ui/Select';
 
 export const LOCALE_DEFAULT_REGION: Record<Locale, string> = { en: 'Global', ko: 'KR', ja: 'JP', 'zh-Hant': 'TW' };
 
@@ -67,47 +70,15 @@ export function NoticeWidget() {
       {/* Toolbar */}
       <div className="flex flex-col border-b border-neutral-100 dark:border-neutral-700 px-3 sm:flex-row sm:items-center sm:justify-between">
         {/* Server Tab */}
-        <div className="flex">
-          {servers.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => setRegion(s.id)}
-              className={`px-2.5 py-2.5 text-xs font-bold border-b-2 transition-all ${
-                region === s.id
-                  ? 'border-neutral-900 dark:border-neutral-100 text-neutral-900 dark:text-neutral-100'
-                  : 'border-transparent text-neutral-400 dark:text-neutral-500 hover:text-neutral-600 dark:hover:text-neutral-300'
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
+        <Tabs size="sm" line={false} options={servers.map((s) => ({ value: s.id, label: s.label }))} value={region} onChange={setRegion} />
 
         {/* Type + Sort */}
         <div className="flex items-center gap-2 shrink-0 pb-2 sm:pb-0">
-          <div className="flex gap-0.5">
-            {types.map((type) => (
-              <button
-                key={type.id}
-                onClick={() => setPostType(type.id)}
-                className={`px-2 py-0.5 text-xs font-bold rounded transition-all ${
-                  postType === type.id
-                    ? 'bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900'
-                    : 'text-neutral-400 dark:text-neutral-500 hover:text-neutral-600 dark:hover:text-neutral-300'
-                }`}
-              >
-                {type.label}
-              </button>
-            ))}
-          </div>
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-            className="text-xs ios-compact-12 font-bold text-neutral-400 dark:text-neutral-500 bg-transparent outline-none cursor-pointer hover:text-neutral-600 dark:hover:text-neutral-300"
-          >
+          <SegmentedToggle options={types.map((type) => ({ value: type.id, label: type.label }))} value={postType} onChange={setPostType} size="xs" />
+          <Select value={sort} onChange={(e) => setSort(e.target.value)} variant="plain" size="xs" className="ios-compact-12">
             <option value="new">{t('sort.new')}</option>
             <option value="modified">{t('sort.modified')}</option>
-          </select>
+          </Select>
         </div>
       </div>
 

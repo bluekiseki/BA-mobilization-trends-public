@@ -7,6 +7,8 @@ import type { EventData, IconData, TransactionEntry, StudentData } from '~/types
 import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
 import { FUNGIBLE_POOLS, compactSubPool } from '~/utils/groupMaterialNeeds';
 import type { TFunction } from 'i18next';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 interface FinalResultsDisplayProps {
   acquiredItemsResult: {
@@ -154,31 +156,21 @@ export const FinalResultsDisplay = ({ acquiredItemsResult, eventData, iconData, 
       {/* Controls */}
       <div className="flex items-center gap-2 mb-3">
         {/* Sort toggle */}
-        <div className="flex items-center rounded-lg overflow-hidden border border-neutral-200 dark:border-neutral-700 text-[11px]">
-          {(['priority', 'id'] as SortMode[]).map((mode) => (
-            <button
-              key={mode}
-              onClick={() => setSortMode(mode)}
-              className={`px-2 py-1 transition-colors ${sortMode === mode ? 'bg-blue-500 text-white font-semibold' : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-700'}`}
-            >
-              {mode === 'priority' ? t('ui.sortByPriority', 'Priority') : 'ID'}
-            </button>
-          ))}
-        </div>
+        <SegmentedToggle
+          options={[
+            { value: 'priority', label: t('ui.sortByPriority', 'Priority') },
+            { value: 'id', label: 'ID' },
+          ]}
+          value={sortMode}
+          onChange={setSortMode}
+          size="xs"
+        />
 
         {/* Carry-up toggle */}
-        <button
-          onClick={() => setCarryUp((v) => !v)}
-          className={`flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] transition-colors ${
-            carryUp
-              ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 font-semibold'
-              : 'border-neutral-200 dark:border-neutral-700 text-neutral-500 dark:text-neutral-400 hover:border-neutral-400'
-          }`}
-          title={t('ui.carryUpTooltip', 'Carry up: consolidate lower-tier items into higher-tier equivalents')}
-        >
+        <ToggleButton onClick={() => setCarryUp((v) => !v)} active={carryUp} title={t('ui.carryUpTooltip', 'Carry up: consolidate lower-tier items into higher-tier equivalents')}>
           <HiArrowNarrowUp size={12} />
           {t('ui.carryUp', 'Carry-up')}
-        </button>
+        </ToggleButton>
       </div>
 
       {!showDetails ? (

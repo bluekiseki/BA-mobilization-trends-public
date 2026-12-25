@@ -1,8 +1,9 @@
 import type { GrowthPlan } from '~/store/planner/useGlobalStore';
 import type { EventData, Student, StudentData } from '~/types/plannerData';
 import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
-import { calculateAffectionExp, calculatedGrowthNeeds, getStudentsUsingMaterial } from '~/utils/calculatedGrowthNeeds';
+import { calculatedGrowthNeeds, getStudentsUsingMaterial } from '~/utils/calculatedGrowthNeeds';
 import { splitItemKey } from '~/utils/itemType';
+import { affectionDeficit } from '~/utils/student/jointAffection';
 import { buildGiftToStudentsMap, filterGiftStudentsForDisplay, type GiftStudentEntry } from '~/utils/student/giftStudents';
 import { isStudentElephKey, type buildResourceEntries } from '~/features/inventory/logic/inventoryDashboard';
 
@@ -58,7 +59,7 @@ export function calcEditingPerStudentNeeds({ editingKey, editingGiftStudents, gi
       .filter((p) => p.studentId != null && (likes.get(p.studentId) ?? 0) > 0)
       .map((p) => {
         const studentId = p.studentId as number;
-        const deficit = Math.max(calculateAffectionExp(p.current.affection, p.target.affection) - p.current.affectionExp, 0);
+        const deficit = affectionDeficit(p);
         const amount = Math.ceil(deficit / (likes.get(studentId) as number));
         return { studentId, planUuid: p.uuid, isSelected: p.isSelected ?? false, amount, name: students[studentId]?.Name ?? `#${studentId}` };
       })

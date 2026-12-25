@@ -7,11 +7,12 @@ import type { Character } from '~/types/raidReport';
 import { useGlobalStore, type GrowthPlan } from '~/store/planner/useGlobalStore';
 import type { Student } from '~/types/plannerData';
 import { CombatStylePortrait } from '~/components/student/CombatStylePortrait';
+import { exMaxLevelOf } from '~/utils/student/engrave';
 import { isUnrecruited } from '~/utils/student/recruitState';
 
-export const formatSkills = (s: { ex: number; normal: number; passive: number; sub: number }) => {
+export const formatSkills = (s: { ex: number; normal: number; passive: number; sub: number }, studentId: number | null) => {
   const f = (val: number, max: number) => (val === max ? 'M' : val);
-  return `${f(s.ex, 5)}${f(s.normal, 10)}${f(s.passive, 10)}${f(s.sub, 10)}`;
+  return `${f(s.ex, exMaxLevelOf(studentId))}${f(s.normal, 10)}${f(s.passive, 10)}${f(s.sub, 10)}`;
 };
 
 export const formatEquip = (eq: number[]) => eq.join(' ');
@@ -138,7 +139,7 @@ export const StudentGridCard = ({ plan, studentInfo, onClick }: { plan: GrowthPl
           <StatChange label={<FaHeart className="inline text-pink-400" size={8} />} current={plan.current.affection} target={plan.target.affection} targetOnly={unrecruited} />
         </div>
         <div className="mb-1 min-w-0 text-center">
-          <StatChange current={formatSkills(plan.current)} target={formatSkills(plan.target)} targetOnly={unrecruited} />
+          <StatChange current={formatSkills(plan.current, plan.studentId)} target={formatSkills(plan.target, plan.studentId)} targetOnly={unrecruited} />
         </div>
         <div className="min-w-0 text-center text-[9px]">
           <StatChange current={plan.current.equipment} target={plan.target.equipment} labelFn={formatEquip} targetOnly={unrecruited} />

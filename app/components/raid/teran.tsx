@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getLocaleShortName, type Locale, type LocaleShortName } from '~/utils/i18n/config';
+import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { buildGameLabelMap, terrainKeys } from '~/utils/i18n/gameLabels';
 const indoorIcon = (
   <svg width="100%" height="100%" viewBox="0 0 340 340" xmlns="http://www.w3.org/2000/svg">
     <path stroke="currentColor" fill="none" strokeWidth="18px" d="M 62.412 170.828 L 175.115 91.245 L 284.851 167.862"></path>
@@ -36,16 +37,12 @@ const outdoorIcon = (
   </svg>
 );
 
-export type Terrain = 'Indoor' | 'Outdoor' | 'Street';
+export type Terrain = (typeof terrainKeys)[number];
 
-export const terrain_translation: Record<string, Record<LocaleShortName, string>> = {
-  Outdoor: { en: 'Outdoor', ko: '야외', ja: '屋外', zh_Hant: '室外' },
-  Indoor: { en: 'Indoor', ko: '실내', ja: '屋内', zh_Hant: '室內' },
-  Street: { en: 'Street', ko: '시가지', ja: '市街地', zh_Hant: '市區' },
-};
+export const terrain_translation = buildGameLabelMap(terrainKeys, (game, terrain) => game.terrain[terrain]);
 
 // Data may carry localized names instead of the canonical key
-const TERRAIN_BY_NAME = new Map(Object.entries(terrain_translation).flatMap(([key, names]) => [key, ...Object.values(names)].map((name) => [name, key as Terrain] as const)));
+const TERRAIN_BY_NAME = new Map(terrainKeys.flatMap((key) => [key, ...Object.values(terrain_translation[key])].map((name) => [name, key] as const)));
 /** Canonical terrain for a canonical or localized name; undefined when the name is unknown. */
 export const terrainKeyOf = (terrain: string): Terrain | undefined => TERRAIN_BY_NAME.get(terrain);
 // Unknown values fall back to Street for the icon only; labels show the raw value

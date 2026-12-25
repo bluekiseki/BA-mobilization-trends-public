@@ -8,6 +8,9 @@ import { useGlobalStore, type GrowthPlan } from '~/store/planner/useGlobalStore'
 import { useEquipmentPlanStore } from '~/store/planner/useEquipmentPlanStore';
 import { detectAndConvert, tryParseInput, toJustin163, FORMAT_LABEL, AI_CONVERT_PROMPT } from '../../utils/externalImportConverters';
 import { downloadFile } from '~/utils/downloadFile';
+import { keepOwnedPyroxene } from '~/utils/ownedPyroxene';
+import { Tabs } from '~/components/ui/Tabs';
+import { Button, buttonClass } from '~/components/ui/Button';
 
 const EXPORT_VERSION = '2.0.1';
 
@@ -73,7 +76,7 @@ export const importPlannerData = (file: File): Promise<void> =>
         if (!parsed.success) throw new Error('Invalid planner data format.');
         const data = parsed.data;
         useGlobalStore.getState().setGrowthPlans(data.globalPlans as GrowthPlan[]);
-        useGlobalStore.setState({ ownedGifts: data.ownedGifts, materialInventory: data.materialInventory });
+        useGlobalStore.setState((state) => ({ ownedGifts: data.ownedGifts, materialInventory: keepOwnedPyroxene(data.materialInventory, state.materialInventory) }));
         if (data.equipmentPlan) {
           const eqState: EquipmentPlanUpdate = {};
           if (data.equipmentPlan.runCounts) eqState.runCounts = data.equipmentPlan.runCounts;
@@ -232,7 +235,7 @@ export const ExportImportPanel: FC<{ compact?: boolean }> = ({ compact = false }
         const data = detection.data as unknown;
         const plannerData = data as FullPlannerState;
         useGlobalStore.getState().setGrowthPlans(plannerData.globalPlans as GrowthPlan[]);
-        useGlobalStore.setState({ ownedGifts: plannerData.ownedGifts, materialInventory: plannerData.materialInventory });
+        useGlobalStore.setState((state) => ({ ownedGifts: plannerData.ownedGifts, materialInventory: keepOwnedPyroxene(plannerData.materialInventory, state.materialInventory) }));
         if (plannerData.equipmentPlan) {
           const eqState: EquipmentPlanUpdate = {};
           if (plannerData.equipmentPlan.runCounts) eqState.runCounts = plannerData.equipmentPlan.runCounts;
@@ -250,7 +253,8 @@ export const ExportImportPanel: FC<{ compact?: boolean }> = ({ compact = false }
         const data = detection.data as unknown;
         const externalData = data as { plans?: GrowthPlan[]; materials?: Record<string, number>; gifts?: Record<string, number> };
         if (externalData.plans) useGlobalStore.getState().setGrowthPlans(externalData.plans);
-        if (externalData.materials) useGlobalStore.setState({ materialInventory: externalData.materials });
+        const { materials } = externalData;
+        if (materials) useGlobalStore.setState((state) => ({ materialInventory: keepOwnedPyroxene(materials, state.materialInventory) }));
         if (externalData.gifts) useGlobalStore.setState({ ownedGifts: externalData.gifts });
         notify(t('dataExchange.msgAppliedExternal', { label: detection.label }));
       }
@@ -262,29 +266,20 @@ export const ExportImportPanel: FC<{ compact?: boolean }> = ({ compact = false }
   const canApply = detection?.type === 'OWN' || detection?.type === 'EXTERNAL';
   const isJustin163 = detection?.label?.toLowerCase().includes('justin');
 
-  const tabClass = (tab: 'export' | 'import') =>
-    `px-4 py-2 text-sm font-semibold -mb-px border-b-2 transition-colors ${
-      activeTab === tab
-        ? 'border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400'
-        : 'border-transparent text-neutral-500 dark:text-neutral-400 hover:border-neutral-300 dark:hover:border-neutral-600'
-    }`;
-
-  const secondaryBtnClass =
-    'text-sm px-3 py-1.5 border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800/50 text-neutral-700 dark:text-neutral-300 hover:bg-ba-btn-blue/10 hover:border-ba-btn-blue dark:hover:bg-ba-btn-blue/20 dark:hover:border-ba-btn-blue transition-colors';
-
   return (
     <div>
       {/* Header */}
       <div className="px-2 sm:px-4 pt-3 border-b border-neutral-200 dark:border-neutral-700">
         {!compact && <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100 pb-2">{t('dataExchange.title')}</h2>}
-        <div className="flex">
-          <button onClick={() => switchTab('export')} className={tabClass('export')}>
-            {t('dataExchange.export')}
-          </button>
-          <button onClick={() => switchTab('import')} className={tabClass('import')}>
-            {t('dataExchange.tabImport')}
-          </button>
-        </div>
+        <Tabs
+          line={false}
+          options={[
+            { value: 'export', label: t('dataExchange.export') },
+            { value: 'import', label: t('dataExchange.tabImport') },
+          ]}
+          value={activeTab}
+          onChange={switchTab}
+        />
       </div>
 
       <div className="px-2 py-4 sm:px-4 space-y-3">
@@ -313,22 +308,12 @@ export const ExportImportPanel: FC<{ compact?: boolean }> = ({ compact = false }
 
             {/* Export actions */}
             <div className="flex gap-2">
-              <button
-                onClick={handleExportDownload}
-                className={`${compact ? 'px-4' : 'flex-1'} py-2 text-sm font-medium transition-opacity bg-ba-btn-blue dark:bg-ba-btn-blue-dark text-neutral-900 hover:opacity-80`}
-              >
+              <Button onClick={handleExportDownload} variant="primary" size="md" className={compact ? '' : 'flex-1'}>
                 {t('dataExchange.saveToFile')}
-              </button>
-              <button
-                onClick={() => void handleExportCopy()}
-                className={`text-sm px-3 py-1.5 border bg-neutral-50 dark:bg-neutral-800/50 transition-colors ${
-                  exportCopied
-                    ? 'border-ba-btn-blue dark:border-ba-btn-blue text-green-700 dark:text-green-400'
-                    : 'border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-ba-btn-blue/10 hover:border-ba-btn-blue dark:hover:bg-ba-btn-blue/20 dark:hover:border-ba-btn-blue'
-                }`}
-              >
+              </Button>
+              <Button onClick={() => void handleExportCopy()} size="md">
                 {exportCopied ? `✓ ${t('dataExchange.aiPromptCopied')}` : t('dataExchange.copyClipboard')}
-              </button>
+              </Button>
             </div>
           </>
         )}
@@ -353,7 +338,7 @@ export const ExportImportPanel: FC<{ compact?: boolean }> = ({ compact = false }
 
             {/* File controls + AI Prompt */}
             <div className="flex flex-wrap items-center gap-2">
-              <label className={`cursor-pointer ${secondaryBtnClass}`}>
+              <label className={`cursor-pointer ${buttonClass('secondary', 'md')}`}>
                 {t('dataExchange.loadFile')}
                 <input
                   type="file"
@@ -368,34 +353,15 @@ export const ExportImportPanel: FC<{ compact?: boolean }> = ({ compact = false }
                   className="hidden"
                 />
               </label>
-              <button
-                onClick={() => inputText.trim() && downloadFile(inputText, 'BA_Planner_Data.json')}
-                disabled={!inputText.trim() || detection?.type === 'INVALID'}
-                className={`${secondaryBtnClass} disabled:opacity-40 disabled:cursor-not-allowed`}
-              >
+              <Button onClick={() => inputText.trim() && downloadFile(inputText, 'BA_Planner_Data.json')} disabled={!inputText.trim() || detection?.type === 'INVALID'} size="md">
                 {t('dataExchange.saveToFile')}
-              </button>
-              <button
-                onClick={() => void handleCopyInputText()}
-                disabled={!inputText.trim()}
-                className={`text-sm px-3 py-1.5 border bg-neutral-50 dark:bg-neutral-800/50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
-                  inputCopied
-                    ? 'border-ba-btn-blue dark:border-ba-btn-blue text-green-700 dark:text-green-400'
-                    : 'border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-ba-btn-blue/10 hover:border-ba-btn-blue dark:hover:bg-ba-btn-blue/20 dark:hover:border-ba-btn-blue'
-                }`}
-              >
+              </Button>
+              <Button onClick={() => void handleCopyInputText()} disabled={!inputText.trim()} size="md">
                 {inputCopied ? `✓ ${t('dataExchange.aiPromptCopied')}` : t('dataExchange.copyClipboard')}
-              </button>
-              <button
-                onClick={() => void handleCopyAiPrompt()}
-                className={`ml-auto text-sm px-3 py-1.5 border bg-neutral-50 dark:bg-neutral-800/50 transition-colors ${
-                  aiCopied
-                    ? 'border-ba-btn-blue dark:border-ba-btn-blue text-green-700 dark:text-green-400'
-                    : 'border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-ba-btn-blue/10 hover:border-ba-btn-blue dark:hover:bg-ba-btn-blue/20 dark:hover:border-ba-btn-blue'
-                }`}
-              >
+              </Button>
+              <Button onClick={() => void handleCopyAiPrompt()} size="md" className="ml-auto">
                 {aiCopied ? `✓ ${t('dataExchange.aiPromptCopied')}` : t('dataExchange.copyAiPrompt')}
-              </button>
+              </Button>
             </div>
 
             {/* Justin163 data loss warning */}
@@ -421,13 +387,9 @@ export const ExportImportPanel: FC<{ compact?: boolean }> = ({ compact = false }
             )}
 
             {/* Apply — primary CTA */}
-            <button
-              onClick={handleApply}
-              disabled={!canApply}
-              className="w-full py-2 text-sm font-medium transition-opacity bg-ba-btn-blue dark:bg-ba-btn-blue-dark text-neutral-900 dark:text-neutral-900 hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
+            <Button onClick={handleApply} disabled={!canApply} variant="primary" size="md" className="w-full">
               {t('dataExchange.applyData')}
-            </button>
+            </Button>
           </>
         )}
 

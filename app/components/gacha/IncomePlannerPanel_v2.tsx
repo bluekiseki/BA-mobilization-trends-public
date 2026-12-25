@@ -4,7 +4,7 @@ import { useTranslation, Trans } from 'react-i18next';
 import { Link } from 'react-router';
 import Tooltip from 'rc-tooltip';
 import 'rc-tooltip/assets/bootstrap.css';
-import { CustomNumberInput } from '../common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { FaBolt, FaChartPie, FaInfoCircle } from 'react-icons/fa';
 import { localeLink } from '~/utils/localeLink';
 import type { Locale } from '~/utils/i18n/config';
@@ -532,7 +532,7 @@ export default function IncomePlannerPanel_v2({
                 <div className="text-[11px] uppercase tracking-wider text-neutral-400 mb-1.5 whitespace-nowrap" style={monoStyle}>
                   {tr('panel.manual_input_label')}
                 </div>
-                <CustomNumberInput
+                <PlainNumberInput
                   min={1000}
                   max={10_000_000}
                   value={customN}

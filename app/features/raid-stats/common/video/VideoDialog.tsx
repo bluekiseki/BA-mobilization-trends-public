@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HiOutlineXMark } from 'react-icons/hi2';
+import { IconButton } from '~/components/ui/IconButton';
 
 /** Modal used by the video cards: locks page scroll, closes on Escape or a backdrop click and restores focus. */
 export function VideoDialog({ open, onClose, title, headerExtra, children }: { open: boolean; onClose: () => void; title: ReactNode; headerExtra?: ReactNode; children: ReactNode }) {
@@ -55,14 +56,9 @@ export function VideoDialog({ open, onClose, title, headerExtra, children }: { o
               {title}
             </h2>
             {headerExtra}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={t_ui('close')}
-              className="flex size-11 shrink-0 items-center justify-center rounded-sm hover:text-blue-600 focus-visible:outline-2 dark:hover:text-blue-400"
-            >
+            <IconButton onClick={onClose} label={t_ui('close')} size="md">
               <HiOutlineXMark aria-hidden="true" className="size-5" />
-            </button>
+            </IconButton>
           </header>
           <div
             tabIndex={0}

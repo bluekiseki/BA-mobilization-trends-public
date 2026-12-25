@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useChartControlsStore } from '../chartControlsStore';
+import { useView3d } from '../view3d';
 import type { RaidInfo } from '~/types/data';
 import type { DifficultyName } from '~/utils/difficultyPolicy';
 import { difficultiesInRankRange, raidDifficulties } from './DifficultyNames';
@@ -177,15 +177,11 @@ function HeatmapPlot({ chart, data, layout, relative, histogramMode, barTraces, 
 const HeatmapChart = ({ isLoading, error, chart, heatmapMode, histogramMode }: HeatmapChartProps) => {
   const { t, i18n } = useTranslation('charts', { keyPrefix: 'heatmap' });
   const theme = useIsDarkState((state) => state.isDark);
-  const show3d = useChartControlsStore((state) => state.show3d);
-  const setShow3d = useChartControlsStore((state) => state.setShow3d);
-  const close3d = useCallback(() => setShow3d(false), [setShow3d]);
+  const view3d = useView3d();
   // On touch screens the plot takes over drags meant for scrolling the page, so it starts folded there
   const touch = useCoarsePointer();
   const [expanded, setExpanded] = useState(false);
   const folded = touch && !expanded;
-  // The 3D flag lives in the shared store; close it when this chart goes away (route or student change) so it never reopens on its own
-  useEffect(() => () => setShow3d(false), [setShow3d]);
   const viewportWidth = useSyncExternalStore(
     subscribeResize,
     () => window.innerWidth,
@@ -339,10 +335,10 @@ const HeatmapChart = ({ isLoading, error, chart, heatmapMode, histogramMode }: H
           </div>
         </figcaption>
         {!folded && <HeatmapPlot chart={chart} data={data} layout={layout} relative={relative} histogramMode={histogramMode} barTraces={barTraces} touch={touch} />}
-        {show3d && (
+        {view3d.isOpen && (
           <ClientOnly>
             <Suspense fallback={null}>
-              <Heatmap3D chart={chart} relative={relative} histogramMode={histogramMode} theme={theme} onClose={close3d} />
+              <Heatmap3D chart={chart} relative={relative} histogramMode={histogramMode} theme={theme} onClose={view3d.close} />
             </Suspense>
           </ClientOnly>
         )}

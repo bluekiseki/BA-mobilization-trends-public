@@ -1,7 +1,7 @@
 import students from './students.json';
 // app/locales/zh_Hant/index.ts
 import type { ResourceLanguage } from 'i18next';
-import { common, charts, raidInfo, dashboard, dashboardIndex, liveDashboard, emblemCounter, calendar } from './zh_Hant.json';
+import { common, charts, raidInfo, dashboard, dashboardIndex, liveDashboard, emblemCounter, calendar } from './base.json';
 import auth from './auth.json';
 import club from './club.json';
 import stat from './stat.json';

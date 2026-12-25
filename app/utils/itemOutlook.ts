@@ -17,7 +17,8 @@ import {
 
 // eventAuto: an unplanned event estimated with the event planner's resource efficiency model.
 // 'farming': the campaign runs the supply outlook spends the AP events leave on. 'bounty' / 'scrimmage': the outlook's daily ticket runs.
-export type IncomeKind = 'event' | 'eventAuto' | RaidKind | 'multifloor' | 'coinShop' | 'farming' | 'bounty' | 'scrimmage';
+// 'relay': its Virtual Aptitude Test runs with leftover AP.
+export type IncomeKind = 'event' | 'eventAuto' | RaidKind | 'multifloor' | 'coinShop' | 'farming' | 'bounty' | 'scrimmage' | 'relay';
 
 /**
  * Sources whose full reward can be assumed to be collected even though the user has not planned it.
@@ -192,7 +193,8 @@ export function multifloorSeasonTotals(rewards: MultifloorRewards, item: Schedul
   return totals;
 }
 
-/** Floor clear rewards of multifloor seasons that have not ended, summed up to the floor the user plans to reach. */
+/** Floor clear rewards of multifloor seasons that have not ended, summed up to the floor the user plans to reach.
+ *  Floors are cleared early in a season, so they pay when it opens (today for one already open). */
 export function buildMultifloorIncome(
   rewards: MultifloorRewards,
   multifloorItems: ScheduleItemV2[],
@@ -208,9 +210,11 @@ export function buildMultifloorIncome(
   for (const item of multifloorItems) {
     const maxFloor = maxFloors[item.id] ?? defaultMaxFloor;
     if (!maxFloor || !isUpcoming(item, today, now)) continue;
+    const start = item.startTime.slice(0, 10);
+    const date = start > today ? start : today;
     for (const [key, amount] of Object.entries(multifloorSeasonTotals(rewards, item, server, maxFloor))) {
       if (skipKeys?.has(key)) continue;
-      addIncome(result, key, { id: item.id, kind: 'multifloor', name: getTitle(item), date: (item.endTime ?? item.startTime).slice(0, 10), amount, prediction: !!item.details?.prediction });
+      addIncome(result, key, { id: item.id, kind: 'multifloor', name: getTitle(item), date, amount, prediction: !!item.details?.prediction });
     }
   }
   return sortIncomes(result);

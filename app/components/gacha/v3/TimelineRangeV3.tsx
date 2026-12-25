@@ -253,7 +253,8 @@ export default function TimelineRangeV3({
             <XAxis dataKey="date" tickFormatter={(value: string) => gameDay(value).slice(5).replace('-', '/')} minTickGap={36} tick={{ fontSize: 12, fill: 'var(--v3-muted)' }} axisLine={false} />
             <YAxis
               width={46}
-              domain={[(value: number) => Math.min(0, value), 'auto']}
+              // Start just below the lowest balance (10k steps) so a large balance does not leave empty space
+              domain={[(value: number) => (value < 0 ? value : Math.floor(value / 10000) * 10000), 'auto']}
               tickFormatter={(value: number) => `${Math.round(value / 1000)}k`}
               tick={{ fontSize: 12, fill: 'var(--v3-muted)' }}
               axisLine={false}

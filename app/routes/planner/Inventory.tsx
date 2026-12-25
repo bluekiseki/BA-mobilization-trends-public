@@ -1,107 +1,83 @@
-import { INVENTORY_HORIZONS, readInventoryPreferences, type InventoryView } from '~/features/inventory/logic/viewPreferences';
-import { useInventoryPreferences } from '~/features/inventory/components/useInventoryPreferences';
 // app/routes/planner/Inventory.tsx
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ConfirmDialog } from '~/components/common/ConfirmDialog';
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FaChevronLeft } from 'react-icons/fa';
+import { RiCharacterRecognitionLine } from 'react-icons/ri';
 import { data, Link, useLocation, useSearchParams, type LoaderFunctionArgs } from 'react-router';
-import { FaChevronLeft, FaTimes } from 'react-icons/fa';
-import { localeLink } from '~/utils/localeLink';
-import { getInstance } from '~/middleware/i18next';
+import { ConfirmDialog } from '~/components/ui/ConfirmDialog';
+import { type_translation } from '~/components/raid/raidToString';
+import { Button, buttonClass } from '~/components/ui/Button';
+import { GroupedSections } from '~/components/ui/GroupedSections';
+import { PageHeader } from '~/components/ui/PageHeader';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
+import { SheetIcon } from '~/components/common/SheetIcon';
+import { ItemIcon } from '~/components/item/Icon';
+import { ItemIconView } from '~/components/item/ItemIconView';
 import { createLinkHreflang, createMetaDescriptor } from '~/components/shell/head';
-import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
-import { PageHeader } from '~/components/common/PageHeader';
-import { cdn } from '~/utils/cdn';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
-import { useGlobalStore } from '~/store/planner/useGlobalStore';
+import { UW_MATERIAL_SERIES } from '~/data/growthData';
+import { openLotteryBoxes } from '~/features/event-planner/logic/lotteryBoxes';
+import { GoalSummaryRow } from '~/features/inventory/components/GoalSummaryRow';
+import { IncomeSettingsButton, IncomeSettingsDialog } from '~/features/inventory/components/IncomeSettings';
+import { InventoryFilterBar, useTypeLabel } from '~/features/inventory/components/InventoryFilterBar';
+import { InventorySkeleton } from '~/features/inventory/components/InventorySkeleton';
+import { ItemProjectionSection } from '~/features/inventory/components/ItemProjectionSection';
+import { QuantityEditSheet } from '~/features/inventory/components/QuantityEditSheet';
+import { ResourceGrid } from '~/features/inventory/components/ResourceGrid';
+import { useResourceIconSize } from '~/features/inventory/components/ResourceIconButton';
+import { ResourceMatrix } from '~/features/inventory/components/ResourceMatrix';
+import { ResourceSheetTable } from '~/features/inventory/components/ResourceSheetTable';
+import { findAutoBuyShops } from '~/features/inventory/components/ShopAutoBuyToggle';
+import { SupplyOutlookPanel, outlookSourceName } from '~/features/inventory/components/SupplyOutlookPanel';
+import { useInventoryCatalog } from '~/features/inventory/components/useInventoryCatalog';
+import { useInventoryDrafts } from '~/features/inventory/components/useInventoryDrafts';
+import { useInventoryHistory } from '~/features/inventory/components/useInventoryHistory';
+import { useInventoryPreferences } from '~/features/inventory/components/useInventoryPreferences';
+import { useOptionalPurchases } from '~/features/inventory/components/useOptionalPurchases';
+import { useRefreshingNow } from '~/features/inventory/components/useRefreshingNow';
+import { useResourceProjection } from '~/features/inventory/components/useResourceProjection';
+import { useScheduleSection } from '~/features/inventory/components/useScheduleSection';
+import { useSheetSections } from '~/features/inventory/components/useSheetSections';
+import { buildEditingGiftMap, listEditingGiftStudents, calcEditingPerStudentNeeds, listEditingAllUsers, studentsByNumericId } from '~/features/inventory/logic/editingItem';
+import { summarizeFacets, applyEntryFilters, listFilteredEntries, type EntryFilterState, buildFilterOptions } from '~/features/inventory/logic/entryFilters';
+import { buildResourceEntries, buildStudentResourceGroups, matrixTypesOf, searchStudentGroups } from '~/features/inventory/logic/inventoryDashboard';
+import { type ProjectionSchedule, getProjectionSchedule, cachedProjectionSchedule } from '~/features/inventory/logic/inventoryPageLogic';
+import { addToInventory, buildDisplayInventory, calcNeeded, calcFungiblePoolData, calcFungibleOwnedByKey, sumIncomeByKey, withStandInNeeded } from '~/features/inventory/logic/inventoryView';
+import { buildMatrixSections, matrixItemKeys, type MatrixLabels } from '~/features/inventory/logic/matrixConfig';
+import { buildNavigableKeys } from '~/features/inventory/logic/navigation';
+import { contentTodayGmt9Date, dailyResetGmt9Date, todayGmt9Date } from '~/features/inventory/logic/plannerDate';
+import { MULTIFLOOR_WB_KEYS } from '~/features/inventory/logic/resourceEventAdapters';
+import { buildPastTimeline, sumTimelineIncome } from '~/features/inventory/logic/resourceTimeline';
+import { INVENTORY_HORIZONS, readInventoryPreferences, type InventoryView } from '~/features/inventory/logic/viewPreferences';
+import { buildContentItems } from '~/features/students/logic/contentItems';
+import { useEventItemSources } from '~/hooks/useAutoEventIncome';
+import { useTargetGoalsWithRaidPlans } from '~/hooks/useRaidPlanTargetGoals';
+import { useSearchMatcher } from '~/hooks/useSearchMatcher';
+import { useStaticData } from '~/hooks/useStaticData';
+import { farmedHardRuns, farmingIncome, useSupplyOutlook } from '~/hooks/useSupplyOutlook';
+import { getInstance } from '~/middleware/i18next';
+import { useAutoIncomeSettings } from '~/store/planner/autoEventIncomeSettings';
 import { useEventPlanStore } from '~/store/planner/useEventPlanStore';
 import { useGachaResultStore } from '~/store/planner/useGachaResultStore';
-import { useResourcePlanStore } from '~/store/planner/useResourcePlanStore';
+import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import { useRaidPlanStore } from '~/store/planner/useRaidPlanStore';
-import { contentTodayGmt9Date, dailyResetGmt9Date, todayGmt9Date } from '~/features/inventory/logic/plannerDate';
-import { findRaidPlanPeriod, getRaidPlanPhase, gmt9Today, raiseGrowthPlansToRaidGoals, type RaidPeriodOf } from '~/utils/raidPlanGoals';
-import { useTargetGoalsWithRaidPlans } from '~/hooks/useRaidPlanTargetGoals';
-import { useResourceProjection } from '~/features/inventory/components/useResourceProjection';
-import ResourceTimelinePanel from '~/features/inventory/components/ResourceTimelinePanel';
-import { NON_BLUEPRINT_EQUIPMENT_KEYS } from '~/utils/groupMaterialNeeds';
-import { equipmentId, UW_MATERIAL_SERIES } from '~/data/growthData';
-import { BD_NOTE_GRADE_LABEL, BD_NOTE_SCHOOLS, getBdNoteItemKey, type BdNoteGrade } from '~/features/inventory/logic/bdNoteSchool';
-import { getOpartItemKey, listOpartSeriesBases, OPART_TIERS, type OpartTier } from '~/features/inventory/logic/opartSeries';
-import { buildResourceEntries, buildStudentResourceGroups, MATRIX_CAPABLE_TYPES } from '~/features/inventory/logic/inventoryDashboard';
-import { splitItemKey, type ItemType } from '~/utils/itemType';
-import { getItemDescription, getItemName } from '~/utils/locale';
-import { ItemIcon } from '~/components/item/Icon';
-import { buildUwDemandFromPlans } from '~/utils/uwMaterialXp';
-import { useSearchMatcher } from '~/hooks/useSearchMatcher';
-import type { CampaignData, EventData, IconData, IconInfos, StudentData } from '~/types/plannerData';
-import type { Route } from './+types/Inventory';
-import { GroupedSections } from '~/components/common/GroupedSections';
-import { SheetIcon } from '~/components/common/SheetIcon';
-import { InventoryFilterBar } from '~/features/inventory/components/InventoryFilterBar';
-import { GoalSummaryRow } from '~/features/inventory/components/GoalSummaryRow';
-import { ResourceSheetTable, type SheetSection } from '~/features/inventory/components/ResourceSheetTable';
-import { ResourceGrid } from '~/features/inventory/components/ResourceGrid';
-import { ResourceMatrix, type MatrixAxisEntry } from '~/features/inventory/components/ResourceMatrix';
-import { QuantityEditSheet } from '~/features/inventory/components/QuantityEditSheet';
-import { useResourceIconSize } from '~/features/inventory/components/ResourceIconButton';
-import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
-import { getItemTitle } from '~/utils/scheduleDisplay';
-import { buildContentItems } from '~/features/students/logic/contentItems';
-import { TrackedItemsBar } from '~/features/inventory/components/TrackedItemsBar';
-import { ItemIncomeSection } from '~/features/inventory/components/ItemIncomeSection';
-import { findAutoBuyShops, ShopAutoBuyToggle } from '~/features/inventory/components/ShopAutoBuyToggle';
-import { buildOptionalRange, coinShopOffers, monthsThrough, type IncomeByKey } from '~/utils/itemOutlook';
-import { farmedHardRuns, farmingIncome, useSupplyOutlook } from '~/hooks/useSupplyOutlook';
-import { useAutoIncomeSettings } from '~/store/planner/autoEventIncomeSettings';
-import { hardStageOffers } from '~/features/inventory/logic/supplyOutlook';
-import { isoAddDays } from '~/utils/dateUtils';
-import { MultifloorFloorInput } from '~/features/inventory/components/MultifloorFloorInput';
-import { MULTIFLOOR_WB_KEYS } from '~/features/inventory/logic/resourceEventAdapters';
-import { useStaticData } from '~/hooks/useStaticData';
-import { loadCoinShopMonthly, loadMultifloorRewards } from '~/utils/itemSourceData';
-import { useEventItemSources } from '~/hooks/useAutoEventIncome';
-import { openLotteryBoxes } from '~/features/event-planner/logic/lotteryBoxes';
-import { ItemDropList } from '~/features/inventory/components/ItemDropList';
-import { IncomeSettingsButton, IncomeSettingsDialog } from '~/features/inventory/components/IncomeSettings';
-import { AutoEventIncomeDialog } from '~/features/inventory/components/AutoEventIncomeDialog';
-import { SupplyOutlookPanel, outlookSourceName } from '~/features/inventory/components/SupplyOutlookPanel';
-import type { DungeonData } from '~/utils/dungeonFarming';
-import { StudentGoalsTab } from '~/features/inventory/components/StudentGoalsTab';
-import { ScheduleSection } from '~/features/inventory/components/ScheduleSection';
-import { GoalStatusSummary } from '~/features/inventory/components/GoalStatusSummary';
-import { useCalendarSources } from '~/features/inventory/components/useCalendarSources';
-import { COIN_SHOP_BY_COIN_KEY, COIN_SHOP_DEFS } from '~/data/elephSources';
-import { buildNavigableKeys } from '~/features/inventory/logic/navigation';
-import { buildInlinePanelFilterTypes, filterPanelEntries, buildScheduleBarItems, filterScheduleBarItems } from '~/features/inventory/logic/panelView';
-import {
-  buildSchoolOptions,
-  buildShopCategoryOptions,
-  buildTagOptions,
-  buildRarityOptions,
-  summarizeFacets,
-  applyEntryFilters,
-  listFilteredEntries,
-  type EntryFilterState,
-} from '~/features/inventory/logic/entryFilters';
-import {
-  buildEditingGiftMap,
-  listEditingGiftStudents,
-  calcEditingPerStudentNeeds,
-  listEditingAllUsers,
-  studentsByNumericId,
-  selectRaidConfigItems,
-  selectJfdConfigItems,
-} from '~/features/inventory/logic/editingItem';
-import { addToInventory, buildDisplayInventory, calcNeeded, calcFungiblePoolData, calcFungibleOwnedByKey, sumIncomeByKey } from '~/features/inventory/logic/inventoryView';
-import { buildFirstPickupByStudent, findAvailableStages, buildPanelEntryList } from '~/features/inventory/logic/purchasePanel';
-import type { TimelineAnnotation } from '~/features/inventory/logic/resourceTimeline';
-import { type ProjectionSchedule, EQUIP_CATEGORIES, getProjectionSchedule, cachedProjectionSchedule } from '~/features/inventory/logic/inventoryPageLogic';
-import { studentSheetPreloadLinks } from '~/utils/iconSheet';
+import { useResourcePlanStore } from '~/store/planner/useResourcePlanStore';
 import type { AppHandle } from '~/types/link';
-const BD_NOTE_GRADES: BdNoteGrade[] = [0, 1, 2, 3];
+import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
+import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
+import type { Locale } from '~/utils/i18n/config';
+import { studentSheetPreloadLinks } from '~/utils/iconSheet';
+import { loadCoinShopMonthly, loadMultifloorRewards, loadCampaigns, loadDungeons } from '~/utils/itemSourceData';
+import { splitItemKey, type ItemType } from '~/utils/itemType';
+import { getLocaleShortName } from '~/utils/i18n/config';
+import { getItemDescription, getItemName } from '~/utils/locale';
+import { localeLink } from '~/utils/localeLink';
+import { findRaidPlanPeriod, getRaidPlanPhase, gmt9Today, raiseGrowthPlansToRaidGoals, type RaidPeriodOf } from '~/utils/raidPlanGoals';
+import { getItemTitle } from '~/utils/scheduleDisplay';
+import type { Route } from './+types/Inventory';
+import { Select } from '~/components/ui/Select';
+
 const EMPTY_SCHEDULE_ITEMS: ScheduleItemV2[] = [];
 const EMPTY_INCOME_TOTALS: Record<string, number> = {};
-const EMPTY_INCOME: IncomeByKey = {};
 const EMPTY_PROJECTION_SCHEDULE: ProjectionSchedule = {
   krEvents: EMPTY_SCHEDULE_ITEMS,
   jpEvents: EMPTY_SCHEDULE_ITEMS,
@@ -114,8 +90,6 @@ const EMPTY_PROJECTION_SCHEDULE: ProjectionSchedule = {
   krPickup: EMPTY_SCHEDULE_ITEMS,
   jpPickup: EMPTY_SCHEDULE_ITEMS,
 };
-
-// ─── Income-section helpers (moved from the old planner/resources route) ─────
 
 // ─── Loader ────────────────────────────────────────────────────────────────
 
@@ -142,8 +116,10 @@ export function headers({}: Route.HeadersArgs) {
   if (process.env.NODE_ENV === 'production') return { 'Cache-Control': CACHE_CONTROL_CONFIG };
 }
 
-// Student elephs (Item_10000–29999): the Hard stage drops the range counts.
-const isElephKey = (key: string) => /^Item_[12]\d{4}$/.test(key);
+// Each opens on demand, so its code (charts, calendar) stays out of the first load.
+const ItemIncomePanel = lazy(() => import('~/features/inventory/components/ItemIncomePanel'));
+const StudentGoalsDialog = lazy(() => import('~/features/inventory/components/StudentGoalsDialog'));
+const AutoEventIncomeDialog = lazy(() => import('~/features/inventory/components/AutoEventIncomeDialog').then((module) => ({ default: module.AutoEventIncomeDialog })));
 
 const emptyInventoryFilters = readInventoryPreferences(null).filters;
 
@@ -151,6 +127,7 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
   const { locale } = loaderData;
   const [schedule, setSchedule] = useState<ProjectionSchedule | null>(cachedProjectionSchedule);
   const { t: t_club } = useTranslation('club', { keyPrefix: 'short' });
+  const typeLabel = useTypeLabel();
   const { t: t_game } = useTranslation('game');
   const { t: t_ui } = useTranslation('ui');
   const { t: t_planner } = useTranslation('planner');
@@ -168,75 +145,14 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
   const returnToSelf = `${location.pathname}${location.search}${location.hash}`;
   const itemScannerLink = `${localeLink(locale, '/scanner/item')}?returnTo=${encodeURIComponent(returnToSelf)}`;
 
-  const [students, setStudents] = useState<StudentData>({});
-  const [iconData, setIconData] = useState<IconData>({});
-  const [iconInfos, setIconInfos] = useState<IconInfos | null>(null);
-  const [campaigns, setCampaigns] = useState<{ jp: CampaignData; kr: CampaignData } | null>(null);
-  const [dungeonData, setDungeonData] = useState<{ jp: DungeonData; kr: DungeonData } | null>(null);
-  const { mode: autoIncomeMode, dungeons: dungeonModes } = useAutoIncomeSettings();
-  // Bounty and scrimmage runs count as income on their own, whether or not the event estimate is on.
-  const dungeonCounted = dungeonModes.bounty !== 'off' || dungeonModes.scrimmage !== 'off';
-  const [loading, setLoading] = useState(true);
-
-  // Only assets required by the catalog block its first render.
-  useEffect(() => {
-    const fetchCriticalData = async () => {
-      try {
-        const [studentsRes, iconImgRes, iconInfoRes] = await Promise.all([
-          fetch(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`)),
-          fetch(cdn('/ew/icon_img.json')),
-          fetch(cdn('/ew/icon_info.json')),
-        ]);
-        const [studentData, imageData, infoData] = (await Promise.all([studentsRes.json(), iconImgRes.json(), iconInfoRes.json()])) as [StudentData, IconData, IconInfos];
-        setStudents(studentData);
-        setIconData(imageData);
-        setIconInfos(infoData);
-      } catch (error) {
-        console.error('Failed to fetch inventory data:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    void fetchCriticalData();
-  }, [locale]);
+  const { students, iconInfos, iconData, eventData, failed: catalogFailed, retry: retryCatalog } = useInventoryCatalog(locale);
+  const { dungeons: dungeonModes, relay: relaySettings } = useAutoIncomeSettings();
 
   const { growthPlans, materialInventory, updateMaterialInventory, ownedGifts, updateOwnedGifts, togglePlanSelection, selectAllPlans } = useGlobalStore();
-  const { plans: eventPlans } = useEventPlanStore();
-  const { result: gachaResult } = useGachaResultStore();
-  const {
-    server,
-    setServer,
-    gachaEligmaPercentile,
-    gachaEligmaUseMean,
-    setGachaEligmaPercentile,
-    setGachaEligmaUseMean,
-    purchaseEvents,
-    dailySourceAmounts,
-    contentEventYields,
-    targetGoals,
-    addTargetGoal,
-    updateTargetGoal,
-    removeTargetGoal,
-    stageFarmingPlans,
-    removeStageFarmingPlan,
-    setStageFarmingRunsRange,
-    pvpAverageRank,
-    pvpDailyDefenseWins,
-    pvpExtraWeeklyIncome,
-    raidGlobalConfig,
-    eraidGlobalConfig,
-    raidDetailConfigs,
-    setRaidDetailConfig,
-    jfdDefaultDailyCoins,
-    jfdPerPeriodCoins,
-    multifloorDefaultMaxFloor,
-    multifloorMaxFloors,
-    expertPermitMode,
-    expertPermitWeeklyMax,
-    expertPermitDailyAmounts,
-    autoBuyShopItems,
-    update: updatePlanStore,
-  } = useResourcePlanStore();
+  const eventPlans = useEventPlanStore((s) => s.plans);
+  const gachaResult = useGachaResultStore((s) => s.result);
+  const plan = useResourcePlanStore();
+  const { server, setServer, giftRule } = plan;
 
   const { preferences, ready: preferencesReady, update: updatePreferences, setFilter: setSavedFilter } = useInventoryPreferences();
   // A `?item=` deep link must show its item, so the saved filters are ignored (not erased) until the user changes one.
@@ -254,16 +170,7 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
   // every comparison with schedule data (running, upcoming, days in, weeks) uses this, never the viewer's local date.
   const gameToday = useMemo(() => todayGmt9Date(), []);
   // The schedule week views (outlook, event estimates) keep the running week until content turns over at 11:00 KST.
-  const [outlookNow, setOutlookNow] = useState(Date.now);
-  useEffect(() => {
-    const refresh = () => setOutlookNow(Date.now());
-    const timer = window.setInterval(refresh, 5 * 60_000);
-    window.addEventListener('focus', refresh);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener('focus', refresh);
-    };
-  }, []);
+  const outlookNow = useRefreshingNow();
   const contentToday = contentTodayGmt9Date(outlookNow);
 
   const [showAutoIncome, setShowAutoIncome] = useState(false);
@@ -271,16 +178,22 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
   // The auto estimate dialog narrowed to one event (schedule id), when opened from its outlook row.
   const [autoIncomeFocus, setAutoIncomeFocus] = useState<string | null>(null);
   const [editingKey, setEditingKey] = useState<string | null>(null);
-  const selectedTypes = useMemo(() => new Set(filters.types), [filters.types]);
-  const selectedSchools = useMemo(() => new Set(filters.schools), [filters.schools]);
-  const selectedRoles = useMemo(() => new Set(filters.roles), [filters.roles]);
-  const selectedSquads = useMemo(() => new Set(filters.squads), [filters.squads]);
-  const selectedShopCategories = useMemo(() => new Set(filters.shopCategories), [filters.shopCategories]);
-  const selectedTags = useMemo(() => new Set(filters.tags), [filters.tags]);
-  const selectedRarities = useMemo(() => new Set(filters.rarities), [filters.rarities]);
+  const selected = useMemo(
+    () => ({
+      selectedTypes: new Set(filters.types),
+      selectedSchools: new Set(filters.schools),
+      selectedRoles: new Set(filters.roles),
+      selectedSquads: new Set(filters.squads),
+      selectedShopCategories: new Set(filters.shopCategories),
+      selectedTags: new Set(filters.tags),
+      selectedRarities: new Set(filters.rarities),
+    }),
+    [filters],
+  );
+  const { selectedTypes } = selected;
   const [searchQuery, setSearchQuery] = useState('');
-
-  const [draftInventory, setDraftInventory] = useState<Record<string, number>>({});
+  // The lists follow the typed text at a lower priority, so typing never waits for them.
+  const listedQuery = useDeferredValue(searchQuery);
 
   // Wide overlay state — income/schedule setup (tied to the currently edited item) and the
   // student-goals browser (standalone, not tied to a single catalog item).
@@ -289,8 +202,15 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
   // The material table lists expected income per item, which needs the schedule and projection as well.
   const detailOpen = editingKey !== null || expandedOpen || showStudentGoals || view === 'table';
   // Expected income in the grid and the auto event estimate read the event schedule too, without the projection.
-  const needsSchedule = detailOpen || (showTarget && includeIncome) || showAutoIncome || view === 'outlook';
-  const { krEvents, jpEvents, krRaid, jpRaid, krMultifloor, jpMultifloor, krCampaign, jpCampaign, krPickup, jpPickup } = schedule ?? EMPTY_PROJECTION_SCHEDULE;
+  const needsIncome = detailOpen || (showTarget && includeIncome) || showAutoIncome || view === 'outlook';
+  // Once asked for, the income stays calculated, so opening the next item does not start over.
+  const [incomeWanted, setIncomeWanted] = useState(needsIncome);
+  if (needsIncome && !incomeWanted) setIncomeWanted(true);
+  const raidPlans = useRaidPlanStore((state) => state.plans);
+  // Party plans raise the needed materials in every view, and the schedule tells which of them are over.
+  const needsSchedule = incomeWanted || raidPlans.length > 0;
+  const { krEvents, jpEvents, krRaid, jpRaid, krMultifloor, jpMultifloor } = schedule ?? EMPTY_PROJECTION_SCHEDULE;
+  const incomeSchedule = (incomeWanted && schedule) || EMPTY_PROJECTION_SCHEDULE;
   // Party plan goals are built on read from the loaded schedule; the goals tab keeps showing only the user's own
   const raidPlanPeriodOf = useMemo<RaidPeriodOf | null>(
     () => (schedule ? (plan) => findRaidPlanPeriod(plan, plan.server === 'jp' ? [...jpRaid, ...jpMultifloor] : [...krRaid, ...krMultifloor]) : null),
@@ -298,7 +218,6 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
   );
   const goalsWithPlans = useTargetGoalsWithRaidPlans(raidPlanPeriodOf);
   // Party plans of this server that are not over, and how many of them count
-  const raidPlans = useRaidPlanStore((state) => state.plans);
   const raidPlanCount = useMemo(() => {
     if (!raidPlanPeriodOf) return { included: 0, total: 0 };
     const today = gmt9Today();
@@ -323,52 +242,14 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
     };
   }, [needsSchedule, schedule]);
 
-  useEffect(() => {
-    // The outlook farms the campaign (income while the estimate is on); the open item and the sheet range Hard stage drops.
-    if ((!editingKey && view !== 'outlook' && view !== 'table' && autoIncomeMode === 'off') || campaigns) return;
-    let cancelled = false;
-    void Promise.all([fetch(cdn('/w/jp/campaigns.json')), fetch(cdn('/w/kr/campaigns.json'))])
-      .then(async ([jp, kr]) => ({ jp: await jp.json<CampaignData>(), kr: await kr.json<CampaignData>() }))
-      .then((value) => {
-        if (!cancelled) setCampaigns(value);
-      })
-      .catch((error: unknown) => console.error('Failed to fetch campaign data:', error));
-    return () => {
-      cancelled = true;
-    };
-  }, [editingKey, view, campaigns, autoIncomeMode]);
+  // The outlook's weeks count as income, so every view that shows income needs them.
+  const outlookActive = view === 'outlook' || incomeWanted;
+  // Opening another item or view tries a failed file again.
+  const staticRetryKey = `${view}|${editingKey}`;
+  const campaigns = useStaticData(loadCampaigns, null, detailOpen || outlookActive, staticRetryKey);
+  const dungeonData = useStaticData(loadDungeons, null, outlookActive, staticRetryKey);
 
-  // Bounty and scrimmage drops per ticket, for the outlook's daily ticket runs.
-  const outlookActive = view === 'outlook' || autoIncomeMode !== 'off' || dungeonCounted;
-  useEffect(() => {
-    if (!outlookActive || dungeonData) return;
-    let cancelled = false;
-    void Promise.all([fetch(cdn('/w/jp/dungeons.json')), fetch(cdn('/w/kr/dungeons.json'))])
-      .then(async ([jp, kr]) => ({ jp: await jp.json<DungeonData>(), kr: await kr.json<DungeonData>() }))
-      .then((value) => {
-        if (!cancelled) setDungeonData(value);
-      })
-      .catch((error: unknown) => console.error('Failed to fetch dungeon data:', error));
-    return () => {
-      cancelled = true;
-    };
-  }, [outlookActive, dungeonData]);
-
-  // Resources-only UI state, used only while the expanded overlay is open.
   const [itemSearchExtraKeys, setItemSearchExtraKeys] = useState<Set<string>>(new Set());
-  const [selectedCalendarKey, setSelectedCalendarKey] = useState('');
-  const [selectedPurchaseDate, setSelectedPurchaseDate] = useState<string | null>(null);
-  const [selectedRangeMin, setSelectedRangeMin] = useState<string | null>(null);
-  const [selectedRangeMax, setSelectedRangeMax] = useState<string | null>(null);
-  const [showPurchasePanel, setShowPurchasePanel] = useState(true);
-  const [scheduleFilters, setScheduleFilters] = useState({ event: true, raid: true, multifloor: true, campaign: true });
-  const [inlinePanelHiddenTypes, setInlinePanelHiddenTypes] = useState<Set<string>>(new Set());
-
-  // Per-key debounce timers and pending values — multiple keys can be mid-edit at once
-  // (the main QuantityEditSheet field and the ResourceTimelinePanel "starting inventory"
-  // field can target different items), so these must not share a single slot.
-  const debounceTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
-  const pendingCommitsRef = useRef<Map<string, number>>(new Map());
 
   // Apply `?item=`/`?showTarget=1` deep-link params once (e.g. arriving from the Student planner
   // or an old `/planner/resources?item=...` link redirected here).
@@ -381,65 +262,20 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
     setLinkedShowTarget(searchParams.get('showTarget') === '1' ? true : null);
   }, [searchParams]);
 
-  // Commits one key's pending edit to the store and clears its draft, so `materialInventory`
-  // becomes the source of truth again (otherwise a stale draft would shadow it forever, e.g.
-  // if the value later changes from cross-device sync).
-  const commitInventoryKey = useCallback(
-    (key: string) => {
-      const timer = debounceTimersRef.current.get(key);
-      if (timer) {
-        clearTimeout(timer);
-        debounceTimersRef.current.delete(key);
-      }
-      const value = pendingCommitsRef.current.get(key);
-      if (value === undefined) return;
-      pendingCommitsRef.current.delete(key);
+  // Gifts are kept apart from the other materials, shared with the affection planner.
+  const saveQuantity = useCallback(
+    (key: string, value: number) => {
       const parts = splitItemKey(key);
-      const isGift = parts?.[0] === 'Item' && iconInfos?.Item?.[parts[1]]?.ItemCategory === 6;
-      if (isGift && parts) {
-        updateOwnedGifts(parts[1], value);
-      } else {
-        updateMaterialInventory(key, value);
-      }
-      setDraftInventory((prev) => {
-        if (!(key in prev)) return prev;
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      });
+      if (parts?.[0] === 'Item' && iconInfos?.Item?.[parts[1]]?.ItemCategory === 6) updateOwnedGifts(parts[1], value);
+      else updateMaterialInventory(key, value);
     },
     [updateMaterialInventory, updateOwnedGifts, iconInfos],
   );
-
-  const scheduleInventoryCommit = useCallback(
-    (key: string, value: number) => {
-      setDraftInventory((prev) => ({ ...prev, [key]: value }));
-      pendingCommitsRef.current.set(key, value);
-      const existingTimer = debounceTimersRef.current.get(key);
-      if (existingTimer) clearTimeout(existingTimer);
-      debounceTimersRef.current.set(
-        key,
-        setTimeout(() => commitInventoryKey(key), 350),
-      );
-    },
-    [commitInventoryKey],
-  );
-
-  const flushAllPendingInventoryCommits = useCallback(() => {
-    for (const key of [...pendingCommitsRef.current.keys()]) commitInventoryKey(key);
-  }, [commitInventoryKey]);
-
+  const { drafts, edit: editQuantity, flush: flushDrafts } = useInventoryDrafts(saveQuantity);
+  // Moving to another item or closing the sheet saves the edit at once.
   useEffect(() => {
-    return () => {
-      for (const timer of debounceTimersRef.current.values()) clearTimeout(timer);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (editingKey) {
-      return () => flushAllPendingInventoryCommits();
-    }
-  }, [editingKey, flushAllPendingInventoryCommits]);
+    if (editingKey) return flushDrafts;
+  }, [editingKey, flushDrafts]);
 
   const handleToggleShowTarget = (showTarget: boolean) => {
     setLinkedShowTarget(null);
@@ -451,26 +287,14 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
   };
 
   const handleChangeTypes = (types: Set<ItemType>) => {
-    const matrixAvailable = types.size === 1 && [...types].some((type) => MATRIX_CAPABLE_TYPES.has(type));
-    if (matrixAvailable && view === 'grid') setFilter('types', [...types], { view: 'matrix', groupByStudent: false });
-    else if (!matrixAvailable && view === 'matrix') setFilter('types', [...types], { view: 'grid' });
+    const matrixCount = matrixTypesOf(types).length;
+    // Narrowing to one matrix type opens its matrix; more types can join it, and clearing the filter goes back to the grid.
+    if (types.size === 1 && matrixCount === 1 && view === 'grid') setFilter('types', [...types], { view: 'matrix', groupByStudent: false });
+    else if ((types.size === 0 || matrixCount === 0) && view === 'matrix') setFilter('types', [...types], { view: 'grid' });
     else setFilter('types', [...types]);
   };
 
-  const EQUIP_LABELS: Record<(typeof EQUIP_CATEGORIES)[number], string> = {
-    Hat: t_game('equipments.hat'),
-    Gloves: t_game('equipments.gloves'),
-    Shoes: t_game('equipments.shoes'),
-    Bag: t_game('equipments.bag'),
-    Badge: t_game('equipments.badge'),
-    Hairpin: t_game('equipments.hairpin'),
-    Charm: t_game('equipments.charm'),
-    Watch: t_game('equipments.watch'),
-    Necklace: t_game('equipments.necklace'),
-  };
-
-  // Matrix view only makes sense when narrowed to exactly one matrix-capable type.
-  const singleMatrixType = selectedTypes.size === 1 ? [...selectedTypes].find((t) => MATRIX_CAPABLE_TYPES.has(t)) : undefined;
+  const matrixTypes = useMemo(() => matrixTypesOf(selectedTypes), [selectedTypes]);
 
   const horizonLabels: Record<number, string> = {
     31: t_resources('horizon.oneMonth'),
@@ -485,21 +309,23 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
   // Gift items (ItemCategory 6) are tracked in the separate `ownedGifts` slice (shared with the
   // Affection tab's gift calculator), not `materialInventory` — overlay it here so this page reads
   // the same numbers.
-  const displayInventory = useMemo(() => buildDisplayInventory({ materialInventory, ownedGifts, draftInventory, iconInfos }), [materialInventory, ownedGifts, draftInventory, iconInfos]);
+  const editedInventory = useMemo(() => buildDisplayInventory({ materialInventory, ownedGifts, draftInventory: drafts, iconInfos }), [materialInventory, ownedGifts, drafts, iconInfos]);
+  // The sheet's input shows an edit at once; everything calculated from the inventory follows at a lower priority.
+  const displayInventory = useDeferredValue(editedInventory);
   // Tickets spent on what the goals lack aim at the goals whatever the grid's goal toggle says.
-  const dungeonShortage = dungeonModes.bounty === 'shortage' || dungeonModes.scrimmage === 'shortage';
+  const dungeonShortage = dungeonModes.bounty === 'shortage' || dungeonModes.scrimmage === 'shortage' || relaySettings.mode === 'shortage';
   const goalNeeds = useMemo(() => (dungeonShortage ? calcNeeded({ showTarget: true, growthPlans: neededPlans, students }) : EMPTY_INCOME_TOTALS), [dungeonShortage, neededPlans, students]);
 
   // Build a balance projection for the selected item and any additional search keys.
   const getScheduleTitle = useCallback((item: ScheduleItemV2) => getItemTitle(item, locale, i18n), [locale, i18n]);
-  // The outlook's campaign farming of the AP events leave counts as income while the estimate is on, like the estimate;
-  // its bounty and scrimmage runs count whenever they are on.
+  // What the outlook farms (the AP events leave, bounties, scrimmages) counts as income whether or not the event estimate
+  // is on, so the other views agree with it.
   const outlook = useSupplyOutlook({
     server,
-    events: server === 'kr' ? krEvents : jpEvents,
-    raidItems: server === 'kr' ? krRaid : jpRaid,
-    multifloorItems: server === 'kr' ? krMultifloor : jpMultifloor,
-    campaignItems: server === 'kr' ? krCampaign : jpCampaign,
+    events: incomeSchedule[`${server}Events`],
+    raidItems: incomeSchedule[`${server}Raid`],
+    multifloorItems: incomeSchedule[`${server}Multifloor`],
+    campaignItems: incomeSchedule[`${server}Campaign`],
     today: contentToday,
     ticketDay: dailyResetGmt9Date(outlookNow),
     now: outlookNow,
@@ -509,35 +335,22 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
     dungeons: dungeonData,
     goalNeeds,
     owned: displayInventory,
-    // With the estimate and the dungeon runs off only the outlook view shows the weeks; nothing else counts them.
     active: outlookActive,
   });
-  const farmCounted = outlook.mode !== 'off';
-  const farmIncome = useMemo(
-    () => (farmCounted || dungeonCounted ? farmingIncome(outlook.rows, (source, row) => outlookSourceName(source, row, dungeonModes, t_planner), farmCounted) : EMPTY_INCOME),
-    [farmCounted, dungeonCounted, outlook.rows, dungeonModes, t_planner],
-  );
+  const farmIncome = useMemo(() => farmingIncome(outlook.rows, (source, row) => outlookSourceName(source, row, dungeonModes, t_planner)), [outlook.rows, dungeonModes, t_planner]);
   // Hard clears the counted farming takes leave the optional Hard range.
-  const farmedHard = useMemo(() => (farmCounted ? farmedHardRuns(outlook.rows) : {}), [farmCounted, outlook.rows]);
+  const farmedHard = useMemo(() => farmedHardRuns(outlook.rows), [outlook.rows]);
 
   const projection = useResourceProjection({
+    // The income and goal settings of the plan; the values below take precedence.
+    ...plan,
     enabled: detailOpen && schedule !== null,
     extraIncome: farmIncome,
     startDate: gameToday,
     autoIncomeToday: contentToday,
     autoIncomeNow: outlookNow,
     days: planDays,
-    server,
-    krEvents,
-    jpEvents,
-    krRaid,
-    jpRaid,
-    krMultifloor,
-    jpMultifloor,
-    krCampaign,
-    jpCampaign,
-    krPickup,
-    jpPickup,
+    ...incomeSchedule,
     campaigns,
     studentsRecord: students,
     studentData: students,
@@ -547,26 +360,7 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
     materialInventory: displayInventory,
     eventPlans,
     gachaResult,
-    purchaseEvents,
-    dailySourceAmounts,
-    contentEventYields,
     targetGoals: goalsWithPlans,
-    stageFarmingPlans,
-    pvpAverageRank,
-    pvpDailyDefenseWins,
-    pvpExtraWeeklyIncome,
-    raidGlobalConfig,
-    eraidGlobalConfig,
-    raidDetailConfigs,
-    jfdDefaultDailyCoins,
-    jfdPerPeriodCoins,
-    multifloorDefaultMaxFloor,
-    multifloorMaxFloors,
-    expertPermitMode,
-    expertPermitWeeklyMax,
-    expertPermitDailyAmounts,
-    gachaEligmaPercentile,
-    gachaEligmaUseMean,
     selectedItemKey: editingKey,
     itemSearchExtraKeys,
     locale,
@@ -577,140 +371,42 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
   const isMultifloorKey = editingKey !== null && (MULTIFLOOR_WB_KEYS as readonly string[]).includes(editingKey);
   const multifloorFloorCap = Math.max(97, ...Object.values(multifloorRewards ?? {}).flatMap((floors) => Object.keys(floors).map(Number)));
   const autoBuyShops = editingKey ? findAutoBuyShops(coinShopMonthly, editingKey) : [];
-  // What one might still get but has not planned (coin shop goods without a planned purchase, unticked auto-buys, Hard
-  // stage elephs beyond the farming plans), shown as a range rather than counted. `until` limits it to the coins, monthly
-  // limits and days in by that date (the chart's band); without it, the whole planning period.
-  const { extraCoinEvents, expectedIncome } = projection;
-  const optionalRangeAt = useMemo(() => {
-    if (!coinShopMonthly) return null;
-    const horizonEnd = isoAddDays(gameToday, planDays - 1);
-    const campaign = campaigns?.[server];
-    const planned = purchaseEvents.filter((event) => event.date >= gameToday);
-    const eventAmount = (event: (typeof extraCoinEvents)[number]) => event.delta ?? event.band?.p50 ?? event.dist?.getMean?.() ?? 0;
-    const plannedKeys = new Set(planned.map((event) => event.gainItemKey));
-    return (onlyKey?: string) => {
-      const monthly = onlyKey ? Object.fromEntries(Object.entries(coinShopMonthly).flatMap(([coin, items]) => (items[onlyKey] ? [[coin, { [onlyKey]: items[onlyKey] }]] : []))) : coinShopMonthly;
-      const relevantCoins = new Set(Object.keys(monthly));
-      const coinSpends = planned.filter((event) => event.spendItemKey && relevantCoins.has(event.spendItemKey));
-      const coinEvents = extraCoinEvents.filter((event) => relevantCoins.has(event.itemKey));
-      const hardCampaign = onlyKey
-        ? isElephKey(onlyKey) && campaign && campaigns
-          ? Object.fromEntries(
-              findAvailableStages({ editingKey: onlyKey, campaigns, server })
-                .filter(({ stage }) => stage.Type === 'Hard')
-                .map(({ stageId, stage }) => [stageId, stage]),
-            )
-          : null
-        : campaign;
-      return (until?: string) => {
-        const by = (date: string | undefined) => until === undefined || !date || date <= until;
-        const budgets = new Map<string, number>();
-        const budget = (coinKey: string) => {
-          const cached = budgets.get(coinKey);
-          if (cached !== undefined) return cached;
-          const available =
-            (displayInventory[coinKey] ?? 0) -
-            coinSpends.reduce((sum, event) => (event.spendItemKey === coinKey && by(event.date) ? sum + (event.spendAmount ?? 0) : sum), 0) +
-            coinEvents.reduce((sum, event) => (event.itemKey === coinKey && by(event.date) ? sum + eventAmount(event) : sum), 0) +
-            (expectedIncome[coinKey] ?? []).reduce((sum, income) => (by(income.date) ? sum + income.amount : sum), 0);
-          budgets.set(coinKey, available);
-          return available;
-        };
-        // Monthly limits count only through the month the last planned raid (or other coin income) pays out.
-        const lastIncome = (coinKey: string) =>
-          [
-            ...coinEvents.flatMap((event) => (event.itemKey === coinKey && event.date && by(event.date) && eventAmount(event) > 0 ? [event.date] : [])),
-            ...(expectedIncome[coinKey] ?? []).flatMap((income) => (income.amount > 0 && by(income.date) ? [income.date] : [])),
-          ].reduce((last, date) => (date > last ? date : last), '');
-        const months = (coinKey: string) => {
-          const last = lastIncome(coinKey);
-          return last ? monthsThrough(gameToday, last) : 0;
-        };
-        const hard = hardCampaign ? hardStageOffers(hardCampaign, stageFarmingPlans, server, gameToday, until ?? horizonEnd, onlyKey ? (key) => key === onlyKey : isElephKey, farmedHard) : [];
-        const optional = buildOptionalRange([...coinShopOffers(monthly, autoBuyShopItems ?? {}, months), ...hard], budget);
-        // A purchase planned in the purchase panel is counted, so its item leaves the range.
-        for (const key of plannedKeys) if (key) delete optional[key];
-        return optional;
-      };
-    };
-  }, [coinShopMonthly, extraCoinEvents, expectedIncome, displayInventory, autoBuyShopItems, purchaseEvents, gameToday, planDays, campaigns, server, stageFarmingPlans, farmedHard]);
-  const optionalRange = useMemo(() => optionalRangeAt?.()() ?? {}, [optionalRangeAt]);
-  // The open item's optional purchases by chart date, drawn as a band over its timeline.
-  const optionalPurchase = useMemo(() => {
-    const timeline = editingKey ? projection.timelines[editingKey] : undefined;
-    if (!editingKey || !timeline || !optionalRangeAt || !optionalRange[editingKey]) return undefined;
-    // Coin-only items reuse the previous amount between changes to the coins that can buy them.
-    // Hard-stage offers retain the existing chart dates because their free clears accrue over time.
-    const shopCoins = new Set(Object.keys(coinShopMonthly ?? {}).filter((key) => coinShopMonthly?.[key]?.[editingKey] !== undefined));
-    const trackAllDates = isElephKey(editingKey);
-    const includesCoin = (key: string | undefined) => trackAllDates || (key !== undefined && shopCoins.has(key));
-    const changeDates = [
-      ...new Set([
-        ...purchaseEvents.filter((event) => includesCoin(event.spendItemKey)).map((event) => event.date),
-        ...extraCoinEvents.filter((event) => includesCoin(event.itemKey)).map((event) => event.date),
-        ...Object.entries(expectedIncome).flatMap(([key, incomes]) => (includesCoin(key) ? incomes.map((income) => income.date) : [])),
-      ]),
-    ]
-      .filter((date): date is string => !!date)
-      .sort();
-    // Name the coins whose shops sell the item; without one, the range comes from Hard stage clears.
-    const buyCoins = new Set([...shopCoins, ...COIN_SHOP_DEFS.filter((def) => def.items.some((item) => item.gainItemKey === editingKey)).map((def) => def.coinKey)]);
-    const coinNames = [...buyCoins].map((key) => getItemName(key, iconInfos, locale)).join(', ');
-    const stepLabel = coinNames ? { labelKey: 'planner:materialTable.optionalBuyStep', labelParams: { item: coinNames } } : { labelKey: 'planner:materialTable.optionalBuyStepHard' };
-    const itemRangeAt = optionalRangeAt(editingKey);
-    const byChange = new Map<number, number>();
-    const byDate: Record<string, number> = {};
-    // Each change of the range is also a chart event, so it reaches the event list like every other source.
-    const steps: Record<string, TimelineAnnotation[]> = {};
-    let previous = 0;
-    for (const point of timeline) {
-      // Number of change dates on or before the point: the stretch it falls in.
-      let lo = 0;
-      let hi = changeDates.length;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (changeDates[mid] <= point.date) lo = mid + 1;
-        else hi = mid;
-      }
-      let value = byChange.get(lo);
-      if (value === undefined) byChange.set(lo, (value = itemRangeAt(point.date)[editingKey] ?? 0));
-      byDate[point.date] = value;
-      // Only growth of the reachable amount; it may or may not be bought, so it shows as a 0..N range.
-      if (Math.round(value - previous) > 0) steps[point.date] = [{ label: 'optional-buy', ...stepLabel, delta: 0, range: [0, value - previous], source: 'shop' }];
-      previous = value;
-    }
-    return { byDate, steps };
-  }, [editingKey, projection.timelines, extraCoinEvents, expectedIncome, purchaseEvents, optionalRangeAt, optionalRange, coinShopMonthly, iconInfos, locale]);
-  // The open item's chart annotations plus its optional-purchase steps.
-  const timelineProjection = useMemo(() => {
-    if (!editingKey || !optionalPurchase) return projection;
-    const perDate: Record<string, TimelineAnnotation[]> = { ...projection.annotations[editingKey] };
-    for (const [date, list] of Object.entries(optionalPurchase.steps)) perDate[date] = [...(perDate[date] ?? []), ...list];
-    return { ...projection, annotations: { ...projection.annotations, [editingKey]: perDate } };
-  }, [projection, editingKey, optionalPurchase]);
+  const { optionalRange, optionalByDate, timelineProjection } = useOptionalPurchases({
+    enabled: view === 'table' || editingKey !== null,
+    projection,
+    coinShopMonthly,
+    campaigns,
+    inventory: displayInventory,
+    farmedHard,
+    today: gameToday,
+    days: planDays,
+    editingKey,
+    iconInfos,
+    locale,
+  });
+  // The graph reaches as far back as it looks ahead.
+  const inventoryHistory = useInventoryHistory(editingKey !== null, iconInfos);
+  const past = useMemo(
+    () => (editingKey ? buildPastTimeline(inventoryHistory, editingKey, gameToday, planDays, displayInventory[editingKey] ?? 0) : undefined),
+    [inventoryHistory, editingKey, gameToday, planDays, displayInventory],
+  );
   const isModeledKey = editingKey != null && (projection.trackingItems.some((it) => it.key === editingKey) || !!projection.timelines[editingKey]);
 
-  // The sheet always compares with the goals (its shortage and obtainable columns), whatever the grid's toggle says.
   // The sheet compares with the goals and the outlook picks out what the goals lack, so both need them without the toggle.
   const targetActive = showTarget || view === 'table' || view === 'outlook';
   const needed = useMemo(() => calcNeeded({ showTarget: targetActive, growthPlans: neededPlans, students }), [targetActive, neededPlans, students]);
 
-  // "Include expected income": owned + every expected future income is what gets compared against `needed`.
-  // The real owned count stays in `displayInventory` (owned mode, edit sheet, carry-up).
-  // The sheet shows income in its own columns, so its shortage stays against what is owned.
-  const eventData: EventData | null = useMemo(() => {
-    if (!iconInfos) return null;
-    return {
-      season: { Name: '', EventContentOpenTime: '', EventContentCloseTime: '', ExtensionTime: '', EventContentTypeStr: [] },
-      icons: iconInfos,
-    };
-  }, [iconInfos]);
+  // What the affection goals may use: the gift data and the gift rule.
+  const gifts = useMemo(() => ({ eventData, giftRule }), [eventData, giftRule]);
   // Every expected income summed, with lottery boxes (e.g. the universal blueprint box an event plan saves as its own
   // item) opened into their expected contents, so the goal comparison counts what the boxes give.
   const openedIncomeTotals = useCallback(() => {
     const totals = sumIncomeByKey(projection.expectedIncome);
     return eventData ? openLotteryBoxes(totals, eventData) : totals;
   }, [projection.expectedIncome, eventData]);
+  // "Include expected income": owned + every expected future income is what gets compared against `needed`.
+  // The real owned count stays in `displayInventory` (owned mode, edit sheet, carry-up).
+  // The sheet shows income in its own columns, so its shortage stays against what is owned.
   const incomeTotals = useMemo(
     () => (showTarget && includeIncome && (view === 'grid' || view === 'matrix') ? openedIncomeTotals() : EMPTY_INCOME_TOTALS),
     [showTarget, includeIncome, view, openedIncomeTotals],
@@ -721,13 +417,26 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
   // grid's deficit/diff numbers + status dot, and the "show 1 or more" pool-visibility filter.
   // Computed once here so all three always agree with each other.
   const fungiblePoolData = useMemo(
-    () => calcFungiblePoolData({ showTarget: targetActive, displayInventory: comparisonInventory, needed, growthPlans: neededPlans, students }),
-    [targetActive, comparisonInventory, needed, neededPlans, students],
+    () => calcFungiblePoolData({ showTarget: targetActive, displayInventory: comparisonInventory, needed, growthPlans: neededPlans, students, ...gifts }),
+    [targetActive, comparisonInventory, needed, neededPlans, students, gifts],
   );
-  const { fungibleDeficitByKey, fungibleDiffByKey, poolVisibleKeys, goalSummaryPools, blueprintSpentByKey } = fungiblePoolData;
-
+  const { fungibleDeficitByKey, fungibleDiffByKey, fungibleNeededByKey, poolVisibleKeys, goalSummaryPools, standInNeededByKey } = fungiblePoolData;
+  // What the item sheet states as needed. The sheet lists each student's need whether or not the page compares with the
+  // goals, so its total does not depend on that either.
+  const sheetNeeds = useMemo(() => {
+    if (editingKey === null) return EMPTY_INCOME_TOTALS;
+    if (targetActive) return { ...needed, ...standInNeededByKey };
+    const goals = calcNeeded({ showTarget: true, growthPlans: neededPlans, students });
+    return { ...goals, ...calcFungiblePoolData({ showTarget: true, displayInventory, needed: goals, growthPlans: neededPlans, students, ...gifts }).standInNeededByKey };
+  }, [editingKey, targetActive, needed, standInNeededByKey, neededPlans, students, displayInventory, gifts]);
+  // All income on the open item's graph, so the total and the graph below it always agree; null until the graph is ready.
+  const editingIncome = useMemo(() => {
+    const lastDate = editingKey ? projection.timelines[editingKey]?.at(-1)?.date : undefined;
+    return editingKey && lastDate ? sumTimelineIncome(projection.annotations[editingKey] ?? {}, lastDate) : null;
+  }, [editingKey, projection.timelines, projection.annotations]);
+  const incomeLabel = t_planner('inventory.expectedIncomeWithin', { period: horizonLabels[planDays] });
   // Goals without a date never enter the timeline, so the graph draws them as a level to reach. A student's Eleph and
-  // Eligma: the student goals without a deadline (Eligma as if every missing Eleph were bought with it). Any other item:
+  // Eligma: the student goals without a deadline (Eligma for the missing Eleph of plans that use it). Any other item:
   // its growth-plan target, which has no date at all.
   const undatedGoalLine = useMemo(() => {
     if (!editingKey) return undefined;
@@ -758,52 +467,14 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
     return buildResourceEntries(iconInfos, displayInventory, needed, students, locale, incomeTotals);
   }, [iconInfos, displayInventory, needed, students, locale, incomeTotals]);
 
-  // Applies every active filter except `exclude`, so each filter's option list only hides
-  // zero-match values under the *other* filters, not its own selection.
-  const filterState: EntryFilterState = {
-    selectedTypes,
-    selectedSchools,
-    selectedRoles,
-    selectedSquads,
-    selectedShopCategories,
-    selectedTags,
-    selectedRarities,
-    onlyNonZero,
-    displayMode,
-    searchQuery,
-    matcher,
-    poolVisibleKeys,
-  };
-
-  const filterDeps = [
-    entries,
-    selectedTypes,
-    selectedSchools,
-    selectedRoles,
-    selectedSquads,
-    selectedShopCategories,
-    selectedTags,
-    selectedRarities,
-    onlyNonZero,
-    displayMode,
-    searchQuery,
-    matcher,
-    poolVisibleKeys,
-  ] as const;
-
-  const schoolOptions = useMemo(() => buildSchoolOptions(entries, filterState, t_club), filterDeps);
-
-  // Only show ShopCategory/Tag/rarity values that actually appear under the other active
-  // filters — no fixed option list exists to fall back to.
-  const shopCategoryOptions = useMemo(() => buildShopCategoryOptions(entries, filterState), filterDeps);
-
-  const tagOptions = useMemo(() => buildTagOptions(entries, filterState), filterDeps);
-
-  // Rarity is 0-based here (item/equipment rarity tier, distinct from the 1-5 student star scale).
-  const rarityOptions = useMemo(() => buildRarityOptions(entries, filterState), filterDeps);
-  const facets = useMemo(() => summarizeFacets(entries, filterState), filterDeps);
+  const filterState = useMemo(
+    (): EntryFilterState => ({ ...selected, onlyNonZero, displayMode, searchQuery: listedQuery, matcher, poolVisibleKeys }),
+    [selected, onlyNonZero, displayMode, listedQuery, matcher, poolVisibleKeys],
+  );
+  const facets = useMemo(() => summarizeFacets(entries, filterState), [entries, filterState]);
+  const filterOptions = useMemo(() => buildFilterOptions(facets, filterState, t_club), [facets, filterState, t_club]);
   // The outlook lists income, so the owned-only toggle does not apply; items outside the entries always show.
-  const outlookKeys = useMemo(() => (view === 'outlook' ? new Set(applyEntryFilters(entries, null, { ...filterState, onlyNonZero: false }).map((e) => e.key)) : null), [...filterDeps, view]);
+  const outlookKeys = useMemo(() => (view === 'outlook' ? new Set(applyEntryFilters(entries, { ...filterState, onlyNonZero: false }).map((e) => e.key)) : null), [entries, filterState, view]);
   const entryKeys = useMemo(() => new Set(entries.map((e) => e.key)), [entries]);
   const outlookDeficits = useMemo(() => {
     const byKey = new Map<string, number>();
@@ -817,10 +488,22 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
   const outlookDeficitOf = useCallback((key: string) => outlookDeficits.get(key) ?? 0, [outlookDeficits]);
   // "Needed only" applies wherever items list flat against the goals: the grid while comparing, the type table and the
   // outlook. Student sections and the matrix keep their own layout.
-  // Universal blueprints have no goal of their own: what the gear goals take of them counts as needed.
+  // Universal blueprints and gifts have no goal of their own: their share of the goals counts as needed.
   const neededKeys = useMemo(
-    () => new Set(entries.filter((e) => e.needed > 0 || (blueprintSpentByKey[e.key] ?? 0) > 0 || (fungibleDeficitByKey[e.key] ?? 0) > 0).map((e) => e.key)),
-    [entries, blueprintSpentByKey, fungibleDeficitByKey],
+    () =>
+      new Set(
+        entries
+          .filter(
+            (e) =>
+              e.needed > 0 ||
+              (standInNeededByKey[e.key] ?? 0) > 0 ||
+              (fungibleDeficitByKey[e.key] ?? 0) > 0 ||
+              // The grid shows carried-up goals, which can land on a tier with no goal of its own.
+              (view === 'grid' && carryUp && (fungibleNeededByKey[e.key] ?? 0) > 0),
+          )
+          .map((e) => e.key),
+      ),
+    [entries, standInNeededByKey, fungibleDeficitByKey, fungibleNeededByKey, view, carryUp],
   );
   const [showAllConfirm, setShowAllConfirm] = useState(false);
   const requestShowAll = useCallback(() => setShowAllConfirm(true), []);
@@ -831,107 +514,62 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
   // Items outside the entries always show, as above.
   const isOutlookKeyNeeded = useMemo(() => (neededFilter ? (key: string) => !entryKeys.has(key) || neededKeys.has(key) : null), [neededFilter, entryKeys, neededKeys]);
 
-  const filteredEntries = useMemo(() => listFilteredEntries(entries, filterState, sortBy, fungibleDeficitByKey), [...filterDeps, sortBy, fungibleDeficitByKey]);
+  const filteredEntries = useMemo(() => listFilteredEntries(entries, filterState, sortBy, fungibleDeficitByKey), [entries, filterState, sortBy, fungibleDeficitByKey]);
   const shownEntries = useMemo(() => (neededFilter ? filteredEntries.filter((e) => neededKeys.has(e.key)) : filteredEntries), [neededFilter, filteredEntries, neededKeys]);
   const hiddenEntries = useMemo(() => ({ count: filteredEntries.length - shownEntries.length, onShowAll: requestShowAll }), [filteredEntries, shownEntries, requestShowAll]);
+  // Universal blueprints and gifts have no goal of their own: their share of the goals stands in as their target.
+  const shownEntriesWithStandIn = useMemo(() => shownEntries.map((entry) => withStandInNeeded(entry, standInNeededByKey)), [shownEntries, standInNeededByKey]);
 
-  const gridKey = [
-    sortBy,
-    displayMode,
-    onlyNonZero,
-    searchQuery,
-    [...selectedTypes].sort().join(','),
-    [...selectedSchools].sort().join(','),
-    [...selectedRoles].sort().join(','),
-    [...selectedSquads].sort().join(','),
-    [...selectedShopCategories].sort().join(','),
-    [...selectedTags].sort().join(','),
-    [...selectedRarities].sort().join(','),
-  ].join('|');
+  const gridResetKey = JSON.stringify([sortBy, displayMode, onlyNonZero, listedQuery, filters]);
 
   // Same filtered list, split into one section per student — only meaningful with target data,
   // and scoped to the plans checked so it matches the aggregate `needed` above.
   const studentGroups = useMemo(() => {
     if (!targetActive || !groupByStudent) return [];
     const selectedPlans = neededPlans.filter((p) => p.isSelected);
-    return buildStudentResourceGroups(selectedPlans, students, filteredEntries, comparisonInventory);
-  }, [targetActive, groupByStudent, neededPlans, students, filteredEntries, comparisonInventory]);
+    // The search finds students by name too, so the groups start from the items without it and the search applies per group.
+    const unsearched = listFilteredEntries(entries, { ...filterState, searchQuery: '' }, sortBy, fungibleDeficitByKey);
+    return searchStudentGroups(buildStudentResourceGroups(selectedPlans, students, unsearched, comparisonInventory, gifts), listedQuery, matcher);
+  }, [targetActive, groupByStudent, neededPlans, students, comparisonInventory, gifts, entries, filterState, listedQuery, matcher, sortBy, fungibleDeficitByKey]);
 
-  interface MatrixConfig {
-    rows: MatrixAxisEntry[];
-    cols: MatrixAxisEntry[];
-    getItemKey: (rowKey: string, colKey: string) => string | null;
-  }
-
-  const getMatrixConfig = (itemType: ItemType): MatrixConfig | null => {
-    if (itemType === 'Equipment') {
-      const tiers = Array.from({ length: 10 }, (_, i) => i + 1);
-      return {
-        rows: EQUIP_CATEGORIES.map((cat) => ({ key: cat, label: EQUIP_LABELS[cat] })),
-        cols: tiers.map((tier) => ({ key: String(tier), label: `T${tier}` })),
-        getItemKey: (rowKey, colKey) => {
-          const ids = equipmentId[rowKey as keyof typeof equipmentId];
-          const id = ids?.[Number(colKey) - 1];
-          return id ? `Equipment_${id}` : null;
-        },
-      };
-    }
-    if (itemType === 'TacticalBD' || itemType === 'TechNote') {
-      const base = itemType === 'TacticalBD' ? 3000 : 4000;
-      return {
-        rows: BD_NOTE_SCHOOLS.map(({ school, index }) => ({ key: String(index), label: t_club(school) })),
-        cols: BD_NOTE_GRADES.map((grade) => ({ key: String(grade), label: BD_NOTE_GRADE_LABEL[grade] })),
-        getItemKey: (rowKey, colKey) => getBdNoteItemKey(base, Number(rowKey), Number(colKey) as BdNoteGrade),
-      };
-    }
-    if (itemType === 'Opart') {
-      const opartEntries = entries.filter((e) => e.itemType === 'Opart');
-      const entryByKey = new Map(opartEntries.map((e) => [e.key, e]));
-      const bases = listOpartSeriesBases(opartEntries.map((e) => Number(e.id)));
-      return {
-        // Label each series by its top-tier item name (falls back to the lowest tier).
-        rows: bases.map((base) => ({ key: String(base), label: (entryByKey.get(getOpartItemKey(base, 3)) ?? entryByKey.get(getOpartItemKey(base, 0)))?.name ?? String(base) })),
-        cols: OPART_TIERS.map((tier) => ({ key: String(tier), label: `T${tier + 1}` })),
-        getItemKey: (rowKey, colKey) => {
-          const key = getOpartItemKey(Number(rowKey), Number(colKey) as OpartTier);
-          return entryByKey.has(key) ? key : null;
-        },
-      };
-    }
-    return null;
-  };
-
-  const renderMatrix = (itemType: ItemType) => {
-    if (!eventData) return null;
-    const config = getMatrixConfig(itemType);
-    if (!config) return null;
-    return (
-      <ResourceMatrix
-        rows={config.rows}
-        cols={config.cols}
-        getItemKey={config.getItemKey}
-        inventory={displayInventory}
-        needed={needed}
-        incoming={incomeTotals}
-        deficitByKey={fungibleDeficitByKey}
-        diffByKey={fungibleDiffByKey}
-        eventData={eventData}
-        iconData={iconData}
-        locale={locale}
-        showTarget={showTarget}
-        displayMode={displayMode}
-        activeKey={editingKey}
-        onEditItem={setEditingKey}
-      />
-    );
-  };
+  // The matrices of every listed type, shown one after another
+  const { matrices, matrixEntries, matrixKeys } = useMemo(() => {
+    const matrixEntries = new Map(view === 'matrix' ? entries.map((entry) => [entry.key, withStandInNeeded(entry, standInNeededByKey)]) : []);
+    const labels: MatrixLabels = {
+      type: typeLabel,
+      uwMaterial: t_planner('label.uwEnh'),
+      engrave: t_game('engrave'),
+      etc: t_ui('etc'),
+      enhancementStone: t_game('equipEnh'),
+      report: t_game('report'),
+      universalBlueprint: t_planner('equipment.universalBlueprint'),
+      school: (school) => t_club(school),
+      bulletType: (bulletType) => type_translation[bulletType][getLocaleShortName(locale)],
+      equipment: {
+        Hat: t_game('equipments.hat'),
+        Gloves: t_game('equipments.gloves'),
+        Shoes: t_game('equipments.shoes'),
+        Bag: t_game('equipments.bag'),
+        Badge: t_game('equipments.badge'),
+        Hairpin: t_game('equipments.hairpin'),
+        Charm: t_game('equipments.charm'),
+        Watch: t_game('equipments.watch'),
+        Necklace: t_game('equipments.necklace'),
+      },
+    };
+    const matrices = view === 'matrix' ? buildMatrixSections(matrixTypes, matrixEntries, labels) : [];
+    return { matrices, matrixEntries, matrixKeys: matrices.flatMap(matrixItemKeys).filter((key) => matrixEntries.has(key)) };
+  }, [view, matrixTypes, entries, standInNeededByKey, typeLabel, locale, t_club, t_game, t_planner, t_ui]);
+  // Below the matrices: the listed items without a cell, such as enhancement stones or the types that have no matrix
+  const listedEntries = useMemo(() => {
+    if (matrixKeys.length === 0) return shownEntriesWithStandIn;
+    const inMatrix = new Set(matrixKeys);
+    return shownEntriesWithStandIn.filter((entry) => !inMatrix.has(entry.key));
+  }, [matrixKeys, shownEntriesWithStandIn]);
 
   // The list currently being browsed — Tab / prev-next buttons cycle through this, whichever view
-  // is active (matrix cells in row-major order, or the flat sorted/filtered grid).
-  const navigableKeys = useMemo(
-    () => buildNavigableKeys({ groupByStudent, studentGroups, showMatrix: view === 'matrix', singleMatrixType, filteredEntries: shownEntries, getMatrixConfig }),
-    [groupByStudent, studentGroups, view, singleMatrixType, shownEntries, entries, t_club],
-  );
+  // is active (matrix cells in row-major order, then the flat sorted/filtered grid).
+  const navigableKeys = useMemo(() => buildNavigableKeys({ groupByStudent, studentGroups, matrixKeys, listedEntries }), [groupByStudent, studentGroups, matrixKeys, listedEntries]);
 
   const navigate = (direction: 1 | -1) => {
     if (!editingKey) return;
@@ -973,223 +611,105 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
   const itemSources = useEventItemSources(editingKey, server === 'kr' ? krEvents : jpEvents, gameToday);
   // The item sheet widens to hold its income timeline (QuantityEditSheet's sm:w-104, else sm:w-80).
   const sheetWide = itemSources.rows.length > 0 || autoBuyShops.length > 0 || isMultifloorKey || (isModeledKey && !!iconInfos);
-  // Reserve the sheet width and a gap, minus the margin outside the centered page.
-  const sheetClearance = editingKey ? (sheetWide ? 'sm:pr-[max(0px,calc(27rem-max(0px,(100vw-80rem)/2)))]' : 'sm:pr-[max(0px,calc(21rem-max(0px,(100vw-80rem)/2)))]') : undefined;
-
-  const raidConfigItems = useMemo(() => selectRaidConfigItems(raidSchedule, gameToday), [raidSchedule, gameToday]);
-
-  const jfdConfigItems = useMemo(() => selectJfdConfigItems(raidSchedule, gameToday), [raidSchedule, gameToday]);
+  // Dragged width of the docked sheet, kept while the page is open; unset uses the default for its content (26rem wide, else 20rem).
+  const [sheetWidthOverride, setSheetWidthOverride] = useState<number | null>(null);
+  const sheetWidthPx = sheetWidthOverride ?? (sheetWide ? 416 : 320);
+  // Reserve the sheet width and a 1rem gap, minus the margin outside the centered page.
+  // The outlook, the sheet and the grids all open items in the docked sheet.
+  const sheetClearance = editingKey ? 'sm:pr-[max(0px,calc(var(--sheet-w)+1rem-max(0px,(100vw-80rem)/2)))]' : undefined;
+  // The sheet and the page padding read the width from this root variable, so a drag can move both without a React render.
+  useEffect(() => {
+    document.documentElement.style.setProperty('--sheet-w', `${sheetWidthPx}px`);
+    return () => {
+      document.documentElement.style.removeProperty('--sheet-w');
+    };
+  }, [sheetWidthPx]);
 
   const contentItems = useMemo(() => buildContentItems(allScheduleItems, gameToday, locale, i18n), [allScheduleItems, gameToday, locale, i18n]);
 
-  const firstPickupByStudent = useMemo(() => buildFirstPickupByStudent({ server, krPickup, jpPickup }), [server, krPickup, jpPickup]);
-
   const outlookIconSrc = useCallback(
     (itemKey: string) => {
-      const i = itemKey.lastIndexOf('_');
-      const src = i < 0 ? undefined : (iconData as Record<string, Record<string, string> | undefined>)[itemKey.slice(0, i)]?.[itemKey.slice(i + 1)];
-      if (!src) return null;
-      return src.startsWith('blob:') ? src : `data:image/webp;base64,${src}`;
+      const parts = splitItemKey(itemKey);
+      return parts && ((iconData as Record<string, Record<string, string> | undefined>)[parts[0]]?.[parts[1]] ?? null);
     },
     [iconData],
   );
   const renderItemIcon = useCallback(
     (itemKey: string, size: number, amount: number | string) => {
-      if (!iconData || !eventData) return null;
-      const i = itemKey.lastIndexOf('_');
-      if (i < 0) return null;
+      if (!eventData) return null;
+      const parts = splitItemKey(itemKey);
+      if (!parts) return null;
       // Amounts here are expected counts, so below 1 they read as decimals, not as a chance.
-      return <ItemIcon type={itemKey.slice(0, i)} itemId={itemKey.slice(i + 1)} amount={amount} size={size} eventData={eventData} iconData={iconData} forceDecimal />;
+      return <ItemIconView type={parts[0]} itemId={parts[1]} amount={amount} size={size} eventData={eventData} iconData={iconData} forceDecimal />;
     },
     [iconData, eventData],
   );
 
   // The sheet lists the items with a goal (or a pooled shortage), or every filtered item, as the user picks.
-  const sheetSections = useMemo((): SheetSection[] => {
-    if (view !== 'table') return [];
-    const selectedPlans = neededPlans.filter((plan) => plan.isSelected);
-    // Shortages again with all expected income owned, so gear the incoming universal blueprints (or other pool tiers)
-    // make up reads as covered by income.
-    const withIncome = addToInventory(displayInventory, openedIncomeTotals());
-    const incomeDeficitByKey = calcFungiblePoolData({ showTarget: true, displayInventory: withIncome, needed, growthPlans: neededPlans, students }).fungibleDeficitByKey;
-    if (groupByStudent) {
-      // Every selected student's needs together, pool-corrected as the type view counts them.
-      const combinedDeficitByKey: Record<string, number> = {};
-      for (const key of new Set([...Object.keys(needed), ...Object.keys(fungibleDeficitByKey)])) {
-        const deficit = key in fungibleDeficitByKey ? fungibleDeficitByKey[key] : Math.max((needed[key] ?? 0) - (displayInventory[key] ?? 0), 0);
-        if (deficit > 0) combinedDeficitByKey[key] = deficit;
-      }
-      const combined = { deficitByKey: combinedDeficitByKey, incomeDeficitByKey };
-      const incomeDeficits = new Map(buildStudentResourceGroups(selectedPlans, students, filteredEntries, withIncome).map((group) => [group.studentId, group.fungibleDeficitByKey]));
-      return studentGroups.map((group) => ({
-        key: String(group.studentId),
-        title: (
-          <>
-            <SheetIcon sheet="student" id={group.studentId} alt={group.name} className="h-7 w-7 shrink-0 rounded" />
-            {group.name}
-          </>
-        ),
-        entries: group.entries,
-        deficitByKey: group.fungibleDeficitByKey,
-        incomeDeficitByKey: incomeDeficits.get(group.studentId),
-        combined,
-        // This student's unique weapon XP demand against the shared materials.
-        uw: group.uwDemand
-          ? {
-              inventory: displayInventory,
-              demand: buildUwDemandFromPlans(
-                selectedPlans.filter((plan) => plan.studentId === group.studentId),
-                students,
-              ),
-            }
-          : undefined,
-      }));
-    }
-    // Universal blueprints have no goal of their own: what the gear goals take of them stands in as their target.
-    const entriesShown = shownEntries.map((entry) => (blueprintSpentByKey[entry.key] ? { ...entry, needed: blueprintSpentByKey[entry.key] } : entry));
-    const uw = { inventory: displayInventory, demand: buildUwDemandFromPlans(selectedPlans, students) };
-    const hidden = shownEntries.length < filteredEntries.length ? { entries: filteredEntries.filter((entry) => !neededKeys.has(entry.key)), onShowAll: requestShowAll } : undefined;
-    return [{ key: 'all', entries: entriesShown, deficitByKey: fungibleDeficitByKey, incomeDeficitByKey, uw, hidden }];
-  }, [
-    view,
+  const sheetSections = useSheetSections({
+    enabled: view === 'table',
     groupByStudent,
+    studentGroups,
+    filteredEntries,
     shownEntries,
     neededKeys,
-    requestShowAll,
+    onShowAll: requestShowAll,
     needed,
-    studentGroups,
-    students,
-    filteredEntries,
-    fungibleDeficitByKey,
-    blueprintSpentByKey,
-    displayInventory,
-    neededPlans,
+    inventory: displayInventory,
     openedIncomeTotals,
-  ]);
+    poolData: fungiblePoolData,
+    neededPlans,
+    students,
+    gifts,
+  });
 
   const autoIncomeItemName = useCallback((itemKey: string) => (eventData ? getItemName(itemKey, eventData.icons, locale) : itemKey), [eventData, locale]);
 
-  const { allCalendarSources } = useCalendarSources({
+  const scheduleSection = useScheduleSection({
+    editingKey,
+    setEditingKey,
+    schedule: schedule ?? EMPTY_PROJECTION_SCHEDULE,
+    raidSchedule,
+    mfSchedule,
+    startDate: gameToday,
     trackingItems: projection.trackingItems,
-    purchaseEvents,
-    stageFarmingPlans,
     campaigns,
-    server,
-    selectedItemKey: editingKey,
-    itemIconInfo: iconInfos,
+    studentsById,
+    targetGoals: goalsWithPlans,
+    iconInfos,
     locale,
-    setStageFarmingRunsRange,
-    removeStageFarmingPlan,
-    setSelectedPurchaseDate,
+    getScheduleTitle,
+    renderItemIcon,
   });
 
-  const handleSelectItem = useCallback(
-    (key: string) => {
-      setEditingKey(key);
-      if (key in COIN_SHOP_BY_COIN_KEY) {
-        setSelectedCalendarKey(`coin_panel_${key}`);
-        return;
-      }
-      const first = allCalendarSources.find((s) => s.itemKey === key);
-      if (first) setSelectedCalendarKey(first.key);
-    },
-    [allCalendarSources],
-  );
-
-  const handleCalendarSourceChange = useCallback(
-    (key: string) => {
-      setSelectedCalendarKey(key);
-      const src = allCalendarSources.find((s) => s.key === key);
-      if (src?.itemKey) setEditingKey(src.itemKey);
-    },
-    [allCalendarSources],
-  );
-
-  const handleSelectSearchResult = useCallback(
-    (key: string) => {
-      setItemSearchExtraKeys((prev) => new Set([...prev, key]));
-      handleSelectItem(key);
-    },
-    [handleSelectItem],
-  );
-
-  const panelEntryList = useMemo(
-    () =>
-      buildPanelEntryList({
-        server,
-        editingKey,
-        studentsById,
-        growthPlans,
-        firstPickupByStudent,
-        iconInfos,
-        locale,
-        targetGoals: goalsWithPlans,
-        materialInventory,
-        trackingItems: projection.trackingItems,
-      }),
-    [server, editingKey, studentsById, growthPlans, firstPickupByStudent, iconInfos, locale, goalsWithPlans, materialInventory, projection.trackingItems],
-  );
-
-  const availableStages = useMemo(() => findAvailableStages({ editingKey, campaigns, server }), [editingKey, campaigns, server]);
-
-  const inlinePanelFilterTypes = useMemo(() => buildInlinePanelFilterTypes({ availableStages, panelEntryList, iconInfos, t_planner }), [availableStages, panelEntryList, iconInfos, t_planner]);
-
-  const filteredPanelEntries = useMemo(() => filterPanelEntries(panelEntryList, inlinePanelHiddenTypes, iconInfos), [panelEntryList, inlinePanelHiddenTypes, iconInfos]);
-
-  const scheduleBarItems = useMemo(
-    () => buildScheduleBarItems({ server, krEvents, jpEvents, raidSchedule, mfSchedule, krCampaign, jpCampaign, startDate: gameToday, getScheduleTitle }),
-    [server, krEvents, jpEvents, raidSchedule, mfSchedule, krCampaign, jpCampaign, gameToday, getScheduleTitle],
-  );
-
-  const filteredScheduleBarItems = useMemo(() => filterScheduleBarItems(scheduleBarItems, scheduleFilters), [scheduleBarItems, scheduleFilters]);
-
-  const scheduleSectionProps = {
-    startDate: gameToday,
-    allCalendarSources,
-    selectedCalendarKey,
-    onCalendarSourceChange: handleCalendarSourceChange,
-    filteredScheduleBarItems,
-    renderItemIcon,
-    selectedRangeMin,
-    selectedRangeMax,
-    setSelectedRangeMin,
-    setSelectedRangeMax,
-    scheduleFilters,
-    onScheduleFilterChange: (key: keyof typeof scheduleFilters, value: boolean) => setScheduleFilters((prev) => ({ ...prev, [key]: value })),
-    selectedItemKey: editingKey,
-    availableStages,
-    panelEntryList,
-    filteredPanelEntries,
-    inlinePanelFilterTypes,
-    inlinePanelHiddenTypes,
-    onTogglePanelType: (id: string) =>
-      setInlinePanelHiddenTypes((prev) => {
-        const next = new Set(prev);
-        if (prev.has(id)) next.delete(id);
-        else next.add(id);
-        return next;
-      }),
-    showPurchasePanel,
-    onClosePurchasePanel: () => setShowPurchasePanel(false),
-    selectedPurchaseDate,
-    campaigns,
-    server,
-    stageFarmingPlans,
-    iconInfoData: iconInfos,
-  };
-
-  useEffect(() => {
-    setInlinePanelHiddenTypes(new Set());
-  }, [editingKey]);
-  useEffect(() => {
-    setShowPurchasePanel(true);
-  }, [selectedRangeMin, selectedRangeMax]);
-
-  const canExpandIncome = availableStages.length > 0 || panelEntryList.length > 0;
-
+  const openIncomeSettings = useCallback(() => setShowIncomeSettings(true), []);
+  const openEventIncome = useCallback((id: string | null) => {
+    setShowIncomeSettings(false);
+    setAutoIncomeFocus(id);
+    setShowAutoIncome(true);
+  }, []);
+  const editingParts = editingKey ? splitItemKey(editingKey) : null;
+  const closeItem = useCallback(() => {
+    setEditingKey(null);
+    setExpandedOpen(false);
+  }, []);
   const openExpanded = () => {
     if (!editingKey) setEditingKey('Item_23');
     setExpandedOpen(true);
+  };
+
+  // Shared by every ResourceGrid; the per-student grids replace the pool amounts with the student's own.
+  const gridProps = {
+    iconData,
+    showTarget,
+    displayMode,
+    activeKey: editingKey,
+    onEditItem: setEditingKey,
+    carryUp,
+    fungibleDeficitByKey,
+    fungibleDiffByKey,
+    fungibleOwnedByKey,
+    fungibleNeededByKey,
   };
 
   return (
@@ -1199,58 +719,52 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
           <FaChevronLeft size={10} /> {t_planner('itemScanner.backButton')}
         </Link>
       )}
-      <PageHeader title={t_planner('inventory.title')} badge="BETA" description={t_planner('inventory.description')} />
+      <PageHeader title={t_planner('inventory.title')} badge="BETA" description={t_planner('inventory.description')} className="mb-3! px-0!" />
 
-      <div className="flex items-center gap-2 flex-wrap mb-3">
-        <div className="flex rounded border border-neutral-200 dark:border-neutral-700 overflow-hidden">
-          {(['kr', 'jp'] as const).map((s) => (
-            <button
-              key={s}
-              onClick={() => setServer(s)}
-              className={`px-3 py-1 text-xs font-semibold transition-colors ${
-                server === s ? 'bg-blue-600 text-white dark:bg-blue-500' : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800'
-              }`}
-            >
-              {s.toUpperCase()}
-            </button>
-          ))}
-        </div>
-        <select
-          value={planDays}
-          onChange={(e) => updatePreferences({ planDays: Number(e.target.value) })}
-          className="px-2 py-1 text-sm ios-compact-12 rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-100 focus:outline-none focus:border-blue-400"
-        >
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <SegmentedToggle
+          options={[
+            { value: 'kr', label: 'KR' },
+            { value: 'jp', label: 'JP' },
+          ]}
+          value={server}
+          onChange={setServer}
+        />
+        <Select value={planDays} onChange={(e) => updatePreferences({ planDays: Number(e.target.value) })} className="ios-compact-12">
           {INVENTORY_HORIZONS.map((days) => (
             <option key={days} value={days}>
               {horizonLabels[days]}
             </option>
           ))}
-        </select>
-        <button
-          onClick={openExpanded}
-          className="px-2.5 py-1.5 text-xs font-semibold rounded border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-300 transition-colors"
-        >
-          {t_resources('tabs.income')}
-        </button>
-        <button
-          onClick={() => setShowStudentGoals(true)}
-          className="px-2.5 py-1.5 text-xs font-semibold rounded border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-300 transition-colors"
-        >
-          {t_resources('tabs.students')}
-        </button>
-        <IncomeSettingsButton onOpen={() => setShowIncomeSettings(true)} />
+        </Select>
+        {/* Takes what is left of the line and cuts its summary short before it wraps. */}
+        <div className="min-w-0 flex-1 basis-48">
+          <IncomeSettingsButton onOpen={openIncomeSettings} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={openExpanded}>{t_resources('tabs.income')}</Button>
+          <Button onClick={() => setShowStudentGoals(true)}>{t_resources('tabs.students')}</Button>
+          <Link to={itemScannerLink} reloadDocument className={buttonClass()}>
+            <RiCharacterRecognitionLine className="h-3.5 w-3.5" aria-hidden />
+            {t_planner('itemScanner.title')}
+          </Link>
+        </div>
       </div>
 
-      {!preferencesReady || loading || !eventData ? (
-        <p className="text-sm text-neutral-400 dark:text-neutral-500 py-10 text-center">{t_ui('loading')}</p>
+      {catalogFailed && !eventData ? (
+        <div role="alert" className="flex flex-col items-center gap-3 py-10 text-sm text-neutral-600 dark:text-neutral-300">
+          {t_planner('error.studentDataLoadFailed')}
+          <Button onClick={retryCatalog}>{t_ui('history.retry')}</Button>
+        </div>
+      ) : !preferencesReady || !eventData ? (
+        <InventorySkeleton />
       ) : (
         <>
           <InventoryFilterBar
             searchQuery={searchQuery}
             onChangeSearchQuery={setSearchQuery}
-            selectedTypes={selectedTypes}
+            {...selected}
             onChangeTypes={handleChangeTypes}
-            scannerLink={itemScannerLink}
             raidPlanCount={raidPlanCount}
             raidPlanLink={localeLink(locale, '/students?view=content')}
             sortBy={sortBy}
@@ -1265,40 +779,34 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
             onChangeDisplayMode={(displayMode) => updatePreferences({ displayMode })}
             includeIncome={includeIncome}
             onToggleIncludeIncome={(includeIncome) => updatePreferences({ includeIncome })}
-            onOpenAutoIncome={() => setShowAutoIncome(true)}
+            onOpenAutoIncome={() => openEventIncome(null)}
             growthPlans={growthPlans}
             students={students}
             onTogglePlan={togglePlanSelection}
             onSelectAllPlans={selectAllPlans}
-            matrixAvailable={singleMatrixType !== undefined}
-            view={view === 'matrix' && singleMatrixType === undefined ? 'grid' : view}
+            matrixAvailable={matrixTypes.length > 0}
+            view={view === 'matrix' && matrixTypes.length === 0 ? 'grid' : view}
             onChangeView={handleChangeView}
             groupByStudent={groupByStudent}
             onChangeGroupByStudent={(groupByStudent) => updatePreferences({ groupByStudent })}
             neededOnly={neededOnly}
             neededOnlyDisabled={!neededOnlyApplicable}
             onChangeNeededOnly={(neededOnly) => updatePreferences({ neededOnly })}
-            schoolOptions={schoolOptions}
-            selectedSchools={selectedSchools}
+            schoolOptions={filterOptions.schools}
             onChangeSchools={(values) => setFilter('schools', [...values])}
-            selectedRoles={selectedRoles}
             onChangeRoles={(values) => setFilter('roles', [...values])}
-            selectedSquads={selectedSquads}
             onChangeSquads={(values) => setFilter('squads', [...values])}
-            shopCategoryOptions={shopCategoryOptions}
-            selectedShopCategories={selectedShopCategories}
+            shopCategoryOptions={filterOptions.shopCategories}
             onChangeShopCategories={(values) => setFilter('shopCategories', [...values])}
-            tagOptions={tagOptions}
-            selectedTags={selectedTags}
+            tagOptions={filterOptions.tags}
             onChangeTags={(values) => setFilter('tags', [...values])}
-            rarityOptions={rarityOptions}
-            selectedRarities={selectedRarities}
+            rarityOptions={filterOptions.rarities}
             onChangeRarities={(values) => setFilter('rarities', [...values])}
             facets={facets}
             renderItemIcon={renderItemIcon}
           />
 
-          {view !== 'outlook' && <GoalSummaryRow pools={goalSummaryPools} iconData={iconData} />}
+          {view !== 'outlook' && <GoalSummaryRow pools={goalSummaryPools} iconData={iconData} withIncome={incomeTotals !== EMPTY_INCOME_TOTALS} />}
 
           {view === 'outlook' ? (
             <div className={sheetClearance}>
@@ -1316,11 +824,8 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
                 iconSrc={outlookIconSrc}
                 floorCap={multifloorFloorCap}
                 onOpenItem={setEditingKey}
-                onOpenSettings={() => setShowIncomeSettings(true)}
-                onOpenEvent={(id) => {
-                  setAutoIncomeFocus(id);
-                  setShowAutoIncome(true);
-                }}
+                onOpenSettings={openIncomeSettings}
+                onOpenEvent={openEventIncome}
               />
             </div>
           ) : view === 'table' ? (
@@ -1330,7 +835,6 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
                 groupByType={!groupByStudent}
                 showTarget={targetActive}
                 incomeByKey={projection.expectedIncome}
-                inventory={displayInventory}
                 optionalByKey={optionalRange}
                 renderItemIcon={renderItemIcon}
                 activeKey={editingKey}
@@ -1361,275 +865,160 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
                     <ResourceGrid
                       entries={group.entries}
                       eventData={eventData}
-                      iconData={iconData}
-                      locale={locale}
-                      showTarget={showTarget}
-                      displayMode={displayMode}
-                      activeKey={editingKey}
-                      onEditItem={setEditingKey}
+                      {...gridProps}
                       fungibleDeficitByKey={group.fungibleDeficitByKey}
                       fungibleDiffByKey={group.fungibleDiffByKey}
-                      fungibleOwnedByKey={carryUp ? fungibleOwnedByKey : undefined}
-                      alignStart
+                      fungibleNeededByKey={group.fungibleNeededByKey}
                     />
                   </div>
                 ),
               }))}
             />
-          ) : view === 'matrix' && singleMatrixType !== undefined ? (
-            <>
-              {renderMatrix(singleMatrixType)}
-              {singleMatrixType === 'Equipment' && (
-                // Show non-blueprint materials separately because they have no slot/tier coordinates.
-                <div className="border-t border-neutral-200 dark:border-neutral-700 pt-3 mt-3">
-                  <ResourceGrid
-                    entries={filteredEntries.filter((e) => NON_BLUEPRINT_EQUIPMENT_KEYS.has(e.key))}
-                    eventData={eventData}
-                    iconData={iconData}
-                    locale={locale}
-                    showTarget={showTarget}
-                    displayMode={displayMode}
-                    activeKey={editingKey}
-                    onEditItem={setEditingKey}
-                    fungibleDeficitByKey={fungibleDeficitByKey}
-                    fungibleDiffByKey={fungibleDiffByKey}
-                    fungibleOwnedByKey={carryUp ? fungibleOwnedByKey : undefined}
-                  />
+          ) : matrices.length > 0 ? (
+            <div>
+              <GroupedSections
+                sections={matrices
+                  .filter((matrix) => !matrix.compact)
+                  .map((matrix) => ({
+                    key: matrix.key,
+                    header: <h2 className="text-sm font-bold text-neutral-800 dark:text-neutral-100">{matrix.label}</h2>,
+                    content: <ResourceMatrix matrix={matrix} entriesByKey={matrixEntries} eventData={eventData} {...gridProps} />,
+                  }))}
+              />
+              {matrices.some((matrix) => matrix.compact) && (
+                <div className="flex flex-wrap gap-x-10 gap-y-3 not-first:mt-3 not-first:border-t not-first:border-neutral-200 not-first:pt-3 dark:not-first:border-neutral-700">
+                  {matrices
+                    .filter((matrix) => matrix.compact)
+                    .map((matrix) => (
+                      <section key={matrix.key} className="max-w-full space-y-2">
+                        <h2 className="text-sm font-bold text-neutral-800 dark:text-neutral-100">{matrix.label}</h2>
+                        <ResourceMatrix matrix={matrix} entriesByKey={matrixEntries} eventData={eventData} {...gridProps} />
+                      </section>
+                    ))}
                 </div>
               )}
-            </>
+              {listedEntries.length > 0 && (
+                <div className="border-t border-neutral-200 dark:border-neutral-700 pt-3 mt-3">
+                  <ResourceGrid resetKey={gridResetKey} entries={listedEntries} eventData={eventData} {...gridProps} />
+                </div>
+              )}
+            </div>
           ) : (
-            <ResourceGrid
-              key={gridKey}
-              entries={shownEntries}
-              hidden={hiddenEntries}
-              eventData={eventData}
-              iconData={iconData}
-              locale={locale}
-              showTarget={showTarget}
-              displayMode={displayMode}
-              activeKey={editingKey}
-              onEditItem={setEditingKey}
-              fungibleDeficitByKey={fungibleDeficitByKey}
-              fungibleDiffByKey={fungibleDiffByKey}
-              fungibleOwnedByKey={carryUp ? fungibleOwnedByKey : undefined}
-            />
+            <ResourceGrid resetKey={gridResetKey} entries={listedEntries} hidden={hiddenEntries} eventData={eventData} {...gridProps} />
           )}
 
-          {editingKey &&
-            (() => {
-              const parts = splitItemKey(editingKey);
-              if (!parts) return null;
-              const [category, id] = parts;
-              return (
-                <QuantityEditSheet
-                  itemKey={editingKey}
-                  label={getItemName(editingKey, eventData.icons, locale)}
-                  description={getItemDescription(editingKey, eventData.icons, locale) ?? undefined}
-                  helperText={showTarget && (needed[editingKey] ?? 0) > 0 ? t_planner('affectionTab.item.need', { counts: (needed[editingKey] ?? 0).toLocaleString() }) : undefined}
-                  icon={<ItemIcon type={category} itemId={id} amount={''} size={iconSize} eventData={eventData} iconData={iconData} />}
-                  value={displayInventory[editingKey] ?? 0}
-                  onChange={(v) => scheduleInventoryCommit(editingKey, v)}
-                  onClose={() => {
-                    flushAllPendingInventoryCommits();
-                    setEditingKey(null);
-                    setExpandedOpen(false);
-                  }}
-                  onPrev={
-                    navigableKeys.length > 1
-                      ? () => {
-                          flushAllPendingInventoryCommits();
-                          navigate(-1);
-                        }
-                      : undefined
-                  }
-                  onNext={() => {
-                    flushAllPendingInventoryCommits();
-                    navigate(1);
-                  }}
-                  perStudentNeeds={editingPerStudentNeeds}
-                  growthPlanLink={(uuid) => localeLink(locale, '/planner/students') + '?' + new URLSearchParams({ plan: uuid, fromItem: editingKey }).toString()}
-                  onOpenGrowthPlan={flushAllPendingInventoryCommits}
-                  onTogglePlan={togglePlanSelection}
-                  allUsers={editingAllUsers}
-                  giftStudents={editingGiftStudents}
-                  projectionSection={
-                    sheetWide ? (
-                      // The timeline panel brings its own bottom spacing; the short blocks above it do not.
-                      <div className={isModeledKey && iconInfos ? undefined : 'pb-3'}>
-                        {itemSources.rows.length > 0 && (
-                          <div className="px-4 pt-3">
-                            <ItemDropList rows={itemSources.rows} pending={itemSources.pending} getTitle={getScheduleTitle} />
-                          </div>
-                        )}
-                        {isMultifloorKey && (
-                          <div className="px-4 pt-3">
-                            <MultifloorFloorInput value={multifloorDefaultMaxFloor} max={multifloorFloorCap} onChange={(floor) => updatePlanStore({ multifloorDefaultMaxFloor: floor })} />
-                          </div>
-                        )}
-                        {editingKey && autoBuyShops.length > 0 && (
-                          <div className="px-4 pt-3">
-                            <ShopAutoBuyToggle
-                              checked={!!autoBuyShopItems?.[editingKey]}
-                              onChange={(checked) => updatePlanStore({ autoBuyShopItems: { ...autoBuyShopItems, [editingKey]: checked } })}
-                            />
-                          </div>
-                        )}
-                        {isModeledKey && iconInfos && (
-                          <>
-                            <div className="px-4 pt-3">
-                              <IncomeSettingsButton onOpen={() => setShowIncomeSettings(true)} />
-                            </div>
-                            <ResourceTimelinePanel
-                              projection={timelineProjection}
-                              selectedKey={editingKey}
-                              gachaEligmaPercentile={gachaEligmaPercentile}
-                              gachaEligmaUseMean={gachaEligmaUseMean}
-                              onSetPercentile={setGachaEligmaPercentile}
-                              onSetUseMean={setGachaEligmaUseMean}
-                              iconInfos={iconInfos}
-                              iconData={iconData}
-                              locale={locale}
-                              optionalByDate={optionalPurchase?.byDate}
-                              goalLine={undatedGoalLine}
-                            />
-                          </>
-                        )}
-                      </div>
-                    ) : undefined
-                  }
-                  expandedLabel={t_resources('tabs.income')}
-                  expanded={expandedOpen}
-                  onExpandChange={setExpandedOpen}
-                  expandedContent={
-                    canExpandIncome ? (
-                      <div className="space-y-4 py-4">
-                        {iconInfos && (
-                          <div className="px-4">
-                            <TrackedItemsBar
-                              trackingItems={projection.trackingItems}
-                              selectedItemKey={editingKey}
-                              iconInfos={iconInfos}
-                              studentsRecord={studentsById}
-                              locale={locale}
-                              onSelectSearchResult={handleSelectSearchResult}
-                              onSelectItem={handleSelectItem}
-                              renderItemIcon={renderItemIcon}
-                            />
-                          </div>
-                        )}
-                        <div className="px-4">
-                          <ItemIncomeSection
-                            selectedItemKey={editingKey}
-                            pvp={{ pvpAverageRank, pvpDailyDefenseWins, pvpExtraWeeklyIncome, onUpdate: (p) => updatePlanStore(p) }}
-                            jfd={{ jfdDefaultDailyCoins, jfdPerPeriodCoins, jfdConfigItems, onUpdate: (p) => updatePlanStore(p) }}
-                            raid={{
-                              isRaid: editingKey === 'Item_7' || editingKey === 'Item_9',
-                              raidGlobalConfig,
-                              eraidGlobalConfig,
-                              raidDetailConfigs,
-                              raidConfigItems,
-                              setRaidDetailConfig,
-                              onUpdate: (p) => updatePlanStore(p),
-                            }}
-                            expertPermit={{ expertPermitMode, expertPermitWeeklyMax, onUpdate: (p) => updatePlanStore(p) }}
-                            wb={{ multifloorDefaultMaxFloor, multifloorMaxFloors, mfSchedule, rewards: multifloorRewards, server, onUpdate: (p) => updatePlanStore(p) }}
-                          />
-                        </div>
-                        <ScheduleSection {...scheduleSectionProps} />
-                      </div>
-                    ) : undefined
-                  }
-                />
-              );
-            })()}
+          {editingKey && editingParts && (
+            <QuantityEditSheet
+              widthPx={sheetWidthPx}
+              onWidthChange={setSheetWidthOverride}
+              covered={showIncomeSettings || showAutoIncome || showStudentGoals}
+              itemKey={editingKey}
+              label={getItemName(editingKey, eventData.icons, locale)}
+              description={getItemDescription(editingKey, eventData.icons, locale) ?? undefined}
+              icon={<ItemIconView type={editingParts[0]} itemId={editingParts[1]} amount={''} size={iconSize} eventData={eventData} iconData={iconData} />}
+              value={editedInventory[editingKey] ?? 0}
+              needed={sheetNeeds[editingKey] ?? 0}
+              expectedIncome={editingIncome}
+              incomeLabel={incomeLabel}
+              onChange={(value) => editQuantity(editingKey, value)}
+              onClose={closeItem}
+              onPrev={navigableKeys.length > 1 ? () => navigate(-1) : undefined}
+              onNext={() => navigate(1)}
+              perStudentNeeds={editingPerStudentNeeds}
+              growthPlanLink={(uuid) => localeLink(locale, '/planner/students') + '?' + new URLSearchParams({ plan: uuid, fromItem: editingKey }).toString()}
+              onOpenGrowthPlan={flushDrafts}
+              onTogglePlan={togglePlanSelection}
+              allUsers={editingAllUsers}
+              giftStudents={editingGiftStudents}
+              projectionSection={
+                sheetWide ? (
+                  <ItemProjectionSection
+                    itemKey={editingKey}
+                    sources={itemSources}
+                    getTitle={getScheduleTitle}
+                    floorCap={isMultifloorKey ? multifloorFloorCap : null}
+                    autoBuyable={autoBuyShops.length > 0}
+                    timeline={isModeledKey ? { projection: timelineProjection, iconInfos, locale, optionalByDate, goalLine: undatedGoalLine, past } : null}
+                    onOpenSettings={openIncomeSettings}
+                  />
+                ) : undefined
+              }
+              expandedLabel={t_resources('tabs.income')}
+              expanded={expandedOpen}
+              onExpandChange={setExpandedOpen}
+              expandedContent={
+                scheduleSection.canPlanIncome ? (
+                  <Suspense fallback={null}>
+                    <ItemIncomePanel
+                      itemKey={editingKey}
+                      trackedItems={{
+                        trackingItems: projection.trackingItems,
+                        selectedItemKey: editingKey,
+                        iconInfos,
+                        studentsRecord: studentsById,
+                        locale,
+                        onSelectSearchResult: (key) => {
+                          setItemSearchExtraKeys((prev) => new Set([...prev, key]));
+                          scheduleSection.selectItem(key);
+                        },
+                        onSelectItem: scheduleSection.selectItem,
+                        renderItemIcon,
+                      }}
+                      raidSchedule={raidSchedule}
+                      mfSchedule={mfSchedule}
+                      multifloorRewards={multifloorRewards}
+                      today={gameToday}
+                      scheduleSection={scheduleSection.sectionProps}
+                    />
+                  </Suspense>
+                ) : undefined
+              }
+            />
+          )}
 
           {showIncomeSettings && (
             <IncomeSettingsDialog
               floorCap={multifloorFloorCap}
-              onOpenEventBatch={() => {
-                setShowIncomeSettings(false);
-                setAutoIncomeFocus(null);
-                setShowAutoIncome(true);
-              }}
-              onOpenAutoSettings={() => {
-                setShowIncomeSettings(false);
-                setShowAutoIncome(true);
-              }}
+              onOpenEventBatch={() => openEventIncome(null)}
+              onOpenAutoSettings={() => openEventIncome(null)}
               onClose={() => setShowIncomeSettings(false)}
             />
           )}
-          {showAutoIncome && (
-            <AutoEventIncomeDialog
-              events={server === 'kr' ? krEvents : jpEvents}
-              today={contentToday}
-              now={outlookNow}
-              getTitle={getScheduleTitle}
-              entries={entries}
-              renderItemIcon={renderItemIcon}
-              focusId={autoIncomeFocus}
-              onClose={() => {
-                setShowAutoIncome(false);
-                setAutoIncomeFocus(null);
-              }}
-            />
-          )}
-
-          {showStudentGoals && (
-            <div className="fixed inset-0 z-[210] bg-black/30 flex items-center justify-center p-0 sm:p-4" onClick={() => setShowStudentGoals(false)}>
-              <div
-                className="relative w-full sm:max-w-5xl h-[95dvh] sm:h-[85dvh] bg-white dark:bg-neutral-900 border-t sm:border border-neutral-200 dark:border-neutral-700 rounded-t-xl sm:rounded-lg flex flex-col overflow-hidden"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="flex items-center justify-between gap-3 p-4 pb-3 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
-                  <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">{t_resources('tabs.students')}</h2>
-                  <button
-                    type="button"
-                    onClick={() => setShowStudentGoals(false)}
-                    className="flex size-11 shrink-0 items-center justify-center rounded text-neutral-700 hover:bg-neutral-100 focus-visible:outline-2 dark:text-neutral-200 dark:hover:bg-neutral-800"
-                    aria-label={t_ui('close')}
-                  >
-                    <FaTimes size={18} />
-                  </button>
-                </div>
-                <div className="flex-1 overflow-y-auto px-3 sm:px-4 py-4">
-                  <div className="border-b border-neutral-200 dark:border-neutral-700 pb-4 mb-4">
-                    <GoalStatusSummary
-                      statuses={projection.studentGoalStatuses}
-                      tacticalCoinStatus={projection.tacticalCoinStatus}
-                      studentsRecord={studentsById}
-                      onSelectResource={(key) => {
-                        setEditingKey(key);
-                        setShowStudentGoals(false);
-                      }}
-                    />
-                  </div>
-                  <StudentGoalsTab
-                    selectedItemKey={editingKey}
-                    activePlans={projection.activePlans}
-                    allGrowthPlans={growthPlans}
-                    studentsRecord={studentsById}
-                    targetGoals={targetGoals}
-                    planGoals={goalsWithPlans}
-                    contentItems={contentItems}
-                    gachaStudentStats={gachaResult?.studentStats}
-                    onSelectItem={(key) => {
-                      setEditingKey(key);
-                      setShowStudentGoals(false);
-                    }}
-                    onAddGoal={addTargetGoal}
-                    onUpdateGoal={updateTargetGoal}
-                    onRemoveGoal={removeTargetGoal}
-                    onClearStudent={() => {
-                      setEditingKey(null);
-                      setSelectedCalendarKey('');
-                      setSelectedPurchaseDate(null);
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
+          <Suspense fallback={null}>
+            {showAutoIncome && (
+              <AutoEventIncomeDialog
+                events={server === 'kr' ? krEvents : jpEvents}
+                today={contentToday}
+                now={outlookNow}
+                getTitle={getScheduleTitle}
+                entries={entries}
+                renderItemIcon={renderItemIcon}
+                focusId={autoIncomeFocus}
+                onClose={() => {
+                  setShowAutoIncome(false);
+                  setAutoIncomeFocus(null);
+                }}
+              />
+            )}
+            {showStudentGoals && (
+              <StudentGoalsDialog
+                projection={projection}
+                selectedItemKey={editingKey}
+                studentsRecord={studentsById}
+                planGoals={goalsWithPlans}
+                contentItems={contentItems}
+                onSelectItem={(key) => {
+                  setEditingKey(key);
+                  setShowStudentGoals(false);
+                }}
+                onClearStudent={() => {
+                  setEditingKey(null);
+                  scheduleSection.clearSelection();
+                }}
+                onClose={() => setShowStudentGoals(false)}
+              />
+            )}
+          </Suspense>
         </>
       )}
       <ConfirmDialog

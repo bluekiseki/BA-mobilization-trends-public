@@ -1,9 +1,8 @@
 import { useEffect, useId, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Kbd } from '~/components/ui/Kbd';
 import { HiOutlineArrowUturnLeft, HiOutlineArrowUturnRight, HiOutlineChevronDown } from 'react-icons/hi2';
-import { LuCommand } from 'react-icons/lu';
 import { SettingsSection, settingsAction } from './settingsUi';
-import { BsShift } from 'react-icons/bs';
 import { openProfileHistory } from '~/features/account/components/ProfileHistory';
 import { replayLocalHistory, selectLocalHistory } from '~/store/history/actions';
 import { EditingSaveStatus } from './SyncStatusIndicator';
@@ -131,23 +130,9 @@ export function EditHistoryPanel({ pressedShortcut, externalError, onClose }: { 
         }),
       ];
   const shortcut = (redo: boolean) => (
-    <kbd
-      aria-label={`${mac ? 'Command' : 'Ctrl'}+${redo ? 'Shift+' : ''}Z`}
-      className="hidden items-center gap-1 whitespace-nowrap text-xs font-normal text-neutral-500 sm:inline-flex dark:text-neutral-400"
-    >
-      {mac ? <LuCommand aria-hidden="true" className="h-3.5 w-3.5" /> : <span>Ctrl</span>}
-      {redo &&
-        (mac ? (
-          <BsShift aria-hidden="true" className="h-3.5 w-3.5" />
-        ) : (
-          <>
-            <span>+</span>
-            <span>Shift</span>
-          </>
-        ))}
-      {!mac && <span>+</span>}
-      <span>Z</span>
-    </kbd>
+    <Kbd aria-label={`${mac ? 'Command' : 'Ctrl'}+${redo ? 'Shift+' : ''}Z`} className="text-neutral-500 max-sm:hidden dark:text-neutral-400">
+      {mac ? `⌘${redo ? '⇧' : ''}Z` : `Ctrl+${redo ? 'Shift+' : ''}Z`}
+    </Kbd>
   );
   const shownError = error || externalError;
   return (

@@ -3,11 +3,15 @@ import { useState, useMemo, useEffect } from 'react';
 import { computeCcgRunRewards } from '~/features/event-planner/logic/planSources/minigames';
 import { useTranslation } from 'react-i18next';
 import { ItemIcon } from '../../../components/item/Icon';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import type { EventData, IconData } from '~/types/plannerData';
 import type { Locale } from '~/utils/i18n/config';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { type CcgRunInput } from '~/types/minigame/ccg';
+import { Button } from '~/components/ui/Button';
+import { Tabs } from '~/components/ui/Tabs';
+import { Select } from '~/components/ui/Select';
+import { IconButton } from '~/components/ui/IconButton';
 
 export type { CcgRunInput };
 
@@ -155,17 +159,7 @@ export const MinigameCCGPlanner: React.FC<MinigameCCGPlannerProps> = ({ eventId,
       </div>
 
       <div className="space-y-4">
-        <div className="flex border-b border-neutral-200 dark:border-neutral-700">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 ${activeTab === tab.id ? 'border-blue-500 text-blue-600' : 'border-transparent text-neutral-500 hover:border-neutral-300 dark:text-neutral-400 dark:hover:text-neutral-200'}`}
-            >
-              {tab.name}
-            </button>
-          ))}
-        </div>
+        <Tabs options={tabs.map((tab) => ({ value: tab.id, label: tab.name }))} value={activeTab} onChange={setActiveTab} />
 
         {/* OVERVIEW */}
         {activeTab === 'overview' && (
@@ -244,12 +238,10 @@ export const MinigameCCGPlanner: React.FC<MinigameCCGPlannerProps> = ({ eventId,
                 {Object.keys(minigameMissionStatus).length} / {missions.length}
               </span>
               <div className="space-x-2">
-                <button onClick={() => toggleAllMissions(true)} className="text-xs bg-blue-500 text-white px-2 py-1 rounded hover:bg-blue-600">
+                <Button onClick={() => toggleAllMissions(true)} variant="primary">
                   {t_ui('selectAll')}
-                </button>
-                <button onClick={() => toggleAllMissions(false)} className="text-xs bg-neutral-400 text-white px-2 py-1 rounded hover:bg-neutral-500">
-                  {t_ui('deselectAll')}
-                </button>
+                </Button>
+                <Button onClick={() => toggleAllMissions(false)}>{t_ui('deselectAll')}</Button>
               </div>
             </div>
 
@@ -294,47 +286,35 @@ export const MinigameCCGPlanner: React.FC<MinigameCCGPlannerProps> = ({ eventId,
                 <div key={input.id} className="flex flex-row gap-2 items-end bg-neutral-50 dark:bg-neutral-700/50 p-2 rounded-lg border border-neutral-100 dark:border-neutral-600">
                   <div className="w-[30%] sm:w-auto min-w-20">
                     <label className="text-xs text-neutral-500 dark:text-neutral-400 block mb-1 font-semibold">Stage</label>
-                    <select
-                      value={input.stage}
-                      onChange={(e) => updateRunInput(input.id, 'stage', Number(e.target.value))}
-                      className="w-full p-1.5 rounded bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-600 text-sm ios-compact-14 focus:ring-1 focus:ring-blue-500"
-                    >
+                    <Select value={input.stage} onChange={(e) => updateRunInput(input.id, 'stage', Number(e.target.value))} size="md" className="w-full ios-compact-14">
                       {stageOptions.map((opt) => (
                         <option key={opt.value} value={opt.value}>
                           {opt.label}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
 
                   <div className="flex-1 min-w-0">
                     <label className="text-xs text-neutral-500 dark:text-neutral-400 block mb-1 font-semibold">Runs</label>
                     <div className="flex items-center gap-1">
-                      <CustomNumberInput
+                      <PlainNumberInput
                         value={input.count}
                         onChange={(val) => updateRunInput(input.id, 'count', val || 0)}
                         min={0}
                         max={999}
                         className="w-full text-center rounded bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-600 py-1.5 text-sm"
                       />
-                      <button
-                        onClick={() => setMaxRunCount(input.id)}
-                        className="h-8.5 px-2 text-xs font-bold bg-blue-100 text-blue-700 hover:bg-blue-200 rounded dark:bg-blue-900 dark:text-blue-300 transition-colors shrink-0"
-                        title="Use remaining currency"
-                      >
+                      <Button onClick={() => setMaxRunCount(input.id)} className="shrink-0" title="Use remaining currency">
                         MAX
-                      </button>
+                      </Button>
                     </div>
                   </div>
 
                   <div className="shrink-0 pb-0.75">
-                    <button
-                      onClick={() => removeRunInput(input.id)}
-                      className="p-1.5 text-neutral-400 hover:text-red-500 hover:bg-red-50 rounded dark:hover:bg-red-900/30 transition-colors"
-                      title="Remove row"
-                    >
+                    <IconButton onClick={() => removeRunInput(input.id)} label={t_ui('delete')} variant="danger" title="Remove row">
                       ✕
-                    </button>
+                    </IconButton>
                   </div>
                 </div>
               ))}

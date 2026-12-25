@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { COLUMN_GROUP_SPANS, type ColumnGroup } from './columnGroups';
+import { POTENTIAL_STATS } from './statPath';
 import { useTableColumnsStore } from './useTableColumnsStore';
 
 const SKILLS = ['ex', 'normal', 'passive', 'sub'] as const;
@@ -88,6 +89,38 @@ export function SpreadsheetHeader({ hGroup, hField, L, handleSort, getSortIcon, 
               {t('headerGroup.equipmentTarget')}
             </th>
           </>
+        )}
+        {shown('potentialCurrent') && (
+          <th
+            colSpan={COLUMN_GROUP_SPANS.potentialCurrent}
+            className={`${hGroup} bg-blue-100 dark:bg-[color-mix(in_srgb,var(--color-blue-900)_30%,var(--color-neutral-900))] text-blue-700 dark:text-blue-300`}
+          >
+            {`${t_game('potential')} (${t_ui('current')})`}
+          </th>
+        )}
+        {shown('potentialTarget') && (
+          <th
+            colSpan={COLUMN_GROUP_SPANS.potentialTarget}
+            className={`${hGroup} bg-emerald-100 dark:bg-[color-mix(in_srgb,var(--color-emerald-900)_30%,var(--color-neutral-900))] text-emerald-700 dark:text-emerald-300`}
+          >
+            {`${t_game('potential')} (${t_ui('target')})`}
+          </th>
+        )}
+        {shown('engraveCurrent') && (
+          <th
+            colSpan={COLUMN_GROUP_SPANS.engraveCurrent}
+            className={`${hGroup} bg-blue-100 dark:bg-[color-mix(in_srgb,var(--color-blue-900)_30%,var(--color-neutral-900))] text-blue-700 dark:text-blue-300`}
+          >
+            {t_game('engrave')}
+          </th>
+        )}
+        {shown('engraveTarget') && (
+          <th
+            colSpan={COLUMN_GROUP_SPANS.engraveTarget}
+            className={`${hGroup} bg-emerald-100 dark:bg-[color-mix(in_srgb,var(--color-emerald-900)_30%,var(--color-neutral-900))] text-emerald-700 dark:text-emerald-300`}
+          >
+            {t_game('engrave')}
+          </th>
         )}
         {shown('etc') && (
           <>
@@ -298,6 +331,46 @@ export function SpreadsheetHeader({ hGroup, hField, L, handleSort, getSortIcon, 
               {getSortIcon('targetGear')}
             </th>
           </>
+        )}
+        {shown('potentialCurrent') &&
+          POTENTIAL_STATS.map((stat) => (
+            <th
+              key={`current-${stat}`}
+              className={`${hField} bg-blue-50 dark:bg-[color-mix(in_srgb,var(--color-blue-900)_10%,var(--color-neutral-900))] cursor-pointer hover:bg-blue-100 dark:hover:bg-[color-mix(in_srgb,var(--color-blue-900)_20%,var(--color-neutral-900))]`}
+              onClick={() => handleSort(`current.potential.${stat}`)}
+            >
+              {t_game(stat)}
+              {getSortIcon(`current.potential.${stat}`)}
+            </th>
+          ))}
+        {shown('potentialTarget') &&
+          POTENTIAL_STATS.map((stat) => (
+            <th
+              key={`target-${stat}`}
+              className={`${hField} bg-emerald-50 dark:bg-[color-mix(in_srgb,var(--color-emerald-900)_10%,var(--color-neutral-900))] cursor-pointer hover:bg-emerald-100 dark:hover:bg-[color-mix(in_srgb,var(--color-emerald-900)_20%,var(--color-neutral-900))]`}
+              onClick={() => handleSort(`target.potential.${stat}`)}
+            >
+              {t_game(stat)}
+              {getSortIcon(`target.potential.${stat}`)}
+            </th>
+          ))}
+        {shown('engraveCurrent') && (
+          <th
+            className={`${hField} bg-blue-50 dark:bg-[color-mix(in_srgb,var(--color-blue-900)_10%,var(--color-neutral-900))] cursor-pointer hover:bg-blue-100 dark:hover:bg-[color-mix(in_srgb,var(--color-blue-900)_20%,var(--color-neutral-900))]`}
+            onClick={() => handleSort('current.engrave')}
+          >
+            {t_ui('current')}
+            {getSortIcon('current.engrave')}
+          </th>
+        )}
+        {shown('engraveTarget') && (
+          <th
+            className={`${hField} bg-emerald-50 dark:bg-[color-mix(in_srgb,var(--color-emerald-900)_10%,var(--color-neutral-900))] cursor-pointer hover:bg-emerald-100 dark:hover:bg-[color-mix(in_srgb,var(--color-emerald-900)_20%,var(--color-neutral-900))]`}
+            onClick={() => handleSort('target.engrave')}
+          >
+            {t_ui('target')}
+            {getSortIcon('target.engrave')}
+          </th>
         )}
         {shown('etc') && (
           <>

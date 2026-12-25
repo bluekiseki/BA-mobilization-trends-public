@@ -15,7 +15,7 @@ import { ProfileAvatar } from '~/components/shell/ProfileAvatar';
 import { DeviceSessions } from '~/features/account/components/DeviceSessions';
 import { exportProfileData } from '~/components/shell/accountActions';
 import { ClientOnly } from '~/components/common/ClientOnly';
-import { ConfirmDialog } from '~/components/common/ConfirmDialog';
+import { ConfirmDialog } from '~/components/ui/ConfirmDialog';
 import StudentSearchDropdown from '~/components/student/StudentSearchDropdown';
 import type { Student } from '~/types/data';
 import { cdn } from '~/utils/cdn';
@@ -27,6 +27,8 @@ import { SYNC_STALE_BUTTON_MS, useSyncStore } from '~/store/syncStore';
 import { useIsStale } from '~/hooks/useRelativeTime';
 import { getProfileServerLabel, isProfileServer, MAX_PROFILE_NAME_LENGTH, MAX_PROFILES_PER_USER, toGraphQLProfileServer } from '~/utils/profileServer';
 import { getProfileStats, type ProfileStats } from '~/utils/profileDataStats';
+import { IconButton } from '~/components/ui/IconButton';
+import { Button, buttonClass } from '~/components/ui/Button';
 
 // WebAuthn only works client-side, so this is excluded from the SSR bundle entirely.
 
@@ -38,12 +40,8 @@ const embeddedSectionTitle = 'text-xs font-semibold text-neutral-500 dark:text-n
 const profileCard = 'rounded-md border bg-white dark:bg-neutral-900';
 const settingRows = 'divide-y divide-neutral-200 border-t border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800';
 const field = 'min-h-10 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100';
-const action =
-  'inline-flex min-h-10 shrink-0 items-center justify-center rounded-md border border-neutral-200 px-3 text-sm font-medium text-neutral-800 transition hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800';
-const primaryAction =
-  'inline-flex min-h-10 shrink-0 items-center justify-center rounded-md bg-ba-btn-blue px-3 text-sm font-medium text-neutral-900 transition hover:bg-ba-btn-blue-dark disabled:opacity-50';
 const iconAction =
-  'inline-flex size-10 shrink-0 items-center justify-center rounded-md text-neutral-600 transition hover:bg-neutral-100 disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800';
+  'inline-flex size-8 shrink-0 items-center justify-center rounded text-neutral-600 transition hover:bg-neutral-100 disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800';
 const passkeyFormPlaceholder = <div aria-hidden="true" className="h-24 animate-pulse sm:h-16 rounded-md bg-neutral-100 dark:bg-neutral-800" />;
 const statCell = 'row-span-3 grid min-w-0 grid-rows-subgrid items-start rounded-sm px-0.5 text-neutral-900 dark:text-neutral-100';
 const statLabel = 'mt-0.5 text-xs font-normal leading-4 text-neutral-600 dark:text-neutral-400';
@@ -538,9 +536,9 @@ export function AccountSettingsPanel({ user, linkedProviders, passkeys, profiles
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className={sectionTitle}>{t('settings.profiles.title')}</h2>
           {profiles.length < MAX_PROFILES_PER_USER && (
-            <button type="button" onClick={() => setShowNewProfile(true)} className={action}>
+            <Button onClick={() => setShowNewProfile(true)} size="md" className="shrink-0">
               {t('settings.profiles.newProfile')}
-            </button>
+            </Button>
           )}
         </div>
 
@@ -629,26 +627,24 @@ export function AccountSettingsPanel({ user, linkedProviders, passkeys, profiles
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1 sm:justify-end">
-                  <button
-                    type="button"
+                  <Button
                     onClick={() => void handleOpenProfileEdit(profile.id)}
                     disabled={profileEditLoading !== null || profileSaving !== null}
                     aria-expanded={editingProfileId === profile.id}
-                    className={`${action} gap-1.5`}
+                    size="md"
+                    className="shrink-0"
                   >
                     {profileEditLoading === profile.id ? <LuRefreshCw size={14} className="animate-spin" /> : editingProfileId === profile.id ? <LuX size={14} /> : <LuPencil size={14} />}
                     {t('settings.profiles.editProfile')}
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <IconButton
                     onClick={() => void handleExportProfile(profile.id, profile.name, profile.server)}
                     disabled={exportingProfileId === profile.id}
-                    aria-label={t('settings.profiles.exportData')}
-                    title={t('settings.profiles.exportData')}
-                    className={iconAction}
+                    label={t('settings.profiles.exportData')}
+                    size="md"
                   >
                     {exportingProfileId === profile.id ? <LuRefreshCw size={16} className="animate-spin" /> : <LuDownload size={16} />}
-                  </button>
+                  </IconButton>
                   <label
                     title={t('settings.profiles.importData')}
                     className={`${iconAction} relative cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 ${importingProfileId === profile.id ? 'opacity-50' : ''}`}
@@ -668,30 +664,30 @@ export function AccountSettingsPanel({ user, linkedProviders, passkeys, profiles
                     />
                   </label>
                   {profile.id !== displayedActiveProfileId && profiles.length > 1 && (
-                    <button
-                      type="button"
+                    <IconButton
                       onClick={() => setPendingDeleteProfileId(profile.id)}
                       disabled={deletingProfileId !== null || activeProfileId === null}
-                      aria-label={t('settings.profiles.deleteProfile')}
-                      title={t('settings.profiles.deleteProfile')}
-                      className={`${iconAction} hover:text-red-700 dark:hover:text-red-400`}
+                      label={t('settings.profiles.deleteProfile')}
+                      variant="danger"
+                      size="md"
                     >
                       {deletingProfileId === profile.id ? <LuRefreshCw size={16} className="animate-spin" /> : <LuTrash2 size={16} />}
-                    </button>
+                    </IconButton>
                   )}
                   {profile.id === displayedActiveProfileId ? (
-                    <ProfileHistory className={action} />
+                    <ProfileHistory className={buttonClass('secondary', 'md')} />
                   ) : (
-                    <button
-                      type="button"
+                    <Button
                       onClick={() => void handleSwitchProfile(profile.id)}
                       disabled={switchingId !== null || activeProfileId === null}
                       aria-busy={switchingId === profile.id}
-                      className={`${primaryAction} gap-1.5`}
+                      variant="primary"
+                      size="md"
+                      className="shrink-0"
                     >
                       {switchingId === profile.id ? <LuRefreshCw size={14} className="animate-spin" /> : <LuArrowLeftRight size={14} />}
                       {t('settings.profiles.switch')}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
@@ -800,13 +796,13 @@ export function AccountSettingsPanel({ user, linkedProviders, passkeys, profiles
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
                         <ProfileAvatar studentId={avatarStudentDraft} name={profile.name} className="size-10" />
-                        <button type="button" onClick={() => (avatarPickerOpen ? setAvatarPickerOpen(false) : void openAvatarPicker())} aria-expanded={avatarPickerOpen} className={action}>
+                        <Button onClick={() => (avatarPickerOpen ? setAvatarPickerOpen(false) : void openAvatarPicker())} aria-expanded={avatarPickerOpen} size="md" className="shrink-0">
                           {avatarPickerOpen ? t_ui('cancel') : t_ui('select')}
-                        </button>
+                        </Button>
                         {avatarStudentDraft !== null && (
-                          <button type="button" onClick={() => setAvatarStudentDraft(null)} className={action}>
+                          <Button onClick={() => setAvatarStudentDraft(null)} size="md" className="shrink-0">
                             {t_ui('reset')}
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </div>
@@ -881,12 +877,12 @@ export function AccountSettingsPanel({ user, linkedProviders, passkeys, profiles
                     </p>
                   )}
                   <div className="flex flex-wrap justify-end gap-2">
-                    <button type="button" onClick={() => setEditingProfileId(null)} disabled={profileSaving !== null} className={action}>
+                    <Button onClick={() => setEditingProfileId(null)} disabled={profileSaving !== null} size="md" className="shrink-0">
                       {t_ui('cancel')}
-                    </button>
-                    <button type="submit" disabled={profileSaving !== null || profileEditLoading !== null} className={primaryAction}>
+                    </Button>
+                    <Button type="submit" disabled={profileSaving !== null || profileEditLoading !== null} variant="primary" size="md" className="shrink-0">
                       {profileSaving === profile.id ? t('common.saving') : t('common.save')}
-                    </button>
+                    </Button>
                   </div>
                 </form>
               )}
@@ -912,9 +908,9 @@ export function AccountSettingsPanel({ user, linkedProviders, passkeys, profiles
               </div>
             </dl>
             <div className="flex justify-end">
-              <button type="button" onClick={() => void handleLogout()} className={action}>
+              <Button onClick={() => void handleLogout()} size="md" className="shrink-0">
                 {t('settings.dangerZone.logout')}
-              </button>
+              </Button>
             </div>
           </section>
 
@@ -937,9 +933,9 @@ export function AccountSettingsPanel({ user, linkedProviders, passkeys, profiles
                     <p className="text-xs text-neutral-500 dark:text-neutral-400">{t('settings.signinMethods.password.description')}</p>
                   </div>
                   {!showPasswordForm && (
-                    <button onClick={() => setShowPasswordForm(true)} className={action}>
+                    <Button onClick={() => setShowPasswordForm(true)} size="md" className="shrink-0">
                       {isLinked('credential') ? t('settings.signinMethods.password.change') : t('settings.signinMethods.password.setPassword')}
-                    </button>
+                    </Button>
                   )}
                 </div>
                 {showPasswordForm && (
@@ -970,9 +966,9 @@ export function AccountSettingsPanel({ user, linkedProviders, passkeys, profiles
                         <span className="text-xs font-medium text-amber-600 dark:text-amber-400">{t('settings.signinMethods.magicLink.checkInbox')}</span>
                       ) : (
                         !showEmailForm && (
-                          <button onClick={() => setShowEmailForm(true)} className={action}>
+                          <Button onClick={() => setShowEmailForm(true)} size="md" className="shrink-0">
                             {hasSyntheticEmail ? t('settings.signinMethods.magicLink.addEmail') : t('settings.signinMethods.magicLink.changeEmail')}
-                          </button>
+                          </Button>
                         )
                       )}
                     </div>
@@ -995,20 +991,20 @@ export function AccountSettingsPanel({ user, linkedProviders, passkeys, profiles
                         </p>
                       )}
                       <div className="flex gap-2">
-                        <button
-                          type="button"
+                        <Button
                           onClick={() => {
                             setShowEmailForm(false);
                             setEmailInput('');
                             setEmailError('');
                           }}
-                          className={`${action} flex-1`}
+                          size="md"
+                          className="flex-1"
                         >
                           {t_ui('cancel')}
-                        </button>
-                        <button type="submit" disabled={emailLoading} className={`${primaryAction} flex-1`}>
+                        </Button>
+                        <Button type="submit" disabled={emailLoading} variant="primary" size="md" className="flex-1">
                           {emailLoading ? t('common.saving') : t('settings.signinMethods.magicLink.saveEmail')}
-                        </button>
+                        </Button>
                       </div>
                     </form>
                   )}
@@ -1024,14 +1020,14 @@ export function AccountSettingsPanel({ user, linkedProviders, passkeys, profiles
                   <div className="shrink-0">
                     {isLinked('github') ? (
                       linkedProviders.filter((p) => p !== 'github').length > 0 ? (
-                        <button onClick={() => void handleUnlinkAccount('github', '')} disabled={unlinkLoading === 'github'} className={`${action} text-red-700 dark:text-red-400`}>
+                        <Button onClick={() => void handleUnlinkAccount('github', '')} disabled={unlinkLoading === 'github'} variant="danger" size="md" className="shrink-0">
                           {t('settings.signinMethods.github.unlink')}
-                        </button>
+                        </Button>
                       ) : null
                     ) : (
-                      <button onClick={() => void handleLinkGithub()} className={action}>
+                      <Button onClick={() => void handleLinkGithub()} size="md" className="shrink-0">
                         {t('settings.signinMethods.github.connect')}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -1061,15 +1057,9 @@ export function AccountSettingsPanel({ user, linkedProviders, passkeys, profiles
                           {t('settings.passkeySection.added')} {new Date(passkey.createdAt).toLocaleDateString(undefined, zone)}
                         </p>
                       </div>
-                      <button
-                        onClick={() => void handleDeletePasskey(passkey.id)}
-                        disabled={passkeyDeleteLoading === passkey.id}
-                        className={`${iconAction} text-red-700 dark:text-red-400`}
-                        aria-label={t_ui('delete')}
-                        title={t_ui('delete')}
-                      >
+                      <IconButton onClick={() => void handleDeletePasskey(passkey.id)} disabled={passkeyDeleteLoading === passkey.id} label={t_ui('delete')} variant="danger" size="md">
                         <LuTrash2 size={16} />
-                      </button>
+                      </IconButton>
                     </li>
                   ))}
                 </ul>
@@ -1106,13 +1096,9 @@ export function AccountSettingsPanel({ user, linkedProviders, passkeys, profiles
               <p className="mt-0.5 text-xs text-neutral-600 dark:text-neutral-300">{t('settings.dangerZone.permanent')}</p>
             </div>
             {!showDeleteSection && (
-              <button
-                type="button"
-                onClick={() => setShowDeleteSection(true)}
-                className="min-h-10 rounded-md border border-red-300 px-3 text-sm font-medium text-red-800 transition hover:bg-red-100 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950"
-              >
+              <Button onClick={() => setShowDeleteSection(true)} variant="danger" size="md">
                 {t('settings.dangerZone.deleteAccount')}
-              </button>
+              </Button>
             )}
           </div>
           {showDeleteSection && (
@@ -1137,23 +1123,19 @@ export function AccountSettingsPanel({ user, linkedProviders, passkeys, profiles
                 </p>
               )}
               <div className="flex flex-wrap justify-end gap-2">
-                <button
-                  type="button"
+                <Button
                   onClick={() => {
                     setShowDeleteSection(false);
                     setDeleteConfirmText('');
                   }}
-                  className={action}
+                  size="md"
+                  className="shrink-0"
                 >
                   {t_ui('cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={deleteLoading || deleteConfirmText !== 'DELETE'}
-                  className="min-h-10 rounded-md bg-red-700 px-3 text-sm font-medium text-white transition hover:bg-red-800 disabled:opacity-50"
-                >
+                </Button>
+                <Button type="submit" disabled={deleteLoading || deleteConfirmText !== 'DELETE'} variant="danger" size="md">
                   {deleteLoading ? t('settings.dangerZone.deleting') : t('settings.dangerZone.permanentlyDelete')}
-                </button>
+                </Button>
               </div>
             </form>
           )}

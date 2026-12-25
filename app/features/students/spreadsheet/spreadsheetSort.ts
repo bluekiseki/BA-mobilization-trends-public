@@ -1,4 +1,5 @@
 import type { GrowthPlan } from '~/store/planner/useGlobalStore';
+import { GROWTH_PATH_FIELDS, readStat } from './statPath';
 
 export interface Row {
   studentId: number;
@@ -36,6 +37,7 @@ const NUMERIC_FIELDS = [
   'targetEquipment1',
   'targetEquipment2',
   'targetGear',
+  ...GROWTH_PATH_FIELDS,
 ];
 
 const SKILL_FIELDS = ['ex', 'normal', 'passive', 'sub'] as const;
@@ -69,6 +71,11 @@ function getFieldValue(row: Row, field: string): string | number | null {
   if (field === 'targetEquipment1') return row.plan.target.equipment[1] || 0;
   if (field === 'targetEquipment2') return row.plan.target.equipment[2] || 0;
   if (field === 'targetGear') return row.plan.target.gear || 0;
+
+  if (GROWTH_PATH_FIELDS.includes(field)) {
+    const [side, ...path] = field.split('.');
+    return readStat(side === 'current' ? row.plan.current : row.plan.target, path.join('.'));
+  }
 
   if (SKILL_FIELDS.includes(field as (typeof SKILL_FIELDS)[number])) {
     const f = field as (typeof SKILL_FIELDS)[number];

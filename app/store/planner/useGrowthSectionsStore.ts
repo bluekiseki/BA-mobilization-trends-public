@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 // Which parts of the growth editor on the student page are open. It carries over from one student to the next and
 // across visits; a preference of this device, kept in local storage only and never synced.
-export const GROWTH_SECTIONS = ['stats', 'skills', 'equipment', 'potential', 'affection', 'targets', 'craftNodes'] as const;
+export const GROWTH_SECTIONS = ['stats', 'skills', 'equipment', 'potential', 'engrave', 'affection', 'targets', 'craftNodes'] as const;
 export type GrowthSection = (typeof GROWTH_SECTIONS)[number];
 
 interface GrowthSectionsState {

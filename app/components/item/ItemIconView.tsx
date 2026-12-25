@@ -8,6 +8,8 @@ import { getlocaleMethond, getLocalizeEtcName } from '../../utils/locale';
 import { useIsDarkState } from '~/store/isDarkState';
 import { calculateExpectedContents } from '../../utils/gachaIcon';
 import { formatAmount } from '~/utils/formatAmount';
+import { getEngraveItem } from '~/utils/engraveItems';
+import { IconImage } from './IconImage';
 
 const rarityColors: Record<'dark' | 'light', Record<number, string>> = {
   light: {
@@ -35,6 +37,8 @@ export interface ItemIconBaseProps {
   labelColor?: string; //Label Background Color (Tailwind CSS Class)
   forceDecimal?: boolean;
   decimalPlaces?: number;
+  /** Leaves the amount to the tooltip, for places that print it next to the icon. */
+  hideAmount?: boolean;
 }
 
 export interface ItemIconViewProps extends ItemIconBaseProps {
@@ -105,14 +109,14 @@ const TooltipContent = React.forwardRef<HTMLDivElement, TooltipContentProps>((pr
           {gachaContents.map((item, index) => (
             <div key={index} className="flex items-center gap-1.5">
               {item.iconSrc ? (
-                <div className="relative w-5 h-5 shrink-0">
+                <div className="relative flex w-5 h-5 shrink-0 justify-center overflow-hidden">
                   <div
                     className="absolute inset-0 rounded"
                     style={{
                       backgroundColor: rarityColors[isDark || 'light'][item.rarity] || rarityColors[isDark || 'light'][0],
                     }}
                   />
-                  <img src={`data:image/webp;base64,${item.iconSrc}`} alt={item.name} className="relative w-full h-full object-cover" />
+                  <IconImage value={item.iconSrc} alt={item.name} className="relative h-full w-auto max-w-none" />
                 </div>
               ) : (
                 <div className="w-5 h-5 bg-neutral-500 rounded flex items-center justify-center text-[10px] shrink-0">?</div>
@@ -145,6 +149,7 @@ export const ItemIconView = ({
   labelColor = 'bg-neutral-700',
   forceDecimal = false,
   decimalPlaces,
+  hideAmount = false,
   interactive = false,
   onActivate,
   children,
@@ -159,10 +164,12 @@ export const ItemIconView = ({
   const [currentGachaIndex, setCurrentGachaIndex] = useState(0); // State for alternating display index
   const intervalRef = useRef<NodeJS.Timeout | null>(null); // Ref to store interval ID
 
-  const itemInfo = (eventData.icons[type as keyof typeof eventData.icons] as Record<string, IconInfo | GachaGroupInfo> | undefined)?.[itemId];
+  // Materials newer than the item catalog
+  const extraItem = getEngraveItem(type, itemId);
+  const itemInfo = (eventData.icons[type as keyof typeof eventData.icons] as Record<string, IconInfo | GachaGroupInfo> | undefined)?.[itemId] ?? extraItem?.info;
   // A parent can override the size with CSS (e.g. `md:[--item-icon-size:2.5rem]`) for responsive layouts.
   const sizeStyle: CSSProperties = { width: `var(--item-icon-size, ${size * 0.25}rem)`, height: `var(--item-icon-size, ${size * 0.25}rem)` };
-  const iconSrc = (iconData as Record<string, Record<string, string>>)[type]?.[itemId];
+  const iconSrc = (iconData as Record<string, Record<string, string>>)[type]?.[itemId] ?? extraItem?.icon;
 
   const { i18n } = useTranslation('dashboard');
   const locale = i18n.language as Locale;
@@ -377,13 +384,8 @@ export const ItemIconView = ({
                     : 'transparent'; // Use transparent for Currency/Special within grid
 
                 return (
-                  <div key={index} className="relative w-full h-full rounded-sm overflow-hidden" style={{ backgroundColor: elBG }}>
-                    <img
-                      src={elIconSrc.startsWith('blob:') ? elIconSrc : `data:image/webp;base64,${elIconSrc}`}
-                      alt="" // Alt text not crucial for small grid items
-                      className="w-full h-full object-cover"
-                      loading="lazy" // Lazy loading
-                    />
+                  <div key={index} className="relative flex w-full h-full justify-center rounded-sm overflow-hidden" style={{ backgroundColor: elBG }}>
+                    <IconImage value={elIconSrc} className="h-full w-auto max-w-none" />
                   </div>
                 );
               }
@@ -396,7 +398,7 @@ export const ItemIconView = ({
           {label && <span className={`absolute top-0 left-0 ${labelColor} text-white text-[10px] font-bold px-1 py-0.5 rounded-br-md rounded-tl-md leading-none z-10`}>{label}</span>}
 
           {/* Amount: Expected value of child item if 1 child, otherwise group count */}
-          {amount != 0 && (
+          {!hideAmount && amount != 0 && (
             <span
               className="absolute bottom-0.5 right-1 text-black text-xs font-bold leading-none z-10"
               style={{
@@ -421,8 +423,17 @@ export const ItemIconView = ({
 
   if (!itemInfo || !iconSrc) {
     return (
-      <div title={`${type}-${itemId}`} style={sizeStyle} className="bg-neutral-200 rounded-md flex items-center justify-center text-xs text-neutral-500">
+      <div
+        title={`${type}-${itemId}`}
+        style={sizeStyle}
+        className="relative bg-neutral-200 dark:bg-neutral-700 rounded-md flex items-center justify-center text-xs text-neutral-500 dark:text-neutral-400"
+      >
         ?
+        {!hideAmount && amount != 0 && (
+          <span className="absolute bottom-0.5 right-0.5 font-bold leading-none text-neutral-900 dark:text-neutral-100">
+            {typeof amount == 'number' ? `${amount > 0 ? '×' : ''}${formatAmount(amount, forceDecimal, decimalPlaces)}` : amount}
+          </span>
+        )}
       </div>
     );
   }
@@ -451,16 +462,12 @@ export const ItemIconView = ({
           <img src={iconSrc.startsWith('blob:') ? iconSrc : `data:image/webp;base64,${iconSrc}`} alt={(itemInfo as IconInfo).LocalizeEtc?.['NameKr']} className="h-full object-contain" />
         </div> */}
         <div className="absolute inset-0 flex items-center justify-center">
-          <img
-            src={iconSrc.startsWith('blob:') ? iconSrc : `data:image/webp;base64,${iconSrc}`}
-            alt={(itemInfo as IconInfo).LocalizeEtc?.['NameKr']}
-            className="w-auto max-w-none h-full object-contain"
-          />
+          <IconImage value={iconSrc} alt={(itemInfo as IconInfo).LocalizeEtc?.['NameKr']} className="h-full w-auto max-w-none" />
         </div>
 
         {label && <span className={`absolute top-0 left-0 ${labelColor} text-white text-[10px] font-bold px-1 py-0.5 rounded-br-md rounded-tl-md leading-none z-10`}>{label}</span>}
 
-        {amount != 0 && (
+        {!hideAmount && amount != 0 && (
           <span
             className="absolute bottom-0.5 right-0.5 text-black text-xs font-bold leading-none z-10"
             style={{

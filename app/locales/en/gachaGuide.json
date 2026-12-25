@@ -1,120 +1,108 @@
 {
-  "title": "Recruitment/Gacha Guide",
-  "meta_description": "A guide to Blue Archive's gacha (recruitment) system for teachers who are new to it.",
+  "title": "Blue Archive Gacha Guide",
+  "meta_description": "Who to pull for in Blue Archive, how pity works, and how much Pyroxene to save for your next banner.",
   "back_to_planner": "Back to the planner",
   "guide_published_label": "Published:",
   "guide_updated_label": "Last updated:",
-  "intro": "This covers the basics of Blue Archive's gacha system and how to plan around it. Once you've picked a goal, run the actual simulation up top.",
+  "intro": "A quick guide to picking banners and saving Pyroxene.",
   "goal": {
-    "title": "Pick your goal first",
-    "fun_label": "I just want the student I like",
-    "fun_body": "Pull on every Fes banner, and do whatever you want with the rest.",
-    "raid_label": "I want a better Total Assault score",
-    "raid_body": "Keep reading."
+    "title": "What matters most to you?",
+    "fun_label": "I want my favorite student.",
+    "fun_body": "Set some Pyroxene aside for Fes. Spend the rest on your favorites.",
+    "raid_label": "I want a higher Total Assault score.",
+    "raid_body": "Pull for supporters first. You can borrow a fully built attacker for the raid."
   },
   "priority": {
-    "title": "1. Recruitment priority for Total Assault",
-    "order": "You can always borrow someone else's assist, so think of it roughly in this order of importance:",
+    "title": "1. Pull priorities for Total Assault",
+    "order": "Short on Pyroxene? Here’s who to pull first.",
     "tier1": "Fes Supporters",
-    "tier2": "Fes Attackers, Kisaki",
-    "tier2a": "Fes Attackers",
+    "tier2": "Fes Attackers",
     "tier3": "Key Supporters",
-    "normal_dealer": "Don't rush to pull normal attackers. They get outclassed by the next student soon enough, and borrowing one as an assist works just as well.",
-    "fes_dealer": "Fes attackers stick around a lot longer, so pulling them pays off. Borrowing an assist works well enough on its own, so there's no need to rush your own.",
-    "ranking_pre": "For actual numbers, check the",
+    "normal_dealer": "Attackers in the standard pool tend to fall out of favor quickly. If you only need one for the current raid, borrow one.",
+    "fes_dealer": "Fes attackers tend to stay useful longer. Pull for them during Fes and build them when you have the materials.",
+    "ranking_pre": "Check the",
     "ranking_link1": "Mobilization Frequency Ranking",
-    "ranking_mid": "and the",
-    "ranking_link2": "Student Mobilization Trends by Assault",
+    "ranking_mid": "or look up",
+    "ranking_link2": "a student’s raid history",
     "ranking_post": "."
   },
   "selection_ticket": {
-    "title": "1-1. Using the ★3 Select Ticket",
-    "b1": "For a normal supporter, buying the ★3 Select Ticket is a lot more cost-effective than buying pyroxenes and gacha-ing for one.",
-    "b2": "Hold onto it rather than using it right away — you might just pull that student naturally while rolling for something else.",
-    "b3": "That said, if getting the student now would let you hit a goal (e.g. reaching Platinum in Total Assault/Grand Assault, or clearing a harder difficulty), go ahead and use it early."
+    "title": "1-1. When to use a ★3 Select Ticket",
+    "b1": "If the supporter you want is on the ticket, buying it is usually much cheaper than buying Pyroxene to pull for them.",
+    "b2": "If you plan to pull on another banner before the ticket expires, do those pulls first.",
+    "b3": "Use it now if that student could get you into Platinum or help you clear a higher difficulty in Total Assault or Grand Assault."
   },
   "eligma": {
     "title": "2. Eligma",
-    "warning": "Don't touch eligma at all until you're close to max level.",
-    "detail": "Eligma converts into per-student eleph, which raises a student's Star Level. Mostly it comes from gacha, with small amounts occasionally available from events. It costs many times more than pyroxenes, so spend it carefully — you won't have a good sense of what's worth it early on. Plenty of students also have other ways to farm their eleph, so eligma often isn't the first thing to spend.",
-    "leveling": "If a student is underleveled, raising their student level or skill level usually helps more than Star Level. Damage drops about 2 percentage points for every level below the recommended one, up to a cap of 30 levels; going higher than recommended doesn't add anything extra.",
-    "exception": "If you're going to spend it anyway, Hanako (Swimsuit, Fes) is worth taking up to Unique Weapon (UE) Star 2."
+    "warning": "Save your Eligma until you hit max level.",
+    "detail": "Before you spend Eligma to raise a student’s star level, check if you can farm their Eleph. Eligma is hard to replace. Most of it comes from pulls, with a little extra from events.",
+    "leveling": "If you’re short on damage, level up your students and their skills first. Every level below the recommended level cuts damage by 2 percentage points, up to a gap of 30 levels. At 10 levels below, you’re already losing 20% of your damage.",
+    "exception": "One exception worth considering early on is upgrading the Exclusive Weapon for Hanako (Swimsuit) to 2 stars."
   },
   "strategy": {
-    "title": "3. Don't spread your pulls thin",
-    "pool": "This game comes down to roster width. Teams are built out of combinations, and a lot of students don't have a clean replacement — swapping one out usually costs you score or rank, or takes several students to make up the difference.",
-    "focus": "So rather than dabbling in every banner a little, pick one goal and put everything toward it. Run dry halfway through and you get nothing — no student, and no pyroxenes left for the next attempt either.",
-    "fes_400": "If you've got pyroxenes to spare but a thin roster, saving up for 400 pulls on your first Fes is a solid move. The 3-star rate doubles to 6%, and Fes students only show up there. Early on, basic missions alone can get you most of the way to 400 pulls without much effort."
+    "title": "3. Saving for a banner",
+    "pool": "When you’re starting out, you’ll often be missing several students from a raid guide’s lineup. Save for the ones you can’t easily replace.",
+    "focus": "Keep enough for 200 pulls if there’s a student you really want. “Just one 10-pull” on every banner adds up fast.",
+    "fes_400": "If you’re still building your roster, consider saving 400 pulls for your first Fes. The 3-star rate doubles to 6%, and it’s the only time you can pull Fes students. Early mission rewards can cover most of those pulls."
   },
   "charge": {
-    "title": "4. The Recruitment Stack (soft pity) system",
-    "b1": "Every pull builds up Recruitment Stack. It's what replaced the old recruitment points.",
-    "b2": "At 100 Recruitment Stack you're guaranteed a 3-star. It's a coinflip whether it's actually the pickup.",
-    "b3": "Hit 200 Recruitment Stack, and the pickup is guaranteed outright.",
-    "b4": "Recruitment Stack resets the moment you land the pickup. That's fine if you only wanted one — the reset happens right as you finish. This only matters if you're going for two students on the same banner. You get the first one, the stack goes to 0, and the second one starts from scratch."
+    "title": "4. How pity works",
+    "b1": "Each pull adds 1 to your pity counter (Recruitment Stack).",
+    "b2": "At 100, you’re guaranteed a 3-star with a 50% chance of getting the featured student.",
+    "b3": "At 200, you’re guaranteed the featured student.",
+    "b4": "Getting the featured student resets your counter to 0. If you pull them on your 90th try, your next soft pity is 100 pulls away."
   },
   "carryover": {
-    "title": "4-1. Recruitment Stack carryover",
-    "b1": "If you miss the pickup within the window, the Recruitment Stack rolls over to the next banner.",
-    "b2": "Limited only rolls into limited, though, and normal only into normal. They never cross.",
-    "b3": "Special formats like Archive recruitment don't carry Recruitment Stack at all."
+    "title": "4-1. Does pity carry over?",
+    "b1": "Yes, if the banner ends before you get the featured student.",
+    "b2": "Limited and standard banners have separate counters. Finish a limited banner at 80 and you’re 20 pulls away from soft pity on the next limited banner.",
+    "b3": "Some banners, including Archive Recruitment, don’t carry pity over."
   },
   "ticket_bonus": {
     "title": "4-2. Recruitment Mileage",
-    "b1": "Recruitment Mileage earns you rewards at certain pull counts during a pickup. 10-pull tickets are part of that — a kind of payback on the pyroxenes you spent.",
-    "b2": "Unlike Recruitment Stack, none of this carries over. It all resets when the pickup ends.",
-    "b3": "10-pull tickets land at 70, 130, 150, 170, 270, 330, 350, and 370 pulls. Nothing after 370.",
-    "b4": "Once you've got what you came for, check how far the next ticket milestone is before deciding whether to keep going."
-  },
-  "spark": {
-    "title": "5. Intentional spark (the old system)",
-    "b1": "200 recruitment points bought you a straight trade for your target. If you landed them near a multiple of 200, forcing the pity on purpose was an option.",
-    "b2": "It costs extra pyroxenes. Pick a student you already have for good eligma efficiency, or pick one you don't to widen your pool."
+    "b1": "Every pull counts toward Mileage, even after you get the featured student.",
+    "b2": "Mileage resets when the banner ends.",
+    "b3": "You get a 10-pull ticket at 70, 130, 150, 170, 270, 330, 350 and 370 pulls.",
+    "b4": "Check how close you are to the next ticket before you stop. If you got your student on pull 65, five more pulls earn you a 10-pull ticket."
   },
   "free100": {
-    "title": "6. The free 100 pulls",
-    "b1": "A limited banner runs right before or after a Fes and hands out 100 free pulls.",
-    "b2": "They don't carry over, so you have to use all of them within that window. You can't save them for the Fes itself."
+    "title": "5. 100 free pulls",
+    "b1": "The 100 free pulls are for the limited banner just before or after Fes.",
+    "b2": "Use them before that banner ends. You can’t save them for Fes."
   },
   "odds": {
-    "title": "7. The odds",
-    "col_metric": "",
-    "col_before": "Before revamp",
-    "col_after": "After revamp",
-    "row1_label": "Chance of getting 1 within 100 pulls",
-    "row1_before": "~50%",
-    "row1_after": "~75%",
-    "row2_label": "Chance of getting 2 within 200 pulls",
-    "row2_before": "~75%",
-    "row2_after": "~66%",
-    "row3_label": "Pyroxenes to reach the pity (200 pulls)",
-    "row3_before": "120 × 200",
-    "row3_after": "120 × 160",
-    "note": "The table alone makes it look worse. Factoring in the ticket payback, the new system comes out ahead."
+    "title": "6. Pull odds and Pyroxene costs",
+    "row1_label": "Chance of pulling the featured student within 100 pulls",
+    "row1_value": "~75%",
+    "row2_label": "Chance of getting both featured students within 200 pulls",
+    "row2_value": "~66%",
+    "row3_label": "Pyroxene needed for 200 pulls with Mileage tickets",
+    "row3_value": "19,200",
+    "note": "By pull 170, you’ve earned four 10-pull tickets. They cover 40 of the 200 pulls, so you pay for 160 at 120 Pyroxene each."
   },
   "glossary": {
-    "title": "8. Terms",
+    "title": "7. Gacha terms",
     "ceiling_term": "Pity",
-    "ceiling_desc": "Collect a set number of pulls, 200, and you're guaranteed to get your target student.",
+    "ceiling_desc": "Once your counter hits 200, you’re guaranteed the featured student.",
     "half_ceiling_term": "Soft pity",
-    "half_ceiling_desc": "At the halfway point, 100 pulls, a 3-star is guaranteed, with a 50% chance it's the pickup. It's a newer system from the revamp.",
+    "half_ceiling_desc": "At 100, you get a 3-star. There’s a 50% chance it’s the featured student.",
     "charge_term": "Recruitment Stack",
-    "charge_desc": "A stack that builds with every pull. It resets to zero when you land the pickup, and otherwise carries into the next banner.",
+    "charge_desc": "Your pity counter. It goes up by one per pull and resets when you get the featured student.",
     "pull10_term": "10-pull",
-    "pull10_desc": "The unit for counting pulls done together as a batch — ten at once is a 10-pull.",
-    "pickup_term": "Pickup",
-    "pickup_desc": "A banner that boosts one specific student to a 0.7% appearance rate, running for a set window. Thanks to the pity system, that's your one shot at landing them — pull while their pickup is running.",
+    "pull10_desc": "Ten pulls in one go.",
+    "pickup_term": "Pick-Up",
+    "pickup_desc": "A banner where one student has a higher drop rate (0.7%). If you want that student, this is the banner to pull on.",
     "fes_term": "Fes banner",
-    "fes_desc": "A limited banner held on anniversaries and half-anniversaries, with double the usual 3-star rate, 6%.",
+    "fes_desc": "An anniversary or half-anniversary banner with double the usual 3-star rate (6%).",
     "limited_term": "Limited banner",
-    "limited_desc": "A student obtainable only during its own pickup period, unavailable until it reruns. Normal students stay in the general 3-star pool and can show up outside their own banner; limited students can't.",
+    "limited_desc": "A banner featuring a student who won’t join the standard pool. If you miss them, you’ll have to wait for a rerun.",
     "archive_term": "Archive banner",
-    "archive_desc": "An always-open banner where you pick one older standard student to be the pickup. The 3-star students in it don't appear on any other banner.",
+    "archive_desc": "A permanent banner where you choose which older student gets the rate boost. The 3-stars in Archive Recruitment don’t appear on other banners.",
     "rerun_term": "Rerun",
-    "rerun_desc": "When content that already ended opens up again later."
+    "rerun_desc": "A returning banner or event."
   },
   "mapping": {
-    "title": "9. How this maps onto the planner",
-    "body": "In Minimal mode, you click the portrait of the student you want and run the simulation. Conditional pulls, intentional spark, and manual budgets live in Standard mode."
+    "title": "8. Using the planner",
+    "body": "In Minimal mode, pick your students and run the simulation. Switch to Standard to set a budget. If you only want to pull for a student with leftover Pyroxene, mark them as Optional."
   }
 }

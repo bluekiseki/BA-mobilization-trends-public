@@ -4,7 +4,8 @@ import { ItemIcon } from '../../../components/item/Icon';
 import type { EventData, IconData } from '~/types/plannerData';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { useTranslation } from 'react-i18next';
-import { CustomNumberInput } from '../../../components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
+import { Button } from '~/components/ui/Button';
 
 interface TotalRewardPlannerProps {
   eventId: number;
@@ -23,6 +24,7 @@ export const TotalRewardPlanner = ({ eventId, eventData, iconData }: TotalReward
   } = usePlanForEvent(eventId);
 
   const { t } = useTranslation('planner', { keyPrefix: 'total_reward' });
+  const { t: t_ui } = useTranslation('ui');
   const totalRewardData = eventData.total_reward;
   const requiredItemId = useMemo(() => getTotalRewardItemId(eventData), [eventData]);
   const claimedRewardIds = useMemo(() => getClaimedTotalRewardIds(eventData, currentAmount, targetAmount), [eventData, currentAmount, targetAmount]);
@@ -42,16 +44,13 @@ export const TotalRewardPlanner = ({ eventId, eventData, iconData }: TotalReward
     <>
       <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100">{t('title')}</h2>
       <div className="mt-4">
-        <div className="mb-4 grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)_4.25rem] sm:items-center sm:gap-x-2">
-          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_4.25rem] gap-x-2 sm:contents">
-            <label
-              htmlFor={currentInputId}
-              className="col-span-2 mb-1.5 flex items-center gap-1 text-sm font-semibold text-neutral-700 dark:text-neutral-300 sm:col-span-1 sm:mb-0 sm:whitespace-nowrap"
-            >
+        <div className="mb-4 grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)_auto] sm:items-center sm:gap-x-2">
+          <div className="grid min-w-0 sm:contents">
+            <label htmlFor={currentInputId} className="mb-1.5 flex items-center gap-1 text-sm font-semibold text-neutral-700 dark:text-neutral-300 sm:mb-0 sm:whitespace-nowrap">
               <ItemIcon type="Item" itemId={String(requiredItemId)} amount={0} size={5} eventData={eventData} iconData={iconData} />
               {t('currentLabel')}
             </label>
-            <CustomNumberInput
+            <PlainNumberInput
               id={currentInputId}
               value={currentAmount}
               onChange={(value) => setCurrentAmount(value ?? 0)}
@@ -60,25 +59,24 @@ export const TotalRewardPlanner = ({ eventId, eventData, iconData }: TotalReward
               placeholder="0"
             />
           </div>
-          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_4.25rem] gap-x-2 sm:contents">
-            <label
-              htmlFor={targetInputId}
-              className="col-span-2 mb-1.5 flex items-center gap-1 text-sm font-semibold text-neutral-700 dark:text-neutral-300 sm:col-span-1 sm:mb-0 sm:whitespace-nowrap"
-            >
+          <div className="grid min-w-0 sm:contents">
+            <label htmlFor={targetInputId} className="mb-1.5 flex items-center gap-1 text-sm font-semibold text-neutral-700 dark:text-neutral-300 sm:mb-0 sm:whitespace-nowrap">
               <ItemIcon type="Item" itemId={String(requiredItemId)} amount={0} size={5} eventData={eventData} iconData={iconData} />
               {t('targetLabel')}
             </label>
-            <CustomNumberInput
-              id={targetInputId}
-              value={targetAmount}
-              onChange={(value) => setTargetAmount(value ?? 0)}
-              min={0}
-              className="h-9 min-w-0 rounded-md border border-neutral-300 bg-transparent px-3 text-sm text-neutral-900 focus:border-ba-btn-blue-dark dark:border-neutral-600 dark:text-neutral-200"
-              placeholder="0"
-            />
-            <button type="button" onClick={handleSetMaxTarget} className="h-9 rounded-md bg-ba-btn-yellow px-3 text-xs font-bold text-black hover:brightness-105 active:brightness-95">
-              {t('maxButton')}
-            </button>
+            <div className="flex gap-2 sm:contents">
+              <PlainNumberInput
+                id={targetInputId}
+                value={targetAmount}
+                onChange={(value) => setTargetAmount(value ?? 0)}
+                min={0}
+                className="h-9 min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-3 text-sm text-neutral-900 focus:border-ba-btn-blue-dark dark:border-neutral-600 dark:text-neutral-200"
+                placeholder="0"
+              />
+              <Button variant="apply" onClick={handleSetMaxTarget} size="md" className="shrink-0 self-stretch">
+                {t_ui('setToMax')}
+              </Button>
+            </div>
           </div>
         </div>
         <div className="divide-y dark:divide-neutral-700">

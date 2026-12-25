@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { SegmentedToggle } from '~/components/common/SegmentedToggle';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { SERVER_LABELS, SERVERS } from '../logic/releaseDates';
 import type { SpoilerMode, StorySettings } from '../logic/storySettings';
 import { LANG_LABELS } from '../logic/storyIndex';
 import { STORY_LANGS, type StoryLang } from '../logic/types';
 import { storyCopy } from '../logic/uiText';
+import { Button } from '~/components/ui/Button';
 
 interface StorySettingsPanelProps {
   lang: StoryLang;
@@ -88,9 +89,9 @@ export function StorySettingsPanel({ lang, onLang, initial, onSave, onCancel }: 
           <button type="button" onClick={onCancel} className="px-3 py-1.5 text-xs font-medium text-neutral-600 transition hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white">
             {t.cancel}
           </button>
-          <button type="submit" className="rounded bg-ba-btn-blue px-3 py-1.5 text-xs font-semibold text-neutral-900 transition hover:bg-ba-btn-blue-dark">
+          <Button type="submit" variant="primary">
             {t.start}
-          </button>
+          </Button>
         </div>
       </form>
     </dialog>

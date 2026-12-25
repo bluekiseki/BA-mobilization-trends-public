@@ -3,20 +3,22 @@ import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { HiOutlineComputerDesktop, HiXMark } from 'react-icons/hi2';
 import { Link } from 'react-router';
-import { ConfirmDialog } from '~/components/common/ConfirmDialog';
-import { CustomCheckbox } from '~/components/common/CustomCheckbox';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { ConfirmDialog } from '~/components/ui/ConfirmDialog';
+import { Checkbox } from '~/components/ui/Checkbox';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { ScanProgressPanel } from '~/components/common/ScanProgressPanel';
+import { Tabs } from '~/components/ui/Tabs';
 import { DataCollectionBanner } from '../core/DataCollectionBanner';
 import { ScannerItemIcon } from './ScannerItemIcon';
 import { cdn } from '~/utils/cdn';
 import { DropZone } from '../core/DropZone';
 import { resolveIconName } from '../core/iconLoader';
+import { canShareScreen, useStreamVideo } from '../core/screenShare';
 import { useItemReview } from '~/lib/item-scanner-review/useItemReview';
-import { useItemScanController } from '~/lib/item-scanner-v2/useItemScanController';
+import { liveCellKey, useItemScanController } from '~/lib/item-scanner-v2/useItemScanController';
 import { localeLink } from '~/utils/localeLink';
+import { Button } from '~/components/ui/Button';
 
-const primary = 'rounded bg-ba-btn-blue px-3 py-1.5 text-sm font-bold text-neutral-950 hover:bg-ba-btn-blue-dark disabled:cursor-not-allowed disabled:opacity-50';
 const secondary =
   'inline-flex h-9 items-center justify-center gap-1.5 rounded border border-neutral-300 bg-white px-3 text-sm font-semibold text-neutral-900 dark:text-neutral-100 hover:border-ba-btn-blue-dark dark:border-neutral-600 dark:bg-neutral-900 dark:hover:border-ba-btn-blue disabled:cursor-not-allowed disabled:opacity-50';
 const muted = 'text-sm text-neutral-600 dark:text-neutral-400';
@@ -34,7 +36,7 @@ function clock(ms: number | null) {
 function Inputs({ scan, reset }: { scan: Scan; reset: () => void }) {
   const [contribute, setContribute] = useState(false);
   const { t } = useTranslation('planner', { keyPrefix: 'itemScannerV2' });
-  const canShare = typeof navigator.mediaDevices?.getDisplayMedia === 'function';
+  const canShare = canShareScreen();
   const { addFiles, isSharing } = scan;
   useEffect(() => {
     function paste(event: ClipboardEvent) {
@@ -145,21 +147,32 @@ function RecognitionOverlay({ frame }: { frame: Scan['liveOverlay'] }) {
 
 function SharePreview({ scan, iconMap }: { scan: Scan; iconMap: ReturnType<typeof useItemReview>['iconMap'] }) {
   const { t, i18n } = useTranslation('planner', { keyPrefix: 'itemScannerV2' });
-  const video = useRef<HTMLVideoElement>(null);
+  const video = useStreamVideo(scan.shareStream);
+  // Lay out every cell seen during the share at its tracked row/column, like the in-game inventory grid.
+  // Each tracking segment is its own block under a divider: after a loss its rows cannot be placed against the earlier ones.
+  const cells = scan.liveItems.flatMap((cell) => {
+    const icon = cell.iconKey && iconMap.get(cell.iconKey);
+    return icon ? [{ ...cell, icon, key: liveCellKey(cell) }] : [];
+  });
+  const blocks = [...Map.groupBy(cells, (cell) => cell.block).entries()].sort(([left], [right]) => left - right);
+  const minCol = Math.min(...cells.map((cell) => cell.col));
+  const columns = cells.length ? Math.max(...cells.map((cell) => cell.col)) - minCol + 1 : 0;
+  const visibleKeys = new Set(scan.liveVisibleKeys);
+  const visibleSignature = scan.liveVisibleKeys.join(',');
+
+  // Follow the in-game scroll: keep the cells visible in the latest frame inside the panel's scroll area.
+  const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const element = video.current;
-    if (!element) return;
-    element.srcObject = scan.shareStream;
-    return () => {
-      element.srcObject = null;
-    };
-  }, [scan.shareStream]);
-  const recent = scan.liveItems
-    .flatMap(({ iconKey, quantity }) => {
-      const icon = iconKey && iconMap.get(iconKey);
-      return icon ? [{ iconKey, icon, quantity }] : [];
-    })
-    .slice(0, 6);
+    const container = scroller.current;
+    if (!container || !visibleSignature) return;
+    const visible = [...container.querySelectorAll<HTMLElement>('[data-visible="true"]')];
+    if (!visible.length) return;
+    const box = container.getBoundingClientRect();
+    const top = Math.min(...visible.map((element) => element.getBoundingClientRect().top)) - box.top + container.scrollTop;
+    const bottom = Math.max(...visible.map((element) => element.getBoundingClientRect().bottom)) - box.top + container.scrollTop;
+    const target = bottom - top > container.clientHeight ? top : Math.min(top, Math.max(container.scrollTop, bottom - container.clientHeight));
+    if (Math.abs(target - container.scrollTop) > 1) container.scrollTo({ top: target - 4, behavior: 'smooth' });
+  }, [visibleSignature]);
 
   return (
     <section className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -169,25 +182,38 @@ function SharePreview({ scan, iconMap }: { scan: Scan; iconMap: ReturnType<typeo
       </div>
       <div>
         <h2 className="border-b border-neutral-200 pb-2 text-sm font-bold dark:border-neutral-700">{t('liveItems')}</h2>
-        {!recent.length && (
+        {!cells.length && (
           <p role="status" className={`py-3 ${muted}`}>
             {t('waiting')}
           </p>
         )}
-        <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
-          {recent.map(({ iconKey, icon, quantity }) => {
-            const name = resolveIconName(icon, i18n.language);
+        <div ref={scroller} className="max-h-[55dvh] overflow-y-auto">
+          {blocks.map(([block, blockCells], index) => {
+            const minRow = Math.min(...blockCells.map((cell) => cell.row));
             return (
-              <li key={iconKey} className="flex items-center gap-2 py-1.5 text-sm">
-                <ScannerItemIcon inventoryKey={icon.inventoryKey} amount={0} size={9} />
-                <span className="truncate" title={name}>
-                  {name}
-                </span>
-                <strong className="ml-auto tabular-nums">{quantity?.toLocaleString() ?? '—'}</strong>
-              </li>
+              <div
+                key={block}
+                className={`grid w-max gap-1 py-2 ${index > 0 ? 'border-t border-dashed border-neutral-300 dark:border-neutral-700' : ''}`}
+                style={{ gridTemplateColumns: `repeat(${columns}, auto)` }}
+              >
+                {blockCells.map(({ key, row, col, icon, quantity, uncertain }) => {
+                  const name = resolveIconName(icon, i18n.language);
+                  return (
+                    <div
+                      key={key}
+                      data-visible={visibleKeys.has(key)}
+                      title={`${name} · ${quantity?.toLocaleString() ?? '?'}`}
+                      className={`rounded ${uncertain ? 'ring-2 ring-amber-500' : ''}`}
+                      style={{ gridRow: row - minRow + 1, gridColumn: col - minCol + 1 }}
+                    >
+                      <ScannerItemIcon inventoryKey={icon.inventoryKey} amount={quantity ?? '?'} size={11} />
+                    </div>
+                  );
+                })}
+              </div>
             );
           })}
-        </ul>
+        </div>
       </div>
     </section>
   );
@@ -321,7 +347,7 @@ export default function ScannerWorkspace({ returnTo }: { returnTo: string | null
   const [confirmReset, setConfirmReset] = useState(false);
   const review = useItemReview(scan.results);
   const busy = scan.status === 'scanning' || scan.status === 'queued';
-  const [filter, setFilter] = useState<'all' | 'uncertain' | 'changed'>('all');
+  const [filter, setFilter] = useState<'all' | 'uncertain' | 'changed' | 'missing'>('all');
   const [application, setApplication] = useState({ count: 0, results: scan.results });
   const applied = application.results === scan.results ? application.count : 0;
   const setApplied = (count: number) => setApplication({ count, results: scan.results });
@@ -329,12 +355,16 @@ export default function ScannerWorkspace({ returnTo }: { returnTo: string | null
   const [previewKey, setPreviewKey] = useState<string | null>(null);
   const preview = review.rows.find((row) => row.key === previewKey);
   const { rows } = review;
+  const found = rows.filter((row) => !row.missing);
   const groups = {
-    all: rows,
-    uncertain: rows.filter((row) => row.uncertain),
-    changed: rows.filter((row) => row.quantity !== row.current),
+    all: found,
+    uncertain: found.filter((row) => row.uncertain),
+    changed: found.filter((row) => row.quantity !== row.current),
+    missing: rows.filter((row) => row.missing),
   };
-  const matched = groups[filter];
+  // The missing tab disappears once empty, so fall back to all instead of showing a blank table.
+  const activeFilter = filter === 'missing' && !groups.missing.length ? 'all' : filter;
+  const matched = groups[activeFilter];
   const counts = new Map<string, number>();
   for (const row of matched) counts.set(row.group, (counts.get(row.group) ?? 0) + 1);
   const categoryIcons = new Map<string, string>([['', '']]);
@@ -343,11 +373,11 @@ export default function ScannerWorkspace({ returnTo }: { returnTo: string | null
   }
   const visible = category ? matched.filter((row) => row.group === category) : matched;
   const byType = Map.groupBy(visible, (row) => row.group);
-  const selected = rows.filter((row) => row.selected && row.quantity > 0);
+  const selected = rows.filter((row) => row.selected && (row.missing || row.quantity > 0));
   const everySelected = visible.length > 0 && visible.every((row) => row.selected);
 
   const tableStart = useRef<HTMLElement>(null);
-  const reviewing = !scan.isSharing && rows.length > 0 && !review.iconError && !review.loadingIcons;
+  const reviewing = !scan.isSharing && found.length > 0 && !review.iconError && !review.loadingIcons;
   const clear = () => {
     setCategory('');
     setFilter('all');
@@ -412,39 +442,40 @@ export default function ScannerWorkspace({ returnTo }: { returnTo: string | null
         <p role="status" className={muted}>
           {t('loading')}
         </p>
-      ) : review.rows.length > 0 ? (
+      ) : found.length > 0 ? (
         <section ref={tableStart} className="min-w-0 scroll-mt-16 space-y-1.5">
           {preview?.crops.length ? <ImageViewer name={preview.name} sources={preview.crops} onClose={() => setPreviewKey(null)} /> : null}
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="shrink-0 text-lg font-bold">{t('review')}</h2>
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 border-b border-neutral-200 dark:border-neutral-700">
-            {(['all', 'uncertain', 'changed'] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={filter === value}
-                onClick={() => setFilter(value)}
-                className={`-mb-px min-h-8 border-b-2 px-1 text-sm ${filter === value ? 'border-ba-btn-blue-dark font-semibold text-neutral-900 dark:border-ba-btn-blue dark:text-neutral-100' : 'border-transparent text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100'}`}
-              >
-                {t(value)} <span className="tabular-nums">{groups[value].length}</span>
-              </button>
-            ))}
-          </div>
+          <Tabs
+            options={(['all', 'uncertain', 'changed', 'missing'] as const)
+              .filter((value) => value !== 'missing' || groups.missing.length > 0)
+              .map((value) => ({
+                value,
+                label: (
+                  <>
+                    {t(value)} <span className="tabular-nums">{groups[value].length}</span>
+                  </>
+                ),
+              }))}
+            value={activeFilter}
+            onChange={setFilter}
+          />
           <table className="w-full table-fixed border-separate border-spacing-0 text-sm tabular-nums">
             <colgroup>
               <col className="w-6 sm:w-10" />
               <col />
               <col className="w-[19%] sm:w-32" />
               <col className="w-14 sm:w-28" />
-              <col className="w-[24%] sm:w-36" />
+              <col className="w-24 sm:w-36" />
             </colgroup>
             <thead className="sticky top-14 z-10 bg-neutral-50 text-xs text-neutral-600 dark:bg-neutral-900 dark:text-neutral-300">
               <tr className="[&>th]:border-b [&>th]:border-neutral-300 [&>th]:py-2 [&>th]:font-medium dark:[&>th]:border-neutral-600">
                 <th scope="col" className="text-left sm:pl-2">
-                  <CustomCheckbox
+                  <Checkbox
                     className={check}
-                    aria-label={t(visible.length === rows.length ? 'selectAll' : 'visible')}
+                    aria-label={t(visible.length === matched.length ? 'selectAll' : 'visible')}
                     disabled={!visible.length}
                     state={everySelected ? 'checked' : visible.some((row) => row.selected) ? 'indeterminate' : 'unchecked'}
                     onChange={(event) => {
@@ -478,7 +509,7 @@ export default function ScannerWorkspace({ returnTo }: { returnTo: string | null
                 {items.map((row) => (
                   <tr key={row.key} className="hover:bg-neutral-100/70 dark:hover:bg-neutral-800/60 [&>td]:border-b [&>td]:border-neutral-200 [&>td]:py-1 dark:[&>td]:border-neutral-800">
                     <td className="sm:pl-2">
-                      <CustomCheckbox
+                      <Checkbox
                         aria-label={row.name}
                         state={row.selected ? 'checked' : 'unchecked'}
                         className={check}
@@ -511,9 +542,10 @@ export default function ScannerWorkspace({ returnTo }: { returnTo: string | null
                       )}
                     </td>
                     <td className="sm:px-3">
-                      <CustomNumberInput
+                      <PlainNumberInput
                         aria-label={`${row.name} ${t('quantity')}`}
-                        className={`${field} h-8 w-full text-sm tabular-nums`}
+                        className={`${field} h-8 w-full px-1! text-xs tabular-nums sm:text-sm`}
+                        grouped
                         value={row.quantity}
                         max={Number.MAX_SAFE_INTEGER}
                         onChange={(value) => {
@@ -539,9 +571,9 @@ export default function ScannerWorkspace({ returnTo }: { returnTo: string | null
                 </Link>
               </>
             )}
-            <button className={primary} disabled={busy || !selected.length || !!applied} onClick={() => setApplied(review.apply())}>
+            <Button variant="primary" size="md" disabled={busy || !selected.length || !!applied} onClick={() => setApplied(review.apply())}>
               {t('apply', { count: selected.length })}
-            </button>
+            </Button>
           </div>
         </section>
       ) : (

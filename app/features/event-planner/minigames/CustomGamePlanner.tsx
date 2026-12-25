@@ -7,6 +7,9 @@ import { useTranslation } from 'react-i18next';
 import type { Locale } from '~/utils/i18n/config';
 import { getLocalizeEtcName } from '../../../utils/locale';
 import { type CustomGameItem } from '~/types/minigame/customGame';
+import { Dialog } from '~/components/ui/Dialog';
+import { IconButton } from '~/components/ui/IconButton';
+import { PlanSettingsBox } from '~/features/event-planner/components/PlanSettingsBox';
 
 export type { CustomGameItem };
 
@@ -256,9 +259,9 @@ export const CustomGamePlanner = ({ eventId, eventData, iconData, remainingCurre
                     }
                     className="w-16 p-1 text-sm rounded border"
                   />
-                  <button onClick={() => setRewards(((r) => r.filter((_, i) => i !== index))(rewards))} className="text-red-500 font-bold text-lg">
+                  <IconButton onClick={() => setRewards(((r) => r.filter((_, i) => i !== index))(rewards))} label={t_ui('delete')} variant="danger" size="xs">
                     ×
-                  </button>
+                  </IconButton>
                 </div>
               ))}
               <button
@@ -292,9 +295,9 @@ export const CustomGamePlanner = ({ eventId, eventData, iconData, remainingCurre
                     }
                     className="w-16 p-1 text-sm rounded border dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
                   />
-                  <button onClick={() => setOneTimeRewards(((r) => r.filter((_, i) => i !== index))(oneTimeRewards))} className="text-red-500 font-bold text-lg">
+                  <IconButton onClick={() => setOneTimeRewards(((r) => r.filter((_, i) => i !== index))(oneTimeRewards))} label={t_ui('delete')} variant="danger" size="xs">
                     ×
-                  </button>
+                  </IconButton>
                 </div>
               ))}
               <button
@@ -306,27 +309,19 @@ export const CustomGamePlanner = ({ eventId, eventData, iconData, remainingCurre
             </div>
           </div>
         </div>
-        <div className="p-3 bg-yellow-50 dark:bg-yellow-900/40 rounded-lg">
-          <h3 className="font-bold text-sm mb-2 dark:text-yellow-200">{t('customGamePlanner.planSettingsTotalExchanges')}</h3>
-          <div className="flex items-center gap-2">
-            <input
-              type="number"
-              placeholder={t('customGamePlanner.exchangeCountPlaceholder')}
-              value={plays || ''}
-              onChange={(e) => setPlays(parseInt(e.target.value) || 0)}
-              className="w-full p-2 text-lg rounded border dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
-            />
-            <button onClick={handleSetMaxPlays} className="bg-yellow-500 hover:bg-yellow-600 text-white font-bold px-4 py-2 rounded-lg shrink-0">
-              {t_ui('setToMax')}
-            </button>
-          </div>
-        </div>
+        <PlanSettingsBox title={t('customGamePlanner.planSettingsTotalExchanges')} onMax={handleSetMaxPlays}>
+          <input
+            type="number"
+            placeholder={t('customGamePlanner.exchangeCountPlaceholder')}
+            value={plays || ''}
+            onChange={(e) => setPlays(parseInt(e.target.value) || 0)}
+            className="w-full min-w-0 p-2 text-lg rounded border bg-white dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
+          />
+        </PlanSettingsBox>
       </div>
       {isSelecting && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-51 p-4">
-          <div className="bg-white dark:bg-neutral-800 p-4 rounded-lg w-full max-w-2xl flex flex-col">
-            <h3 className="font-bold text-lg mb-2 dark:text-neutral-100">{isSelecting.type === 'cost' ? t('ui.selectCostItem') : t('ui.selectRewardItemAll')}</h3>
-
+        <Dialog title={isSelecting.type === 'cost' ? t('ui.selectCostItem') : t('ui.selectRewardItemAll')} onClose={handleCloseModal} className="max-h-[85dvh] sm:max-w-2xl">
+          <div className="flex min-h-0 flex-col p-4">
             {/* Search input window */}
             <input
               type="text"
@@ -338,7 +333,7 @@ export const CustomGamePlanner = ({ eventId, eventData, iconData, remainingCurre
             />
 
             {/* Rendering sorted and filtered displayedItems */}
-            <div className="flex flex-wrap gap-2 max-h-96 overflow-y-auto border dark:border-neutral-700 p-2 rounded-md">
+            <div className="flex min-h-0 flex-wrap gap-2 max-h-96 overflow-y-auto border dark:border-neutral-700 p-2 rounded-md">
               {displayedItems.map((item) => (
                 <div key={`${item.type}_${item.id}`} onClick={() => handleItemSelect(item)} className="cursor-pointer">
                   <ItemIcon type={item.type} itemId={item.id} amount={0} size={10} eventData={eventData} iconData={iconData} />
@@ -346,11 +341,8 @@ export const CustomGamePlanner = ({ eventId, eventData, iconData, remainingCurre
               ))}
               {displayedItems.length === 0 && <div className="w-full text-center text-neutral-500 py-4">{t('ui.searchNoResult')}</div>}
             </div>
-            <button onClick={handleCloseModal} className="w-full mt-4 bg-neutral-300 dark:bg-neutral-700 dark:hover:bg-neutral-600 py-2 rounded-md">
-              {t_ui('close')}
-            </button>
           </div>
-        </div>
+        </Dialog>
       )}
     </>
   );

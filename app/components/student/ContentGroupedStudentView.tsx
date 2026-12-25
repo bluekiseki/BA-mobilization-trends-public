@@ -73,8 +73,9 @@ export default function ContentGroupedStudentView({ contentItems, growthPlans, a
             if (group.contentId !== undefined && planContentIds.includes(group.contentId)) {
               const host = groups.find((g) => g.contentId === group.contentId) === group;
               const plans = host ? renderPlans?.(group.contentId, collapse) : null;
+              // Keyed by the raid: the group's own key changes with its first goal, which would remount an open party editor
               return plans ? (
-                <div key={group.key} id={contentAnchorId(foldId)} className="scroll-mt-20 py-3">
+                <div key={foldId} id={contentAnchorId(foldId)} className="scroll-mt-20 py-3">
                   {plans}
                 </div>
               ) : null;

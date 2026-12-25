@@ -19,8 +19,11 @@ import { useSearchMatcher } from '~/hooks/useSearchMatcher';
 import { useJukeboxPlayer } from '~/features/jukebox/jukeboxPlayerContext';
 import StoryFilters from '~/features/jukebox/StoryFilters';
 import { compareBgmId, filterBgm, getActiveFilters, parseIdBound, xrefMatchesFilters, type SpoilerFilters } from '~/features/jukebox/jukeboxFilters';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { type BgmEntry, type XrefEntry, type Language, getLocalizedTextArr, getLocalizedText, BgmItem } from '~/features/jukebox/BgmItem';
+import { IconButton } from '~/components/ui/IconButton';
+import { Button } from '~/components/ui/Button';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 // --- LOADER / META / HANDLE ---
 export function loader({ context }: Route.LoaderArgs) {
@@ -417,63 +420,37 @@ export default function JukeboxPage() {
             </button>
 
             {/* Sort button (sm+) */}
-            <button
-              onClick={() => setSortOrder((p) => (p === 'ascending' ? 'descending' : 'ascending'))}
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:border-sky-400 transition-colors shrink-0"
-            >
+            <Button onClick={() => setSortOrder((p) => (p === 'ascending' ? 'descending' : 'ascending'))} className="max-sm:hidden">
               {sortOrder === 'ascending' ? <FaSortAmountDown className="h-3.5 w-3.5" /> : <FaSortAmountUp className="h-3.5 w-3.5" />}
               <span className="text-xs font-medium">{sortOrder === 'ascending' ? t('meta.sort_ascending') : t('meta.sort_descending')}</span>
-            </button>
+            </Button>
           </div>
 
           {/* Category chips + random play */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
             {/* Integrated Master Button: Select/Deselect all General + Story */}
-            <button
-              onClick={handleToggleAll}
-              className={`shrink-0 text-xs font-bold px-2.5 py-1 rounded-full border transition-all duration-150 ${
-                isAllSelected
-                  ? 'bg-sky-500 border-sky-500 text-white shadow-sm'
-                  : 'bg-white dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:border-sky-400 dark:hover:border-sky-500'
-              }`}
-            >
+            <Button onClick={handleToggleAll} className="shrink-0">
               {isAllSelected ? t_ui('deselectAll') : t_ui('selectAll')}
-            </button>
+            </Button>
 
-            <button
+            <Button
               // {filteredBgm.length > 0 && filteredBgm.every((bgm) => expandedBgmIds[bgm.id]) ? t('actions.hide_all_details') : t('actions.view_all_details')}
 
               onClick={handleToggleAllDetails}
               disabled={filteredBgm.length === 0}
-              className={`shrink-0 text-xs font-bold px-2.5 py-1 rounded-full border transition-all duration-150 ${
-                filteredBgm.length > 0 && filteredBgm.every((bgm) => expandedBgmIds[bgm.id])
-                  ? 'bg-sky-500 border-sky-500 text-white shadow-sm'
-                  : 'bg-white dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:border-sky-400 dark:hover:border-sky-500'
-              }`}
+              className="shrink-0"
             >
               {filteredBgm.length > 0 && filteredBgm.every((bgm) => expandedBgmIds[bgm.id]) ? t('actions.hide_all_details') : t('actions.view_all_details')}
-            </button>
+            </Button>
 
             {(Object.keys(GENERAL_CATEGORIES) as Array<keyof typeof GENERAL_CATEGORIES>).map((key) => (
-              <button
-                key={key}
-                onClick={() => handleFilterToggle('general', key)}
-                className={`shrink-0 text-xs font-medium px-2.5 py-1 rounded-full border transition-all duration-150 ${
-                  spoilerFilters.general[key]
-                    ? 'bg-sky-500 border-sky-500 text-white shadow-sm'
-                    : 'bg-white dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:border-sky-400 dark:hover:border-sky-500'
-                }`}
-              >
+              <ToggleButton key={key} onClick={() => handleFilterToggle('general', key)} active={spoilerFilters.general[key]} className="shrink-0">
                 {t(GENERAL_CATEGORIES[key], '')}
-              </button>
+              </ToggleButton>
             ))}
-            <button
-              onClick={playRandomSong}
-              disabled={filteredBgm.length === 0}
-              className="shrink-0 ml-1 text-xs font-semibold px-3 py-1 rounded-full bg-sky-500 hover:bg-sky-600 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            >
+            <Button onClick={playRandomSong} disabled={filteredBgm.length === 0} variant="primary" className="shrink-0 ml-1">
               {t('playback.play_random')}
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -568,12 +545,14 @@ export default function JukeboxPage() {
                 <div className="flex items-center gap-2">
                   {filteredBgm.length > 0 && <span className="text-xs text-neutral-400">{filteredBgm.length} tracks</span>}
                   {/* Sort (mobile only — sm+ is in top bar) */}
-                  <button
+                  <IconButton
                     onClick={() => setSortOrder((p) => (p === 'ascending' ? 'descending' : 'ascending'))}
-                    className="sm:hidden flex items-center gap-1 px-2 py-1 rounded-md border border-neutral-200 dark:border-neutral-700 text-neutral-500 hover:border-sky-400 transition-colors"
+                    label={sortOrder === 'ascending' ? t('meta.sort_ascending') : t('meta.sort_descending')}
+                    variant="outline"
+                    className="sm:hidden"
                   >
                     {sortOrder === 'ascending' ? <FaSortAmountDown className="h-3 w-3" /> : <FaSortAmountUp className="h-3 w-3" />}
-                  </button>
+                  </IconButton>
                 </div>
               </div>
 

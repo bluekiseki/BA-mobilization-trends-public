@@ -1,14 +1,19 @@
 // app/components/planner/StudentGrowth/StudentSheetModal.tsx
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import Tooltip from 'rc-tooltip';
 import 'rc-tooltip/assets/bootstrap.css';
 
 import { CombatStylePortrait } from '~/components/student/CombatStylePortrait';
+import { useDialogKeys } from '~/hooks/useDialogKeys';
+import { IconButton } from '~/components/ui/IconButton';
 
 // --- Shared modal shell for the "students related to this item" popups (gift / furniture / opart).
 // Bottom sheet on mobile, centered popup on desktop. ---
 
 export function StudentSheetModal({ icon, title, onClose, children }: { icon: ReactNode; title: ReactNode; onClose: () => void; children: ReactNode }) {
+  useDialogKeys(true, onClose);
+  const { t: t_ui } = useTranslation('ui');
   return (
     <div className="fixed inset-0 z-51 flex items-end sm:items-center justify-center" onMouseDown={onClose}>
       <div className="absolute inset-0 bg-black/30 dark:bg-black/50 backdrop-blur-[2px]" />
@@ -25,12 +30,9 @@ export function StudentSheetModal({ icon, title, onClose, children }: { icon: Re
         <div className="flex items-center gap-3 px-4 py-3 border-b border-neutral-100 dark:border-neutral-800 shrink-0">
           <div className="relative w-10 h-10 bg-neutral-50 dark:bg-neutral-800 rounded-lg flex items-center justify-center shrink-0 overflow-hidden">{icon}</div>
           <div className="flex-1 min-w-0">{title}</div>
-          <button
-            onClick={onClose}
-            className="w-7 h-7 flex items-center justify-center rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-500 hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors shrink-0 text-sm font-bold"
-          >
+          <IconButton onClick={onClose} label={t_ui('close')}>
             ✕
-          </button>
+          </IconButton>
         </div>
 
         <div className="overflow-y-auto custom-scrollbar px-3 py-3">{children}</div>

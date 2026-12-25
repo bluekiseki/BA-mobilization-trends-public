@@ -11,9 +11,12 @@ import { calcSkillCostNeeds } from '~/utils/calculatedGrowthNeeds';
 import { SkillDisplay } from './SkillDisplay';
 import { MinMaxControls } from './MinMaxControls';
 import { InlineCostHint } from './InlineCostHint';
+import { ENGRAVE_EX_LIMIT_BREAK } from '~/data/engraveData';
+import { EX_MAX_LEVEL, exMaxLevelOf, exSkillMaterials, lacksExLimitBreak } from '~/utils/student/engrave';
+import { Button } from '~/components/ui/Button';
 
 export const SKILL_CONFIG = [
-  { id: 'ex', labelKey: 'game:skill.ex', skillKey: 'Ex', maxLevel: 5 },
+  { id: 'ex', labelKey: 'game:skill.ex', skillKey: 'Ex', maxLevel: EX_MAX_LEVEL },
   { id: 'normal', labelKey: 'game:skill.normal', skillKey: 'Public', maxLevel: 10 },
   {
     id: 'passive',
@@ -44,7 +47,8 @@ export const SkillsTab = ({ plan, studentInfo, handlePlanChange, iconData, event
 
   return (
     <div className="flex flex-col divide-y divide-neutral-200 dark:divide-neutral-700">
-      {SKILL_CONFIG.map(({ id, labelKey, skillKey, maxLevel }) => {
+      {SKILL_CONFIG.map(({ id, labelKey, skillKey, maxLevel: baseMaxLevel }) => {
+        const maxLevel = id === 'ex' ? exMaxLevelOf(plan.studentId) : baseMaxLevel;
         const skillValue = studentInfo.Skills[skillKey as keyof typeof studentInfo.Skills];
         const mainSkillData: Skill | EXSkill = skillValue || ({} as Skill);
 
@@ -61,8 +65,11 @@ export const SkillsTab = ({ plan, studentInfo, handlePlanChange, iconData, event
 
         const currentLevel = plan.current[id as keyof typeof plan.current] as number;
         const targetLevel = plan.target[id as keyof typeof plan.target] as number;
-        const skillMat = id === 'ex' ? studentInfo.SkillExMaterial : studentInfo.SkillMaterial;
-        const skillMatAmt = id === 'ex' ? studentInfo.SkillExMaterialAmount : studentInfo.SkillMaterialAmount;
+        const { material: skillMat, amount: skillMatAmt } =
+          id === 'ex' && plan.studentId !== null ? exSkillMaterials(plan.studentId, studentInfo) : { material: studentInfo.SkillMaterial, amount: studentInfo.SkillMaterialAmount };
+        const currentLacksLimitBreak = lacksExLimitBreak(plan.current);
+        const targetLacksLimitBreak = lacksExLimitBreak(plan.target);
+        const showLimitBreakHint = id === 'ex' && (currentLacksLimitBreak || targetLacksLimitBreak);
         const skillNeeds = calcSkillCostNeeds(currentLevel, targetLevel, skillMat, skillMatAmt, id === 'ex' ? 'EX' : 'Normal');
 
         return (
@@ -74,6 +81,7 @@ export const SkillsTab = ({ plan, studentInfo, handlePlanChange, iconData, event
                   <div key={idx} className={idx > 0 ? 'mt-2 pt-2 border-t border-dashed border-neutral-100 dark:border-neutral-800' : ''}>
                     <SkillDisplay
                       studentInfo={studentInfo}
+                      studentId={plan.studentId}
                       skillKey={skillKey}
                       skillLabel={t(labelKey)}
                       currentLevel={plan.current[id]}
@@ -94,8 +102,8 @@ export const SkillsTab = ({ plan, studentInfo, handlePlanChange, iconData, event
                     studentInfo={studentInfo}
                     skillKey={skillKey}
                     skillLabel={`${t('students:summon')} · ${summon.Name}`}
-                    currentLevel={plan.current[id]}
-                    targetLevel={plan.target[id]}
+                    currentLevel={Math.min(plan.current[id], baseMaxLevel)}
+                    targetLevel={Math.min(plan.target[id], baseMaxLevel)}
                     currentUW={plan.current.uw}
                     targetUW={plan.target.uw}
                     skillData={{ ...skill, Icon: '', Effects: [] }}
@@ -105,19 +113,31 @@ export const SkillsTab = ({ plan, studentInfo, handlePlanChange, iconData, event
                   />
                 </div>
               ))}
+              {showLimitBreakHint && (
+                <div className="mt-2 flex items-center gap-2 px-2 py-1.5 rounded bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 text-amber-700 dark:text-amber-400">
+                  <FiInfo className="w-3.5 h-3.5 shrink-0" />
+                  <span className="text-[11px] flex-1">{t(currentLacksLimitBreak ? 'skillsTab.exLimitBreakCurrent' : 'skillsTab.exLimitBreakTarget', { level: ENGRAVE_EX_LIMIT_BREAK })}</span>
+                  {targetLacksLimitBreak && (
+                    <Button onClick={() => handlePlanChange('target.engrave', ENGRAVE_EX_LIMIT_BREAK, true)} variant="apply" className="shrink-0">
+                      {t('skillsTab.setGearGoal', 'Set as goal')}
+                    </Button>
+                  )}
+                </div>
+              )}
               {showGearHint && (
                 <div className="mt-2 flex items-center gap-2 px-2 py-1.5 rounded bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 text-amber-700 dark:text-amber-400">
                   <FiInfo className="w-3.5 h-3.5 shrink-0" />
                   <span className="text-[11px] flex-1">{t('skillsTab.gearNormalHint', 'Bond Gear T2 + affection 20 upgrades this skill.')}</span>
-                  <button
+                  <Button
                     onClick={() => {
                       handlePlanChange('target.affection', Math.max(plan.target.affection, 20), true);
                       handlePlanChange('target.gear', 2, true);
                     }}
-                    className="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500 text-white hover:bg-amber-600 transition-colors shrink-0"
+                    variant="apply"
+                    className="shrink-0"
                   >
                     {t('skillsTab.setGearGoal', 'Set as goal')}
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>

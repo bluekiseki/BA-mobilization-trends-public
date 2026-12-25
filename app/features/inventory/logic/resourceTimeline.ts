@@ -20,6 +20,7 @@ export interface ResourceBandPoint {
   date: string; // YYYY-MM-DD
   p10: number; // pessimistic balance
   p50: number; // median balance
+  mean: number; // expected balance, unrounded
   p90: number; // optimistic balance
   probabilistic?: boolean;
 }
@@ -117,11 +118,16 @@ export interface ResourceEvent {
   labelParams?: Record<string, string | number>;
 }
 
+/** Distribution amounts live on a 0.1 grid: small fractional outcomes survive while equal sums still share one key (no float drift). */
+function snapToGrid(amount: number): number {
+  return Math.round(amount * 10) / 10;
+}
+
 export function normalizeResourceDistribution(entries: ResourceDistributionEntry[]): ResourceDistributionEntry[] {
   const merged = new Map<number, number>();
   for (const entry of entries) {
     if (!Number.isFinite(entry.amount) || !Number.isFinite(entry.probability) || entry.probability <= 0) continue;
-    const amount = Math.round(entry.amount);
+    const amount = snapToGrid(entry.amount);
     merged.set(amount, (merged.get(amount) ?? 0) + entry.probability);
   }
   const total = [...merged.values()].reduce((sum, p) => sum + p, 0);
@@ -159,7 +165,7 @@ function convolveDistributions(a: Map<number, number>, b: ResourceDistributionEn
   const result = new Map<number, number>();
   for (const [amountA, probA] of a) {
     for (const entryB of normalizedB) {
-      const nextAmount = amountA + entryB.amount;
+      const nextAmount = snapToGrid(amountA + entryB.amount);
       result.set(nextAmount, (result.get(nextAmount) ?? 0) + probA * entryB.probability);
     }
   }
@@ -176,6 +182,45 @@ function normalizeExactDist(dist: Map<number, number>): ResourceDistributionEntr
 export interface ResourceSnapshot {
   date: string;
   inventory: Record<string, number>;
+}
+
+/** A past day's amount: entered that day, or estimated on the straight line between the entries around it. */
+export interface ResourcePastPoint extends ResourceDailyPoint {
+  entered: boolean;
+}
+
+/**
+ * Daily amounts of one item for the `days` before `today`, closed by the amount owned now. Only the days the amount was
+ * entered are known, so the days between two entries lie on a straight line. Days before the first entry are left out;
+ * without an entry before today the result is empty.
+ *
+ * @param snapshots Oldest first; the last one of a day stands for the day
+ */
+export function buildPastTimeline(snapshots: ResourceSnapshot[], itemKey: string, today: string, days: number, owned: number): ResourcePastPoint[] {
+  const entries = new Map<string, number>();
+  let last = 0;
+  for (const { date, inventory } of snapshots) {
+    const amount = inventory[itemKey] ?? 0;
+    // A save that kept this amount edited something else.
+    if (date >= today || amount === last) continue;
+    entries.set(date, amount);
+    last = amount;
+  }
+  if (entries.size === 0) return [];
+
+  const start = isoAddDays(today, -days);
+  const known = [...entries, [today, owned] as const];
+  const points: ResourcePastPoint[] = [];
+  for (let i = 0; i < known.length - 1; i++) {
+    const [from, amount] = known[i];
+    const [to, nextAmount] = known[i + 1];
+    const span = (Date.parse(to) - Date.parse(from)) / 86400000;
+    for (let day = 0; day < span; day++) {
+      const date = isoAddDays(from, day);
+      if (date >= start) points.push({ date, amount: amount + ((nextAmount - amount) * day) / span, entered: day === 0 });
+    }
+  }
+  return [...points, { date: today, amount: owned, entered: true }];
 }
 
 // ---------------------------------------------------------------------------
@@ -206,12 +251,22 @@ export interface TimelineAnnotation {
   source?: string;
 }
 
+/** What one item gains up to `lastDate`, by its annotations; what it spends is not subtracted. */
+export function sumTimelineIncome(annotations: Record<string, TimelineAnnotation[]>, lastDate: string): number {
+  let total = 0;
+  for (const [date, entries] of Object.entries(annotations)) {
+    if (date > lastDate) continue;
+    for (const { delta } of entries) if (delta > 0) total += delta;
+  }
+  return total;
+}
+
 /**
  * "+6", "-3" or, for an uncertain amount, "+0~6" ("+0–6" in English, which does not use "~").
  * Small amounts keep their decimals like the item icons. `count` multiplies a run of identical daily events.
  */
 export function formatAnnotationAmount(delta: number, range?: [number, number], count = 1, locale = 'ko'): string {
-  const fmt = (n: number) => `${n >= 0 ? '+' : ''}${formatAmount(n, true)}`;
+  const fmt = (n: number) => `${n > 0 ? '+' : ''}${formatAmount(n, true)}`;
   if (!range) return fmt(delta * count);
   const [low, high] = [range[0] * count, range[1] * count];
   const separator = locale.startsWith('en') ? '–' : '~';
@@ -309,15 +364,17 @@ function buildResourceEventBuckets(startDate: string, days: number, initialInven
   };
 }
 
-function advanceDistributionOneDay(exactDist: Map<number, number>, means: Record<string, number>, dists: Record<string, ResourceDistributionEntry[][]>, date: string): Map<number, number> {
-  const dateDists = dists[date] ?? [];
+function advanceDistributionOneDay(exactDist: Map<number, number>, dists: Record<string, ResourceDistributionEntry[][]>, date: string): Map<number, number> {
   let nextDist = exactDist;
-  for (const dist of dateDists) nextDist = convolveDistributions(nextDist, dist);
-  const deterministicOrLegacyMean = (means[date] ?? 0) - dateDists.reduce((sum, dist) => sum + getResourceDistributionMean(dist), 0);
-  if (Math.abs(deterministicOrLegacyMean) > 1e-9) {
-    nextDist = convolveDistributions(nextDist, [{ amount: deterministicOrLegacyMean, probability: 1 }]);
-  }
+  for (const dist of dists[date] ?? []) nextDist = convolveDistributions(nextDist, dist);
   return nextDist;
+}
+
+/** Deterministic (or legacy band mean) amount of a day: the day's mean minus what its exact distributions already carry.
+ *  It is summed outside the distribution so fractional amounts neither get rounded nor split the distribution's keys. */
+function deterministicShiftOfDay(means: Record<string, number>, dists: Record<string, ResourceDistributionEntry[][]>, date: string): number {
+  const shift = (means[date] ?? 0) - (dists[date] ?? []).reduce((sum, dist) => sum + getResourceDistributionMean(dist), 0);
+  return Math.abs(shift) > 1e-9 ? shift : 0;
 }
 
 /**
@@ -350,6 +407,7 @@ export function buildResourceTimelines(
     const dists = buckets.distPerItem[itemKey] ?? {};
     const points: ResourceBandPoint[] = [];
     let cumVar = 0;
+    let shift = 0;
     let exactDist = new Map<number, number>([[initialInventory[itemKey] ?? 0, 1]]);
     // The distribution only changes on days with an actual event — `advanceDistributionOneDay`
     // returns the same Map reference otherwise. Re-normalizing (which sorts the whole PMF) on
@@ -360,7 +418,8 @@ export function buildResourceTimelines(
     for (let i = 0; i < days; i++) {
       const date = isoAddDays(startDate, i);
       cumVar += vars[date] ?? 0;
-      exactDist = advanceDistributionOneDay(exactDist, means, dists, date);
+      exactDist = advanceDistributionOneDay(exactDist, dists, date);
+      shift += deterministicShiftOfDay(means, dists, date);
       if (exactDist !== cachedDistRef) {
         cachedNormalized = normalizeExactDist(exactDist);
         cachedDistRef = exactDist;
@@ -369,9 +428,10 @@ export function buildResourceTimelines(
       const probabilistic = exactDist.size > 1 || cumVar > 0;
       points.push({
         date,
-        p10: Math.round(percentileFromNormalized(cachedNormalized, 10) - 1.28 * sigma),
-        p50: Math.round(percentileFromNormalized(cachedNormalized, 50)),
-        p90: Math.round(percentileFromNormalized(cachedNormalized, 90) + 1.28 * sigma),
+        p10: percentileFromNormalized(cachedNormalized, 10) + shift - 1.28 * sigma,
+        p50: percentileFromNormalized(cachedNormalized, 50) + shift,
+        p90: percentileFromNormalized(cachedNormalized, 90) + shift + 1.28 * sigma,
+        mean: meanFromNormalized(cachedNormalized) + shift,
         ...(probabilistic ? { probabilistic: true } : {}),
       });
     }
@@ -398,6 +458,7 @@ export function buildResourcePlanningTimelines(
     const dists = buckets.distPerItem[itemKey] ?? {};
     const points: ResourceBandPoint[] = [];
     let cumVar = 0;
+    let shift = 0;
     let exactDist = new Map<number, number>([[initialInventory[itemKey] ?? 0, 1]]);
     let cachedDistRef: Map<number, number> | null = null;
     let cachedNormalized: ResourceDistributionEntry[] = [];
@@ -405,19 +466,20 @@ export function buildResourcePlanningTimelines(
     for (let i = 0; i < days; i++) {
       const date = isoAddDays(startDate, i);
       cumVar += vars[date] ?? 0;
-      exactDist = advanceDistributionOneDay(exactDist, means, dists, date);
+      exactDist = advanceDistributionOneDay(exactDist, dists, date);
+      shift += deterministicShiftOfDay(means, dists, date);
       if (exactDist !== cachedDistRef) {
         cachedNormalized = normalizeExactDist(exactDist);
         cachedDistRef = exactDist;
       }
       const sigma = Math.sqrt(cumVar);
-      const value = mode.type === 'mean' ? meanFromNormalized(cachedNormalized) : percentileFromNormalized(cachedNormalized, mode.percentile) + timelineQuantile(mode.percentile) * sigma;
-      const rounded = Math.round(value);
+      const value = shift + (mode.type === 'mean' ? meanFromNormalized(cachedNormalized) : percentileFromNormalized(cachedNormalized, mode.percentile) + timelineQuantile(mode.percentile) * sigma);
       points.push({
         date,
-        p10: rounded,
-        p50: rounded,
-        p90: rounded,
+        p10: value,
+        p50: value,
+        p90: value,
+        mean: value,
         ...(exactDist.size > 1 || cumVar > 0 ? { probabilistic: true } : {}),
       });
     }

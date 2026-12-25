@@ -14,6 +14,9 @@ import { getItemSortPriority } from '../logic/itemSort';
 import { CardShopRateTable } from './CardShopRateTable';
 
 import { type CardShopConfig, type CardShopStrategy } from '~/types/minigame/cardShop';
+import { Tabs } from '~/components/ui/Tabs';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
+import { PlanSettingsBox } from '~/features/event-planner/components/PlanSettingsBox';
 
 export type { CardShopConfig };
 
@@ -122,17 +125,15 @@ export const CardShopPlanner = ({ eventId, eventData, iconData, remainingCurrenc
   return (
     <>
       <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100">{t('page.cardShopSimulator')}</h2>
-      <div className="mt-4 flex border-b border-neutral-200 dark:border-neutral-700">
-        {(['rates', 'simulator'] as const).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 ${activeTab === tab ? 'border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400' : 'border-transparent text-neutral-500 dark:text-neutral-400 hover:border-neutral-300 dark:hover:border-neutral-600'}`}
-          >
-            {tab === 'rates' ? t('cardShop.tabRates') : t_ui('simulation')}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        className="mt-4"
+        options={[
+          { value: 'rates', label: t('cardShop.tabRates') },
+          { value: 'simulator', label: t_ui('simulation') },
+        ]}
+        value={activeTab}
+        onChange={setActiveTab}
+      />
       {activeTab === 'rates' && cardShopData && cardShopData.length > 0 && (
         <div className="mt-4">
           <CardShopRateTable cards={cardShopData} eventData={eventData} iconData={iconData} />
@@ -143,17 +144,12 @@ export const CardShopPlanner = ({ eventId, eventData, iconData, remainingCurrenc
           {/* Settings UI */}
           <div>
             <label className="text-sm font-bold dark:text-neutral-300">{t('cardShop.simulationStrategy')}</label>
-            <div className="flex gap-2 mt-1">
-              {strategies.map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => setConfig(((p) => ({ ...p, strategy: s.id as CardShopStrategy }))(config))}
-                  className={`${config.strategy === s.id ? 'bg-blue-500 text-white' : 'bg-white dark:bg-neutral-700 dark:text-neutral-300 dark:border-neutral-600 dark:hover:bg-neutral-600'} border rounded-md px-3 py-1 text-sm transition-colors`}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
+            <SegmentedToggle
+              options={strategies.map((s) => ({ value: s.id, label: s.label }))}
+              value={config.strategy}
+              onChange={(id) => setConfig({ ...config, strategy: id as CardShopStrategy })}
+              className="mt-1"
+            />
           </div>
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -168,35 +164,24 @@ export const CardShopPlanner = ({ eventId, eventData, iconData, remainingCurrenc
               className="w-full p-2 mt-1 rounded border disabled:text-neutral-400 dark:disabled:text-neutral-500"
             />
           </div>
-          <SimRunButton
-            isRunning={isRunning}
-            onClick={() => handleRun('local')}
-            disabled={precomputedSwitch.on}
-            className="w-full bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white font-bold py-2 rounded-lg"
-          >
+          <SimRunButton isRunning={isRunning} onClick={() => handleRun('local')} disabled={precomputedSwitch.on} className="w-full">
             {t('button.runSimulation')}
           </SimRunButton>
 
-          <div className="p-3 bg-yellow-50 dark:bg-yellow-900/40 rounded-lg">
-            <h3 className="font-bold text-sm mb-2 dark:text-yellow-200">{t('cardShop.planSettingsFlipCount')}</h3>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                placeholder={t('cardShop.flipCountPlaceholder')}
-                className="w-full p-2 text-lg rounded border dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
-                value={finalCardFlips || ''}
-                onChange={(e) => setFinalCardFlips(parseInt(e.target.value) || 0)}
-              />
-              <button
-                onClick={handleSetMaxRounds}
-                className="bg-yellow-500 hover:bg-yellow-600 text-white font-bold px-4 py-2 rounded-lg shrink-0 disabled:bg-neutral-400 dark:disabled:bg-neutral-600"
-                disabled={!rates}
-                title={!rates ? t('cardShop.runEfficiencyCalcFirst') : t('cardShop.calcFlipsForNeededItems')}
-              >
-                {t_ui('max')}
-              </button>
-            </div>
-          </div>
+          <PlanSettingsBox
+            title={t('cardShop.planSettingsFlipCount')}
+            onMax={handleSetMaxRounds}
+            maxDisabled={!rates}
+            maxTitle={!rates ? t('cardShop.runEfficiencyCalcFirst') : t('cardShop.calcFlipsForNeededItems')}
+          >
+            <input
+              type="number"
+              placeholder={t('cardShop.flipCountPlaceholder')}
+              className="w-full min-w-0 p-2 text-lg rounded border bg-white dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
+              value={finalCardFlips || ''}
+              onChange={(e) => setFinalCardFlips(parseInt(e.target.value) || 0)}
+            />
+          </PlanSettingsBox>
 
           {/* Result UI */}
           {rates && (

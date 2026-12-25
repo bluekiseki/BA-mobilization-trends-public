@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { FaChevronDown } from 'react-icons/fa';
-import { CustomNumberInput } from '../../common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 
 import 'rc-tooltip/assets/bootstrap.css';
 
@@ -554,7 +554,7 @@ export default function IncomePlannerPanelV3({
                         </div>
                         <label className={`v3-direct-count ${levelId === 'manual' ? 'v3-direct-count-active' : ''}`}>
                           <span className="sr-only">{tBase('gacha.v3.sim.count_manual')}</span>
-                          <CustomNumberInput
+                          <PlainNumberInput
                             aria-label={tBase('gacha.v3.sim.count_manual')}
                             min={1000}
                             max={10000000}

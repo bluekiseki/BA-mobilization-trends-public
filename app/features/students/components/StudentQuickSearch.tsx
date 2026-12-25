@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { SearchableDropdown } from '~/components/common/SearchableDropdown';
+import { SearchableDropdown } from '~/components/ui/SearchableDropdown';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
 import { studentSearchScore } from '~/features/students/logic/studentSearch';

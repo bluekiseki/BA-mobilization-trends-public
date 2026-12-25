@@ -4,7 +4,7 @@ import { scheduleMs } from '~/features/inventory/logic/plannerDate';
 import { useEffect, useRef, useState, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { CustomNumberInput } from '../../common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { SheetIcon } from '../../common/SheetIcon';
 import { NumberFieldV3, ToggleV3 } from './FieldsV3';
 import { FaChevronDown, FaChevronUp, FaTimes } from 'react-icons/fa';
@@ -12,7 +12,7 @@ import { FaChevronDown, FaChevronUp, FaTimes } from 'react-icons/fa';
 import Tooltip from 'rc-tooltip';
 import 'rc-tooltip/assets/bootstrap.css';
 import type { BannerStrategy, StudentStrategyConfig } from '~/types/gacha';
-import { Switch } from '~/components/common/Switch';
+import { Switch } from '~/components/ui/Switch';
 import { virtualStudentPortrait } from './customBanners';
 import { virtualIdStart } from '~/schemas/customBanners';
 import type { BannerPeriod } from '~/utils/gachaData';
@@ -158,7 +158,10 @@ function SimpleBannerRows({
     const config = strategy.studentConfigs[studentId];
     if (!config) return;
     if (config.mode !== 'skip') {
-      onUpdateStrategy(banner.id, { studentConfigs: { ...strategy.studentConfigs, [studentId]: { ...config, mode: 'skip' } } });
+      const studentConfigs: BannerStrategy['studentConfigs'] = { ...strategy.studentConfigs, [studentId]: { ...config, mode: 'skip' } };
+      // This view has no activation switch, so clearing the last target must also deactivate the banner.
+      const anySelected = Object.values(studentConfigs).some((candidate) => candidate.mode !== 'skip');
+      onUpdateStrategy(banner.id, { isActive: strategy.isActive && anySelected, studentConfigs });
       return;
     }
     const mustCount = Object.entries(strategy.studentConfigs).filter(([id, candidate]) => Number(id) !== studentId && candidate.mode === 'must').length + 1;
@@ -625,7 +628,7 @@ export default function BannerPlannerV3({ banners, strategies, onUpdateStrategy,
                                   {config.intentionalSpark && (
                                     <label className="v3-intentional-spark">
                                       <span>{t('intentional_spark.after_obtain')}</span>
-                                      <CustomNumberInput
+                                      <PlainNumberInput
                                         aria-label={tp('gacha.v3.banner.spark_aria')}
                                         min={10}
                                         max={190}
@@ -682,7 +685,7 @@ export default function BannerPlannerV3({ banners, strategies, onUpdateStrategy,
                           {strat.claimRecruitBonus && (
                             <label className="v3-recruit-bonus-line">
                               <span>{t('recruit_bonus_claim.remains_le')}</span>
-                              <CustomNumberInput
+                              <PlainNumberInput
                                 aria-label={tp('gacha.v3.banner.bonus_aria')}
                                 min={0}
                                 value={strat.recruitBonusThreshold ?? 10}

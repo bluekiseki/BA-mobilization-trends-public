@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useDisplayFormat } from '~/utils/displayTime';
 import { Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ComposedChart, Legend, ReferenceLine } from 'recharts';
 import { FaListUl, FaChevronDown, FaChevronUp, FaTimes, FaPlus } from 'react-icons/fa';
-import { CustomNumberInput } from '../common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { SheetSvgIcon } from '../common/SheetIcon';
 import type { PyroLogKey } from '~/utils/pyroxeneCalc';
 
@@ -256,7 +256,7 @@ export default function PyroTimelineChart({ probTimeline, customLines = [], cust
           </div>
 
           <div className="flex items-center gap-1 bg-neutral-50 dark:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-700 rounded px-1.5 py-0.5 focus-within:border-blue-300 dark:focus-within:border-blue-700 transition-colors">
-            <CustomNumberInput
+            <PlainNumberInput
               // type="number"
               min={0.1}
               max={99.9}

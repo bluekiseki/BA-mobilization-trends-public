@@ -578,13 +578,13 @@
   },
   "866": {
     "Name": "Event_Name_866",
-    "Kr": "ENGAGE! 트리니티 포레스트에 숨겨진 수수께끼",
-    "Jp": "ENGAGE! ～トリニティフォレストに隠された秘密～",
+    "Kr": "ENGAGE! 트리니티 포레스트에 숨겨진 비밀",
+    "Jp": "ENGAGE! ～トリニティ・フォレストに潜む謎～",
     "En": null,
     "Tw": null,
     "OpenTime": "2026-12-23 11:00:00",
     "CloseTime": "2027-01-06 10:59:59",
-    "Planable": false
+    "Planable": true
   },
   "10801": {
     "Name": "Event_Name_801",

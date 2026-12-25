@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import type { CheckboxSelectOption } from '~/components/common/CheckboxSelect';
+import type { CheckboxSelectOption } from '~/components/ui/CheckboxSelect';
 import { SheetIcon } from '~/components/common/SheetIcon';
-import { ScrollableCheckboxGroup } from '~/components/common/ScrollableCheckboxGroup';
+import { ScrollableCheckboxGroup } from '~/components/ui/ScrollableCheckboxGroup';
 import {
   EFFECT_CATEGORIES,
   getEffectIconId,

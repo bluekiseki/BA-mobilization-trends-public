@@ -13,7 +13,7 @@ import { defaultDreamMakerConfig, type DreamMakerPlannerProps, type DreamMakerRe
 import { useEventSettings } from '~/features/event-planner/useSettingsStore';
 import 'rc-tooltip/assets/bootstrap.css';
 import Tooltip from 'rc-tooltip';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { applyRepeatableEventBonus } from '~/features/event-planner/logic/eventBonus';
 
 // --- React Component ---
@@ -525,7 +525,7 @@ export const DreamMakerPlanner = ({ eventId, eventData, iconData, onCalculate, r
               <div className="grid grid-cols-2 gap-2">
                 <div className="flex flex-col">
                   <label>{t_ui('simRuns')}</label>
-                  <CustomNumberInput
+                  <PlainNumberInput
                     value={(simConfig && simConfig.simRuns) || null}
                     onChange={(e) =>
                       setSimConfig((simConfig) => ({
@@ -543,7 +543,7 @@ export const DreamMakerPlanner = ({ eventId, eventData, iconData, onCalculate, r
                   <label>{t('calculator.targetLoops')}</label>
 
                   <div className="flex items-center justify-between mt-1 w-full rounded bg-neutral-100 dark:bg-neutral-700 border dark:border-neutral-600 overflow-hidden">
-                    <CustomNumberInput
+                    <PlainNumberInput
                       // type="number"
                       value={(simConfig && simConfig.targetLoops) || null}
                       onChange={(e) =>
@@ -639,7 +639,7 @@ export const DreamMakerPlanner = ({ eventId, eventData, iconData, onCalculate, r
                       <div key={p.ParameterType}>
                         {' '}
                         <label className="text-[10px]">{p.LocalizeEtc?.[locale_key]}</label>
-                        <CustomNumberInput
+                        <PlainNumberInput
                           min={p.ParameterMin}
                           max={p.ParameterMax}
                           placeholder={`${p.ParameterMin}-${p.ParameterMax}`}

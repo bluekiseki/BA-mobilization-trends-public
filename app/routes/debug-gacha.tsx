@@ -9,7 +9,7 @@ import { cdn } from '~/utils/cdn';
 import GachaWorker from '~/workers/gacha-engine.worker?worker';
 import { useTranslation } from 'react-i18next';
 import type { Locale } from '~/utils/i18n/config';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { FaStar } from 'react-icons/fa';
 
 interface ChunkStats {

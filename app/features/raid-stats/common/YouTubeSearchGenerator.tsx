@@ -1,7 +1,7 @@
 // app/components/dashboard/YouTubeSearchGenerator.tsx
 
-import { useMemo, useState, useEffect, useRef } from 'react';
-import { FiYoutube, FiClipboard, FiCheck, FiX } from 'react-icons/fi';
+import { useMemo, useState, useEffect } from 'react';
+import { FiYoutube, FiClipboard, FiCheck } from 'react-icons/fi';
 import type { RaidInfo, Student } from '~/types/data';
 import { getLocaleShortName, SUPORTED_LOCALES, SUPORTED_SHORT_LOCALES, type Locale, type LocaleShortName } from '~/utils/i18n/config';
 import bossData from '~/data/bossdata.json';
@@ -12,6 +12,10 @@ import { getGmt9Time } from '~/data/globalRaidDates';
 import { cdn } from '~/utils/cdn';
 import { toLocations } from '~/utils/raidLocation';
 import { terrain_translation } from '~/components/raid/teran';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
+import { Dialog } from '~/components/ui/Dialog';
+import { Button } from '~/components/ui/Button';
+import { IconButton } from '~/components/ui/IconButton';
 
 // --- Props ---
 export type DefenseType = 'LightArmor' | 'HeavyArmor' | 'Unarmed' | 'ElasticArmor' | 'CompositeArmor';
@@ -21,6 +25,8 @@ interface YouTubeSearchGeneratorProps {
   showType: boolean | (DefenseType | undefined)[];
   /** Party member IDs to include in search query. Each inner array is one party. */
   partyStudentIds?: number[][];
+  /** Height of the button; match the pills beside it. */
+  size?: 'sm' | 'md';
 }
 
 // --- Translation Data (Internal) ---
@@ -59,7 +65,7 @@ function convertLocale(searchString: string, trans: Record<string, Record<Locale
 }
 
 // --- Component ---
-export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds }: YouTubeSearchGeneratorProps) {
+export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, size = 'sm' }: YouTubeSearchGeneratorProps) {
   const { t, i18n } = useTranslation('dashboard', {
     keyPrefix: 'searchYouTube',
   });
@@ -239,49 +245,19 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds }: 
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
-  const wrapperRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    }
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    } else {
-      document.removeEventListener('mousedown', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
-
   useEffect(() => {
     setSearchDifficulty(null);
   }, [includeDefense, includeAttack]);
 
   return (
-    <div className="relative">
-      <button
-        onClick={() => setIsOpen((prev) => !prev)}
-        title={t('searchYouTube')}
-        className={`inline-flex items-center px-3 py-1 text-sm font-semibold rounded-full transition-colors ${isOpen ? 'bg-red-600 text-white' : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-300 dark:hover:bg-neutral-600'}`}
-      >
+    <div className="relative flex">
+      <IconButton onClick={() => setIsOpen((prev) => !prev)} label={t('searchYouTube')} variant="pill" size={size}>
         <FiYoutube className="h-[1.5em]" />
-      </button>
+      </IconButton>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div ref={wrapperRef} className="w-full max-w-md bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg shadow-xl p-5 text-left">
-            {/* Modal Header */}
-            <div className="flex justify-between items-center mb-4">
-              <h4 className="font-bold text-lg text-neutral-800 dark:text-neutral-200">{t('title')}</h4>
-              <button onClick={() => setIsOpen(false)} className="text-neutral-500 hover:text-red-500 transition-colors">
-                <FiX size={20} />
-              </button>
-            </div>
-
+        <Dialog title={t('title')} onClose={() => setIsOpen(false)} className="max-h-[85dvh] text-left sm:max-w-md">
+          <div className="min-h-0 overflow-y-auto p-4">
             {/* Search Query Preview */}
             <div className="p-3 mb-4 bg-neutral-100 dark:bg-neutral-900 rounded-lg text-center font-mono text-sm text-neutral-700 dark:text-neutral-300 break-all">{searchQuery}</div>
 
@@ -290,58 +266,24 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds }: 
               {/* Language Selection */}
               <div className="flex items-center gap-3">
                 <span className="text-sm font-semibold shrink-0 text-neutral-600 dark:text-neutral-400">{t_ui('language')}:</span>
-                <div className="flex gap-2 flex-wrap">
-                  {SUPORTED_LOCALES.map((lang) => (
-                    <button
-                      key={lang}
-                      onClick={() => setSearchLang(lang)}
-                      className={`px-3 py-1 text-xs font-semibold rounded-full transition-colors ${searchLang === lang ? 'bg-blue-500 text-white shadow-sm' : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-300 dark:hover:bg-neutral-600'}`}
-                    >
-                      {lang.toUpperCase()}
-                    </button>
-                  ))}
-                </div>
+                <SegmentedToggle options={SUPORTED_LOCALES.map((lang) => ({ value: lang, label: lang.toUpperCase() }))} value={searchLang} onChange={setSearchLang} />
               </div>
 
               {/* Difficulty Selection */}
               <div className="flex items-center gap-3">
                 <span className="text-sm font-semibold shrink-0 text-neutral-600 dark:text-neutral-400">{t_g('difficulty')}:</span>
-                <div className="flex gap-2 flex-wrap">
-                  {searchableDifficulties.map((diff) => (
-                    <button
-                      key={diff}
-                      onClick={() => handleDifficultyToggle(diff)}
-                      className={`px-3 py-1 text-xs font-semibold rounded-full transition-colors ${
-                        searchDifficulty === diff
-                          ? 'bg-blue-500 text-white shadow-sm'
-                          : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-300 dark:hover:bg-neutral-600'
-                      }`}
-                    >
-                      {diff}
-                    </button>
-                  ))}
-                </div>
+                <SegmentedToggle options={searchableDifficulties.map((diff) => ({ value: diff, label: diff }))} value={searchDifficulty} onChange={handleDifficultyToggle} />
               </div>
 
               {/* Single selection button for defense type arrays */}
               {Array.isArray(showType) && showType.length > 1 && (
                 <div className="flex items-center gap-3">
                   <span className="text-sm font-semibold shrink-0 text-neutral-600 dark:text-neutral-400">{t('defenseType')}:</span>
-                  <div className="flex gap-2 flex-wrap">
-                    {showType.map((type) => (
-                      <button
-                        key={type}
-                        onClick={() => type && setSelectedDefenseType(type)}
-                        className={`px-3 py-1 text-xs font-semibold rounded-full transition-colors ${
-                          selectedDefenseType === type
-                            ? 'bg-blue-500 text-white shadow-sm'
-                            : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-300 dark:hover:bg-neutral-600'
-                        }`}
-                      >
-                        {(type && defense_type_translation[type]?.[getLocaleShortName(locale)]) || type}
-                      </button>
-                    ))}
-                  </div>
+                  <SegmentedToggle
+                    options={showType.filter((type) => type !== undefined).map((type) => ({ value: type, label: defense_type_translation[type]?.[getLocaleShortName(locale)] || type }))}
+                    value={selectedDefenseType}
+                    onChange={setSelectedDefenseType}
+                  />
                 </div>
               )}
 
@@ -385,23 +327,17 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds }: 
 
             {/* Action Buttons */}
             <div className="mt-6 grid grid-cols-2 gap-3">
-              <button
-                onClick={handleCopyToClipboard}
-                className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg font-bold text-sm transition-colors ${copied ? 'bg-green-500 text-white shadow-md' : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-300 dark:hover:bg-neutral-600'}`}
-              >
+              <Button onClick={handleCopyToClipboard} size="md">
                 {copied ? <FiCheck size={18} /> : <FiClipboard size={18} />}
                 {copied ? t_ui('copied') : t_ui('copy')}
-              </button>
-              <button
-                onClick={handleYouTubeSearch}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg font-bold text-sm bg-red-600 text-white shadow-md hover:bg-red-700 transition-colors"
-              >
+              </Button>
+              <Button onClick={handleYouTubeSearch} variant="primary" size="md">
                 <FiYoutube size={18} />
                 {t('searchYouTube')}
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

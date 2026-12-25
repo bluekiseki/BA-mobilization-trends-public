@@ -15,6 +15,9 @@ const bannerStrategyValidation = z.looseObject(
   }).shape,
 );
 
+/** Most parties one raid record or plan candidate may hold. */
+export const MAX_RAID_TEAMS = 30;
+
 const raidHistoryStudentSchema = z.object({
   id: z.number().int().positive(),
   star: z.number().int().min(1).max(5).optional(),
@@ -25,17 +28,22 @@ const raidHistoryStudentSchema = z.object({
   mulliganIndex: z.number().int().min(0).max(9).optional(),
   level: z.number().int().min(1).max(90).optional(),
   equipment: z.tuple([z.number().int().min(0).max(10), z.number().int().min(0).max(10), z.number().int().min(0).max(10)]).optional(),
-  skills: z.object({ ex: z.number().int().min(1).max(5), normal: z.number().int().min(0).max(10), passive: z.number().int().min(0).max(10), sub: z.number().int().min(0).max(10) }).optional(),
+  skills: z.object({ ex: z.number().int().min(1).max(6), normal: z.number().int().min(0).max(10), passive: z.number().int().min(0).max(10), sub: z.number().int().min(0).max(10) }).optional(),
   affection: z.number().int().min(1).max(100).optional(),
   potential: z.object({ hp: z.number().int().min(0).max(25), atk: z.number().int().min(0).max(25), heal: z.number().int().min(0).max(25) }).optional(),
   notes: z.string().max(200).optional(),
 });
 
-export const raidPartyClipboardSchema = z.object({
-  type: z.literal('ba-raid-party'),
+const clipboardPartySchema = z.object({
   m: z.array(raidHistoryStudentSchema.nullable()),
   s: z.array(raidHistoryStudentSchema.nullable()),
 });
+
+/** One copied party or a whole party list; both are read as a list. */
+export const raidPartyClipboardSchema = z.union([
+  clipboardPartySchema.extend({ type: z.literal('ba-raid-party') }).transform(({ m, s }) => [{ m, s }]),
+  z.object({ type: z.literal('ba-raid-parties'), teams: z.array(clipboardPartySchema).min(1).max(MAX_RAID_TEAMS) }).transform(({ teams }) => teams),
+]);
 
 const raidHistoryTeamSchema = z.object({
   difficulty: z.string().min(1).max(32).optional(),
@@ -60,7 +68,7 @@ const raidHistoryEntrySchema = z.object({
   rank: z.number().int().positive().optional(),
   floor: z.number().int().min(1).max(124).optional(),
   clearTime: z.string().max(20).optional(),
-  teams: z.array(raidHistoryTeamSchema).min(1).max(30).optional(),
+  teams: z.array(raidHistoryTeamSchema).min(1).max(MAX_RAID_TEAMS).optional(),
   m: z.array(raidHistoryStudentSchema.nullable()).optional(),
   s: z.array(raidHistoryStudentSchema.nullable()).optional(),
   guideUrl: httpUrlSchema.optional(),
@@ -72,7 +80,7 @@ const raidPlanPartySchema = z.object({
   id: z.string().min(1).max(32),
   label: z.string().max(40).optional(),
   included: z.boolean(),
-  teams: z.array(raidHistoryTeamSchema).min(1).max(30),
+  teams: z.array(raidHistoryTeamSchema).min(1).max(MAX_RAID_TEAMS),
   score: z.number().int().min(0).max(10_000_000_000).optional(),
   rank: z.number().int().min(1).max(10_000_000).optional(),
   guideUrl: z.string().max(500).optional(),

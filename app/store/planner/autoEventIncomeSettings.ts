@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import type { AutoIncomeApSettings } from '~/features/event-planner/logic/eventAutoIncome';
-import type { LeftoverDest } from '~/features/inventory/logic/supplyOutlook';
+import type { DefaultLeftoverDest } from '~/features/inventory/logic/supplyOutlook';
 import type { ResourcePlanData, TempAutoEventIncomeV1 } from '~/types/resourcePlan';
-import { DEFAULT_DUNGEON_SETTINGS, scrimmageApSpend, type DungeonSettings } from '~/utils/dungeonTickets';
+import { TACTICAL_RELAY_MAX_DIFFICULTY } from '~/data/tacticalRelayDrops';
+import { DEFAULT_DUNGEON_SETTINGS, scrimmageApSpend, type DungeonMode, type DungeonSettings } from '~/utils/dungeonTickets';
 import { DEFAULT_AUTO_INCOME_AP, type AutoIncomeMode } from './useAutoEventIncomeStore';
 import { useResourcePlanStore } from './useResourcePlanStore';
 
@@ -11,13 +12,25 @@ import { useResourcePlanStore } from './useResourcePlanStore';
 
 type SettingsSource = Pick<ResourcePlanData, 'monthlyPass' | 'halfPass' | 'bountyDifficulty' | 'scrimmageDifficulty' | 'tempAutoEventIncomeV1'>;
 
+/** The Virtual Aptitude Test as a use of leftover AP. */
+export interface RelaySettings {
+  /** How the runs split over the material colors; off = never farmed on its boosts. */
+  mode: DungeonMode;
+  difficulty: number;
+  /** On days boosted alike, whether it goes before the campaign boosts (Normal, Hard, Commissions) or after them. */
+  first: boolean;
+}
+
+export const DEFAULT_RELAY_SETTINGS: RelaySettings = { mode: 'shortage', difficulty: TACTICAL_RELAY_MAX_DIFFICULTY, first: true };
+
 export interface AutoIncomeSettingsView {
   mode: AutoIncomeMode;
   /** The AP calculator's settings; the scrimmage runs follow `dungeons`. */
   ap: AutoIncomeApSettings;
   highAreaFirst: boolean;
-  defaultLeftover: LeftoverDest;
+  defaultLeftover: DefaultLeftoverDest;
   dungeons: DungeonSettings;
+  relay: RelaySettings;
   /** Events the user chose by event id; an event the user never touched has no entry. */
   included: Partial<Record<string, boolean>>;
 }
@@ -42,6 +55,11 @@ export function readAutoIncomeSettings(source: SettingsSource): AutoIncomeSettin
     highAreaFirst: saved.highAreaFirst ?? true,
     defaultLeftover: saved.defaultLeftover ?? 'auto',
     dungeons,
+    relay: {
+      mode: saved.relay ?? DEFAULT_RELAY_SETTINGS.mode,
+      difficulty: saved.relayDifficulty ?? DEFAULT_RELAY_SETTINGS.difficulty,
+      first: saved.relayFirst ?? DEFAULT_RELAY_SETTINGS.first,
+    },
     included,
   };
 }
@@ -68,8 +86,12 @@ function patchSaved(patch: Partial<TempAutoEventIncomeV1>) {
 }
 
 export const setAutoIncomeMode = (mode: AutoIncomeMode) => patchSaved({ mode });
+/** The user picks a mode for all events: earlier exclusions would outrank it, so they are dropped. */
+export const chooseAutoIncomeMode = (mode: AutoIncomeMode) => patchSaved({ mode, includedOff: [] });
 export const setAutoIncomeHighAreaFirst = (highAreaFirst: boolean) => patchSaved({ highAreaFirst });
-export const setAutoIncomeDefaultLeftover = (defaultLeftover: LeftoverDest) => patchSaved({ defaultLeftover });
+export const setAutoIncomeDefaultLeftover = (defaultLeftover: DefaultLeftoverDest) => patchSaved({ defaultLeftover });
+export const updateAutoIncomeRelay = ({ mode, difficulty, first }: Partial<RelaySettings>) =>
+  patchSaved({ ...(mode !== undefined && { relay: mode }), ...(difficulty !== undefined && { relayDifficulty: difficulty }), ...(first !== undefined && { relayFirst: first }) });
 
 /** The fields the user sets; the scrimmage runs are worked out from the dungeon settings. */
 export type AutoIncomeApPatch = Partial<Omit<AutoIncomeApSettings, 'exchangeRuns' | 'exchangeCost'>>;

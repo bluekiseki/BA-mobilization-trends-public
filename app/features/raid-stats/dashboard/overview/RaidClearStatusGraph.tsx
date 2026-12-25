@@ -8,8 +8,9 @@ import DifficultySettingsPanel, { type DifficultySettings } from './DifficultySe
 import { useTranslation } from 'react-i18next';
 import DifficultyHistogram from '../DifficultyHistogram';
 import { buildDifficultyBins, type DifficultySeries } from '../difficultyBins';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import DifficultyLegend from '../DifficultyLegend';
+import { Button } from '~/components/ui/Button';
 
 // Tiers shown/toggled by default - reused both for the initial visibility settings and for which
 // tiers the legend offers, so the legend doesn't list every tier that ever has data (most of which
@@ -202,9 +203,7 @@ export default function RaidClearStatusGraph({ scores, tierCounter, boss, server
       <div className="flex justify-between items-center mb-2">
         <div className="font-bold"></div>
         {/* Setting Panel toggle button */}
-        <button onClick={() => setIsSettingsVisible(!isSettingsVisible)} className="text-sm px-3 py-1 rounded-md bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600">
-          {isSettingsVisible ? t('hideSettings') : t('showSettings')}
-        </button>
+        <Button onClick={() => setIsSettingsVisible(!isSettingsVisible)}>{isSettingsVisible ? t('hideSettings') : t('showSettings')}</Button>
       </div>
 
       <div>
@@ -226,19 +225,19 @@ export default function RaidClearStatusGraph({ scores, tierCounter, boss, server
           <div className="bg-neutral-50 dark:bg-neutral-800/50 p-3 rounded-lg border dark:border-neutral-700">
             <h3 className="font-bold mb-2 text-center">{t('rankRangeSettings')}</h3>
             <div className="flex items-center justify-center gap-2">
-              <CustomNumberInput
+              <PlainNumberInput
                 // type="number"
                 value={rankRange.min}
                 onChange={(e) => handleRankChange('min', e || 0)}
-                className="w-24 p-1 text-center bg-transparent border dark:border-neutral-600 rounded-md"
+                className="w-24 p-1 text-center bg-transparent border dark:border-neutral-600 rounded-control"
                 placeholder={t('minRankPlaceholder')}
               />
               <span className="font-bold">~</span>
-              <CustomNumberInput
+              <PlainNumberInput
                 // type="number"
                 value={rankRange.max || Infinity}
                 onChange={(e) => handleRankChange('max', e || 0)}
-                className="w-24 p-1 text-center bg-transparent border dark:border-neutral-600 rounded-md"
+                className="w-24 p-1 text-center bg-transparent border dark:border-neutral-600 rounded-control"
                 placeholder={t('maxRankPlaceholder')}
               />
             </div>

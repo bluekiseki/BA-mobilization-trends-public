@@ -2,7 +2,9 @@ import type { EventData, IconData, IconInfos } from '~/types/plannerData';
 // useTranslation import
 import { useTranslation } from 'react-i18next';
 import { EquipmentItemIcon } from '../../../components/common/equipmentCommon';
-import { FaFilter, FaUndo } from 'react-icons/fa';
+import { FaUndo } from 'react-icons/fa';
+import { Dialog } from '~/components/ui/Dialog';
+import { Button } from '~/components/ui/Button';
 
 export const EquipmentFilterModal = ({
   isOpen,
@@ -38,42 +40,32 @@ export const EquipmentFilterModal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onClose}>
-      <div className="relative w-full max-w-2xl max-h-[70vh] bg-white dark:bg-neutral-800 rounded-lg shadow-xl p-6" onClick={(e) => e.stopPropagation()}>
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="text-xl font-bold dark:text-neutral-100 flex items-center gap-2">
-            <FaFilter /> {t('equipment.itemFilter')}
-          </h3>
-          <button onClick={onClose} className="text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200 text-2xl">
-            &times;
-          </button>
-        </div>
+    <Dialog title={t('equipment.itemFilter')} onClose={onClose} className="max-h-[80dvh] sm:max-w-2xl">
+      <div className="min-h-0 overflow-y-auto p-4">
         <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-4">{t('equipment.filterModalDesc')}</p>
-        <div className="max-h-[50vh] overflow-y-auto pr-2 -mr-2">
-          <div className="flex flex-wrap gap-2">
-            {allFarmableItems.map((key) => {
-              const isSelected = itemFilter.has(key);
-              const itemType = key.split('_')[0] as keyof IconInfos;
-              const itemId = key.split('_')[1];
-              // itemInfo/tierLabel now handled internally by EquipmentItemIcon.
-              return (
-                <button
-                  key={key}
-                  onClick={() => toggleItem(key)}
-                  className={`p-1 rounded-md transition-all ${isSelected ? 'bg-blue-100 dark:bg-blue-900 ring-2 ring-blue-500' : 'bg-neutral-100 dark:bg-neutral-700 opacity-60 hover:opacity-100'}`}
-                >
-                  <EquipmentItemIcon type={itemType} itemId={itemId} amount={0} size={12} eventData={eventDataForIcon} iconData={iconData} />
-                </button>
-              );
-            })}
-          </div>
+        <div className="flex flex-wrap gap-2">
+          {allFarmableItems.map((key) => {
+            const isSelected = itemFilter.has(key);
+            const itemType = key.split('_')[0] as keyof IconInfos;
+            const itemId = key.split('_')[1];
+            // itemInfo/tierLabel now handled internally by EquipmentItemIcon.
+            return (
+              <button
+                key={key}
+                onClick={() => toggleItem(key)}
+                className={`p-1 rounded-md transition-all ${isSelected ? 'bg-blue-100 dark:bg-blue-900 ring-2 ring-blue-500' : 'bg-neutral-100 dark:bg-neutral-700 opacity-60 hover:opacity-100'}`}
+              >
+                <EquipmentItemIcon type={itemType} itemId={itemId} amount={0} size={12} eventData={eventDataForIcon} iconData={iconData} />
+              </button>
+            );
+          })}
         </div>
         {itemFilter.size > 0 && (
-          <button onClick={() => setItemFilter(new Set())} className="mt-4 text-sm text-red-500 hover:text-red-700 flex items-center gap-1">
+          <Button onClick={() => setItemFilter(new Set())} variant="danger" className="mt-4">
             <FaUndo size={10} /> {t('equipment.resetFilter')}
-          </button>
+          </Button>
         )}
       </div>
-    </div>
+    </Dialog>
   );
 };

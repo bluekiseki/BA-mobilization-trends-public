@@ -4,12 +4,16 @@ import { computeJankenResult, getJankenChallengeLadder, getJankenInfo, groupJank
 import { useTranslation } from 'react-i18next';
 import { FaRedoAlt, FaRegStar, FaTrophy, FaTasks, FaCheckDouble, FaEye, FaEyeSlash } from 'react-icons/fa';
 import { ItemIcon } from '../../../components/item/Icon';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import type { EventData, IconData, MinigameJankenStage, StageReward } from '~/types/plannerData';
 import type { Locale } from '~/utils/i18n/config';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { defaultJankenConfig } from '~/types/minigame/janken';
 import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
+import { Button } from '~/components/ui/Button';
+import { Tabs } from '~/components/ui/Tabs';
+import { Select } from '~/components/ui/Select';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 interface MinigameJankenPlannerProps {
   eventId: number;
@@ -179,32 +183,26 @@ export const MinigameJankenPlanner: React.FC<MinigameJankenPlannerProps> = ({ ev
     <div>
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
         <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100">{t('title', 'Hermit Crab Janken Tournament')} (Beta)</h2>
-        <button
-          onClick={() => setHideOneTimeRewards(!hideOneTimeRewards)}
-          className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-full transition-colors ${
-            hideOneTimeRewards
-              ? 'bg-neutral-800 text-white dark:bg-white dark:text-neutral-900'
-              : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200 dark:bg-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-600'
-          }`}
-        >
+        <ToggleButton onClick={() => setHideOneTimeRewards(!hideOneTimeRewards)} active={hideOneTimeRewards}>
           {hideOneTimeRewards ? <FaEyeSlash /> : <FaEye />}
           {hideOneTimeRewards ? t_planner('button.showOneTimeRewards') : t_planner('button.hideOneTimeRewards')}
-        </button>
+        </ToggleButton>
       </div>
 
       <div className="space-y-4">
-        <div className="flex border-b border-neutral-200 dark:border-neutral-700 overflow-x-auto">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 flex items-center whitespace-nowrap ${activeTab === tab.id ? 'border-blue-500 text-blue-600 dark:border-blue-400 dark:text-blue-400' : 'border-transparent text-neutral-500 hover:border-neutral-300 dark:text-neutral-400 dark:hover:text-neutral-200'}`}
-            >
-              {tab.icon && <tab.icon className="mr-2" />}
-              {tab.name}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          options={tabs.map((tab) => ({
+            value: tab.id,
+            label: (
+              <>
+                {tab.icon && <tab.icon />}
+                {tab.name}
+              </>
+            ),
+          }))}
+          value={activeTab}
+          onChange={setActiveTab}
+        />
 
         {/* OVERVIEW */}
         {activeTab === 'overview' && (
@@ -249,17 +247,13 @@ export const MinigameJankenPlanner: React.FC<MinigameJankenPlannerProps> = ({ ev
               </div>
               <div className="p-3 border-t border-neutral-200 dark:border-neutral-700 flex flex-wrap items-center gap-3">
                 <label className="text-sm text-neutral-700 dark:text-neutral-300 font-medium">{t('equipment_target_tier', 'Target Tier')}</label>
-                <select
-                  value={config.equipmentTargetTier}
-                  onChange={(e) => setMinigameJankenConfig({ ...config, equipmentTargetTier: Number(e.target.value) })}
-                  className="p-1.5 rounded bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-600 text-sm ios-compact-14"
-                >
+                <Select value={config.equipmentTargetTier} onChange={(e) => setMinigameJankenConfig({ ...config, equipmentTargetTier: Number(e.target.value) })} size="md" className="ios-compact-14">
                   {Array.from({ length: equipmentMaxTier }, (_, i) => i + 1).map((tier) => (
                     <option key={tier} value={tier}>
                       {tier}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <span className="text-sm text-neutral-500 dark:text-neutral-400">{t_game('cost')}:</span>
                 {renderCost(
                   tierCosts.slice(0, Math.max(0, config.equipmentTargetTier - 1)).reduce((sum, v) => sum + v, 0),
@@ -358,20 +352,17 @@ export const MinigameJankenPlanner: React.FC<MinigameJankenPlannerProps> = ({ ev
                       </div>
 
                       <div className="flex flex-col sm:items-end justify-center shrink-0 w-full sm:w-auto gap-1">
-                        <div className="flex rounded-md h-8">
-                          <CustomNumberInput
+                        <div className="flex h-8 gap-1">
+                          <PlainNumberInput
                             min={0}
                             max={9999}
                             value={runs}
                             onChange={(val) => updateNormalRunCount(stage.Id, val || 0)}
-                            className="w-16 min-w-0 flex-1 rounded-l-md border border-r-0 border-neutral-300 bg-white px-2 text-center text-sm focus:border-blue-500 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white"
+                            className="w-16 min-w-0 flex-1 rounded border border-neutral-300 bg-white px-2 text-center text-sm focus:border-blue-500 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white"
                           />
-                          <button
-                            onClick={() => setMaxNormalRuns(stage)}
-                            className="inline-flex items-center rounded-r-md border border-l-0 border-neutral-300 bg-neutral-50 px-3 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 dark:border-neutral-600 dark:bg-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-500"
-                          >
+                          <Button onClick={() => setMaxNormalRuns(stage)} size="md" className="shrink-0">
                             MAX
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     </div>
@@ -404,20 +395,17 @@ export const MinigameJankenPlanner: React.FC<MinigameJankenPlannerProps> = ({ ev
                   <div className="flex overflow-x-auto gap-1.5 pb-1">{renderRewardIcons(challengeStage.EventContentStageReward)}</div>
                 </div>
                 <div className="flex flex-col sm:items-end justify-center shrink-0 w-full sm:w-auto gap-1">
-                  <div className="flex rounded-md h-8">
-                    <CustomNumberInput
+                  <div className="flex h-8 gap-1">
+                    <PlainNumberInput
                       min={0}
                       max={9999}
                       value={config.normalRunCounts[challengeStage.Id] || 0}
                       onChange={(val) => updateNormalRunCount(challengeStage.Id, val || 0)}
-                      className="w-16 min-w-0 flex-1 rounded-l-md border border-r-0 border-neutral-300 bg-white px-2 text-center text-sm focus:border-blue-500 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white"
+                      className="w-16 min-w-0 flex-1 rounded border border-neutral-300 bg-white px-2 text-center text-sm focus:border-blue-500 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white"
                     />
-                    <button
-                      onClick={() => setMaxNormalRuns(challengeStage)}
-                      className="inline-flex items-center rounded-r-md border border-l-0 border-neutral-300 bg-neutral-50 px-3 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 dark:border-neutral-600 dark:bg-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-500"
-                    >
+                    <Button onClick={() => setMaxNormalRuns(challengeStage)} size="md" className="shrink-0">
                       MAX
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -443,16 +431,16 @@ export const MinigameJankenPlanner: React.FC<MinigameJankenPlannerProps> = ({ ev
                   className="w-full p-1 border rounded-md text-sm bg-transparent border-neutral-300 dark:border-neutral-600 dark:text-neutral-200"
                   placeholder="0"
                 />
-                <button
+                <Button
                   onClick={() => {
                     if (challengeLadder.length === 0) return;
                     const maxScore = Math.max(...challengeLadder.map((tier) => tier.requiredScore));
                     setMinigameJankenConfig({ ...config, challengeTargetScore: maxScore });
                   }}
-                  className="shrink-0 h-7.5 px-2 text-xs font-bold bg-blue-100 text-blue-700 hover:bg-blue-200 rounded dark:bg-blue-900 dark:text-blue-300 transition-colors"
+                  className="shrink-0"
                 >
                   MAX
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -519,12 +507,10 @@ export const MinigameJankenPlanner: React.FC<MinigameJankenPlannerProps> = ({ ev
                 {Object.keys(missionStatusSafe).length} / {missions.length}
               </span>
               <div className="space-x-2">
-                <button onClick={() => toggleAllMissions(true)} className="text-xs bg-blue-500 text-white px-2 py-1 rounded hover:bg-blue-600">
+                <Button onClick={() => toggleAllMissions(true)} variant="primary">
                   {t_ui('selectAll')}
-                </button>
-                <button onClick={() => toggleAllMissions(false)} className="text-xs bg-neutral-400 text-white px-2 py-1 rounded hover:bg-neutral-500">
-                  {t_ui('deselectAll')}
-                </button>
+                </Button>
+                <Button onClick={() => toggleAllMissions(false)}>{t_ui('deselectAll')}</Button>
               </div>
             </div>
             <div className="divide-y divide-neutral-100 dark:divide-neutral-700 max-h-125 overflow-y-auto">

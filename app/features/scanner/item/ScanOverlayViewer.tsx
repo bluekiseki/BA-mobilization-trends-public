@@ -8,7 +8,10 @@ import { resolveIconName } from '~/features/scanner/core/iconLoader';
 import { ScannerItemIcon } from './ScannerItemIcon';
 import { VideoOverlay } from './VideoOverlay';
 import { OVERLAY_AMBER, OVERLAY_GREEN, OVERLAY_RED, SIMILARITY_FAIR, SIMILARITY_GOOD, formatQty, isConfidentVideoCell } from './overlayStyle';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
+import { IconButton } from '~/components/ui/IconButton';
+import { ToggleButton } from '~/components/ui/ToggleButton';
+import { Button } from '~/components/ui/Button';
 
 interface Props {
   imageScanResults: ScanEntry[];
@@ -28,6 +31,7 @@ interface NatSize {
 export function ScanOverlayViewer({ imageScanResults, editedValues, confirmedItems, onEdit, onConfirm, onUnconfirm, onDeleteImage }: Props) {
   const { t } = useTranslation('planner', { keyPrefix: 'itemScanner' });
   const { t: t_planner } = useTranslation('planner');
+  const { t: t_ui } = useTranslation('ui');
   const [selectedImg, setSelectedImg] = useState(0);
   const [natSize, setNatSize] = useState<NatSize | null>(null);
   const [imgBoxSize, setImgBoxSize] = useState<NatSize | null>(null);
@@ -109,37 +113,28 @@ export function ScanOverlayViewer({ imageScanResults, editedValues, confirmedIte
         <div className="flex items-center gap-1">
           {imageScanResults.length > 1 && (
             <>
-              <button
-                onClick={() => switchImage(Math.max(0, idx - 1))}
-                disabled={idx === 0}
-                className="p-1.5 rounded text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200 disabled:opacity-30"
-              >
+              <IconButton onClick={() => switchImage(Math.max(0, idx - 1))} disabled={idx === 0} label={t_ui('previous')}>
                 <FaChevronLeft className="text-xs" />
-              </button>
+              </IconButton>
               <span className="text-xs text-neutral-500 w-16 text-center">
                 {idx + 1} / {imageScanResults.length}
               </span>
-              <button
-                onClick={() => switchImage(Math.min(imageScanResults.length - 1, idx + 1))}
-                disabled={idx === imageScanResults.length - 1}
-                className="p-1.5 rounded text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200 disabled:opacity-30"
-              >
+              <IconButton onClick={() => switchImage(Math.min(imageScanResults.length - 1, idx + 1))} disabled={idx === imageScanResults.length - 1} label={t_ui('next')}>
                 <FaChevronRight className="text-xs" />
-              </button>
+              </IconButton>
             </>
           )}
-          <button
+          <IconButton
             onClick={() => {
               const newIdx = Math.max(0, idx - 1);
               onDeleteImage(current.id);
               if (imageScanResults.length > 1 && idx > 0) switchImage(newIdx);
             }}
-            className="p-1.5 rounded text-neutral-500 dark:text-neutral-400 hover:text-red-500 dark:hover:text-red-400 transition-colors cursor-pointer"
-            title={t_planner('common.remove')}
-            aria-label={t_planner('common.remove')}
+            label={t_planner('common.remove')}
+            variant="danger"
           >
             <FaTrash className="text-xs" />
-          </button>
+          </IconButton>
         </div>
       </div>
 
@@ -180,14 +175,9 @@ export function ScanOverlayViewer({ imageScanResults, editedValues, confirmedIte
               </div>
             ))}
           </div>
-          <button
-            onClick={() => setThumbnailsExpanded((v) => !v)}
-            title={thumbnailsExpanded ? t_planner('studentScanner.collapseList') : t_planner('studentScanner.expandList')}
-            aria-label={thumbnailsExpanded ? t_planner('studentScanner.collapseList') : t_planner('studentScanner.expandList')}
-            className="shrink-0 rounded border border-neutral-200 dark:border-neutral-700 p-1.5 text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
-          >
+          <IconButton onClick={() => setThumbnailsExpanded((v) => !v)} label={thumbnailsExpanded ? t_planner('studentScanner.collapseList') : t_planner('studentScanner.expandList')} variant="outline">
             <FiChevronDown className={`transition-transform ${thumbnailsExpanded ? 'rotate-180' : ''}`} />
-          </button>
+          </IconButton>
         </div>
       )}
 
@@ -492,44 +482,39 @@ function PerImageItemList({
   if (sorted.length === 0 && !onNext) return null;
 
   const primaryButton = 'px-2.5 py-0.5 text-xs font-semibold text-neutral-900 hover:opacity-90 flex items-center gap-1';
-  const secondaryButton =
-    'px-2.5 py-0.5 text-xs font-semibold text-neutral-600 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200 border border-neutral-300 dark:border-neutral-600 hover:border-neutral-500 dark:hover:border-neutral-400 flex items-center gap-1';
 
   return (
     <div className={`border-t border-neutral-200 dark:border-neutral-700 p-2 sm:p-3 lg:border-t-0${isVideo ? ' flex h-full min-h-0 flex-col' : ''}`}>
       <div className="flex shrink-0 flex-wrap items-center justify-between mb-1.5 sm:mb-2 gap-2">
         {isVideo ? (
           <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono">
-            <button
+            <ToggleButton
               onClick={() => {
                 setFilter('needs');
                 setVisibleCount(VIDEO_PAGE_SIZE);
               }}
-              aria-pressed={filter === 'needs'}
-              className={filter === 'needs' ? `${secondaryButton} border-neutral-500 text-neutral-800 dark:text-neutral-200` : secondaryButton}
+              active={filter === 'needs'}
             >
               {t('reviewNeeds', { count: needsCount })}
-            </button>
-            <button
+            </ToggleButton>
+            <ToggleButton
               onClick={() => {
                 setFilter('all');
                 setVisibleCount(VIDEO_PAGE_SIZE);
               }}
-              aria-pressed={filter === 'all'}
-              className={filter === 'all' ? `${secondaryButton} border-neutral-500 text-neutral-800 dark:text-neutral-200` : secondaryButton}
+              active={filter === 'all'}
             >
               {t('reviewAll', { count: sorted.length })}
-            </button>
-            <button
+            </ToggleButton>
+            <ToggleButton
               onClick={() => {
                 setFilter('duplicates');
                 setVisibleCount(VIDEO_PAGE_SIZE);
               }}
-              aria-pressed={filter === 'duplicates'}
-              className={filter === 'duplicates' ? `${secondaryButton} border-neutral-500 text-neutral-800 dark:text-neutral-200` : secondaryButton}
+              active={filter === 'duplicates'}
             >
               {t('reviewDuplicates', { count: duplicateKeys.length })}
-            </button>
+            </ToggleButton>
           </div>
         ) : (
           <p className="text-xs text-neutral-500">{recognizedCount > 0 ? t('itemCountRecognized', { count: recognizedCount, plural: recognizedCount !== 1 ? 's' : '' }) : t('noItemsRecognized')}</p>
@@ -545,16 +530,16 @@ function PerImageItemList({
               )}
               {filter === 'needs' && pendingReviewCount > 0 && (
                 // Confirms every cell still under review (not just the visible page), after the user has looked through the filter.
-                <button onClick={() => sorted.forEach(({ r, index }) => needsReview(r) && !isConfirmed(index) && onConfirm(makeInstanceKey(imageId, index)))} className={secondaryButton}>
+                <Button onClick={() => sorted.forEach(({ r, index }) => needsReview(r) && !isConfirmed(index) && onConfirm(makeInstanceKey(imageId, index)))}>
                   <FaCheck className="text-[10px]" />
                   {t('confirmNeedsReview', { count: pendingReviewCount })}
-                </button>
+                </Button>
               )}
               {onNext && (
-                <button onClick={onNext} className={secondaryButton}>
+                <Button onClick={onNext}>
                   {t('next')}
                   <FaChevronRight className="text-[10px]" />
-                </button>
+                </Button>
               )}
             </>
           ) : unconfirmedCount > 0 && onNext ? (
@@ -571,10 +556,10 @@ function PerImageItemList({
                 {t('confirmAllNext')}
                 <FaChevronRight className="text-[10px]" />
               </button>
-              <button onClick={onNext} className={secondaryButton}>
+              <Button onClick={onNext}>
                 {t('next')}
                 <FaChevronRight className="text-[10px]" />
-              </button>
+              </Button>
             </>
           ) : unconfirmedCount > 0 ? (
             <button onClick={onConfirmAll} className={primaryButton} style={{ backgroundColor: 'var(--color-ba-btn-blue)' }}>
@@ -635,20 +620,20 @@ function PerImageItemList({
                   <div className="flex items-center gap-1.5">
                     <FaCheck className="text-xs text-green-500 dark:text-green-400" />
                     <span className="text-xs font-mono text-neutral-600 dark:text-neutral-400">{qty.toLocaleString()}</span>
-                    <button
+                    <IconButton
                       onClick={(e) => {
                         e.stopPropagation();
                         onUnconfirm(instanceKey);
                       }}
-                      className="ml-0.5 rounded p-0.5 text-neutral-400 dark:text-neutral-500 hover:text-neutral-600 dark:hover:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700"
-                      title={t_ui('cancel')}
+                      label={t_ui('cancel')}
+                      size="xs"
                     >
                       <FaTimes className="text-[10px]" />
-                    </button>
+                    </IconButton>
                   </div>
                 ) : (
                   <>
-                    <CustomNumberInput
+                    <PlainNumberInput
                       min={0}
                       value={qty}
                       onClick={(e) => e.stopPropagation()}
@@ -674,9 +659,9 @@ function PerImageItemList({
       )}
 
       {isVideo && filtered.length > visibleCount && (
-        <button onClick={() => setVisibleCount((n) => n + VIDEO_PAGE_SIZE)} className={`${secondaryButton} mt-2`}>
+        <Button onClick={() => setVisibleCount((n) => n + VIDEO_PAGE_SIZE)} className="mt-2">
           {t('showMore', { count: filtered.length - visibleCount })}
-        </button>
+        </Button>
       )}
     </div>
   );

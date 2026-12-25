@@ -7,6 +7,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, ReferenceLine, Responsiv
 import { StarRating } from '~/components/student/StarRating';
 import { StudentIcon } from '../../../../components/student/studentIcon';
 import { getCombatStyleDisplayId } from '~/utils/combatStyle';
+import { Button } from '~/components/ui/Button';
 
 const HASH_COLORS = [
   '#FF6633',
@@ -201,11 +202,7 @@ export const RankUsageChart: React.FC<{
           ? `IN ${data[0].typeRanking} - ${data[data.length - 1].typeRanking} - ${studentData[selectedCharId]?.Name}`
           : `IN ${data[0].typeRanking} - ${data[data.length - 1].typeRanking}`}
       </span>
-      {selectedCharId && (
-        <button onClick={() => setSelectedCharId(null)} className="text-sm bg-neutral-600 px-3 py-1 rounded hover:bg-neutral-500 text-neutral-100">
-          {t_c('viewAll')}
-        </button>
-      )}
+      {selectedCharId && <Button onClick={() => setSelectedCharId(null)}>{t_c('viewAll')}</Button>}
     </div>
   );
 

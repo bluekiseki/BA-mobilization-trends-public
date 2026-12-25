@@ -19,6 +19,12 @@ export interface RaidHistoryStudent {
   notes?: string;
 }
 
+/** Default growth of a student picked into a slot; never stored as is. */
+export interface SuggestedStudentBuild extends RaidHistoryStudent {
+  /** Party plans only: fills the optional values too, and tells which of them start checked. Without it only star and level are used. */
+  include?: Record<'equipment' | 'skills' | 'affection' | 'potential', boolean>;
+}
+
 export type RaidType = 'raid' | 'eraid' | 'jfd' | 'multifloor';
 
 export type RaidHistoryServer = ProfileServer;

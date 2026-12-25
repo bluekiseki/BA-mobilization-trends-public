@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { cdn } from '~/utils/cdn';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
 import type { Student, StudentData } from '~/types/plannerData';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { ScanProgressPanel } from '~/components/common/ScanProgressPanel';
 import { StudentPickerBottomSheet } from '~/features/my/arena/components/StudentPickerBottomSheet';
 import { readSavedArenaServer, useArenaHistoryStore } from '~/features/my/arena/useArenaHistoryStore';

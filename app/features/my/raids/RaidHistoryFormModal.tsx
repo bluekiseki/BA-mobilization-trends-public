@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useScheduleDay } from '~/utils/displayTime';
 import { useTranslation } from 'react-i18next';
 import { HiOutlineXMark, HiOutlineTrash } from 'react-icons/hi2';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { RAID_TROPHIES, type RaidTrophy } from '~/types/resourcePlan';
 import type { RaidHistoryEntry, RaidHistoryServer, RaidHistoryTeam } from '~/types/raidHistory';
 import type { Student } from '~/types/plannerData';
@@ -16,6 +16,13 @@ import { useRaidHistoryStore } from '~/store/planner/useRaidHistoryStore';
 import { ArmorTypeTabs, RaidTeamsEditor } from './RaidTeamsEditor';
 import { buildInitialTeams, getClosestStudentBuild, getDefaultArmorTypes, getTeamShape, hasStudents, normalizeSlots } from './raidTeamUtils';
 import type { RaidOption } from './RaidHistoryTable';
+import { Button } from '~/components/ui/Button';
+import { useDialogKeys } from '~/hooks/useDialogKeys';
+import { SearchableSelect, type SearchableSelectOption } from '~/components/ui/SearchableSelect';
+import { RaidOptionContent, splitRaidLabel, useRaidModeLabel } from '~/components/raid/RaidOptionContent';
+import { armorColors } from '~/components/raid/raidArmor';
+import { Select } from '~/components/ui/Select';
+import { IconButton } from '~/components/ui/IconButton';
 
 const TROPHY_LABEL: Record<RaidTrophy, string> = { platinum: 'Platinum', gold: 'Gold', silver: 'Silver', bronze: 'Bronze' };
 const TROPHY_ACTIVE: Record<RaidTrophy, string> = {
@@ -163,14 +170,27 @@ export function RaidHistoryFormModal({ raidOptions, serverOptions, defaultServer
   // const { t: ta } = useTranslation('auth');
   const { t: t_g } = useTranslation('game');
   const { t: t_ui } = useTranslation('ui');
+  const modeLabel = useRaidModeLabel();
   const historyEntries = useRaidHistoryStore((state) => state.entries);
   const todayIso = new Date().toISOString().slice(0, 10);
   const recordableRaidOptions = useMemo(
     () => raidOptions.filter((raid) => isRecordableRaidOption(raid, todayIso) || (raid.id === initialEntry?.raidId && raid.server === initialEntry?.server)),
     [raidOptions, todayIso, initialEntry],
   );
+  const raidsWithPlans = useMemo(() => {
+    const set = new Set<string>();
+    for (const entry of historyEntries) {
+      if (!initialEntry || entry.id !== initialEntry.id) {
+        set.add(`${entry.server}:${entry.raidId}`);
+      }
+    }
+    return set;
+  }, [historyEntries, initialEntry]);
+
+  // A new record starts on a raid that has no record yet, if there is one
+  const pickFreeRaid = (options: RaidOption[]) => options.find((raid) => !raidsWithPlans.has(`${raid.server}:${raid.id}`));
   const firstServer = defaultServer;
-  const firstRaid = recordableRaidOptions.find((raid) => raid.server === firstServer) ?? recordableRaidOptions[0];
+  const firstRaid = pickFreeRaid(recordableRaidOptions.filter((raid) => raid.server === firstServer)) ?? pickFreeRaid(recordableRaidOptions);
   const [server, setServer] = useState<RaidHistoryServer>(initialEntry?.server ?? firstRaid?.server ?? firstServer);
   const [raidId, setRaidId] = useState(initialEntry?.raidId ?? firstRaid?.id ?? '');
   const [trophy, setTrophy] = useState<RaidTrophy>(initialEntry?.trophy ?? 'platinum');
@@ -210,20 +230,28 @@ export function RaidHistoryFormModal({ raidOptions, serverOptions, defaultServer
     setScore('');
   }, [initialEntry, selectedRaid]);
 
-  const raidsWithPlans = useMemo(() => {
-    const set = new Set<string>();
-    for (const entry of historyEntries) {
-      if (!initialEntry || entry.id !== initialEntry.id) {
-        set.add(`${entry.server}:${entry.raidId}`);
-      }
-    }
-    return set;
-  }, [historyEntries, initialEntry]);
+  // Raids that already have a record are listed but cannot be picked again
+  const raidSelectOptions = useMemo<SearchableSelectOption[]>(
+    () =>
+      serverRaidOptions.map((raid) => {
+        const mode = modeLabel(raid.type);
+        const { number, title } = splitRaidLabel(raid.label);
+        const meta = `${number} · ${day(raid.startTime)}~${day(raid.endTime)}`;
+        const colors = (raid.armors ?? raid.armorTypes?.map(({ value }) => value) ?? []).flatMap((armor) => (armorColors[armor] ? [armorColors[armor]] : []));
+        return {
+          id: raid.id,
+          label: [mode, title, meta].join(' · '),
+          content: <RaidOptionContent mode={mode} title={title} colors={colors} meta={meta} />,
+          disabled: raidsWithPlans.has(`${server}:${raid.id}`),
+        };
+      }),
+    [serverRaidOptions, raidsWithPlans, server, modeLabel, day],
+  );
 
   const changeServer = (nextServer: RaidHistoryServer) => {
     const nextRaidOptions = recordableRaidOptions.filter((raid) => raid.server === nextServer);
     setServer(nextServer);
-    setRaidId(nextRaidOptions[0]?.id ?? '');
+    setRaidId(pickFreeRaid(nextRaidOptions)?.id ?? '');
   };
 
   const updateTeamDifficulty = (teamIndex: number, nextDifficulty: '1' | '2' | '3' | '4') => {
@@ -250,7 +278,7 @@ export function RaidHistoryFormModal({ raidOptions, serverOptions, defaultServer
     const parsedRank = rank ?? undefined;
     const parsedFloor = floor ?? undefined;
 
-    if (!raidId || !selectedRaid) {
+    if (!raidId || !selectedRaid || raidsWithPlans.has(`${server}:${raidId}`)) {
       setError(t('raids.error.noRaidSelected'));
       return;
     }
@@ -329,19 +357,16 @@ export function RaidHistoryFormModal({ raidOptions, serverOptions, defaultServer
     onSave(entry);
   };
 
+  useDialogKeys(true, onClose);
+
   return (
     <div className="fixed inset-0 z-200 flex items-start justify-center overflow-y-auto bg-black/40 px-0 py-0 sm:px-4 sm:py-8">
       <div className="min-h-dvh w-full rounded-none bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100 sm:min-h-0 sm:max-w-5xl sm:rounded">
         <div className="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
           <h2 className="text-lg font-bold">{initialEntry ? t('raids.modal.edit') : t('raids.modal.add')}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded border border-neutral-300 p-2 text-neutral-600 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
-            aria-label={tc('bugReport.close')}
-          >
+          <IconButton onClick={onClose} label={tc('bugReport.close')} variant="outline" size="md">
             <HiOutlineXMark className="h-5 w-5" />
-          </button>
+          </IconButton>
         </div>
 
         <div className="p-4">
@@ -350,36 +375,27 @@ export function RaidHistoryFormModal({ raidOptions, serverOptions, defaultServer
               <div className="grid gap-3 md:grid-cols-[9rem_minmax(0,1fr)]">
                 <label className="space-y-1">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">{t_ui('server')}</div>
-                  <select
-                    value={server}
-                    onChange={(event) => changeServer(event.currentTarget.value as RaidHistoryServer)}
-                    className="w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"
-                  >
+                  <Select value={server} onChange={(event) => changeServer(event.currentTarget.value as RaidHistoryServer)} size="md" className="w-full">
                     {serverOptions.map((item) => (
                       <option key={item.value} value={item.value}>
                         {item.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
-                <label className="space-y-1">
+                <div className="space-y-1">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">{t_g('raid')}</div>
-                  <select
+                  <SearchableSelect
+                    inputId="raid-history-raid"
+                    listboxId="raid-history-raid-list"
+                    options={raidSelectOptions}
                     value={raidId}
-                    onChange={(event) => setRaidId(event.currentTarget.value)}
-                    className="w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"
-                  >
-                    {serverRaidOptions.map((raid) => {
-                      const key = `${server}:${raid.id}`;
-                      const isDisabled = raidsWithPlans.has(key);
-                      return (
-                        <option key={raid.id} value={raid.id} disabled={isDisabled}>
-                          {raid.label} ({day(raid.startTime)}~{day(raid.endTime)})
-                        </option>
-                      );
-                    })}
-                  </select>
-                </label>
+                    onSelect={setRaidId}
+                    placeholder={t_g('raid')}
+                    noResultsText={t_ui('noResults')}
+                    inputClassName="h-8 w-full rounded-control border border-neutral-300 bg-white pl-2 pr-8 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900"
+                  />
+                </div>
               </div>
               {/* Trophy + score/difficulty/rank */}
               {isRaidLike && (
@@ -406,7 +422,7 @@ export function RaidHistoryFormModal({ raidOptions, serverOptions, defaultServer
                 <div className="grid grid-cols-2 gap-4">
                   <label className="space-y-1">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">{t('raids.floor')}</div>
-                    <CustomNumberInput
+                    <PlainNumberInput
                       value={floor}
                       onChange={setFloor}
                       min={1}
@@ -461,7 +477,7 @@ export function RaidHistoryFormModal({ raidOptions, serverOptions, defaultServer
                   {isRaidLike && (
                     <label className="shrink-0 space-y-1">
                       <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">{td('byRank')}</div>
-                      <CustomNumberInput
+                      <PlainNumberInput
                         value={rank}
                         onChange={setRank}
                         min={1}
@@ -481,7 +497,7 @@ export function RaidHistoryFormModal({ raidOptions, serverOptions, defaultServer
                 <div className="flex items-start gap-6">
                   <div className="flex-1">
                     <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">{t('raids.modal.armorScore')}</div>
-                    <CustomNumberInput
+                    <PlainNumberInput
                       value={activeArmorMeta?.score ?? null}
                       onChange={(v) => updateArmorField(activeArmorType, 'score', v ?? undefined)}
                       min={0}
@@ -511,21 +527,22 @@ export function RaidHistoryFormModal({ raidOptions, serverOptions, defaultServer
                         <div className="grid w-full gap-2 md:grid-cols-[9rem_10rem]">
                           <label className="flex items-center gap-2 text-sm">
                             <span className="shrink-0 font-medium">{t('raids.modal.party', { n: teamIndex + 1 })}</span>
-                            <select
+                            <Select
                               value={team.difficulty ?? '4'}
                               onChange={(event) => updateTeamDifficulty(teamIndex, event.currentTarget.value as '1' | '2' | '3' | '4')}
-                              className="w-full rounded border border-neutral-300 bg-white px-2 py-1 dark:border-neutral-700 dark:bg-neutral-900"
+                              size="md"
+                              className="w-full"
                             >
                               {(['1', '2', '3', '4'] as const).map((item) => (
                                 <option key={item} value={item}>
                                   {t('raids.modal.jfdStage', { n: item })}
                                 </option>
                               ))}
-                            </select>
+                            </Select>
                           </label>
                           <label className="flex items-center gap-2 text-sm">
                             <span className="shrink-0 font-medium">{td('byScore')}</span>
-                            <CustomNumberInput
+                            <PlainNumberInput
                               value={team.score ?? null}
                               onChange={(v) => updateTeamField(teamIndex, 'score', v ?? undefined)}
                               min={0}
@@ -572,23 +589,19 @@ export function RaidHistoryFormModal({ raidOptions, serverOptions, defaultServer
 
         <div className="flex flex-wrap items-center gap-3 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
           {initialEntry && onDelete && (
-            <button
-              type="button"
-              onClick={onDelete}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded border border-red-300 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-950/20 sm:min-h-0"
-            >
+            <Button onClick={onDelete} variant="danger" size="md">
               <HiOutlineTrash className="h-4 w-4" />
               {t('raids.action.deleteRecord')}
-            </button>
+            </Button>
           )}
           <div className="text-sm text-red-600 dark:text-red-400">{error}</div>
           <div className="ml-auto flex gap-2">
-            <button type="button" onClick={onClose} className="rounded bg-ba-btn-gray px-4 py-2 text-sm font-semibold text-neutral-900 hover:brightness-95">
+            <Button onClick={onClose} size="md">
               {t_ui('cancel')}
-            </button>
-            <button type="button" onClick={submit} className="rounded bg-ba-btn-blue px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-ba-btn-blue-dark">
+            </Button>
+            <Button onClick={submit} variant="primary" size="md">
               {t_ui('save')}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

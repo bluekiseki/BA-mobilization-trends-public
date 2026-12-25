@@ -6,11 +6,9 @@ import { HiOutlineQuestionMarkCircle } from 'react-icons/hi2';
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import type { GrowthPlan } from '~/types/growthPlan';
 import type { StudentData } from '~/types/plannerData';
-import { PLAN_STAT_KEYS, resolvePlanStats, type PlanStatKey } from '~/utils/student/planStats';
+import { PLAN_STAT_KEYS, PLAN_STAT_LABEL_KEYS, resolvePlanStats } from '~/utils/student/planStats';
 
 const PASSIVE_STORAGE_KEY = 'students.planStatsPassive';
-
-const STAT_LABEL_KEYS = { MaxHP: 'Buff_MAXHP', AttackPower: 'Buff_ATK', DefensePower: 'Buff_DEF', HealPower: 'Buff_HealPower' } as const satisfies Record<PlanStatKey, string>;
 
 // Stats worked out from the plan's current and target values, with the same formula as SchaleDB's stat preview
 export function StudentPlanStatTable({ plan, allStudents }: { plan: GrowthPlan; allStudents: StudentData }) {
@@ -45,7 +43,7 @@ export function StudentPlanStatTable({ plan, allStudents }: { plan: GrowthPlan; 
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
         {PLAN_STAT_KEYS.map((key) => (
           <div key={key} className="flex items-baseline gap-1.5">
-            <dt className="text-neutral-500 dark:text-neutral-400">{stat(STAT_LABEL_KEYS[key])}</dt>
+            <dt className="text-neutral-500 dark:text-neutral-400">{stat(PLAN_STAT_LABEL_KEYS[key])}</dt>
             <dd className="font-mono font-semibold">
               {current && current[key] === target[key] ? (
                 <span className="text-neutral-500 dark:text-neutral-200">{target[key].toLocaleString()}</span>

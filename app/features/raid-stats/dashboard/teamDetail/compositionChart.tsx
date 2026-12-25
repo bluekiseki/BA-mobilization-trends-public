@@ -11,8 +11,8 @@ import { RankScatterPlot } from './RankScatterPlot';
 import { FaChevronDown } from 'react-icons/fa6';
 import { FiVideo } from 'react-icons/fi';
 import React from 'react';
-import { CustomNumberInput } from '~/components/common/CustomInput';
-import { CheckboxSelect } from '~/components/common/CheckboxSelect';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
+import { CheckboxSelect } from '~/components/ui/CheckboxSelect';
 import { matchesScope, type VideoScope } from '../../common/video/videoMerge';
 import { VideoMatchSection } from '../../common/video/VideoMatchSection';
 import { useMergedVideos } from '../../common/video/useMergedVideos';
@@ -20,6 +20,7 @@ import { useJpRankStats } from '../../common/video/useJpRankStats';
 import { compositionKey, videoPartyKeys } from '../../common/video/rankEstimate';
 import { teamIds } from './starDistribution';
 import { PartyIconRow } from '~/components/student/PartyIconRow';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { hasVideoPartyInfo } from '../../common/video/videoFilters';
 import type { VideoEntry } from '../../common/video/types';
 import { useStudentFilterSearch } from '../useStudentFilterSearch';
@@ -29,6 +30,8 @@ import { getCharacterStarValue, isTotalAssault } from '~/utils/raid/report';
 import type { Locale } from '~/utils/i18n/config';
 import { AddToPartyPlanButton } from '../../common/AddToPartyPlanButton';
 import { teamsFromReport } from '../../common/partyPlanTeams';
+import { Select } from '~/components/ui/Select';
+import { Button } from '~/components/ui/Button';
 
 interface FilterState {
   usePartyCount: boolean;
@@ -346,40 +349,10 @@ export const CompositionChart: React.FC<{
         {/* Row 1: Display and Sort */}
         <div className="flex flex-wrap gap-2 items-center pb-3 ">
           {/* Analysis Unit */}
-          <div className="flex border border-neutral-200 dark:border-neutral-700 overflow-hidden shadow-sm">
-            {(['team', 'report'] as const).map((mode) => (
-              <button
-                key={mode}
-                onClick={() => setAnalysisUnit(mode)}
-                className={`px-3 py-1.5 text-xs font-medium transition-all border-r last:border-r-0 border-neutral-200 dark:border-neutral-700
-                  ${
-                    analysisUnit === mode
-                      ? 'bg-ba-btn-blue text-black border-ba-btn-blue'
-                      : 'bg-neutral-50 text-neutral-600 hover:bg-neutral-100 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700 cursor-pointer'
-                  }`}
-              >
-                {t(`composition.mode_${mode}`)}
-              </button>
-            ))}
-          </div>
+          <SegmentedToggle options={(['team', 'report'] as const).map((mode) => ({ value: mode, label: t(`composition.mode_${mode}`) }))} value={analysisUnit} onChange={setAnalysisUnit} />
 
           {/* Sort Criteria */}
-          <div className="flex border border-neutral-200 dark:border-neutral-700 overflow-hidden shadow-sm">
-            {(['count', 'bestRank'] as const).map((mode) => (
-              <button
-                key={mode}
-                onClick={() => setSortBy(mode)}
-                className={`px-3 py-1.5 text-xs font-medium transition-all border-r last:border-r-0 border-neutral-200 dark:border-neutral-700
-                  ${
-                    sortBy === mode
-                      ? 'bg-ba-btn-blue text-black border-ba-btn-blue'
-                      : 'bg-neutral-50 text-neutral-600 hover:bg-neutral-100 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700 cursor-pointer'
-                  }`}
-              >
-                {t(`composition.sort_${mode}`)}
-              </button>
-            ))}
-          </div>
+          <SegmentedToggle options={(['count', 'bestRank'] as const).map((mode) => ({ value: mode, label: t(`composition.sort_${mode}`) }))} value={sortBy} onChange={setSortBy} />
 
           {/* Ignore Positioning */}
           <label
@@ -402,7 +375,7 @@ export const CompositionChart: React.FC<{
             <label htmlFor="usePartyCount" className={`cursor-pointer ${filters.usePartyCount ? 'text-neutral-700 dark:text-neutral-200' : 'text-neutral-400'}`}>
               {t('composition.total_parties')}:
             </label>
-            <CustomNumberInput
+            <PlainNumberInput
               // type="number"
               className="w-11 px-1 py-0.5 border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-center text-xs disabled:opacity-40"
               disabled={!filters.usePartyCount}
@@ -412,7 +385,7 @@ export const CompositionChart: React.FC<{
               onChange={handleNumInput((v) => setFilters((p) => ({ ...p, minParty: v })))}
             />
             <span className="text-neutral-400">~</span>
-            <CustomNumberInput
+            <PlainNumberInput
               // type="number"
               className="w-11 px-1 py-0.5 border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-center text-xs disabled:opacity-40"
               disabled={!filters.usePartyCount}
@@ -476,17 +449,12 @@ export const CompositionChart: React.FC<{
             <label htmlFor="useTeamIndex" className={`cursor-pointer ${filters.useTeamIndex ? 'text-neutral-700 dark:text-neutral-200' : 'text-neutral-400'}`}>
               {t('composition.specific_team')}:
             </label>
-            <select
-              disabled={!filters.useTeamIndex}
-              value={filters.teamIndexDir}
-              onChange={(e) => setFilters((p) => ({ ...p, teamIndexDir: e.target.value as 'start' | 'end' }))}
-              className="px-2 py-0.5 border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-xs disabled:opacity-40"
-            >
+            <Select disabled={!filters.useTeamIndex} value={filters.teamIndexDir} onChange={(e) => setFilters((p) => ({ ...p, teamIndexDir: e.target.value as 'start' | 'end' }))} size="xs">
               <option value="start">{t('composition.from_start')}</option>
               <option value="end">{t('composition.from_end')}</option>
-            </select>
+            </Select>
             <span className="text-neutral-400">#</span>
-            <CustomNumberInput
+            <PlainNumberInput
               // type="number"
               className="w-11 px-1 py-0.5 border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-center text-xs disabled:opacity-40"
               disabled={!filters.useTeamIndex}
@@ -521,10 +489,21 @@ export const CompositionChart: React.FC<{
         const topMul = comp.mulVariants[0];
         const isExpanded = selectedCompKey === comp.key;
         const videoMatches = matchingVideos.get(comp.key) ?? [];
+        // The first hand shown on the card: the most common one, which can differ from the displayed placement's own record
+        const mulliganOf = (id: number, teamIndex: number): Pick<Character, 'isMulligan' | 'mulliganIndex'> => {
+          const order = topMul.mulliganIdsByTeam[teamIndex]?.indexOf(id) ?? -1;
+          if (order < 0) return {};
+          return comp.hasMulliganOrder ? { mulliganIndex: order } : { isMulligan: true };
+        };
+        const shownTeams = () =>
+          topPos.teams.map((team, teamIndex) => {
+            const withMulligan = (c: Character | null) => c && { ...c, isMulligan: undefined, mulliganIndex: undefined, ...mulliganOf(c.id, teamIndex) };
+            return { m: team.m.map(withMulligan), s: team.s.map(withMulligan) };
+          });
         // Rendered in two places: beside the count on small screens, in the card corner on wider ones
         const planButton = (
           <AddToPartyPlanButton
-            teams={() => teamsFromReport(topPos.teams, isRaid ? undefined : raidInfo.Type, isRaid ? undefined : bestEntryOf(comp.key)?.s)}
+            teams={() => teamsFromReport(shownTeams(), isRaid ? undefined : raidInfo.Type, isRaid ? undefined : bestEntryOf(comp.key)?.s)}
             meta={() => {
               const best = bestEntryOf(comp.key);
               return { score: isRaid ? best?.s : undefined, rank: best ? best.typeRanking || best.r : undefined };
@@ -550,21 +529,16 @@ export const CompositionChart: React.FC<{
               {/* --- Left: Character icon area --- */}
               <div className="flex flex-col gap-2 shrink-0 w-full md:w-auto items-center md:items-start">
                 {topPos.teams.map((team, tIdx) => {
-                  const teamMulIds = topMul.mulliganIdsByTeam[tIdx] ?? [];
                   const members = [...team.m, ...team.s].filter((c): c is Character => !!c?.id);
                   const displayed = showIdOrder ? [...members].sort((a, b) => a.id - b.id) : members;
                   return (
-                    <div key={tIdx} className="flex gap-2 relative justify-center md:justify-start">
-                      {analysisUnit === 'report' && <div className="hidden md:block absolute -left-5 top-1/2 -translate-y-1/2 text-xs font-mono text-neutral-400 -rotate-90">T{tIdx + 1}</div>}
-
+                    <div key={tIdx} className="flex gap-2 justify-center md:justify-start">
                       <div className="grid grid-cols-[repeat(6,minmax(0,3.5rem))] gap-2">
                         {displayed.map((char, idx) => {
-                          const mulIdx = teamMulIds.indexOf(char.id);
-                          const mulProps = mulIdx >= 0 ? (comp.hasMulliganOrder ? { mulliganIndex: mulIdx } : { isMulligan: true as const }) : {};
                           return (
                             <div key={idx} className="relative w-full">
                               <StudentIcon
-                                character={{ id: char.id, CombatStyleIndex: char.CombatStyleIndex, ...mulProps } as Character}
+                                character={{ id: char.id, CombatStyleIndex: char.CombatStyleIndex, ...mulliganOf(char.id, tIdx) } as Character}
                                 student={studentData[getCombatStyleFormId(char.id, char.CombatStyleIndex)]}
                               />
                             </div>
@@ -670,9 +644,9 @@ export const CompositionChart: React.FC<{
       })}
 
       {visibleCount < compData.length && (
-        <button onClick={() => setVisibleCount((p) => p + 20)} className="w-full py-2 bg-neutral-200 dark:bg-neutral-700 rounded">
+        <Button onClick={() => setVisibleCount((p) => p + 20)} size="md" className="w-full">
           {t_ui('loadMore')}
-        </button>
+        </Button>
       )}
     </div>
   );

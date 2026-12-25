@@ -10,12 +10,14 @@ import type { SolveResult } from '~/features/event-planner/logic/solveRoadPuzzle
 import { computeRoadPuzzleResult, getRoadPuzzleSelection, solveRoadPuzzleMaps } from '~/features/event-planner/logic/planSources/roadPuzzle';
 import { ROAD_PUZZLE_MAPS, calculateMapRails } from '~/data/roadPuzzleMaps';
 import { RoadPuzzleMapSolver } from './RoadPuzzleMapSolver';
-import { NumberInput } from '../../../components/common/NumberInput';
+import { NumberStepper } from '~/components/ui/NumberStepper';
+import { Tabs } from '~/components/ui/Tabs';
 import { SimRunButton } from '../components/SimRunButton';
 import { type MapStats, buildRoundInfos } from '~/features/event-planner/logic/roadPuzzleSim';
 import { findPrecomputed, simKey, roadPuzzleMapArgs, roadPuzzleMapSim } from '~/features/event-planner/sim/simDefs';
 import { cachedSimAll, minPrecomputedRuns, useSimBundle, useSimSource, type SimMode } from '~/features/event-planner/sim/cachedSim';
 import { PrecomputedSwitch, usePrecomputedSwitch } from '../components/PrecomputedSwitch';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 interface RoadPuzzlePlannerProps {
   eventId: number;
@@ -145,17 +147,15 @@ const RoadPuzzlePlannerContent = ({
 
       <div className="mt-4 space-y-4">
         {/* Tab nav */}
-        <div className="flex border-b border-neutral-200 dark:border-neutral-700">
-          {(['overview', 'calculator', 'maps'] as const).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 ${activeTab === tab ? 'border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400' : 'border-transparent text-neutral-500 dark:text-neutral-400 hover:border-neutral-300 dark:hover:border-neutral-600'}`}
-            >
-              {tab === 'overview' ? t_ui('overview') : tab === 'calculator' ? t_ui('calculator') : t('tabMaps')}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          options={[
+            { value: 'overview', label: t_ui('overview') },
+            { value: 'calculator', label: t_ui('calculator') },
+            { value: 'maps', label: t('tabMaps') },
+          ]}
+          value={activeTab}
+          onChange={setActiveTab}
+        />
 
         {/* Overview tab */}
         {activeTab === 'overview' && (
@@ -254,13 +254,9 @@ const RoadPuzzlePlannerContent = ({
             {/* Round selector */}
             <div className="flex flex-wrap gap-1.5">
               {roundInfos.map((info) => (
-                <button
-                  key={info.round}
-                  onClick={() => setMapsRound(info.round)}
-                  className={`px-3 py-1 text-xs font-semibold rounded-full border transition-colors ${mapsRound === info.round ? 'bg-blue-500 dark:bg-blue-600 text-white border-blue-500 dark:border-blue-600' : 'border-neutral-300 dark:border-neutral-600 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-700'}`}
-                >
+                <ToggleButton key={info.round} onClick={() => setMapsRound(info.round)} active={mapsRound === info.round}>
                   {info.isLoop ? `${info.round}+` : String(info.round)}
-                </button>
+                </ToggleButton>
               ))}
             </div>
 
@@ -335,7 +331,7 @@ const RoadPuzzlePlannerContent = ({
                         />
                       </div>
                       <div className="w-32 [&_input:disabled]:text-neutral-400 dark:[&_input:disabled]:text-neutral-500">
-                        <NumberInput
+                        <NumberStepper
                           value={precomputedSwitch.on ? (precomputedRuns ?? simCount) : simCount}
                           onChange={setSimCount}
                           min={1}
@@ -345,12 +341,7 @@ const RoadPuzzlePlannerContent = ({
                         />
                       </div>
                     </div>
-                    <SimRunButton
-                      isRunning={isSimulating}
-                      onClick={() => handleRunMC('local')}
-                      disabled={precomputedSwitch.on}
-                      className="px-4 py-1.5 text-sm font-semibold bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 text-white rounded-lg"
-                    >
+                    <SimRunButton isRunning={isSimulating} onClick={() => handleRunMC('local')} disabled={precomputedSwitch.on}>
                       {t_planner('button.runSimulation')}
                     </SimRunButton>
                   </div>
@@ -402,13 +393,13 @@ const RoadPuzzlePlannerContent = ({
                     <div>
                       <label className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">{t_ui('start')}</label>
                       <div className="w-28">
-                        <NumberInput value={startStage} onChange={(v) => setRoadPuzzleConfig({ ...config, startStage: v })} min={1} max={Infinity} narrowButtonType="plus_only" />
+                        <NumberStepper value={startStage} onChange={(v) => setRoadPuzzleConfig({ ...config, startStage: v })} min={1} max={Infinity} narrowButtonType="plus_only" />
                       </div>
                     </div>
                     <div>
                       <label className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">{t_ui('end')}</label>
                       <div className="w-28">
-                        <NumberInput value={effectiveEndStage} onChange={(v) => setRoadPuzzleConfig({ ...config, endStage: v })} min={1} max={Infinity} narrowButtonType="plus_only" />
+                        <NumberStepper value={effectiveEndStage} onChange={(v) => setRoadPuzzleConfig({ ...config, endStage: v })} min={1} max={Infinity} narrowButtonType="plus_only" />
                       </div>
                     </div>
                     <div className="text-xs text-neutral-500 dark:text-neutral-400 pb-1.5">

@@ -22,7 +22,7 @@ import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
 import { getGmt9Time } from '~/data/globalRaidDates';
 import { EventCard } from '~/features/home/EventStatusCard';
 import type { StatusEvent } from '~/types/eventStatus';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { textFeedUrl } from '~/data/textFeeds.meta';
 import { cdn } from '~/utils/cdn';
 import { getLocaleShortName } from '~/utils/i18n/config';
@@ -32,10 +32,13 @@ import { loadScheduleDataV2, type ScheduleItemV2 } from '~/utils/calender.data.v
 import { RemainingTime } from '~/components/common/RemainingTime';
 import { PickupStudentIcon } from '~/components/student/PickupStudentIcon';
 import { ExportImportPanel } from '~/components/common/ExportImportPanel';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { EventTotalItemsPreview } from '~/features/event-planner/components/EventTotalItemsPreview';
 import { useEventPlanStore } from '~/store/planner/useEventPlanStore';
 import { useAuthStore } from '~/store/authStore';
 import type { AppHandle } from '~/types/link';
+import { Button } from '~/components/ui/Button';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 export function loader({ context }: LoaderFunctionArgs) {
   const i18n = getInstance(context);
@@ -434,40 +437,29 @@ export const EventMainPage = () => {
         <div className="flex items-center justify-between mb-6 gap-3 flex-wrap">
           {/* Pickup mode */}
           <div className="flex gap-1">
-            {(['none', 'kr', 'jp'] as const).map((mode) => (
-              <button
-                key={mode}
-                onClick={() => setPickupMode(mode)}
-                className={`px-3 py-1.5 text-xs font-bold rounded transition-colors ${
-                  pickupMode === mode ? 'bg-blue-600 text-white' : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-700'
-                }`}
-              >
-                {mode === 'none' ? t('ui.noPickup') : mode === 'kr' ? 'GL/KR' : 'JP'}
-              </button>
-            ))}
+            <SegmentedToggle
+              options={[
+                { value: 'none', label: t('ui.noPickup') },
+                { value: 'kr', label: 'GL/KR' },
+                { value: 'jp', label: 'JP' },
+              ]}
+              value={pickupMode}
+              onChange={setPickupMode}
+            />
             {pickupLoading && <span className="text-xs text-neutral-400 dark:text-neutral-500 self-center animate-pulse ml-1">{t_ui('loading')}</span>}
           </div>
 
           <div className="flex items-center gap-1.5 ml-auto">
             {/* Gains mode toggle */}
-            <button
-              onClick={() => setShowGains((v) => !v)}
-              className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded transition-colors ${
-                showGains ? 'bg-blue-600 text-white' : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-700'
-              }`}
-            >
-              <input type="checkbox" checked={showGains} readOnly tabIndex={-1} className="pointer-events-none w-3 h-3 shrink-0" />
+            <ToggleButton onClick={() => setShowGains((v) => !v)} active={showGains}>
               {t('ui.gainsMode')}
-            </button>
+            </ToggleButton>
 
             {/* Sort order toggle */}
-            <button
-              onClick={() => setSortOrder((o) => (o === 'desc' ? 'asc' : 'desc'))}
-              className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
-            >
+            <Button onClick={() => setSortOrder((o) => (o === 'desc' ? 'asc' : 'desc'))}>
               {sortOrder === 'desc' ? <FaSortAmountDown className="w-3 h-3" /> : <FaSortAmountUp className="w-3 h-3" />}
               {sortOrder === 'desc' ? t('ui.sortDescLabel') : t('ui.sortAscLabel')}
-            </button>
+            </Button>
           </div>
         </div>
 

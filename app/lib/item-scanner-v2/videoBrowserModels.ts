@@ -2,13 +2,15 @@ import { cdn } from '~/utils/cdn';
 import { cutCell } from './pipeline/crop.ts';
 import { loadModels, type ModelsManifest } from './pipeline/modelsIO.ts';
 import { createRecognizer } from './pipeline/recognize.ts';
-import { createDeepwideQuantityReader } from './quantityDeepwideReader.ts';
+import { createDeepwideNetwork, createDeepwideQuantityReader, type DeepwideNetwork } from './quantityDeepwideReader.ts';
 import { DEEPWIDE_V2_E96_SELECTED_E91, DeepwideWebGpuQuantityEngine } from './quantityWebGpu.ts';
-import { VideoRecognition, type Box, type QuantityRecognition, type IconRecognition, type VideoCell, type VideoTimingSink } from './videoRecognition.ts';
+import { VideoRecognition, type Box, type QuantityRecognition, type IconRecognition, type IconRecognizer, type QuantityRecognizer, type VideoCell, type VideoTimingSink } from './videoRecognition.ts';
 import type { CardEdges, RgbaImage } from './gridDetector.ts';
 import { lastParts, score as scoreIcon } from './iconMatcher.ts';
+import { ICON_DISCARD_THRESHOLD } from './recognitionPolicy';
 
-const ICON_THRESHOLD = 0.5;
+/** Same value as ICON_DISCARD_THRESHOLD: a crop below it is not accepted on the spot, so the next stored crop of the cell is read. */
+const ICON_THRESHOLD = ICON_DISCARD_THRESHOLD;
 const QUANTITY_THRESHOLD = 0.994;
 const PANEL = [196, 207, 211] as const;
 const CARD_ART_URLS = ['n', 'r', 'sr', 'ssr'].map((rarity) => cdn(`/item-scanner-v2/cards/${rarity}.png`));
@@ -42,26 +44,22 @@ function groupOf(key: string): string | null {
   return id >= 10_000 && id < 27_000 ? 'eleph' : null;
 }
 
-/** Starts downloading and decoding one card-art PNG; the crop needs the manifest, so it is applied later. */
-async function loadCardImage(url: string): Promise<HTMLImageElement> {
-  const image = new Image();
-  // CORS-enabled load: a cross-origin CDN image would otherwise taint the canvas and getImageData would throw a SecurityError.
-  image.crossOrigin = 'anonymous';
-  image.src = url;
-  await image.decode();
-  return image;
+/** Downloads and decodes one card-art PNG; the crop needs the manifest, so it is applied later. Works in workers too. */
+async function loadCardImage(url: string): Promise<ImageBitmap> {
+  // CORS fetch, like a crossOrigin image: the pixels are read back below.
+  const response = await fetch(url, { mode: 'cors' });
+  if (!response.ok) throw new Error(`Failed to load card art: HTTP ${response.status}`);
+  return createImageBitmap(await response.blob());
 }
 
-function cropCardArt(images: readonly HTMLImageElement[], card: ModelsManifest['typicalCard']): Uint8Array[] {
+function cropCardArt(images: readonly ImageBitmap[], card: ModelsManifest['typicalCard']): Uint8Array[] {
   const x0 = card.aL - card.bottom * card.slope;
   const y0 = card.top;
   const width = Math.round(card.aR - card.top * card.slope - x0);
   const height = Math.round(card.bottom - card.top);
   const output: Uint8Array[] = [];
   for (const image of images) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 128;
-    canvas.height = 104;
+    const canvas = new OffscreenCanvas(128, 104);
     const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) throw new Error('2D canvas is unavailable for card-art references.');
     context.fillStyle = `rgb(${PANEL[0]}, ${PANEL[1]}, ${PANEL[2]})`;
@@ -75,7 +73,7 @@ function cropCardArt(images: readonly HTMLImageElement[], card: ModelsManifest['
       rgb[i * 3 + 2] = rgba[i * 4 + 2];
     }
     output.push(rgb);
-    image.src = '';
+    image.close();
   }
   return output;
 }
@@ -134,11 +132,14 @@ function createIconReader(models: ReturnType<typeof loadModels>, bgImages: Uint8
   };
 }
 
-/** Loads the browser-shipped models/WASM and returns the complete video recognizer. */
-export async function createBrowserRecognition(timingSink?: VideoTimingSink): Promise<VideoRecognition> {
+export interface BrowserReaders {
+  readIcon: IconRecognizer;
+  readQuantity: QuantityRecognizer;
+}
+
+/** Loads the browser-shipped models/WASM and returns the icon and quantity readers. DOM-free, so a worker can call it. */
+export async function loadBrowserReaders(): Promise<BrowserReaders> {
   // Every download starts at once; nothing below waits for one file before requesting the next.
-  // A failed prefetch is reported again, and handled, when the GPU reader awaits the same promise.
-  prefetchGpuWeights()?.catch(() => undefined);
   const cardImages = Promise.all(CARD_ART_URLS.map(loadCardImage));
   const [manifestResponse, modelResponse, wasmResponse] = await Promise.all([fetch(cdn('/item-scanner-v2/models/v2models.json')), fetch(cdn('/item-scanner-v2/models/v2models.bin')), fetch(WASM_URL)]);
   for (const [name, response] of [
@@ -153,6 +154,21 @@ export async function createBrowserRecognition(timingSink?: VideoTimingSink): Pr
   const bgImages = cropCardArt(images, models.typicalCard);
   const readQuantity = await createDeepwideQuantityReader(new Uint8Array(wasmBinary));
   const readIcon = createIconReader(models, bgImages);
+  return { readIcon, readQuantity };
+}
+
+/** Loads the bare quantity network for the top bar; the file is already in the HTTP cache after `loadBrowserReaders`. */
+export async function loadQuantityNetwork(): Promise<DeepwideNetwork> {
+  const response = await fetch(WASM_URL);
+  if (!response.ok) throw new Error(`Failed to load quantity WASM: HTTP ${response.status}`);
+  return createDeepwideNetwork(new Uint8Array(await response.arrayBuffer()));
+}
+
+/** Loads the browser-shipped models/WASM and returns the complete video recognizer. */
+export async function createBrowserRecognition(timingSink?: VideoTimingSink): Promise<VideoRecognition> {
+  // A failed prefetch is reported again, and handled, when the GPU reader awaits the same promise.
+  prefetchGpuWeights()?.catch(() => undefined);
+  const { readIcon, readQuantity } = await loadBrowserReaders();
   return new VideoRecognition(readIcon, readQuantity, ICON_THRESHOLD, QUANTITY_THRESHOLD, timingSink);
 }
 

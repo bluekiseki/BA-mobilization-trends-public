@@ -1,11 +1,11 @@
 // app/routes/planner/Gacha.tsx
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaChartLine, FaClipboardList, FaSpinner, FaInfoCircle, FaTimes, FaExclamationTriangle, FaChevronRight } from 'react-icons/fa';
 
 import { parseAndGroupBanners, getAllStudents, withPickupFallbackStudents, type SchaleStudent, type BannerPeriod } from '~/utils/gachaData';
 import type { Student } from '~/types/gacha';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import IncomePlannerPanel from '~/components/gacha/IncomePlannerPanel';
 import type { CustomIncome, PyroLogKey } from '~/utils/pyroxeneCalc';
 import BannerPlanner from '~/components/gacha/BannerPlanner';
@@ -25,6 +25,7 @@ import type { Route } from './+types/Gacha_old';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import { cdn } from '~/utils/cdn';
 import { useLocalStorage } from '~/hooks/useLocalStorage';
+import { useIncomeConfig } from '~/hooks/useIncomeConfig';
 import { SlUserFemale } from 'react-icons/sl';
 import { useSyncStore } from '~/store/syncStore';
 import type { PyroxeneConfig } from '~/components/gacha/pyroxeneConfigOld';
@@ -110,11 +111,11 @@ export default function GachaMain() {
 
   // --- Persisted prefs ---
   const [prefs, setPrefs] = useLocalStorage('gacha_prefs_v1', GACHA_PREFS_DEFAULT);
-  const { server, customPercentiles, incomeConfig, includeGacha } = prefs;
+  const { server, customPercentiles, includeGacha } = prefs;
   const setServer = (s: 'KR' | 'JP') => setPrefs((p) => ({ ...p, server: s }));
   const setCustomPercentiles = (v: number[] | ((prev: number[]) => number[])) => setPrefs((p) => ({ ...p, customPercentiles: v instanceof Function ? v(p.customPercentiles) : v }));
-  const setIncomeConfig: React.Dispatch<React.SetStateAction<PyroxeneConfig & { customIncomes?: CustomIncome[] }>> = (v) =>
-    setPrefs((p) => ({ ...p, incomeConfig: v instanceof Function ? v(p.incomeConfig) : v }));
+  // Owned pyroxenes come from the inventory; the other income settings are stored with the planner preferences.
+  const [incomeConfig, setIncomeConfig] = useIncomeConfig(prefs.incomeConfig, (update) => setPrefs((p) => ({ ...p, incomeConfig: update(p.incomeConfig) })));
   const setIncludeGacha = (v: boolean | ((prev: boolean) => boolean)) => setPrefs((p) => ({ ...p, includeGacha: v instanceof Function ? v(p.includeGacha) : v }));
 
   // --- Data state ---

@@ -2,7 +2,7 @@ import { useReducer, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams, Link } from 'react-router';
 import { FaArrowLeft } from 'react-icons/fa';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { loadIcons, isIconsLoaded } from '~/features/scanner/core/iconLoader';
 import { createDownloadTracker } from '~/utils/downloadTracker';
 import { processFile, isVideoFile } from '~/features/scanner/item/pipeline.client';

@@ -7,8 +7,9 @@ import { useEventSettings } from '~/features/event-planner/useSettingsStore';
 import { solveOptimalRuns } from '~/utils/solveFarmingHeuristic';
 import { solveOpartMaximize } from '~/features/event-planner/logic/solveOpartMaximize';
 import { buildFarmingPriorities } from '~/features/event-planner/logic/buildFarmingPriorities';
-import { CustomNumberInput } from '../../../components/common/CustomInput';
-import { CustomCheckbox } from '../../../components/common/CustomCheckbox';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
+import { Checkbox } from '~/components/ui/Checkbox';
+import { Tabs } from '~/components/ui/Tabs';
 import { FaRedo, FaRedoAlt, FaRegStar } from 'react-icons/fa';
 import type { IconType } from 'react-icons/lib';
 import type { StagePrio } from '~/types/eventPlan';
@@ -20,6 +21,8 @@ import { ItemIcon } from '../../../components/item/Icon';
 import { getLocalizeEtcName } from '../../../utils/locale';
 import type { Locale } from '~/utils/i18n/config';
 import { applyRepeatableEventBonus } from '~/features/event-planner/logic/eventBonus';
+import { Button, buttonClass } from '~/components/ui/Button';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 interface FarmingPlannerProps {
   eventId: number;
@@ -319,7 +322,7 @@ export const FarmingPlanner = ({ eventId, eventData, iconData, allStages, availa
         <img src={`data:image/webp;base64,${iconData.Currency?.['5']}`} className="w-6 h-6 ml-0.5 object-cover rounded-full" />
         {t_ui('totalAp')}
       </label>
-      <CustomNumberInput
+      <PlainNumberInput
         id="ap-input"
         value={availableAp}
         onChange={(e) => setAvailableAp(e != null ? e : 0)}
@@ -333,76 +336,51 @@ export const FarmingPlanner = ({ eventId, eventData, iconData, allStages, availa
         <div className="mt-2">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-400 dark:text-neutral-500 mb-1.5">{t('label.optimizationCriteria')}</p>
           <div className="flex flex-wrap gap-1.5">
-            <button
-              onClick={() => setPriorityItemId(null)}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-                priorityItemId === null
-                  ? 'bg-sky-500 dark:bg-sky-600 text-white shadow-sm'
-                  : 'bg-white dark:bg-neutral-700 border border-neutral-200 dark:border-neutral-600 text-neutral-500 dark:text-neutral-400 hover:border-sky-400 dark:hover:border-sky-500'
-              }`}
-            >
+            <ToggleButton onClick={() => setPriorityItemId(null)} active={priorityItemId === null}>
               {t('label.minimizeAp')}
-            </button>
+            </ToggleButton>
             {prioritizableItems.map((item) => {
               const localizeEtc = (eventData.icons as unknown as Record<string, Record<string, { LocalizeEtc?: Parameters<typeof getLocalizeEtcName>[0] }>>)?.[item.parcelType]?.[item.rewardId]
                 ?.LocalizeEtc;
               const itemName = getLocalizeEtcName(localizeEtc, locale) ?? String(item.rewardId);
               return (
-                <button
-                  key={item.rewardId}
-                  onClick={() => setPriorityItemId(priorityItemId === item.rewardId ? null : item.rewardId)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-                    priorityItemId === item.rewardId
-                      ? 'bg-amber-400 dark:bg-amber-500 text-white shadow-sm'
-                      : 'bg-white dark:bg-neutral-700 border border-neutral-200 dark:border-neutral-600 text-neutral-500 dark:text-neutral-400 hover:border-amber-400 dark:hover:border-amber-500'
-                  }`}
-                >
+                <ToggleButton key={item.rewardId} onClick={() => setPriorityItemId(priorityItemId === item.rewardId ? null : item.rewardId)} active={priorityItemId === item.rewardId} tone="yellow">
                   <ItemIcon type={item.parcelType} itemId={String(item.rewardId)} amount={''} size={6} eventData={eventData} iconData={iconData} />
                   {itemName}
-                </button>
+                </ToggleButton>
               );
             })}
           </div>
         </div>
       )}
 
-      <button
-        data-component-name="FarmingPlanner_run"
-        onClick={handleAutoCalculateRuns}
-        className="w-full mt-4 bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg"
-      >
+      <Button data-component-name="FarmingPlanner_run" onClick={handleAutoCalculateRuns} variant="run" size="md" className="mt-4 w-full">
         {t('button.runAutoFarmCalc')}
-      </button>
+      </Button>
 
       <div className="flex items-center gap-3 my-2">
-        <label className="flex items-center gap-2 w-fit bg-sky-500 hover:bg-sky-600 dark:bg-sky-600 dark:hover:bg-sky-700 text-white font-bold py-1 px-3 rounded-md text-sm cursor-pointer">
-          <CustomCheckbox state={allFirstRewardsState} onChange={handleToggleAllFirstRewards} />
+        <label className={`cursor-pointer ${buttonClass()}`}>
+          <Checkbox state={allFirstRewardsState} onChange={handleToggleAllFirstRewards} />
           <span className="select-none">{t('button.setAllFirstRewards')}</span>
         </label>
-        <button
-          onClick={() => setRunCounts(() => ({}))}
-          className="flex items-center gap-1 text-[11px] text-neutral-400 dark:text-neutral-500 hover:text-red-500 dark:hover:text-red-400 transition-colors"
-        >
+        <Button onClick={() => setRunCounts(() => ({}))} variant="danger">
           <FaRedo size={9} />
           {t_ui('resetAll')}
-        </button>
+        </Button>
       </div>
 
-      <div data-component-name="FarmingPlanner_tab" className="flex border-b border-neutral-200 dark:border-neutral-700">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 flex flex-row justify-center items-center ${
-              activeTab === tab.id
-                ? 'border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400'
-                : 'border-transparent text-neutral-500 dark:text-neutral-400 hover:border-neutral-300 dark:hover:border-neutral-600'
-            }`}
-          >
-            <tab.icon className="mr-2" /> {tab.name}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        options={tabs.map((tab) => ({
+          value: tab.id,
+          label: (
+            <>
+              <tab.icon /> {tab.name}
+            </>
+          ),
+        }))}
+        value={activeTab}
+        onChange={setActiveTab}
+      />
 
       <>
         {activeTab === 'repeatable' && (

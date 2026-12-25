@@ -60,7 +60,21 @@
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 }
 
+/* Two looks for buttons and inputs: rounded and flat everywhere, square with a light shadow on the raid dashboard.
+   Shared components use `rounded-control` and `shadow-control`; a page switches with `data-controls="square"` on its wrapper. */
+:root {
+  --control-radius: 0.25rem;
+  --control-shadow: 0 0 #0000;
+}
+
+[data-controls='square'] {
+  --control-radius: 0px;
+  --control-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+}
+
 @theme inline {
+  --radius-control: var(--control-radius);
+  --shadow-control: var(--control-shadow);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -282,6 +296,10 @@ body {
 .hide-skillsTarget .cg-skillsTarget,
 .hide-equipmentCurrent .cg-equipmentCurrent,
 .hide-equipmentTarget .cg-equipmentTarget,
+.hide-potentialCurrent .cg-potentialCurrent,
+.hide-potentialTarget .cg-potentialTarget,
+.hide-engraveCurrent .cg-engraveCurrent,
+.hide-engraveTarget .cg-engraveTarget,
 .hide-etc .cg-etc {
   display: none;
 }

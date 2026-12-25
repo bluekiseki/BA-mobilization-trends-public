@@ -15,6 +15,7 @@ import { ClientOnly } from '~/components/common/ClientOnly';
 import { getInstance } from '~/middleware/i18next';
 import { createMetaDescriptor, createLinkHreflang } from '~/components/shell/head';
 import { createInternalSessionRequest } from '~/utils/internalSessionRequest';
+import { Button } from '~/components/ui/Button';
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   try {
@@ -99,9 +100,9 @@ export default function SignupPage() {
           <div className="sm:p-6 space-y-5">
             {step === 'choose' ? (
               <div className="space-y-3">
-                <button type="button" onClick={() => goTo('password')} className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-md transition">
+                <Button onClick={() => goTo('password')} variant="primary" size="lg" className="w-full">
                   {t('signup.start.password')}
-                </button>
+                </Button>
                 <button type="button" onClick={() => goTo('github')} className={AUTH_ALT_BUTTON_CLASS}>
                   <FaGithub size={18} />
                   {t('signup.start.github')}

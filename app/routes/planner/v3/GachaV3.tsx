@@ -1,5 +1,5 @@
 // app/routes/planner/Gacha_v2.tsx
-import React, { useState, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useState, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { parseAndGroupBanners, getAllStudents, withPickupFallbackStudents, type SchaleStudent, type BannerPeriod } from '~/utils/gachaData';
@@ -37,6 +37,7 @@ import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/
 import type { Route } from './+types/GachaV3';
 import { cdn } from '~/utils/cdn';
 import { useLocalStorage } from '~/hooks/useLocalStorage';
+import { useIncomeConfig } from '~/hooks/useIncomeConfig';
 import { GUIDE_STORAGE_KEY } from '~/components/gacha/PlannerGuide';
 import GuideV3 from '~/components/gacha/v3/GuideV3';
 import { customId, customPeriod, customStrategy } from '~/components/gacha/v3/customBanners';
@@ -46,7 +47,7 @@ import { virtualIdStart, type CustomBanners, type CustomBanner } from '~/schemas
 import type { AppHandle } from '~/types/link';
 import { useGachaResultStore } from '~/store/planner/useGachaResultStore';
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
-import { ConfirmDialog } from '~/components/common/ConfirmDialog';
+import { ConfirmDialog } from '~/components/ui/ConfirmDialog';
 import { StudentReviewButton, StudentReviewProvider } from '~/features/students/components/StudentReviewButton';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
 import { gmt9Date, scheduleMs } from '~/features/inventory/logic/plannerDate';
@@ -331,7 +332,7 @@ function GachaMain() {
   // as guideHidden/prefs above; scoped to this route only, so no need for a separate store module.
 
   const [prefs, setPrefs] = useLocalStorage('gacha_prefs_v1', GACHA_PREFS_DEFAULT);
-  const { server, customPercentiles, incomeConfig } = prefs;
+  const { server, customPercentiles } = prefs;
   // Prefs saved only by the v2/old routes lack this field.
   const kpiPercentile = prefs.kpiPercentile ?? GACHA_PREFS_DEFAULT.kpiPercentile;
   const setServer = (s: 'KR' | 'JP') =>
@@ -341,8 +342,8 @@ function GachaMain() {
     });
   const setCustomPercentiles = (v: number[] | ((prev: number[]) => number[])) => setPrefs((p) => ({ ...p, customPercentiles: v instanceof Function ? v(p.customPercentiles) : v }));
   const setKpiPercentile = (v: number) => setPrefs((p) => ({ ...p, kpiPercentile: v }));
-  const setIncomeConfig: React.Dispatch<React.SetStateAction<PyroxeneConfig & { customIncomes?: CustomIncome[] }>> = (v) =>
-    setPrefs((p) => ({ ...p, incomeConfig: v instanceof Function ? v(p.incomeConfig) : v }));
+  // Owned pyroxenes come from the inventory; the other income settings are stored with the planner preferences.
+  const [incomeConfig, setIncomeConfig] = useIncomeConfig(prefs.incomeConfig, (update) => setPrefs((p) => ({ ...p, incomeConfig: update(p.incomeConfig) })));
 
   // Server-dependent (KR/JP) derivation from studentMap, no refetch needed. parseAndGroupBanners falls
   // back to bundled CSV names when studentMap is null, so real dates/pickups show before clientLoader resolves.

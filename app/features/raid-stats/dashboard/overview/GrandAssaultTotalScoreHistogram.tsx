@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bar, BarChart, CartesianGrid, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { TooltipContentProps, BarShapeProps } from 'recharts';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { getBracketColorFromTotalScore, getBracketFromTotalScore, SCORE_BRACKETS } from '~/components/raid/Difficulty';
 import type { PlayerAnalysisData } from './types';
 import LegendChips from '../LegendChips';
@@ -13,6 +13,7 @@ import { integerBinWidth, MAX_HISTOGRAM_BINS } from '../histogramGrid';
 import ChartOptions from '../ChartOptions';
 import type { AnalysisHistogramQuery, AnalysisHistogramResult, CombinationStats, TierName } from '~/features/raid-stats/dashboard/types/eraidAnalysis';
 import { ChartTooltipCard } from '../ChartTooltipCard';
+import { Button } from '~/components/ui/Button';
 
 interface HistogramAnalysisProps {
   actualSelection: CombinationStats | null;
@@ -366,12 +367,7 @@ export default function HistogramAnalysis({
             onScale={(factor) => setHistFilter((previous) => ({ ...previous, binScale: previous.binScale * factor }))}
           />
           <ChartOptions yScale={yScale} onYScaleChange={setYScale} />
-          <button
-            onClick={() => setIsSettingsVisible(!isSettingsVisible)}
-            className="text-sm px-3 py-1 rounded-md bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 transition-colors"
-          >
-            {isSettingsVisible ? t('hideSettings') : t('showSettings')}
-          </button>
+          <Button onClick={() => setIsSettingsVisible(!isSettingsVisible)}>{isSettingsVisible ? t('hideSettings') : t('showSettings')}</Button>
         </div>
       </div>
 
@@ -452,35 +448,35 @@ export default function HistogramAnalysis({
 
               {histFilter.useScoreFilter ? (
                 <div className="flex items-center gap-2">
-                  <CustomNumberInput
+                  <PlainNumberInput
                     // type="number"
                     value={histFilter.scoreMin}
                     onChange={(e) => setHistFilter((p) => ({ ...p, scoreMin: e || 0 }))}
-                    className="w-full p-1.5 text-center bg-white dark:bg-neutral-900 border dark:border-neutral-600 rounded text-sm outline-none focus:ring-1 focus:ring-blue-500"
+                    className="w-full p-1.5 text-center bg-white dark:bg-neutral-900 border dark:border-neutral-600 rounded-control text-sm outline-none focus:ring-1 focus:ring-blue-500"
                   />
                   <span className="text-neutral-500">~</span>
-                  <CustomNumberInput
+                  <PlainNumberInput
                     // type="number"
                     value={histFilter.scoreMax}
                     onChange={(e) => setHistFilter((p) => ({ ...p, scoreMax: e || 0 }))}
-                    className="w-full p-1.5 text-center bg-white dark:bg-neutral-900 border dark:border-neutral-600 rounded text-sm outline-none focus:ring-1 focus:ring-blue-500"
+                    className="w-full p-1.5 text-center bg-white dark:bg-neutral-900 border dark:border-neutral-600 rounded-control text-sm outline-none focus:ring-1 focus:ring-blue-500"
                   />
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
-                  <CustomNumberInput
+                  <PlainNumberInput
                     // type="number"
                     value={histFilter.rankMin}
                     onChange={(e) => setHistFilter((p) => ({ ...p, rankMin: e || 1 }))}
-                    className="w-full p-1.5 text-center bg-white dark:bg-neutral-900 border dark:border-neutral-600 rounded text-sm outline-none focus:ring-1 focus:ring-blue-500"
+                    className="w-full p-1.5 text-center bg-white dark:bg-neutral-900 border dark:border-neutral-600 rounded-control text-sm outline-none focus:ring-1 focus:ring-blue-500"
                     min={1}
                   />
                   <span className="text-neutral-500">~</span>
-                  <CustomNumberInput
+                  <PlainNumberInput
                     // type="number"
                     value={histFilter.rankMax}
                     onChange={(e) => setHistFilter((p) => ({ ...p, rankMax: e || 1 }))}
-                    className="w-full p-1.5 text-center bg-white dark:bg-neutral-900 border dark:border-neutral-600 rounded text-sm outline-none focus:ring-1 focus:ring-blue-500"
+                    className="w-full p-1.5 text-center bg-white dark:bg-neutral-900 border dark:border-neutral-600 rounded-control text-sm outline-none focus:ring-1 focus:ring-blue-500"
                     min={1}
                   />
                 </div>
@@ -491,18 +487,15 @@ export default function HistogramAnalysis({
             <div>
               <label className="text-sm font-bold block mb-1">{t('binSize')} </label>
               <div className="flex items-center gap-2 mt-2">
-                <CustomNumberInput
+                <PlainNumberInput
                   value={currentBinSize}
                   onChange={(e) => setHistFilter((p) => ({ ...p, binSize: Number(e) || 0, binScale: 1 }))}
                   step={10000}
-                  className="w-full p-1.5 text-center bg-white dark:bg-neutral-900 border dark:border-neutral-600 rounded text-sm outline-none focus:ring-1 focus:ring-blue-500"
+                  className="w-full p-1.5 text-center bg-white dark:bg-neutral-900 border dark:border-neutral-600 rounded-control text-sm outline-none focus:ring-1 focus:ring-blue-500"
                 />
-                <button
-                  onClick={() => setHistFilter((p) => ({ ...p, binSize: 0, binScale: 1 }))}
-                  className="shrink-0 text-[10px] px-2 py-1.5 bg-neutral-200 dark:bg-neutral-700 rounded hover:bg-neutral-300 dark:hover:bg-neutral-600"
-                >
+                <Button onClick={() => setHistFilter((p) => ({ ...p, binSize: 0, binScale: 1 }))} className="shrink-0">
                   {t('auto', 'auto')}
-                </button>
+                </Button>
               </div>
             </div>
           </div>
@@ -514,12 +507,8 @@ export default function HistogramAnalysis({
             <div className="flex justify-between items-center mb-3">
               <label className="text-sm font-bold">{t('bracketFilter')}</label>
               <div className="flex gap-2">
-                <button onClick={handleSelectAllBrackets} className="text-[10px] px-2 py-1 rounded bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 font-medium">
-                  {t_ui('selectAll')}
-                </button>
-                <button onClick={handleDeselectAllBrackets} className="text-[10px] px-2 py-1 rounded bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 font-medium">
-                  {t_ui('deselectAll')}
-                </button>
+                <Button onClick={handleSelectAllBrackets}>{t_ui('selectAll')}</Button>
+                <Button onClick={handleDeselectAllBrackets}>{t_ui('deselectAll')}</Button>
               </div>
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-2">

@@ -2,17 +2,21 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { StudentFavorTable } from './StudentFavorTable';
+import { exMaxLevelOf, exSkillAtLevel } from '~/utils/student/engrave';
 import { localeLink } from '~/utils/localeLink';
 import type { PublicStudent, PublicSkill, PublicSummon, SummonFollow } from '../data/publicStudent';
 import { skillDescriptionParts } from '../data/publicStudent';
 import { useIconSheet } from '~/components/common/SheetIcon';
 import { iconSheetStyle } from '~/utils/iconSheet';
 import { ItemIconView } from '~/components/item/ItemIconView';
+import { GiftAllocationDialog } from '~/components/student/GiftAllocationDialog';
 import { getPreferenceIcon, GiftStudentSheet } from '~/components/student/GiftStudentSheet';
 import { buildGiftToStudentsMap } from '~/utils/student/giftStudents';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
 import type { EventData, IconData, StudentData } from '~/types/plannerData';
 import { cdn } from '~/utils/cdn';
+import { Button } from '~/components/ui/Button';
+import { Select } from '~/components/ui/Select';
 
 let giftIconRequest: Promise<{ iconData: IconData; eventData: EventData }> | null = null;
 
@@ -43,7 +47,7 @@ function useGiftIcons(enabled: boolean) {
 
 const studentDataRequests = new Map<string, Promise<StudentData>>();
 
-// The full roster is only needed to list who likes a gift, so it loads on the first gift click.
+// The full roster is only needed to list who likes a gift and to compare gifts between outfits, so it loads when one of those is first opened.
 function loadAllStudents(locale: string): Promise<StudentData> {
   const key = getLocaleShortName(locale as Locale);
   let request = studentDataRequests.get(key);
@@ -97,13 +101,13 @@ function SkillBlock({ skill, label, level, maxLevel, onLevel }: { skill: PublicS
         {onLevel ? (
           <label className="flex items-center gap-2 text-sm">
             {t('level')}
-            <select aria-label={`${label} ${t('level')}`} className={inputClass} value={level} onChange={(event) => onLevel(Number(event.target.value))}>
+            <Select aria-label={`${label} ${t('level')}`} size="md" value={level} onChange={(event) => onLevel(Number(event.target.value))}>
               {Array.from({ length: maxLevel }, (_, i) => (
                 <option key={i + 1} value={i + 1}>
                   {i + 1}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         ) : (
           <span className="text-sm tabular-nums text-neutral-500 dark:text-neutral-400">
@@ -122,15 +126,18 @@ function SkillBlock({ skill, label, level, maxLevel, onLevel }: { skill: PublicS
 }
 
 export function StudentSkillsSection({ student, summons }: { student: PublicStudent; summons: PublicSummon[] }) {
-  const { t } = useTranslation('students');
+  const { t, i18n } = useTranslation('students');
   const [weapon, setWeapon] = useState(false);
   const [gear, setGear] = useState(false);
   // One level per student skill; its extra variants and the summon skills that follow it move together
   const [levels, setLevels] = useState<Record<SummonFollow, number>>(MAX_LEVEL);
+  // Some students can raise the EX skill past the normal cap; a level kept from another student stops at this one's cap
+  const maxLevels = { ...MAX_LEVEL, Ex: exMaxLevelOf(student.Id) };
+  const levelOf = (follows: SummonFollow) => Math.min(levels[follows], maxLevels[follows]);
   const publicSkill = gear ? student.Skills.GearPublic : student.Skills.Public;
   const labels: Record<SummonFollow, string> = { Ex: t('ex'), Public: t('normal'), Passive: t('passive'), ExtraPassive: t('sub') };
   const own: { skill: PublicSkill | undefined; follows: SummonFollow }[] = [
-    { skill: student.Skills.Ex, follows: 'Ex' },
+    { skill: student.Skills.Ex && exSkillAtLevel(student.Id, student.Skills.Ex, levelOf('Ex'), i18n.language), follows: 'Ex' },
     ...(student.Skills.Ex?.ExtraSkills ?? []).map((skill) => ({ skill, follows: 'Ex' as const })),
     { skill: publicSkill, follows: 'Public' },
     ...(publicSkill?.ExtraSkills ?? []).map((skill) => ({ skill, follows: 'Public' as const })),
@@ -164,8 +171,8 @@ export function StudentSkillsSection({ student, summons }: { student: PublicStud
                     key={`${index}-${entry.skill.Name}`}
                     skill={entry.skill}
                     label={labels[follows]}
-                    level={levels[follows]}
-                    maxLevel={MAX_LEVEL[follows]}
+                    level={levelOf(follows)}
+                    maxLevel={maxLevels[follows]}
                     onLevel={(level) => setLevels((prev) => ({ ...prev, [follows]: level }))}
                   />,
                 ]
@@ -175,7 +182,13 @@ export function StudentSkillsSection({ student, summons }: { student: PublicStud
             summon.skills
               .filter((skill) => skill.follows === follows)
               .map((skill) => (
-                <SkillBlock key={`${summon.Id}-${skill.Name}`} skill={skill} label={`${t('summon')} · ${summon.Name} (${labels[follows]})`} level={levels[follows]} maxLevel={MAX_LEVEL[follows]} />
+                <SkillBlock
+                  key={`${summon.Id}-${skill.Name}`}
+                  skill={skill}
+                  label={`${t('summon')} · ${summon.Name} (${labels[follows]})`}
+                  level={Math.min(levels[follows], MAX_LEVEL[follows])}
+                  maxLevel={MAX_LEVEL[follows]}
+                />
               )),
           ),
         ])}
@@ -200,32 +213,36 @@ export function StudentAffectionSection({
   locale: string;
 }) {
   const { t } = useTranslation('students');
+  const { t: planner } = useTranslation('planner');
   const [rank, setRank] = useState(20);
   // Kept as text while typing so the field can be cleared; the rank is clamped on blur
   const [draft, setDraft] = useState('20');
   const giftIcons = useGiftIcons(gifts.length > 0);
   const { i18n } = useTranslation();
   const [openGiftId, setOpenGiftId] = useState<string | null>(null);
+  const [compareOpen, setCompareOpen] = useState(false);
   // The roster is stored with the language it was loaded in, so a roster of another language is never shown
   const [loadedStudents, setLoadedStudents] = useState<{ language: string; data: StudentData } | null>(null);
   const language = i18n.language;
   const allStudents = loadedStudents?.language === language ? loadedStudents.data : null;
-  const isGiftOpen = openGiftId !== null;
+  const needsStudents = openGiftId !== null || compareOpen;
   useEffect(() => {
-    if (!isGiftOpen) return;
+    if (!needsStudents) return;
     let active = true;
     loadAllStudents(language).then(
       (data) => {
         if (active) setLoadedStudents({ language, data });
       },
       () => {
-        if (active) setOpenGiftId(null);
+        if (!active) return;
+        setOpenGiftId(null);
+        setCompareOpen(false);
       },
     );
     return () => {
       active = false;
     };
-  }, [isGiftOpen, language]);
+  }, [needsStudents, language]);
   const openGift = (id: string) => setOpenGiftId(id);
   const selectedGift = gifts.find((gift) => gift.id === openGiftId);
   // Grouped by what each gift is worth, the best first
@@ -261,7 +278,14 @@ export function StudentAffectionSection({
       </div>
       {!!gifts.length && (
         <div>
-          <h3 className="mb-2 text-sm font-semibold">{t('gifts')}</h3>
+          <div className="mb-2 flex min-h-7 items-center gap-3">
+            <h3 className="text-sm font-semibold">{t('gifts')}</h3>
+            {outfits.length > 0 && (
+              <Button disabled={!giftIcons} onClick={() => setCompareOpen(true)}>
+                {planner('affectionTab.outfits.allocation')}
+              </Button>
+            )}
+          </div>
           {/* The name sits in the tooltip because the icon already identifies the item. */}
           <div className="space-y-2">
             {giftGroups.map(([points, group]) => (
@@ -303,6 +327,15 @@ export function StudentAffectionSection({
           eventData={giftIcons.eventData}
           iconData={giftIcons.iconData}
           onClose={() => setOpenGiftId(null)}
+        />
+      )}
+      {compareOpen && giftIcons && allStudents && (
+        <GiftAllocationDialog
+          studentIds={[student.Id, ...outfits.map((outfit) => outfit.Id)]}
+          allStudents={allStudents}
+          eventData={giftIcons.eventData}
+          iconData={giftIcons.iconData}
+          onClose={() => setCompareOpen(false)}
         />
       )}
       <dl className="space-y-3 text-sm">

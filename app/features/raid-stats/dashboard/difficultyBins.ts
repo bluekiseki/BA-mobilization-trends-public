@@ -17,7 +17,8 @@ export interface DifficultyBin extends DistributionBucket {
   key: string;
   axisScore: number;
   axisTime: string;
-  showFractions: boolean;
+  /** Width of a regular bin in seconds of clear time. */
+  seconds: number;
 }
 
 interface Observations {
@@ -96,7 +97,6 @@ export function buildDifficultyBins(series: DifficultySeries[], scale: number) {
       let maxScore: number;
       let fastest: string;
       let slowest: string;
-      let showFractions = false;
       if (byTime) {
         const overflow = index === Infinity;
         maxScore = origin - (overflow ? cutoff : Math.ceil(lower));
@@ -105,7 +105,6 @@ export function buildDifficultyBins(series: DifficultySeries[], scale: number) {
         const end = overflow ? (origin - minScore) / perSecond : Math.min(timeout, upper / perSecond);
         fastest = formatHistogramTime(start);
         slowest = formatHistogramTime(end);
-        showFractions = end - start < 1;
       } else {
         minScore = origin + Math.ceil(lower);
         maxScore = origin + Math.ceil(upper) - 1;
@@ -121,7 +120,7 @@ export function buildDifficultyBins(series: DifficultySeries[], scale: number) {
         slowest,
         axisScore: byTime ? maxScore : origin + lower,
         axisTime: byTime ? fastest : slowest,
-        showFractions,
+        seconds: perSecond > 0 ? width / perSecond : Infinity,
         count: bin?.count ?? 0,
         observed: bin && {
           minRank: bin.minRank,

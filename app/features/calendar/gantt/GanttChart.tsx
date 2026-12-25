@@ -10,6 +10,7 @@ import { MS_PER_HOUR } from '../../../utils/time';
 import { GanttTrack } from './GanttRenderers';
 import { placeBesidePointer } from '~/features/raid-stats/common/tooltipPlacement';
 import type { GanttControllerReturn } from './useGanttController';
+import { IconButton } from '~/components/ui/IconButton';
 
 interface WeeklyMarker {
   left: number;
@@ -140,13 +141,13 @@ export function GanttChart({ data, controller, mode, className }: GanttChartProp
     <div className={`relative group ${className || ''}`}>
       {/* Zoom Controls */}
       <div className="absolute top-2 right-2 z-20 flex flex-col gap-1 shadow-lg bg-white/90 dark:bg-neutral-800/90 rounded-lg p-1 border border-neutral-200 dark:border-neutral-700 backdrop-blur-sm touch-manipulation">
-        <button onClick={zoomIn} className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded-md text-neutral-600 dark:text-neutral-300 transition-colors">
+        <IconButton onClick={zoomIn} label="Zoom in" size="md">
           <FiZoomIn className="w-4 h-4" />
-        </button>
+        </IconButton>
         <div className="h-px bg-neutral-200 dark:bg-neutral-700 mx-1" />
-        <button onClick={zoomOut} className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded-md text-neutral-600 dark:text-neutral-300 transition-colors">
+        <IconButton onClick={zoomOut} label="Zoom out" size="md">
           <FiZoomOut className="w-4 h-4" />
-        </button>
+        </IconButton>
       </div>
 
       {/* Hover Tooltip */}

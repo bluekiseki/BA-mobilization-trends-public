@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { CustomNumberInput } from '../../common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { IconSelect, type IconSelectOption } from '~/features/event-planner/components/IconSelect';
 
 export function NumberFieldV3({
@@ -30,7 +30,7 @@ export function NumberFieldV3({
     <div className={`v3-field ${className}`}>
       <label htmlFor={id}>{label}</label>
       <div className="v3-number">
-        <CustomNumberInput id={id} value={value} min={min} max={max} step={step} onBlur={onBlur} onChange={(next) => onChange(next ?? 0)} className="v3-number-input" />
+        <PlainNumberInput id={id} value={value} min={min} max={max} step={step} onBlur={onBlur} onChange={(next) => onChange(next ?? 0)} className="v3-number-input" />
         <span>{unit}</span>
       </div>
       {description && <p className="text-xs text-neutral-600 dark:text-neutral-400">{description}</p>}

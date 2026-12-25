@@ -9,6 +9,8 @@ import type { TreasureProbWorkerIn, TreasureProbWorkerOut } from '~/workers/trea
 import TreasureProbWorker from '~/workers/treasure-prob.worker?worker';
 import { ShapeGlyph } from './TreasureShape';
 import { treasureColor } from './colors';
+import { Button } from '~/components/ui/Button';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 type Mode = 'exact' | 'approx';
 
@@ -257,16 +259,16 @@ export const ProbabilityCalculator = ({ rounds, rewards, loopRound }: Probabilit
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-1">
           {rounds.map((r) => (
-            <button key={r.TreasureRound} onClick={() => selectRound(r.TreasureRound)} className={chipClass(r.TreasureRound === roundNum)}>
+            <ToggleButton key={r.TreasureRound} onClick={() => selectRound(r.TreasureRound)} active={r.TreasureRound === roundNum}>
               {r.TreasureRound === loopRound ? `${r.TreasureRound}+` : r.TreasureRound}
-            </button>
+            </ToggleButton>
           ))}
         </div>
         <div className="ml-auto flex items-center gap-1">
           {(['exact', 'approx'] as const).map((m) => (
-            <button key={m} onClick={() => setMode(m)} className={chipClass(mode === m)}>
+            <ToggleButton key={m} onClick={() => setMode(m)} active={mode === m}>
               {t(m)}
-            </button>
+            </ToggleButton>
           ))}
           <Tooltip placement="topRight" overlay={<span className="text-xs">{t('dpAssumption')}</span>} mouseEnterDelay={0.05}>
             <span className="cursor-help p-1 text-neutral-400 dark:text-neutral-500" aria-label={t('dpAssumption')}>
@@ -301,9 +303,9 @@ export const ProbabilityCalculator = ({ rounds, rewards, loopRound }: Probabilit
             <span className="text-xs font-semibold tabular-nums text-neutral-700 dark:text-neutral-300">×{remaining[k]}</span>
           </div>
         ))}
-        <button onClick={resetBoard} disabled={!hasInput} className="ml-auto px-2.5 py-1 text-xs rounded bg-ba-btn-gray text-neutral-800 disabled:opacity-40">
+        <Button onClick={resetBoard} disabled={!hasInput} className="ml-auto">
           {t_ui('reset')}
-        </button>
+        </Button>
       </div>
 
       {/* Board */}

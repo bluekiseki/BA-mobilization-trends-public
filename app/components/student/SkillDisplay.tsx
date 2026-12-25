@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { Skill, Student } from '~/types/plannerData';
 import { useIconSheet } from '~/components/common/SheetIcon';
 import { iconSheetStyle, type IconSheet } from '~/utils/iconSheet';
+import { EX_MAX_LEVEL, exSkillAtLevel } from '~/utils/student/engrave';
 import { replaceSkillDescTags } from '~/utils/skillDescTags';
 
 // --- Helper: Format Skill Descriptions (Buffs/Debuffs) ---
@@ -27,6 +28,8 @@ const buffIconHtml = (sheet: IconSheet, id: string): string => {
 
 interface SkillDisplayProps {
   studentInfo: Student;
+  /** Needed for the EX level past the normal cap, whose text differs. */
+  studentId?: number | null;
   skillKey: 'Ex' | 'Public' | 'Passive' | 'ExtraPassive';
   skillLabel: string;
   currentLevel: number;
@@ -44,6 +47,7 @@ interface SkillDisplayProps {
 
 export const SkillDisplay = ({
   studentInfo,
+  studentId = null,
   skillKey,
   skillLabel,
   currentLevel,
@@ -57,7 +61,7 @@ export const SkillDisplay = ({
   targetGear = 0,
   fixed = false,
 }: SkillDisplayProps) => {
-  const { t } = useTranslation(['planner', 'stat']);
+  const { t, i18n } = useTranslation(['planner', 'stat']);
   const buffSheet = useIconSheet('buff');
 
   // --- Logic: Determine Effective Skill Data (Weapon/Gear upgrades) ---
@@ -96,6 +100,13 @@ export const SkillDisplay = ({
   }
 
   if (!currentSkillData || !targetSkillData) return null;
+
+  // 3. EX skill past the normal cap: the text itself changes
+  if (!fixed && skillKey === 'Ex' && studentId !== null) {
+    currentSkillData = exSkillAtLevel(studentId, currentSkillData, currentLevel, i18n.language);
+    targetSkillData = exSkillAtLevel(studentId, targetSkillData, targetLevel, i18n.language);
+    if (currentLevel > EX_MAX_LEVEL !== targetLevel > EX_MAX_LEVEL) isDescriptionChanged = true;
+  }
 
   // --- Logic: Text Interpolation ---
   const formatSkillDesc = (data: Skill, level: number) => {

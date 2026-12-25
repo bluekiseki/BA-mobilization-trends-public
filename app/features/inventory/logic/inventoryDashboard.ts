@@ -2,12 +2,13 @@ import { getLocalizeEtcName } from '~/utils/locale';
 import { calcUwRequiredXp, equipmentBlueprintId, equipmentId } from '~/data/growthData';
 import type { GrowthPlan } from '~/types/growthPlan';
 import type { IconInfos, Student, StudentData } from '~/types/plannerData';
+import type { SummaryPoolStat } from '~/features/inventory/types';
 import { getBdNoteSchoolKey } from '~/features/inventory/logic/bdNoteSchool';
-import { calcFungiblePoolData } from '~/features/inventory/logic/inventoryView';
+import { calcFungiblePoolData, withStandInNeeded, type FungiblePoolInput } from '~/features/inventory/logic/inventoryView';
 import { calculatedGrowthNeeds } from '~/utils/calculatedGrowthNeeds';
 import { computeSubPoolXp, FUNGIBLE_POOLS } from '~/utils/groupMaterialNeeds';
 import type { Locale } from '~/utils/i18n/config';
-import { getShopItemType, type ItemType } from '~/utils/itemType';
+import { getItemTypes, type ItemType } from '~/utils/itemType';
 import { seriesForWeaponType, type UwGroup } from '~/utils/uwMaterialXp';
 
 // equipmentBlueprintId ids are a separate crafting-recipe space already normalized into
@@ -36,6 +37,8 @@ export interface ResourceEntry {
   category: string; // 'Item' | 'Equipment' | 'Currency' | 'Furniture'
   id: string;
   itemType: ItemType;
+  /** Every type the item belongs to, `itemType` first (the gift selection box is a gift and a box); the type filter matches any. */
+  itemTypes: ItemType[];
   rarity: number;
   owned: number;
   // Expected future income counted toward `needed` (0 unless the "include expected income" toggle is on).
@@ -83,13 +86,15 @@ export function buildResourceEntries(
       // Time-limited items (e.g. event dice tickets) disappear from the game inventory, so they are not tracked here.
       if (info.ExpirationDateTime) continue;
       const key = `${category}_${id}`;
-      const itemType = getShopItemType(category, Number(id), info);
+      const itemTypes = getItemTypes(category, Number(id), info);
+      const itemType = itemTypes[0];
       if (!itemType) continue;
       entries.push({
         key,
         category,
         id,
         itemType,
+        itemTypes,
         rarity: info.Rarity ?? 0,
         owned: materialInventory[key] ?? 0,
         incoming: incoming[key] ?? 0,
@@ -109,7 +114,23 @@ export type SortKey = 'type' | 'rarity' | 'id' | 'owned' | 'deficit';
 
 // Display order + Korean labels (hardcoded, not localized). Used by the
 // type-tag filter (semantic classification) — NOT used for sorting, see CATEGORY_ORDER_INDEX below.
-export const TYPE_DISPLAY_ORDER: ItemType[] = ['Gem', 'Credit', 'SecretStone', 'Favor', 'Opart', 'ExpGrowth', 'Equipment', 'TechNote', 'TacticalBD', 'Material', 'Coin', 'Furniture', 'AP'];
+export const TYPE_DISPLAY_ORDER: ItemType[] = [
+  'Gem',
+  'Credit',
+  'SecretStone',
+  'Favor',
+  'Opart',
+  'ExpGrowth',
+  'Equipment',
+  'TechNote',
+  'TacticalBD',
+  'Material',
+  'Coin',
+  'Furniture',
+  'Collectible',
+  'Box',
+  'AP',
+];
 
 // Sorts by raw catalog category (Item/Equipment/Currency/Furniture), not semantic ItemType, so
 // ids stay in one ascending run per category (e.g. eleph stays with "Item" instead of jumping
@@ -170,10 +191,20 @@ export interface StudentResourceGroup {
   // SHARED inventory — same shape and purpose as Inventory.tsx's page-level maps.
   fungibleDeficitByKey: Record<string, number>;
   fungibleDiffByKey: Record<string, number>;
+  fungibleNeededByKey: Record<string, number>;
+  /** This student's XP totals (reports, enhancement stones, unique weapon materials, affection), as the page's summary row. */
+  summaryPools: SummaryPoolStat[];
 }
 
 /* Group filtered resources by student growth plan; `needed` per-student, `owned` shared. */
-export function buildStudentResourceGroups(plans: GrowthPlan[], students: StudentData, filteredEntries: ResourceEntry[], sharedInventory: Record<string, number>): StudentResourceGroup[] {
+export function buildStudentResourceGroups(
+  plans: GrowthPlan[],
+  students: StudentData,
+  filteredEntries: ResourceEntry[],
+  sharedInventory: Record<string, number>,
+  /** Gift data and rule for the affection goals. */
+  gifts: Pick<FungiblePoolInput, 'eventData' | 'giftRule'> = {},
+): StudentResourceGroup[] {
   const plansByStudent = new Map<number, GrowthPlan[]>();
   for (const plan of plans) {
     if (plan.studentId == null) continue;
@@ -187,13 +218,20 @@ export function buildStudentResourceGroups(plans: GrowthPlan[], students: Studen
     const studentNeeds = calculatedGrowthNeeds(studentPlans, students);
 
     // The same pool accounting as the page's own (reports, enhancement stones, unique weapon materials, universal
-    // blueprints), with this student's needs against the shared inventory.
-    const { fungibleDeficitByKey, fungibleDiffByKey } = calcFungiblePoolData({
+    // blueprints, gifts), with this student's needs against the shared inventory.
+    const {
+      fungibleDeficitByKey,
+      fungibleDiffByKey,
+      fungibleNeededByKey,
+      standInNeededByKey,
+      goalSummaryPools: summaryPools,
+    } = calcFungiblePoolData({
       showTarget: true,
       displayInventory: sharedInventory,
       needed: studentNeeds,
       growthPlans: studentPlans,
       students,
+      ...gifts,
     });
 
     // A pool with any demand for this student keeps all its tiers, even ones with needed=0 —
@@ -205,21 +243,39 @@ export function buildStudentResourceGroups(plans: GrowthPlan[], students: Studen
     }
 
     // Unique weapon materials: the tiers of the student's own series it needs, and firing pins when they must close a gap.
-    const entries = filteredEntries.map((e) => ({ ...e, needed: studentNeeds[e.key] ?? 0 })).filter((e) => e.needed > 0 || poolDemandKeys.has(e.key) || (fungibleDeficitByKey[e.key] ?? 0) > 0);
+    const entries = filteredEntries
+      .map((e) => withStandInNeeded({ ...e, needed: studentNeeds[e.key] ?? 0 }, standInNeededByKey))
+      .filter((e) => e.needed > 0 || poolDemandKeys.has(e.key) || (fungibleDeficitByKey[e.key] ?? 0) > 0);
 
     const requiredXp = studentPlans.reduce((sum, p) => sum + calcUwRequiredXp(p.current.uwLevel, p.target.uwLevel), 0);
     const weaponType = students[studentId]?.WeaponType;
     const uwDemand = requiredXp > 0 && weaponType ? { requiredXp, series: seriesForWeaponType(weaponType) } : null;
 
-    if (entries.length === 0 && !uwDemand) continue;
-    groups.push({ studentId, name: students[studentId]?.Name ?? `#${studentId}`, entries, uwDemand, fungibleDeficitByKey, fungibleDiffByKey });
+    if (entries.length === 0 && !summaryPools.some((pool) => pool.requiredXp > 0)) continue;
+    groups.push({ studentId, name: students[studentId]?.Name ?? `#${studentId}`, entries, uwDemand, fungibleDeficitByKey, fungibleDiffByKey, fungibleNeededByKey, summaryPools });
   }
 
   return groups.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** The student groups a search finds: a student whose name matches keeps every item, any other only the items whose name matches. */
+export function searchStudentGroups(groups: StudentResourceGroup[], query: string, matcher: (target: string, query: string) => boolean): StudentResourceGroup[] {
+  const q = query.trim();
+  if (!q) return groups;
+  return groups.flatMap((group) => {
+    if (matcher(group.name, q)) return [group];
+    const entries = group.entries.filter((entry) => matcher(entry.name, q));
+    return entries.length > 0 ? [{ ...group, entries }] : [];
+  });
+}
+
 // Types with a well-defined 2-axis structure that can also be viewed as a matrix.
-export const MATRIX_CAPABLE_TYPES = new Set<ItemType>(['Equipment', 'TacticalBD', 'TechNote', 'Opart']);
+const MATRIX_CAPABLE_TYPES: ReadonlySet<ItemType> = new Set<ItemType>(['Equipment', 'TacticalBD', 'TechNote', 'Opart', 'Material', 'ExpGrowth']);
+
+/** The types the matrix view draws matrices for, in display order; no selected type means every type. */
+export function matrixTypesOf(selectedTypes: ReadonlySet<ItemType>): ItemType[] {
+  return TYPE_DISPLAY_ORDER.filter((type) => MATRIX_CAPABLE_TYPES.has(type) && (selectedTypes.size === 0 || selectedTypes.has(type)));
+}
 
 // ShopCategoryType enum (game master data). Raw names, untranslated — only values present in the catalog are ever shown.
 export const SHOP_CATEGORY_LABEL: Record<number, string> = {

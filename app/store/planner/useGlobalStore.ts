@@ -5,11 +5,13 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { type GrowthPlan } from '~/types/growthPlan';
 import { uwMaxLevelMap } from '~/utils/student/const';
+import { engraveMaxOf, exMaxLevelOf } from '~/utils/student/engrave';
 import { normalizePlan, normalizePlans } from '~/utils/student/recruitState';
+import { PYROXENE_KEY } from '~/utils/ownedPyroxene';
 export type { GrowthPlan };
 
 export type GrowthRangeField =
-  { kind: 'scalar'; field: 'level' | 'affection' | 'uwLevel' } | { kind: 'rank' } | { kind: 'equipment'; index: 0 | 1 | 2 } | { kind: 'potential'; stat: 'hp' | 'atk' | 'heal' };
+  { kind: 'scalar'; field: 'level' | 'affection' | 'uwLevel' | 'engrave' } | { kind: 'rank' } | { kind: 'equipment'; index: 0 | 1 | 2 } | { kind: 'potential'; stat: 'hp' | 'atk' | 'heal' };
 
 /**
  * return true when a>b
@@ -64,6 +66,11 @@ function applyPlanField(newPlan: GrowthPlan, field: string, value: unknown): Gro
     if (field === 'studentId') {
       newPlan.current.gear = 0;
       newPlan.target.gear = 0;
+      // Only some students can go past the normal EX skill cap
+      for (const side of [newPlan.current, newPlan.target]) {
+        side.ex = Math.min(side.ex, exMaxLevelOf(newPlan.studentId));
+        if (side.engrave !== undefined) side.engrave = Math.min(side.engrave, engraveMaxOf(newPlan.studentId));
+      }
     }
   }
   // Ensure target >= current
@@ -269,6 +276,8 @@ export const useGlobalStore = create<GlobalState>()(
         set((state) => {
           const next = { ...state.materialInventory };
           if (amount > 0) next[key] = amount;
+          // A stored 0 tells "none left" from "never entered", where the old recruit planner number still counts.
+          else if (key === PYROXENE_KEY) next[key] = 0;
           else delete next[key];
           return { materialInventory: next };
         }),

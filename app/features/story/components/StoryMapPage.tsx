@@ -10,10 +10,11 @@ import { categoryLabel, episodeRange, filterSeries } from '../logic/storyIndex';
 import { storyMapCopy } from '../logic/storyMapCopy';
 import { storyCopy } from '../logic/uiText';
 import type { StoryIndex, StoryLang } from '../logic/types';
-import { seriesPath, StoryLink, storyControlClass } from './StorySections';
+import { seriesPath, StoryLink } from './StorySections';
 import { StoryShell } from './StoryShell';
 import { useStoryIndex, useStoryLang } from './useStoryIndex';
 import { useStorySettings } from './useStorySettings';
+import { Select } from '~/components/ui/Select';
 
 const mapPositions = new Map<string, { y: number; expanded: string[] }>();
 const ARC_COLORS: Record<string, [string, string]> = {
@@ -350,17 +351,17 @@ export function StoryMapPage() {
             <p className="flex-1 text-[11px] leading-relaxed text-neutral-500 sm:text-xs dark:text-neutral-400">{m.hint}</p>
             <label className="flex shrink-0 items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
               {t.server}
-              <select
+              <Select
                 value={server}
                 onChange={(event) => setParams((previous) => new URLSearchParams(storyQuery(previous.toString(), { server: event.target.value })), { replace: true, preventScrollReset: true })}
-                className={storyControlClass}
+                size="md"
               >
                 {SERVERS.map((value) => (
                   <option key={value} value={value}>
                     {SERVER_LABELS[value]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           </div>
           <nav aria-label={t.parts} className="my-4 flex flex-wrap gap-x-4 border-y border-neutral-200 dark:border-neutral-700">

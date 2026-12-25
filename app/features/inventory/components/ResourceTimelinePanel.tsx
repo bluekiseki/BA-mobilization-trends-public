@@ -10,11 +10,12 @@ import { meanFromDist } from '~/utils/gachaEngine';
 import { getPercentileFromDist } from '~/utils/elephEligmaCalc';
 import ResourceTimelineChart, { getSourceMeta } from './ResourceTimelineChart';
 import { eventRowId, groupTimelineAnnotations, ResourceEventLogList } from './ResourceEventLog';
-import { ItemIcon } from '~/components/item/Icon';
-import type { EventData, IconData, IconInfo, IconInfos } from '~/types/plannerData';
+import { useGameDay } from '~/utils/displayTime';
+import type { IconInfo, IconInfos } from '~/types/plannerData';
 import { getLocalizeEtcName } from '~/utils/locale';
 import type { Locale } from '~/utils/i18n/config';
-import { getItemTypeFromKey } from '~/utils/itemType';
+import { getItemTypeFromKey, splitItemKey } from '~/utils/itemType';
+import type { ResourcePastPoint } from '~/features/inventory/logic/resourceTimeline';
 import type { ResourceProjection } from './useResourceProjection';
 
 // Weekly spend caps flagged on the chart (only the eligma-exchange coin today).
@@ -23,6 +24,8 @@ const ITEM_WEEKLY_LIMITS: Record<string, number> = {
 };
 
 interface ResourceTimelinePanelProps {
+  /** Settings that change the graph, between its title and the graph. */
+  controls: React.ReactNode;
   projection: ResourceProjection;
   /** Item whose detail card + chart is shown; falls back to the first tracked item. */
   selectedKey: string | null;
@@ -31,7 +34,6 @@ interface ResourceTimelinePanelProps {
   onSetPercentile: (v: number) => void;
   onSetUseMean: (v: boolean) => void;
   iconInfos: IconInfos | null;
-  iconData: IconData | null;
   locale: string;
   /** Rendered inside the container when the selected item is a student eleph. */
   studentPlansSection?: React.ReactNode;
@@ -39,9 +41,12 @@ interface ResourceTimelinePanelProps {
   optionalByDate?: Record<string, number>;
   /** A level the selected item should reach (goals without a deadline), drawn across the chart. */
   goalLine?: { value: number; label: string };
+  /** Past amounts of the selected item up to today, drawn before the projection. */
+  past?: ResourcePastPoint[];
 }
 
 export default function ResourceTimelinePanel({
+  controls,
   projection,
   selectedKey,
   gachaEligmaPercentile,
@@ -49,22 +54,22 @@ export default function ResourceTimelinePanel({
   onSetPercentile,
   onSetUseMean,
   iconInfos,
-  iconData,
   locale,
   studentPlansSection,
   optionalByDate,
   goalLine,
+  past,
 }: ResourceTimelinePanelProps) {
   const { t, i18n } = useTranslation('resources');
   const { t: t_ui } = useTranslation('ui');
+  const { t: t_planner } = useTranslation('planner');
+  const gameDay = useGameDay();
 
   const { trackingItems, timelines, annotations, planningTimelines, eventItemsByKey, distEligma } = projection;
 
   // ---------------------------------------------------------------------------
   // Helpers
   // ---------------------------------------------------------------------------
-
-  const eventData = useMemo(() => ({ icons: iconInfos ?? {} }) as unknown as EventData, [iconInfos]);
 
   const getLabelForKey = (key: string): string => {
     const ti = trackingItems.find((t) => t.key === key);
@@ -73,22 +78,14 @@ export default function ResourceTimelinePanel({
       if (loc) return loc;
       if (ti.label) return ti.label;
     }
-    const idx = key.lastIndexOf('_');
-    if (idx >= 0) {
-      const type = key.slice(0, idx);
-      const id = key.slice(idx + 1);
+    const parts = splitItemKey(key);
+    if (parts) {
+      const [type, id] = parts;
       const rec = iconInfos?.[type as keyof typeof iconInfos] as Record<string, IconInfo> | undefined;
       const loc = getLocalizeEtcName(rec?.[id]?.LocalizeEtc, i18n.language as Locale);
       if (loc) return loc;
     }
     return key;
-  };
-
-  const renderIcon = (key: string, twSize: 'sm' | 'md') => {
-    if (!iconData) return null;
-    const i = key.lastIndexOf('_');
-    if (i < 0) return null;
-    return <ItemIcon type={key.slice(0, i)} itemId={key.slice(i + 1)} amount={0} size={twSize === 'sm' ? 4 : 6} eventData={eventData} iconData={iconData} />;
   };
 
   const effectiveKey = selectedKey && timelines[selectedKey] ? selectedKey : (trackingItems[0]?.key ?? null);
@@ -124,6 +121,7 @@ export default function ResourceTimelinePanel({
   const hasBand = selectedTimeline ? selectedTimeline.some((p) => p.probabilistic || p.p10 !== p.p90) : false;
   // When band data exists, show the planning-percentile value; otherwise fall back to p50
   const lastPlanningValue = effectiveKey ? (hasBand ? planningTimelines[effectiveKey]?.at(-1)?.p50 : timelines[effectiveKey]?.at(-1)?.p50) : undefined;
+  const lastDate = selectedTimeline?.at(-1)?.date;
   const planningLabel = gachaEligmaUseMean ? t_ui('avg') : `P${gachaEligmaPercentile}`;
 
   // ---------------------------------------------------------------------------
@@ -140,18 +138,18 @@ export default function ResourceTimelinePanel({
 
         {/* Selected item */}
         {effectiveKey && timelines[effectiveKey] && (
-          <div className={`${studentPlansSection ? 'border-t border-neutral-100 dark:border-neutral-800 pt-3' : ''} space-y-4`}>
-            {/* Header: icon + label + final balance */}
-            <div className="flex items-center gap-2">
-              {renderIcon(effectiveKey, 'md')}
-              <span className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">{getLabelForKey(effectiveKey)}</span>
-              {lastPlanningValue !== undefined && (
-                <span className="ml-auto font-mono text-xs text-neutral-400 dark:text-neutral-500 tabular-nums">
-                  {hasBand && <span className="mr-0.5 text-neutral-300 dark:text-neutral-600">{planningLabel}</span>}
-                  {lastPlanningValue.toLocaleString()}
+          <div className={`${studentPlansSection ? 'border-t border-neutral-100 dark:border-neutral-800 pt-3' : ''} space-y-3`}>
+            {/* The balance at the end of the period; the sheet above already names the item */}
+            <div className="flex items-baseline justify-between gap-2">
+              <span className={sectionLabelCls}>{t_planner('outlook.title')}</span>
+              {lastPlanningValue !== undefined && lastDate && (
+                <span className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                  ~{gameDay(lastDate).slice(5).replace('-', '/')} {hasBand && planningLabel} <b className="text-neutral-900 dark:text-neutral-100">{Math.round(lastPlanningValue).toLocaleString()}</b>
                 </span>
               )}
             </div>
+
+            {controls}
 
             {/* Eligma: gacha simulation stats */}
             {isEligma && (
@@ -227,7 +225,6 @@ export default function ResourceTimelinePanel({
             {/* Timeline chart — full-bleed (breaks out of px-4 via -mx-4) */}
             <div className="-mx-4">
               <ResourceTimelineChart
-                label={getLabelForKey(effectiveKey)}
                 data={timelines[effectiveKey]}
                 weeklySpendLimit={ITEM_WEEKLY_LIMITS[effectiveKey]}
                 annotations={annotations[effectiveKey]}
@@ -236,6 +233,7 @@ export default function ResourceTimelinePanel({
                 resolveItemLabel={getLabelForKey}
                 optionalByDate={effectiveKey === selectedKey ? optionalByDate : undefined}
                 goalLine={effectiveKey === selectedKey ? goalLine : undefined}
+                past={effectiveKey === selectedKey ? past : undefined}
                 highlight={highlight}
               />
             </div>

@@ -1,19 +1,19 @@
 //'use client';
 
 import { useScheduleDay } from '~/utils/displayTime';
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useMemo, useEffect, useRef } from 'react';
 import 'rc-slider/assets/index.css';
 import type { GameServer, RaidInfo } from '~/types/data';
 import { GAMESERVER_LIST } from '~/types/data';
 import { difficultyInfo } from '~/components/raid/Difficulty';
 import { countRaidsByBossType, countRaidsByDifficulty, countRaidsByKind } from '~/features/raid-stats/charts/raidFacetCounts';
-import { CheckboxSelect, type CheckboxSelectOption } from '~/components/common/CheckboxSelect';
+import { CheckboxSelect, type CheckboxSelectOption } from '~/components/ui/CheckboxSelect';
 import { useTranslation } from 'react-i18next';
 import { FiChevronDown, FiChevronUp } from 'react-icons/fi';
 import { getTerrainLabel } from '~/components/raid/teran';
-import { NotesTip } from '~/components/common/NotesTip';
-import { ToggleButtonGroup } from '~/components/common/ToggleButtonGroup';
-import TooltipSlider from '~/components/common/HandleTooltip';
+import { InfoTip } from '~/components/ui/InfoTip';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
+import TooltipSlider from '~/components/ui/TooltipSlider';
 import { raidToStringDated, raidToStringTsx, type_translation_sorted, typecolor, useRaidDateSetting } from '~/components/raid/raidToString';
 import { useDataCache } from '~/hooks/cache';
 import type { Route } from './+types/ranking';
@@ -22,13 +22,15 @@ import type { AppHandle } from '~/types/link';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
 import { createLinkHreflang, createMetaDescriptor } from '~/components/shell/head';
 
-import { latestOnlyRaids, processRankingData } from '~/features/raid-stats/charts/ranking/processRankingData';
+import { latestOnlyRaids, processRankingData, type ProcessRankingInput } from '~/features/raid-stats/charts/ranking/processRankingData';
 import { RaidPicker, type RaidPickerOption } from '~/features/raid-stats/charts/ranking/RaidPicker';
 import { matchesRaidKind, type RaidKindSelect } from '~/features/raid-stats/charts/raidKind';
 import { BOSS_TYPES, getRaidArmorTypes, getBossTypeOptions, matchesBossType, type BossType, type BossTypeSelect } from '~/features/raid-stats/charts/bossType';
 import { RankingChart } from '~/features/raid-stats/charts/ranking/chart';
+import { useView3d } from '~/features/raid-stats/charts/view3d';
+import { ClientOnly } from '~/components/common/ClientOnly';
 import { PlayIcon, StopIcon } from '~/components/common/SvgIcons';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { getInstance } from '~/middleware/i18next';
 import { cdn } from '~/utils/cdn';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
@@ -36,6 +38,12 @@ import { getCurrentGlobalraid } from '~/data/globalRaidDates';
 import { type RecruitTypeFilter, type RankStudent, type TacticRoleFilter, type RawRatingData } from '~/features/raid-stats/charts/ranking/types';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
 import { alignCappedRanking, RANKING_LIMITS, type CappedRankingData, type RankingLimit } from '~/features/raid-stats/charts/ranking/rankLimits';
+import { Select } from '~/components/ui/Select';
+
+export { shouldRevalidateExceptView3d as shouldRevalidate } from '~/features/raid-stats/charts/view3d';
+
+// Loaded only when opened; it fetches three.js from the CDN itself
+const Ranking3D = lazy(() => import('~/features/raid-stats/charts/ranking/Ranking3D.client'));
 
 export function loader({ context, params }: LoaderFunctionArgs) {
   const { server } = params;
@@ -232,10 +240,10 @@ export default function RankingChartPage() {
   const cappedRanking = useMemo(() => (cappedData ? alignCappedRanking(cappedData, raidInfo) : null), [cappedData, raidInfo]);
   const filteredRatingData = rankLimit === 'platinum' ? rawRatingData : cappedRanking?.counts;
 
-  const processedData = useMemo(
+  const rankingInput = useMemo<ProcessRankingInput | null>(
     () =>
       filteredRatingData
-        ? processRankingData({
+        ? {
             rawRatingData: filteredRatingData,
             rankLimit: rankLimit === 'platinum' ? undefined : rankLimit,
             allStudents,
@@ -254,8 +262,8 @@ export default function RankingChartPage() {
             studentMap,
             isRelativeMode,
             svgWidth,
-          })
-        : [],
+          }
+        : null,
     [
       filteredRatingData,
       rankLimit,
@@ -277,6 +285,8 @@ export default function RankingChartPage() {
       svgWidth,
     ],
   );
+  const processedData = useMemo(() => (rankingInput ? processRankingData(rankingInput) : []), [rankingInput]);
+  const view3d = useView3d();
 
   // Create marks for the slider
   // const raidIds = Object.keys(raidInfo).map(Number).filter(id => !isNaN(id));
@@ -386,7 +396,8 @@ export default function RankingChartPage() {
 
   // animation
   useEffect(() => {
-    if (!isPlaying || !filteredRaidInfoByDifficulty.length) {
+    // The 3D view covers the play button, so the playback waits until it is closed
+    if (!isPlaying || view3d.isOpen || !filteredRaidInfoByDifficulty.length) {
       return;
     }
 
@@ -403,7 +414,7 @@ export default function RankingChartPage() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [isPlaying, filteredRaidInfoByDifficulty]);
+  }, [isPlaying, view3d.isOpen, filteredRaidInfoByDifficulty]);
 
   return (
     <div data-component-name="RankingChartPage" className="flex flex-col items-center justify-center py-6">
@@ -417,7 +428,7 @@ export default function RankingChartPage() {
             <h3 className="text-base mb-2 font-semibold text-neutral-800 dark:text-white">{t('control.display_mode')}</h3>
             <div className="flex flex-col sm:flex-row items-center gap-1">
               <div className="flex justify-between items-center w-full px-1 ">
-                <ToggleButtonGroup
+                <SegmentedToggle
                   label={t('control.bar_option.name')}
                   options={[
                     { value: true, label: t_ui('max') },
@@ -426,12 +437,12 @@ export default function RankingChartPage() {
                       label: t('control.bar_option.absolute'),
                     },
                   ]}
-                  selectedValue={isRelativeMode}
-                  onSelect={(val) => setIsRelativeMode(val)}
+                  value={isRelativeMode}
+                  onChange={setIsRelativeMode}
                 />
               </div>
               <div className="flex justify-between items-center w-full  px-1">
-                <ToggleButtonGroup
+                <SegmentedToggle
                   label={t('control.sum_option.name')}
                   options={[
                     {
@@ -443,8 +454,8 @@ export default function RankingChartPage() {
                       label: t_ui('avg'),
                     },
                   ]}
-                  selectedValue={displayMode}
-                  onSelect={(val) => setDisplayMode(val as 'total' | 'average')}
+                  value={displayMode}
+                  onChange={setDisplayMode}
                 />
               </div>
             </div>
@@ -458,14 +469,15 @@ export default function RankingChartPage() {
                 <label htmlFor="ranking-limit" className="text-sm font-medium text-neutral-700 dark:text-neutral-300 whitespace-nowrap">
                   {t_rank('rankLimit')}
                 </label>
-                <select
+                <Select
                   id="ranking-limit"
                   value={rankLimit}
                   onChange={(event) => {
                     const next = RANKING_LIMITS.find((limit) => String(limit) === event.target.value);
                     setRankLimit(next ?? 'platinum');
                   }}
-                  className="w-full rounded-md border border-neutral-300 p-1 text-sm dark:border-neutral-600 dark:bg-neutral-700 dark:text-white sm:w-auto"
+                  size="md"
+                  className="w-full sm:w-auto"
                 >
                   <option value="platinum">{t_rank('rankPlatinum')}</option>
                   {RANKING_LIMITS.map((limit) => (
@@ -473,38 +485,28 @@ export default function RankingChartPage() {
                       {t_rank('rankTop', { rank: limit.toLocaleString(locale) })}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
               <div className="flex flex-col items-start gap-1 min-w-0 sm:flex-row sm:items-center sm:gap-2 py-0.5">
                 <label htmlFor="student-type-select" className="text-sm font-medium text-neutral-700 dark:text-neutral-300 whitespace-nowrap">
                   {t('control.rank')}
                 </label>
-                <select
-                  id="student-type-select"
-                  value={selectedStudentType}
-                  onChange={(e) => setSelectedStudentType(e.target.value)}
-                  className="w-full sm:w-auto p-1 border border-neutral-300 dark:border-neutral-600 rounded-md text-sm ios-compact-14 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-neutral-700 dark:text-white"
-                >
+                <Select id="student-type-select" value={selectedStudentType} onChange={(e) => setSelectedStudentType(e.target.value)} size="md" className="w-full sm:w-auto ios-compact-14">
                   <option value="All">{t_ui('all')}</option>
                   <option value="Normal">{t('control.rank_normal')}</option>
                   <option value="Helper">{t('control.rank_assist')}</option>
-                </select>
+                </Select>
               </div>
 
               <div className="flex flex-col items-start gap-1 min-w-0 sm:flex-row sm:items-center sm:gap-2 py-0.5">
                 <label htmlFor="squad-type-select" className="text-sm font-medium text-neutral-700 dark:text-neutral-300 whitespace-nowrap">
                   {t('control.squad_type')}
                 </label>
-                <select
-                  id="squad-type-select"
-                  value={selectedSquadType}
-                  onChange={(e) => setSelectedSquadType(e.target.value)}
-                  className="w-full sm:w-auto p-1 border border-neutral-300 dark:border-neutral-600 rounded-md text-sm ios-compact-14 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-neutral-700 dark:text-white"
-                >
+                <Select id="squad-type-select" value={selectedSquadType} onChange={(e) => setSelectedSquadType(e.target.value)} size="md" className="w-full sm:w-auto ios-compact-14">
                   <option value="All">{t_ui('all')}</option>
                   <option value="Main">{t_g('squad_type.main')}</option>
                   <option value="Support">{t_g('squad_type.support')}</option>
-                </select>
+                </Select>
               </div>
 
               <div className="flex flex-col items-start gap-1 min-w-0 sm:flex-row sm:items-center sm:gap-2 py-0.5">
@@ -584,9 +586,10 @@ export default function RankingChartPage() {
             type="button"
             onClick={() => setShowMoreOptions((open) => !open)}
             aria-expanded={showMoreOptions}
-            className="text-xs font-medium text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+            className="flex items-center gap-1 text-xs font-medium text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
           >
             {showMoreOptions ? t('control.less') : t('control.more')}
+            {showMoreOptions ? <FiChevronUp aria-hidden="true" className="h-4 w-4" /> : <FiChevronDown aria-hidden="true" className="h-4 w-4" />}
           </button>
           {showMoreOptions && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-neutral-200 pt-2 dark:border-neutral-700">
@@ -611,7 +614,7 @@ export default function RankingChartPage() {
                   <input type="checkbox" checked={weightGrandAssault} disabled={onlyTotalAssault} onChange={(event) => setWeightGrandAssault(event.target.checked)} />
                   {t('control.grand_weight')}
                 </label>
-                <NotesTip label={t('control.grand_weight')} notes={[t('control.grand_weight_desc')]} />
+                <InfoTip label={t('control.grand_weight')} text={t('control.grand_weight_desc')} />
               </div>
               <div className="flex items-center gap-1.5">
                 <label className="flex items-center gap-1.5 text-sm text-neutral-700 dark:text-neutral-300">
@@ -816,6 +819,13 @@ export default function RankingChartPage() {
           </>
         )}
       </div>
+      {view3d.isOpen && rankingInput && processedData.length > 0 && (
+        <ClientOnly>
+          <Suspense fallback={null}>
+            <Ranking3D input={rankingInput} ranking={processedData} onClose={view3d.close} />
+          </Suspense>
+        </ClientOnly>
+      )}
     </div>
   );
 }

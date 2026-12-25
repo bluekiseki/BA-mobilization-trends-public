@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { setAutoIncomeMode, useAutoIncomeSettings } from '~/store/planner/autoEventIncomeSettings';
+import { chooseAutoIncomeMode, useAutoIncomeSettings } from '~/store/planner/autoEventIncomeSettings';
 import type { AutoIncomeMode } from '~/store/planner/useAutoEventIncomeStore';
 import { ASSUMABLE_INCOME_SOURCES, isIncomeAssumed, type IncomeAssumptions as Assumptions } from '~/utils/itemOutlook';
 
@@ -20,7 +20,7 @@ export function IncomeAssumptions({ assumptions, onChange, onOpenAutoSettings }:
   const { t } = useTranslation(['resources', 'planner']);
   // The auto estimate is a trial; off, the saved event plans count.
   const { mode: autoMode } = useAutoIncomeSettings();
-  const setAutoMode = setAutoIncomeMode;
+  const setAutoMode = chooseAutoIncomeMode;
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">{t('assumeAll.eventTitle')}</span>

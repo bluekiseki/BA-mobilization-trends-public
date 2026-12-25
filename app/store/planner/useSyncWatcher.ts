@@ -11,6 +11,7 @@ import { getRaidHistorySyncValue, useRaidHistoryStore } from './useRaidHistorySt
 import { getRaidPlanSyncValue, useRaidPlanStore } from './useRaidPlanStore';
 import { getGachaHistorySyncValue, useGachaHistoryStore } from './useGachaHistoryStore';
 import { resumeDeferredSyncRetry, useSyncStore } from '../syncStore';
+import { watchLegacyPyroxene } from './migrateLegacyPyroxene';
 
 const STALE_THRESHOLD_MS = 5 * 60 * 1000; // Resync if idle for more than 5 minutes
 
@@ -112,6 +113,8 @@ export function useSyncWatcher() {
     };
     window.addEventListener(PROFILE_STORAGE_EVENT, onStorage);
     const stopInteractions = watchHistoryInteractions(editHistory, document);
+    // After the subscriptions above, so the copied amount is synced like any other change.
+    const stopPyroxeneMigration = watchLegacyPyroxene();
 
     // Automatically refresh stale data when the tab becomes active again
     // Automatically apply changes when returning to the PC tab after editing on mobile
@@ -130,6 +133,7 @@ export function useSyncWatcher() {
     return () => {
       window.removeEventListener(PROFILE_STORAGE_EVENT, onStorage);
       stopInteractions();
+      stopPyroxeneMigration();
       unsubs.forEach((u) => u());
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };

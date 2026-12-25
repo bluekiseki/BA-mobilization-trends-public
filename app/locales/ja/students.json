@@ -157,6 +157,9 @@
     "dimUnrecruited": "未所持を薄く表示"
   },
   "planViews": {
+    "planOverview": "編成計画の状況",
+    "unplanned": "編成なし",
+    "partyCount": "{{count}}編成",
     "contentMatrix": "コンテンツ別の目標表",
     "cards": "カード",
     "content": "コンテンツ別",

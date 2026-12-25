@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { Locale } from '~/utils/i18n/config';
 import { formatMissionDescription, getMissionStages } from '../../../utils/missionDescription';
 import { getLocalizeEtcName } from '../../../utils/locale';
+import { Button } from '~/components/ui/Button';
 
 interface MissionPlannerProps {
   eventId: number;
@@ -72,12 +73,10 @@ export const MissionPlanner = ({ eventId, eventData, iconData }: MissionPlannerP
             <span className="text-sm text-neutral-600 dark:text-neutral-400">{t('mission.unitDay')}</span>
           </div>
           <div className="flex justify-end gap-2">
-            <button onClick={handleSelectAll} className="bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 text-white text-xs font-bold py-1 px-3 rounded-md">
+            <Button onClick={handleSelectAll} variant="primary">
               {t('mission.clearAll')}
-            </button>
-            <button onClick={handleDeselectAll} className="bg-neutral-400 hover:bg-neutral-500 dark:bg-neutral-600 dark:hover:bg-neutral-700 text-white text-xs font-bold py-1 px-3 rounded-md">
-              {t_ui('deselectAll')}
-            </button>
+            </Button>
+            <Button onClick={handleDeselectAll}>{t_ui('deselectAll')}</Button>
           </div>
         </div>
         <div className="divide-y dark:divide-neutral-700 overflow-y-auto pr-2">

@@ -29,7 +29,7 @@ export function ChipIconFilter() {
   );
 }
 
-/** An item icon inside a filter chip: plain when the chip is picked, an inner outline when it is not. */
-export function ChipItemIcon({ picked, children }: { picked: boolean; children: ReactNode }) {
-  return <span className={`pointer-events-none shrink-0 ${NO_TILE} ${picked ? '' : OUTLINE_ONLY}`}>{children}</span>;
+/** An item icon inside a filter chip: plain when the chip is picked, an inner outline when it is not (unless `alwaysColored`). */
+export function ChipItemIcon({ picked, alwaysColored = false, children }: { picked: boolean; alwaysColored?: boolean; children: ReactNode }) {
+  return <span className={`pointer-events-none shrink-0 ${NO_TILE} ${picked || alwaysColored ? '' : OUTLINE_ONLY}`}>{children}</span>;
 }

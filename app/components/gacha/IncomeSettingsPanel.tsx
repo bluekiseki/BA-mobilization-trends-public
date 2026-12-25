@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { FaGem, FaToggleOn, FaToggleOff, FaBolt, FaTrophy, FaPlusCircle, FaTrash } from 'react-icons/fa';
 import { PVP_REWARDS, type CustomIncome } from '~/utils/pyroxeneCalc';
 import type { PyroxeneConfig } from './pyroxeneConfigOld';
-import { CustomNumberInput } from '../common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
+import { Button } from '~/components/ui/Button';
 
 interface Props {
   config: PyroxeneConfig & { customIncomes?: CustomIncome[] };
@@ -87,7 +88,7 @@ export default function IncomeSettingsPanel({ config, setConfig, includeGacha, o
             </label>
             <div className="flex items-center gap-1 ml-auto">
               <FaPlusCircle className="text-neutral-300 dark:text-neutral-600" />
-              <CustomNumberInput
+              <PlainNumberInput
                 className="w-20 border dark:border-neutral-700 rounded px-2 py-1 text-xs bg-neutral-50 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-100 text-right outline-none"
                 placeholder={t('settings.extra_placeholder')}
                 value={config.monthlyExtraGem || 0}
@@ -181,15 +182,15 @@ export default function IncomeSettingsPanel({ config, setConfig, includeGacha, o
             value={newCustomTitle}
             onChange={(e) => setNewCustomTitle(e.target.value)}
           />
-          <CustomNumberInput
+          <PlainNumberInput
             className="w-24 border dark:border-neutral-700 rounded px-2 py-1.5 bg-neutral-50 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-100 outline-none text-right"
             placeholder={t('settings.custom_income_amount')}
             value={newCustomAmount || null}
             onChange={(val) => setNewCustomAmount(Number(val))}
           />
-          <button onClick={handleAdd} className="bg-blue-500 hover:bg-blue-600 text-white font-bold py-1.5 px-3 rounded transition-colors">
+          <Button onClick={handleAdd} variant="primary">
             {t_ui('add')}
-          </button>
+          </Button>
         </div>
         {config.customIncomes && config.customIncomes.length > 0 && (
           <div className="mt-3 space-y-1.5 max-h-24 overflow-y-auto custom-scrollbar">

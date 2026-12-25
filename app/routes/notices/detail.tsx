@@ -16,6 +16,7 @@ import { decodeHtmlEntities } from '~/utils/decodeHtmlEntities';
 import { parseImageLine } from '~/features/notices/notices';
 import { NoticeImg } from '~/features/notices/NoticeImg';
 import { NOTICES_CACHE_CONTROL } from '~/utils/cacheControl';
+import { Button } from '~/components/ui/Button';
 
 interface NoticePost {
   post_id: string;
@@ -343,16 +344,9 @@ export default function NoticeDetail() {
                 >
                   {currentPost.url}
                 </a>
-                <button
-                  onClick={handleCopyLink}
-                  className={`shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-lg transition-all ${
-                    copied
-                      ? 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400'
-                      : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 hover:bg-blue-100 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400'
-                  }`}
-                >
+                <Button onClick={handleCopyLink} className="shrink-0">
                   {copied ? t_ui('copied') : t_ui('copy')}
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -384,12 +378,9 @@ export default function NoticeDetail() {
                 <span className="text-green-600 dark:text-green-400">+{diffStats.addedChars}</span>
                 <span className="text-red-600 dark:text-red-400">-{diffStats.removedChars}</span>
               </div>
-              <button
-                onClick={() => setDiffMode((v) => !v)}
-                className="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-neutral-200 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 hover:bg-blue-100 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-all"
-              >
+              <Button onClick={() => setDiffMode((v) => !v)} className="shrink-0">
                 {diffMode ? t('viewFull') : t('viewDiff')}
-              </button>
+              </Button>
             </div>
           )}
 

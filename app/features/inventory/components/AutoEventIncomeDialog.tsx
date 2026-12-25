@@ -2,21 +2,23 @@ import { Fragment, useCallback, useMemo, useRef, useState, type CSSProperties, t
 import { localDateOf } from '~/features/inventory/logic/plannerDate';
 import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
 import { useTranslation } from 'react-i18next';
-import { FaTimes } from 'react-icons/fa';
 import { FaChevronDown } from 'react-icons/fa6';
 import type { ParseKeys } from 'i18next';
 import type { AutoIncomePlanRow, AutoIncomeResult, AutoIncomeStrategy } from '~/features/event-planner/logic/eventAutoIncome';
 import { renderSourceLabel } from '~/features/event-planner/logic/sourceLabel';
 import { getLocalizeEtcName } from '~/utils/locale';
 import type { Locale } from '~/utils/i18n/config';
+import { formatNumber } from '~/utils/materialTable';
 import { SHOP_GOODS_KINDS, type ShopGoodsKind } from '~/features/event-planner/logic/shopPurchaseAll';
 import { TYPE_DISPLAY_ORDER, type ResourceEntry } from '~/features/inventory/logic/inventoryDashboard';
 import { useAutoEventIncome, type AutoIncomeRow } from '~/hooks/useAutoEventIncome';
-import { AutoIncomeApFields, SELECT_CLASS } from '~/features/inventory/components/AutoIncomeApFields';
+import { AutoIncomeApFields } from '~/features/inventory/components/AutoIncomeApFields';
+import { Dialog } from '~/components/ui/Dialog';
 import { useOutsideClick } from '~/hooks/useOutsideClick';
 import { getAutoIncomeSettings, setAutoIncomeIncluded, setAutoIncomeMode, useAutoIncomeSettings } from '~/store/planner/autoEventIncomeSettings';
 import { useAutoEventIncomeStore } from '~/store/planner/useAutoEventIncomeStore';
 import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
+import { Select } from '~/components/ui/Select';
 
 const STRATEGIES: readonly AutoIncomeStrategy[] = ['fixedOnly', 'repeat'];
 const ITEM_ICON_SIZE = 9;
@@ -93,10 +95,18 @@ export function AutoEventIncomeDialog({ events, today, now, getTitle, entries, r
   const includedCount = pickable.filter((row) => row.included).length;
   // Picking an event turns the estimate on and unpicking the last one turns it off, so no separate switch is needed.
   const include = (eventIds: readonly number[], value: boolean) => {
+    const others = allRows.filter((row) => !eventIds.includes(row.eventId));
+    if (mode === 'off' && value) {
+      // The mode picks untouched events by default; turned on from here, it estimates only what was picked.
+      const { included } = getAutoIncomeSettings();
+      setAutoIncomeIncluded(
+        others.filter((row) => !row.hasPlan && included[row.eventId] === undefined).map((row) => row.eventId),
+        false,
+      );
+    }
     setAutoIncomeIncluded(eventIds, value);
-    const anyLeft = Object.values(getAutoIncomeSettings().included).some(Boolean);
     if (mode === 'off' && value) setAutoIncomeMode('unplanned');
-    else if (mode === 'unplanned' && !anyLeft) setAutoIncomeMode('off');
+    else if (mode === 'unplanned' && !value && !others.some((row) => row.included)) setAutoIncomeMode('off');
   };
   const entriesByKey = useMemo(() => new Map(entries.map((entry) => [entry.key, entry])), [entries]);
   // One column per kind of shop goods any picked event sells.
@@ -119,105 +129,92 @@ export function AutoEventIncomeDialog({ events, today, now, getTitle, entries, r
 
   const heading = focusId && rows[0] ? getTitle(rows[0].item) : t('inventory.autoIncome.title');
   return (
-    <div className="fixed inset-0 z-[250] bg-black/30 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
-      <div
-        className={`relative w-full sm:max-w-6xl ${focusId ? 'max-h-[85vh]' : 'h-[95vh] sm:h-[85vh]'} bg-white dark:bg-neutral-900 border-t sm:border border-neutral-200 dark:border-neutral-700 rounded-t-xl sm:rounded-lg flex flex-col overflow-hidden`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between gap-3 p-4 pb-3 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
-          <h2 className="truncate text-sm font-semibold text-neutral-800 dark:text-neutral-100" title={heading}>
-            {heading}
-          </h2>
-          <button onClick={onClose} className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200" aria-label={t('ui:close')}>
-            <FaTimes size={14} />
-          </button>
-        </div>
-        {/* One scroller for settings and table: the settings scroll away on short screens, and as blocks they keep the
-            visible width (pinned left) while the wide table scrolls sideways. */}
-        <div className="flex-1 overflow-auto">
-          <div className="sticky left-0 flex flex-col gap-2 px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 text-xs text-neutral-700 dark:text-neutral-200">
-            {!focusId && <p>{t('inventory.autoIncome.intro')}</p>}
-            {!focusId && (
-              <>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <AutoIncomeApFields />
-                </div>
-                <p className="text-neutral-500 dark:text-neutral-400">{t('inventory.autoIncome.fixedOnlyNote')}</p>
-                <p className="text-neutral-500 dark:text-neutral-400">{t('inventory.autoIncome.strategyNote')}</p>
-                <p className="text-neutral-500 dark:text-neutral-400">{t('inventory.autoIncome.defaultsNote')}</p>
-                <p className="text-neutral-500 dark:text-neutral-400">{t('inventory.autoIncome.bonus')}</p>
-                <p className="text-amber-700 dark:text-amber-400">{t('inventory.autoIncome.trialNote')}</p>
-              </>
-            )}
-          </div>
-          {rows.length === 0 ? (
-            <p className="px-4 py-6 text-sm text-neutral-500 dark:text-neutral-400">{t('inventory.autoIncome.empty')}</p>
-          ) : (
-            <table className="min-w-full text-xs text-neutral-700 dark:text-neutral-200 whitespace-nowrap">
-              <thead className="sticky top-0 z-10 bg-neutral-50 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400">
-                <tr className="text-left">
-                  <th className={`${CELL} sticky left-0 z-20 bg-neutral-50 dark:bg-neutral-800`}>
-                    <label className="flex items-center gap-2">
-                      <GroupCheckbox
-                        state={checkState(includedCount, pickable.length)}
-                        onChange={(checked) =>
-                          include(
-                            pickable.map((row) => row.eventId),
-                            checked,
-                          )
-                        }
-                        label={t(includedCount === pickable.length ? 'ui:deselectAll' : 'ui:selectAll')}
-                      />
-                      {t('game:event')}
-                      <span className="tabular-nums font-normal">
-                        {includedCount}/{pickable.length}
-                      </span>
-                    </label>
-                  </th>
-                  <th className={CELL}>{t('ui.simulationStrategy')}</th>
-                  <th className={CELL}>{t('dice_race.targetItem')}</th>
-                  <th className={`${CELL} text-right`}>{t('ui.studentBonus')}</th>
-                  <th className={CELL}>{t('inventory.autoIncome.pyroRefills')}</th>
-                  <th className={CELL}>{t('game:tacticalChallenge')}</th>
-                  <th className={`${CELL} text-right`}>{t('ui.resourceEfficiencyPlanSpent')}</th>
-                  <th className={CELL}>{t('ui.resourceEfficiencyExpectedAmount')}</th>
-                  {shopKinds.map((kind) => {
-                    const withKind = kindRows(kind);
-                    return (
-                      <th key={kind} className={`${CELL} text-center`}>
-                        <label className="flex flex-col items-center gap-0.5">
-                          {kindLabel(kind)}
-                          <GroupCheckbox
-                            state={checkState(withKind.filter((row) => isKindChecked(row, kind)).length, withKind.length)}
-                            onChange={(checked) => setKindForAll(kind, checked)}
-                            label={kindLabel(kind)}
-                          />
-                        </label>
-                      </th>
-                    );
-                  })}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                {rows.map((row) => (
-                  <EventRow
-                    key={row.item.id}
-                    row={row}
-                    title={getTitle(row.item)}
-                    entriesByKey={entriesByKey}
-                    shopKinds={shopKinds}
-                    strategyLabel={strategyLabel}
-                    kindLabel={kindLabel}
-                    renderItemIcon={renderItemIcon}
-                    onInclude={(value) => include([row.eventId], value)}
-                  />
-                ))}
-              </tbody>
-            </table>
+    <Dialog title={heading} className={`sm:max-w-6xl ${focusId ? 'max-h-[85vh]' : 'h-[95vh] sm:h-[85vh]'}`} onClose={onClose}>
+      {/* One scroller for settings and table: the settings scroll away on short screens, and as blocks they keep the
+        visible width (pinned left) while the wide table scrolls sideways. */}
+      <div className="flex-1 overflow-auto">
+        <div className="sticky left-0 flex flex-col gap-2 px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 text-xs text-neutral-700 dark:text-neutral-200">
+          {!focusId && <p>{t('inventory.autoIncome.intro')}</p>}
+          {!focusId && (
+            <>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <AutoIncomeApFields />
+              </div>
+              <p className="text-neutral-500 dark:text-neutral-400">{t('inventory.autoIncome.fixedOnlyNote')}</p>
+              <p className="text-neutral-500 dark:text-neutral-400">{t('inventory.autoIncome.strategyNote')}</p>
+              <p className="text-neutral-500 dark:text-neutral-400">{t('inventory.autoIncome.defaultsNote')}</p>
+              <p className="text-neutral-500 dark:text-neutral-400">{t('inventory.autoIncome.bonus')}</p>
+              <p className="text-amber-700 dark:text-amber-400">{t('inventory.autoIncome.trialNote')}</p>
+            </>
           )}
         </div>
+        {rows.length === 0 ? (
+          <p className="px-4 py-6 text-sm text-neutral-500 dark:text-neutral-400">{t('inventory.autoIncome.empty')}</p>
+        ) : (
+          <table className="min-w-full text-xs text-neutral-700 dark:text-neutral-200 whitespace-nowrap">
+            <thead className="sticky top-0 z-10 bg-neutral-50 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400">
+              <tr className="text-left">
+                <th className={`${CELL} sticky left-0 z-20 bg-neutral-50 dark:bg-neutral-800`}>
+                  <label className="flex items-center gap-2">
+                    <GroupCheckbox
+                      state={checkState(includedCount, pickable.length)}
+                      onChange={(checked) =>
+                        include(
+                          pickable.map((row) => row.eventId),
+                          checked,
+                        )
+                      }
+                      label={t(includedCount === pickable.length ? 'ui:deselectAll' : 'ui:selectAll')}
+                    />
+                    {t('game:event')}
+                    <span className="tabular-nums font-normal">
+                      {includedCount}/{pickable.length}
+                    </span>
+                  </label>
+                </th>
+                <th className={CELL}>{t('ui.simulationStrategy')}</th>
+                <th className={CELL}>{t('dice_race.targetItem')}</th>
+                <th className={`${CELL} text-right`}>{t('ui.studentBonus')}</th>
+                <th className={CELL}>{t('inventory.autoIncome.pyroRefills')}</th>
+                <th className={CELL}>{t('game:tacticalChallenge')}</th>
+                <th className={`${CELL} text-right`}>{t('ui.resourceEfficiencyPlanSpent')}</th>
+                <th className={CELL}>{t('ui.resourceEfficiencyExpectedAmount')}</th>
+                {shopKinds.map((kind) => {
+                  const withKind = kindRows(kind);
+                  return (
+                    <th key={kind} className={`${CELL} text-center`}>
+                      <label className="flex flex-col items-center gap-0.5">
+                        {kindLabel(kind)}
+                        <GroupCheckbox
+                          state={checkState(withKind.filter((row) => isKindChecked(row, kind)).length, withKind.length)}
+                          onChange={(checked) => setKindForAll(kind, checked)}
+                          label={kindLabel(kind)}
+                        />
+                      </label>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+              {rows.map((row) => (
+                <EventRow
+                  key={row.item.id}
+                  row={row}
+                  title={getTitle(row.item)}
+                  entriesByKey={entriesByKey}
+                  shopKinds={shopKinds}
+                  strategyLabel={strategyLabel}
+                  kindLabel={kindLabel}
+                  renderItemIcon={renderItemIcon}
+                  onInclude={(value) => include([row.eventId], value)}
+                />
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -274,11 +271,8 @@ function ItemList({ items, renderItemIcon }: { items: readonly [string, number][
   );
 }
 
-/** Runs and AP as the event planner's plan list shows them: whole runs, a fraction only below ten. */
 /** One value, or `low–high` when the weeks an event runs in differ. */
 const rangeLabel = ([low, high]: readonly [number, number]) => (low === high ? String(low) : `${low}–${high}`);
-
-const formatCount = (count: number) => (count >= 10 ? Math.round(count) : Math.round(count * 10) / 10).toLocaleString();
 
 /** Where the plan spends AP and currencies: first clears, each stage or activity with its runs, purchases per currency. */
 function PlanRowsList({ result }: { result: AutoIncomeResult }) {
@@ -302,7 +296,7 @@ function PlanRowsList({ result }: { result: AutoIncomeResult }) {
             <span className="truncate" title={text}>
               {text}
             </span>
-            <span className="text-right">{row.kind === 'clear' ? '–' : formatCount(row.count)}</span>
+            <span className="text-right">{row.kind === 'clear' ? '–' : formatNumber(row.count)}</span>
             <span className="text-right">{row.ap >= 0.5 ? Math.round(row.ap).toLocaleString() : '–'}</span>
           </Fragment>
         );
@@ -347,7 +341,16 @@ function TargetPicker({ value, targets, label, kindLabel, renderItemIcon, onChan
     setStyle(below >= 240 ? { left, top: rect.bottom + 4, maxHeight: below - 12 } : { left, bottom: window.innerHeight - rect.top + 4, maxHeight: rect.top - 12 });
   };
   return (
-    <span ref={ref} className="relative">
+    <span
+      ref={ref}
+      className="relative"
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !style) return;
+        // Escape closes the list first, not the dialog.
+        e.stopPropagation();
+        close();
+      }}
+    >
       <button
         type="button"
         onClick={(e) => toggle(e.currentTarget)}
@@ -447,13 +450,13 @@ function EventRow({ row, title, entriesByKey, shopKinds, strategyLabel, kindLabe
         ) : (
           <>
             <td className={CELL}>
-              <select value={settings.strategy} onChange={(e) => updateEvent(eventId, { strategy: e.target.value as AutoIncomeStrategy })} className={SELECT_CLASS}>
+              <Select value={settings.strategy} onChange={(e) => updateEvent(eventId, { strategy: e.target.value as AutoIncomeStrategy })}>
                 {STRATEGIES.map((strategy) => (
                   <option key={strategy} value={strategy}>
                     {strategyLabel(strategy)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </td>
             <td className={CELL}>
               {settings.strategy === 'repeat' ? (

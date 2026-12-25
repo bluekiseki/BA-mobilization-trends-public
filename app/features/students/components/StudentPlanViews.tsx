@@ -17,6 +17,7 @@ import type { GrowthPlan } from '~/types/growthPlan';
 import { useRaidPlanLayout } from '~/features/raid-stats/live/RaidPlanSection';
 import type { RaidOption } from '~/features/my/raids/RaidHistoryTable';
 import { RaidPlanNeeds } from './RaidPlanNeeds';
+import { PlanOverview } from './PlanOverview';
 import { CurrentLockToggle } from '~/components/student/CurrentLockToggle';
 
 export type PlanView = 'table' | 'content';
@@ -64,6 +65,7 @@ export function StudentPlanViews({
     return (
       <div className="space-y-6">
         {planLayout.addBar}
+        <PlanOverview raidOptions={raidOptions} shownIds={shownIds} server={planLayout.server} matchesOption={planLayout.matchesOption} matchesPlan={planLayout.matchesPlan} />
         <ContentGroupedStudentView
           contentItems={contentItems}
           growthPlans={growthPlans}

@@ -351,6 +351,7 @@ const INCOME_LABELS: Record<IncomeKind, { labelKey: string; param?: 'title' | 'b
   farming: { labelKey: 'resources:eventLabels.title', param: 'title' },
   bounty: { labelKey: 'resources:eventLabels.title', param: 'title' },
   scrimmage: { labelKey: 'resources:eventLabels.title', param: 'title' },
+  relay: { labelKey: 'resources:eventLabels.title', param: 'title' },
 };
 
 /** Dated lump sums from expected income (event plans, assumed shop/raid/multifloor rewards) for any item. */

@@ -2,6 +2,8 @@ import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TreasureReward, TreasureRound } from '~/types/plannerData';
 import { placeTreasures } from '~/features/event-planner/logic/treasureSim';
+import { Button } from '~/components/ui/Button';
+import { useDialogKeys } from '~/hooks/useDialogKeys';
 
 interface InteractiveSimulatorProps {
   roundData: TreasureRound;
@@ -65,6 +67,8 @@ export const InteractiveSimulator = ({ roundData, treasureRewards, onComplete, o
   const isGoalMet = uniqueTreasuresInRound.every((t) => (foundTreasureCounts[t.treasureId] || 0) === t.total);
 
   const treasureColors = useMemo(() => ['#60a5fa', '#4ade80', '#f87171', '#c084fc', '#f472b6', '#818cf8', '#2dd4bf', '#facc15'], []);
+
+  useDialogKeys(true, onClose);
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 p-4">
@@ -194,16 +198,12 @@ export const InteractiveSimulator = ({ roundData, treasureRewards, onComplete, o
           </div>
 
           <div className="mt-auto pt-4">
-            <button onClick={onClose} className="w-full bg-neutral-300 dark:bg-neutral-600 dark:hover:bg-neutral-700 px-4 py-2 rounded-md text-sm mb-2">
+            <Button onClick={onClose} size="md" className="w-full mb-2">
               {t_ui('cancel')}
-            </button>
-            <button
-              onClick={() => onComplete(openedCells.size)}
-              disabled={!isGoalMet}
-              className="w-full bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm disabled:bg-neutral-400 dark:disabled:bg-neutral-500"
-            >
+            </Button>
+            <Button onClick={() => onComplete(openedCells.size)} disabled={!isGoalMet} variant="primary" size="md" className="w-full">
               {isGoalMet ? t('saveResult', { count: openedCells.size }) : t('goalFindAll')}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

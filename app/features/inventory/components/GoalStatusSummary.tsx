@@ -12,6 +12,7 @@ export interface StudentGoalStatus {
   requiredEleph: number;
   naturalEleph: number;
   elephShortfall: number;
+  /** 0 with a shortfall: the plan does not use Eligma, so the pieces stay missing. */
   eligmaCost: number;
   eligmaBalanceAfter?: number;
   status: 'on_track' | 'covered_by_eligma' | 'at_risk' | 'no_deadline';
@@ -46,6 +47,7 @@ function statusClassName(status: StudentGoalStatus['status']): string {
 export function GoalStatusSummary({ statuses, tacticalCoinStatus, studentsRecord, onSelectResource }: GoalStatusSummaryProps) {
   const { t } = useTranslation('resources');
   const { t: t_ui } = useTranslation('ui');
+  const { t: t_planner } = useTranslation('planner');
 
   const noDeadlineLabel = t('planStatus.noDeadlineDate');
 
@@ -122,13 +124,15 @@ export function GoalStatusSummary({ statuses, tacticalCoinStatus, studentsRecord
                     {status.elephShortfall > 0 ? (
                       <>
                         <div className="flex justify-between gap-2">
-                          <span className="text-neutral-500 dark:text-neutral-400">{t('planStatus.needsFromEligma')}</span>
+                          <span className="text-neutral-500 dark:text-neutral-400">{status.eligmaCost > 0 ? t('planStatus.needsFromEligma') : t_planner('equipment.summaryTabRemaining')}</span>
                           <span className="font-mono font-semibold text-neutral-800 dark:text-neutral-100">{Math.round(status.elephShortfall).toLocaleString()}</span>
                         </div>
-                        <div className="flex justify-between gap-2">
-                          <span className="text-neutral-500 dark:text-neutral-400">{t('planStatus.costsEligma')}</span>
-                          <span className="font-mono font-semibold text-neutral-800 dark:text-neutral-100">{status.eligmaCost.toLocaleString()}</span>
-                        </div>
+                        {status.eligmaCost > 0 && (
+                          <div className="flex justify-between gap-2">
+                            <span className="text-neutral-500 dark:text-neutral-400">{t('planStatus.costsEligma')}</span>
+                            <span className="font-mono font-semibold text-neutral-800 dark:text-neutral-100">{status.eligmaCost.toLocaleString()}</span>
+                          </div>
+                        )}
                       </>
                     ) : (
                       <div className="flex justify-between gap-2">

@@ -11,6 +11,7 @@ import 'rc-tooltip/assets/bootstrap.css';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import type { BannerStrategy, StudentStrategyConfig } from '~/types/gacha';
 import type { BannerPeriod } from '~/utils/gachaData';
+import { Button } from '~/components/ui/Button';
 
 interface Props {
   banners: BannerPeriod[];
@@ -80,23 +81,17 @@ export default function SimpleBannerPicker({ banners, strategies, onUpdateStrate
             </button>
           )}
           {activePastBannerIds.length > 0 && (
-            <button
-              onClick={() => activePastBannerIds.forEach((id) => onUpdateStrategy(id, { isActive: false }))}
-              className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 text-neutral-500 dark:text-neutral-400 hover:border-neutral-300 transition-colors"
-            >
+            <Button onClick={() => activePastBannerIds.forEach((id) => onUpdateStrategy(id, { isActive: false }))}>
               <TbCalendarOff size={13} />
               {t('header.deactivate_past', { count: activePastBannerIds.length })}
-            </button>
+            </Button>
           )}
           {(hiddenCount > 0 || showOldBanners) && (
-            <button
-              onClick={() => setShowOldBanners(!showOldBanners)}
-              className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 text-neutral-500 dark:text-neutral-400 hover:border-neutral-300 transition-colors"
-            >
+            <Button onClick={() => setShowOldBanners(!showOldBanners)}>
               <FaHistory size={11} />
               {showOldBanners ? t('header.toggle_hide') : t('header.toggle_show', { count: hiddenCount })}
               {showOldBanners ? <FaChevronUp className="text-[10px]" /> : <FaChevronDown className="text-[10px]" />}
-            </button>
+            </Button>
           )}
         </div>
       )}

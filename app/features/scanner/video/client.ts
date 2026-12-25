@@ -1,6 +1,7 @@
 import { MAX_VIDEO_DURATION_SECONDS, VideoTooLongError, VideoUnsupportedError } from './errors';
 import { capturePlayback, FramePipeline } from './playbackCapture';
-import type { WorkerRequest, WorkerResponse } from './protocol';
+import { createWorkerRpc } from '../core/workerRpc';
+import type { WorkerEvent, WorkerRequest } from './protocol';
 import type { PreviewFrame, VideoDecoderKind, VideoLogLevel, VideoScanOutput } from './types';
 
 export interface VideoScanCallbacks {
@@ -20,61 +21,27 @@ export interface VideoScanCallbacks {
  */
 export const MAX_COMPAT_FRAMES_IN_FLIGHT = 8;
 
-type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
-type RequestBody = DistributiveOmit<WorkerRequest, 'id'>;
-
-interface Pending {
-  resolve: (value: VideoScanOutput | null) => void;
-  reject: (error: Error) => void;
-  callbacks: VideoScanCallbacks;
-}
-
-let worker: Worker | null = null;
-let nextId = 1;
 let modelsReady: Promise<void> | null = null;
 let modelsInitialized = false;
-const pending = new Map<number, Pending>();
 
-function getWorker(): Worker {
-  if (worker) return worker;
-  const created = new Worker(new URL('./videoScan.worker.ts', import.meta.url), { type: 'module' });
-  created.addEventListener('message', (e: MessageEvent<WorkerResponse>) => {
-    const message = e.data;
-    const entry = pending.get(message.id);
-    if (!entry) {
-      if ('frame' in message) message.frame.bitmap.close();
-      return;
-    }
-    if ('event' in message) {
-      if (message.event === 'log') entry.callbacks.onLog(message.message, message.level);
-      else if (message.event === 'progress') entry.callbacks.onProgress(message.step, message.percent, message.decoder);
-      else if (entry.callbacks.onPreview) entry.callbacks.onPreview(message.frame);
-      else message.frame.bitmap.close();
-      return;
-    }
-    pending.delete(message.id);
-    if ('error' in message) entry.reject(Object.assign(new Error(message.error.message), { name: message.error.name, code: message.error.code }));
-    else entry.resolve(message.result);
-  });
-  created.addEventListener('error', (e) => {
-    for (const entry of pending.values()) entry.reject(new Error(e.message || 'Video worker crashed'));
-    pending.clear();
-    worker = null;
+const rpc = createWorkerRpc<WorkerRequest, WorkerEvent, VideoScanOutput | null, VideoScanCallbacks>({
+  create: () => new Worker(new URL('./videoScan.worker.ts', import.meta.url), { type: 'module' }),
+  crashMessage: 'Video worker crashed',
+  onEvent: (message, callbacks) => {
+    if (message.event === 'log') callbacks.onLog(message.message, message.level);
+    else if (message.event === 'progress') callbacks.onProgress(message.step, message.percent, message.decoder);
+    else if (callbacks.onPreview) callbacks.onPreview(message.frame);
+    else message.frame.bitmap.close();
+  },
+  onOrphan: (message) => {
+    if (message.event === 'preview') message.frame.bitmap.close();
+  },
+  onCrash: () => {
     modelsReady = null;
     modelsInitialized = false;
-  });
-  worker = created;
-  return created;
-}
-
-function call(body: RequestBody, callbacks: VideoScanCallbacks, transfer: Transferable[] = []): Promise<VideoScanOutput | null> {
-  const id = nextId++;
-  return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject, callbacks });
-    // The union is narrowed by `action`; the id is attached here once for every request kind.
-    getWorker().postMessage({ ...body, id }, { transfer });
-  });
-}
+  },
+});
+const { call } = rpc;
 
 /** Loads the models inside the worker once; later scans reuse them. */
 function ensureModels(callbacks: VideoScanCallbacks): Promise<void> {
@@ -171,7 +138,7 @@ async function scanByPlayback(file: File, callbacks: VideoScanCallbacks): Promis
     return result;
   } catch (error) {
     // Frames still queued in the worker would be analysed for nothing; the next scan request clears the flag.
-    if (pipeline.pending > 0) getWorker().postMessage({ action: 'cancel', id: 0 } satisfies WorkerRequest);
+    if (pipeline.pending > 0) rpc.post({ action: 'cancel', id: 0 });
     throw error;
   } finally {
     video.removeAttribute('src');
@@ -196,7 +163,7 @@ export async function scanVideo(file: File, callbacks: VideoScanCallbacks): Prom
     },
   };
   const { signal } = callbacks;
-  const onAbort = () => getWorker().postMessage({ action: 'cancel', id: 0 } satisfies WorkerRequest);
+  const onAbort = () => rpc.post({ action: 'cancel', id: 0 });
   signal?.addEventListener('abort', onAbort, { once: true });
   try {
     if (signal?.aborted) throw new DOMException('Scan cancelled.', 'AbortError');

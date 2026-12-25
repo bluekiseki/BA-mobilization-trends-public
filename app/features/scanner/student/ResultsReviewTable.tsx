@@ -1,3 +1,4 @@
+import { exMaxLevelOf } from '~/utils/student/engrave';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +14,9 @@ import { getCombatStylePlanGroupId } from '~/utils/combatStyle';
 import { isUnrecruited } from '~/utils/student/recruitState';
 import { StarRating } from '~/components/student/StarRating';
 import { getStarValue } from '~/utils/raid/report';
+import { Button } from '~/components/ui/Button';
+import { IconButton } from '~/components/ui/IconButton';
+import { Kbd } from '~/components/ui/Kbd';
 
 interface Props {
   rows: StudentReviewRow[];
@@ -180,7 +184,6 @@ function ReviewCard({
   previousDisabled,
   confirmDisabled,
   confirmLabel,
-  confirmShortcutHint,
   onPrevious,
   onConfirm,
   onToggleApply,
@@ -197,7 +200,6 @@ function ReviewCard({
   previousDisabled: boolean;
   confirmDisabled: boolean;
   confirmLabel: string;
-  confirmShortcutHint: string;
   onPrevious: () => void;
   onConfirm: () => void;
 }) {
@@ -235,7 +237,7 @@ function ReviewCard({
     uw: { label: tPlanner('game:ue'), min: 0, max: 4, select: true, onCommit: (value) => onEditField(index, 'uw', value) },
     uwLevel: { label: tPlanner('spreadsheet.headerField.ueLevel'), min: 1, max: 70, select: false, onCommit: (value) => onEditField(index, 'uwLevel', value) },
     affection: { label: tPlanner('spreadsheet.headerField.affection'), min: 1, max: 100, select: false, onCommit: (value) => onEditField(index, 'affection', value) },
-    ex: { label: tPlanner('game:skill.ex'), min: 1, max: 5, select: true, onCommit: (value) => onEditField(index, 'ex', value) },
+    ex: { label: tPlanner('game:skill.ex'), min: 1, max: exMaxLevelOf(row.studentId), select: true, onCommit: (value) => onEditField(index, 'ex', value) },
     normal: { label: tPlanner('game:skill.normal'), min: 1, max: 10, select: true, onCommit: (value) => onEditField(index, 'normal', value) },
     passive: { label: tPlanner('game:skill.passive'), min: 1, max: 10, select: true, onCommit: (value) => onEditField(index, 'passive', value) },
     sub: { label: tPlanner('game:skill.sub'), min: 1, max: 10, select: true, onCommit: (value) => onEditField(index, 'sub', value) },
@@ -396,36 +398,19 @@ function ReviewCard({
                 </span>
                 {row.apply ? tPlanner('common.include') : tPlanner('common.exclude')}
               </button>
-              <button
-                type="button"
-                onClick={() => onReset(index)}
-                disabled={!row.edited}
-                title={`${tPlanner('itemScanner.tableScanned')} ${t_ui('reset')}`}
-                aria-label={`${tPlanner('itemScanner.tableScanned')} ${t_ui('reset')}`}
-                className="border border-neutral-300 p-1.5 text-neutral-700 disabled:opacity-40 dark:border-neutral-600 dark:text-neutral-300"
-              >
+              <IconButton onClick={() => onReset(index)} disabled={!row.edited} label={`${tPlanner('itemScanner.tableScanned')} ${t_ui('reset')}`} variant="outline">
                 <FiRotateCcw aria-hidden className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={onPrevious}
-                disabled={previousDisabled}
-                title={t('previousStudent')}
-                aria-label={t('previousStudent')}
-                className="border border-neutral-300 p-1.5 text-neutral-700 disabled:opacity-40 dark:border-neutral-600 dark:text-neutral-300"
-              >
+              </IconButton>
+              <IconButton onClick={onPrevious} disabled={previousDisabled} label={t('previousStudent')} variant="outline">
                 <FiChevronLeft aria-hidden className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={onConfirm}
-                disabled={confirmDisabled}
-                title={confirmShortcutHint}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap bg-ba-btn-blue px-2 py-1.5 text-xs font-semibold text-neutral-900 hover:bg-ba-btn-blue-dark disabled:opacity-40"
-              >
+              </IconButton>
+              <Button onClick={onConfirm} disabled={confirmDisabled} title="Shift+Enter" aria-keyshortcuts="Shift+Enter" variant="primary">
                 {isApplying && <span className="inline-block h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-neutral-900/30 border-t-neutral-900" />}
                 {confirmLabel}
-              </button>
+                <Kbd aria-hidden className="max-xl:hidden">
+                  Shift+Enter
+                </Kbd>
+              </Button>
             </div>
           </div>
           <div className={`transition-[filter,opacity] ${row.apply ? '' : 'pointer-events-none grayscale opacity-45'}`}>
@@ -595,14 +580,9 @@ export function ResultsReviewTable({ rows, onToggleApply, onEditField, onEditSta
           {studentButtons}
         </nav>
         <ReviewFilterMenu filter={filter} onChange={setFilter} counts={filterCounts} />
-        <button
-          onClick={() => setListExpanded((value) => !value)}
-          title={listExpanded ? t('collapseList') : t('expandList')}
-          aria-label={listExpanded ? t('collapseList') : t('expandList')}
-          className="shrink-0 border border-neutral-200 p-1.5 text-neutral-500 hover:text-neutral-700 dark:border-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200"
-        >
+        <IconButton onClick={() => setListExpanded((value) => !value)} label={listExpanded ? t('collapseList') : t('expandList')} variant="outline">
           <FiChevronDown className={`transition-transform ${listExpanded ? 'rotate-180' : ''}`} />
-        </button>
+        </IconButton>
       </div>
       <ReviewCard
         row={activeRow}
@@ -611,7 +591,6 @@ export function ResultsReviewTable({ rows, onToggleApply, onEditField, onEditSta
         previousDisabled={activeIndex === 0}
         confirmDisabled={confirmDisabled}
         confirmLabel={isLast ? `${tPlanner('dataExchange.applyData')} ${applyCount}` : t('confirmNext')}
-        confirmShortcutHint={t('confirmShortcutHint')}
         onPrevious={() => setActiveIndex((value) => Math.max(0, value - 1))}
         onConfirm={confirm}
         onToggleApply={onToggleApply}

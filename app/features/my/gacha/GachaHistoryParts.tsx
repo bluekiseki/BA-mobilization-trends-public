@@ -1,9 +1,9 @@
 import { SheetIcon } from '~/components/common/SheetIcon';
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { RangeLabel } from '~/components/ui/IndexRangeSlider';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import Tooltip from 'rc-tooltip';
 import { HiOutlineQuestionMarkCircle } from 'react-icons/hi2';
-import { IndexRangeSlider, useIndexRange } from '~/components/common/IndexRangeSlider';
 import { type BannerPeriod } from '~/utils/gachaData';
 import { type DistributionSummary } from '~/features/my/gacha/logic/gachaHistoryStats';
 import type { GachaHistoryEntry, GachaHistoryResult, GachaHistoryServer } from '~/types/gachaHistory';
@@ -19,11 +19,16 @@ export interface FormState {
   notes: string;
   results: GachaHistoryResult[];
 }
+export interface BannerStudent {
+  id: number;
+  name: string;
+}
 export interface LuckRangePoint {
   id: string;
   label: string;
-  date: string;
-  students: Array<{ id: number; name: string }>;
+  students: BannerStudent[];
+  /** One summary line per record of the banner, oldest first. */
+  records: Array<{ id: string; text: string }>;
   min: number;
   max: number;
 }
@@ -60,6 +65,7 @@ export function DistributionChart({
   valueUnit,
   summary,
   lowerIsBetter,
+  rangeControl,
 }: {
   title: string;
   subtitle?: string;
@@ -67,6 +73,8 @@ export function DistributionChart({
   valueUnit: string;
   summary: DistributionSummary | null;
   lowerIsBetter?: boolean;
+  /** Control that picks which banners the statistics cover. */
+  rangeControl?: ReactNode;
 }) {
   const { t } = useTranslation(['mypage', 'ui', 'planner']);
   const [activeValue, setActiveValue] = useState<number | null>(null);
@@ -98,6 +106,7 @@ export function DistributionChart({
     return (
       <section className="space-y-2">
         {heading}
+        {rangeControl}
         <div className="border-y border-neutral-200 py-5 text-sm text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">{t('raids.stats.noData')}</div>
       </section>
     );
@@ -141,6 +150,7 @@ export function DistributionChart({
   return (
     <section className="space-y-3">
       {heading}
+      {rangeControl}
       <dl className="grid grid-cols-3 divide-x divide-neutral-200 border-y border-neutral-200 text-sm dark:divide-neutral-800 dark:border-neutral-800">
         <div className="px-3 py-2">
           <dt className="text-neutral-500 dark:text-neutral-400">{t('planner:dream_maker.sim.outcomeLabel')}</dt>
@@ -237,10 +247,36 @@ export function DistributionChart({
     </section>
   );
 }
-export function BannerLuckRangeChart({ title, points: allPoints }: { title: string; points: LuckRangePoint[] }) {
+function StudentIconStack({ students }: { students: BannerStudent[] }) {
+  return (
+    <span className="flex shrink-0 -space-x-4">
+      {students.map((student) =>
+        student.id ? (
+          <SheetIcon
+            key={student.id}
+            sheet="student"
+            id={student.id}
+            alt={student.name}
+            className="aspect-square w-6 shrink-0 rounded-full border border-white bg-neutral-100 dark:border-neutral-900 dark:bg-neutral-800"
+          />
+        ) : (
+          <span
+            key={student.id}
+            className="flex aspect-square w-6 shrink-0 items-center justify-center rounded-full border border-white bg-neutral-200 text-[10px] font-semibold text-neutral-600 dark:border-neutral-900 dark:bg-neutral-700 dark:text-neutral-300"
+          >
+            {student.name.slice(0, 1)}
+          </span>
+        ),
+      )}
+    </span>
+  );
+}
+/** Banner shown at one end of the range slider: icons, start date and the students' names. */
+export function BannerRangeLabel({ date, students }: { date: string; students: BannerStudent[] }) {
+  return <RangeLabel date={date} name={students.map((student) => student.name).join(' / ')} leading={<StudentIconStack students={students} />} />;
+}
+export function BannerLuckRangeChart({ title, points, rangeControl }: { title: string; points: LuckRangePoint[]; rangeControl?: ReactNode }) {
   const { t } = useTranslation('mypage');
-  const [range, setRange] = useIndexRange(allPoints.length);
-  const points = useMemo(() => allPoints.slice(range[0], range[1] + 1), [allPoints, range]);
   const ticks = [0, 25, 50, 75, 100];
   const upperCoordinates =
     points.length === 1
@@ -263,7 +299,7 @@ export function BannerLuckRangeChart({ title, points: allPoints }: { title: stri
   return (
     <section className="space-y-3">
       <h2 className="font-semibold text-neutral-950 dark:text-neutral-50">{title}</h2>
-      <IndexRangeSlider length={allPoints.length} range={range} onChange={setRange} formatLabel={(index) => allPoints[index]?.date ?? ''} />
+      {rangeControl}
       {points.length === 0 ? (
         <div className="border-y border-neutral-200 py-5 text-sm text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">{t('raids.stats.noData')}</div>
       ) : (
@@ -298,15 +334,21 @@ export function BannerLuckRangeChart({ title, points: allPoints }: { title: stri
                       overlay={
                         <span className="text-xs">
                           {point.label}
-                          <br />
-                          {t('gacha.stats.topPercent')} {range}
+                          {point.records.map((record) => (
+                            <span key={record.id} className="block">
+                              {record.text}
+                            </span>
+                          ))}
+                          <span className="block">
+                            {t('gacha.stats.topPercent')} {range}
+                          </span>
                         </span>
                       }
                     >
                       <button
                         type="button"
                         className="group absolute inset-0 w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-                        aria-label={`${point.label} · ${t('gacha.stats.topPercent')} ${range}`}
+                        aria-label={[point.label, ...point.records.map((record) => record.text), `${t('gacha.stats.topPercent')} ${range}`].join(' · ')}
                       >
                         <span className="absolute inset-y-0 left-1/2 border-l border-dashed border-neutral-500 opacity-0 transition-opacity group-hover:opacity-70 group-focus-visible:opacity-70 dark:border-neutral-300" />
                       </button>
@@ -320,26 +362,7 @@ export function BannerLuckRangeChart({ title, points: allPoints }: { title: stri
           <div className="grid pt-2" style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}>
             {points.map((point) => (
               <div key={point.id} className="flex min-w-0 justify-center px-0.5" title={point.label} aria-label={point.students.map((student) => student.name).join(', ')}>
-                <span className="flex -space-x-4">
-                  {point.students.map((student) =>
-                    student.id ? (
-                      <SheetIcon
-                        key={student.id}
-                        sheet="student"
-                        id={student.id}
-                        alt={student.name}
-                        className="aspect-square w-6 shrink-0 rounded-full border border-white bg-neutral-100 dark:border-neutral-900 dark:bg-neutral-800"
-                      />
-                    ) : (
-                      <span
-                        key={student.id}
-                        className="flex aspect-square w-6 shrink-0 items-center justify-center rounded-full border border-white bg-neutral-200 text-[10px] font-semibold text-neutral-600 dark:border-neutral-900 dark:bg-neutral-700 dark:text-neutral-300"
-                      >
-                        {student.name.slice(0, 1)}
-                      </span>
-                    ),
-                  )}
-                </span>
+                <StudentIconStack students={point.students} />
               </div>
             ))}
           </div>

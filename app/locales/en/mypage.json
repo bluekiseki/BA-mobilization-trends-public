@@ -72,7 +72,7 @@
     },
     "plan": {
       "title": "Party plans",
-      "hint": "Record candidate parties in advance for upcoming Total Assaults, Grand Assaults and more. The star and unique weapon rank of students in included parties are applied to the target schedule automatically.",
+      "hint": "Record candidate parties in advance for upcoming Total Assaults, Grand Assaults and more. The star and Exclusive Weapon rank of students in included parties are applied to the target schedule automatically.",
       "addPlan": "Add plan",
       "selectRaid": "Select schedule",
       "noRaidToAdd": "No schedule available to add.",
@@ -91,6 +91,7 @@
       "empty": "Nothing planned yet.",
       "addFromRecord": "Add to party plan",
       "addToServer": "Add to {{server}} server growth plan",
+      "copyParty": "Copy party",
       "toggleParty": "Expand / collapse",
       "addedToServer": "Added to {{server}} server growth plan",
       "selectTeams": "Parties to add",
@@ -116,6 +117,20 @@
       "nextParty": "Move to Next Party"
     },
     "stats": {
+      "overview": {
+        "title": "Clear overview",
+        "typeFilter": "Type",
+        "yearFilter": "Year",
+        "allTypes": "All types",
+        "allYears": "All years",
+        "cleared": "{{done}}/{{total}} cleared",
+        "unrecorded": "No record",
+        "breakdown": "Clear breakdown",
+        "coins": "{{coins}} coins",
+        "showMore": "Show {{count}} more",
+        "showLess": "Show fewer",
+        "played": "Played"
+      },
       "totalRecords": "Records",
       "uniqueStudents": "Students Mobilized",
       "assistCount": "Assistants Borrowed",
@@ -138,7 +153,8 @@
         "title": "Total / Grand Assault Score Trend",
         "desc": "Toggle between score and rank; trophy tier shown by dot color.",
         "emptyScore": "No score records match the selected filters.",
-        "emptyRank": "No rank records match the selected filters."
+        "emptyRank": "No rank records match the selected filters.",
+        "showEmpty": "Show seasons without a record"
       },
       "jfdChart": {
         "title": "Joint Firing Drill Score Trend",

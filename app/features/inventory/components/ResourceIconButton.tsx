@@ -1,5 +1,7 @@
 import { useEffect, useState, memo } from 'react';
+import { IconImage } from '~/components/item/IconImage';
 import type { IconData, IconInfo, IconInfos } from '~/types/plannerData';
+import { formatAmount } from '~/utils/formatAmount';
 import { RARITY_BG_CLASSES } from '~/utils/gameColors';
 
 const MOBILE_ICON_SIZE = 10;
@@ -35,18 +37,6 @@ interface ResourceIconButtonProps {
   onEditItem: (itemKey: string) => void;
 }
 
-function formatAmount(amount: number): string {
-  // Negative diffs (owned + expected income - needed) can be fractional too
-  if (amount < 0) return `-${formatAmount(-amount)}`;
-  if (amount >= 10_000_000) return `${(amount / 1_000_000).toFixed(0)}M`;
-  if (amount >= 10_000) return `${(amount / 1_000).toFixed(0)}k`;
-  if (amount >= 100) return amount.toFixed(0);
-  if (amount >= 10) return `${Math.round(amount * 10) / 10}`;
-  if (amount >= 1) return `${Math.round(amount * 100) / 100}`;
-  if (amount > 0.01) return `${Math.round(amount * 1000) / 10}%`;
-  return amount.toLocaleString();
-}
-
 function ResourceIconButtonComponent({ itemKey, category, id, amount, icons, iconData, size, title, status, isActive = false, showZero = false, onEditItem }: ResourceIconButtonProps) {
   const info = icons[category as keyof IconInfos]?.[id] as IconInfo | undefined;
   const src = (iconData as Record<string, Record<string, string>>)[category]?.[id];
@@ -64,7 +54,9 @@ function ResourceIconButtonComponent({ itemKey, category, id, amount, icons, ico
     >
       <span className={`relative block rounded-md ${rarityClass}`} style={{ width: `${size * 0.25}rem`, height: `${size * 0.25}rem` }}>
         {src ? (
-          <img src={src.startsWith('blob:') ? src : `data:image/webp;base64,${src}`} alt="" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-contain" />
+          <span className="absolute inset-0 flex items-center">
+            <IconImage value={src} className="w-full" />
+          </span>
         ) : (
           <span className="absolute inset-0 flex items-center justify-center text-xs text-neutral-500">?</span>
         )}
@@ -73,7 +65,8 @@ function ResourceIconButtonComponent({ itemKey, category, id, amount, icons, ico
             className="absolute bottom-0.5 right-0.5 text-black text-xs font-bold leading-none"
             style={{ textShadow: '1px 1px 0 #fff, -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 0 0 #fff, -1px 0 0 #fff, 0 1px 0 #fff, 0 -1px 0 #fff' }}
           >
-            {`${amount >= 0 ? '×' : ''}${formatAmount(amount)}`}
+            {/* Counts, never chances: below 1 they stay decimals. */}
+            {`${amount >= 0 ? '×' : ''}${formatAmount(amount, true)}`}
           </span>
         )}
       </span>

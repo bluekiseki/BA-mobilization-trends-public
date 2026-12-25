@@ -1,5 +1,5 @@
 import type { VideoObservation, VideoRecognitionResult } from './videoRecognition.ts';
-import { passesIconDiscardThreshold } from './recognitionPolicy';
+import { needsIconReview, passesIconDiscardThreshold } from './recognitionPolicy';
 
 export interface LiveOverlayCell {
   id: number;
@@ -41,7 +41,12 @@ export function buildLiveOverlay(width: number, height: number, observations: Vi
         width: observation.cell.w,
         height: observation.cell.h,
         quantity: quantityValue(result?.text ?? null),
-        uncertain: !result || !passesIconDiscardThreshold(result.iconConfidence) || result.iconUnresolved || result.quantityUnresolved,
+        uncertain:
+          !result ||
+          !passesIconDiscardThreshold(result.iconConfidence, result.iconMargin) ||
+          needsIconReview(result.iconConfidence, result.iconMargin) ||
+          result.iconUnresolved ||
+          result.quantityUnresolved,
       };
     }),
   };

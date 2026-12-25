@@ -1,4 +1,4 @@
-import { historyList, historyValues, writeWithHistory, type HistoryWrite } from './profileHistory';
+import { historyInventories, historyList, historyValues, writeWithHistory, type HistoryWrite } from './profileHistory';
 import { createSchema, createYoga } from 'graphql-yoga';
 import { MAX_PROFILES_PER_USER, sanitizeProfileName, toGraphQLProfileServer } from '../../app/utils/profileServer';
 
@@ -125,10 +125,12 @@ function createGraphQLSchema() {
       }
 
       type HistoryPoint { recordedAt: Float! closed: Boolean! disabled: Boolean before: Float keys: [String!] requestId: String }
+      type InventorySave { recordedAt: Float! materialInventory: JSON! ownedGifts: JSON! }
       input HistoryRevision { key: String! revision: Int! }
       type Query {
         profileHistory(id: ID!, before: Float): [HistoryPoint!]!
         profileHistoryPreview(id: ID!, at: Float!): [KeyValue!]!
+        inventoryHistory(id: ID!): [InventorySave!]!
 
         me: User
         profile(id: ID!): Profile
@@ -162,6 +164,10 @@ function createGraphQLSchema() {
         profileHistoryPreview: async (_: unknown, { id, at }: { id: string; at: number }, context: GqlContext) => {
           await requireOwner(context, id);
           return (await historyValues(context.userDb, id, at)).map((row) => ({ ...row, revision: 0, updatedAt: 0 }));
+        },
+        inventoryHistory: async (_: unknown, { id }: { id: string }, context: GqlContext) => {
+          await requireOwner(context, id);
+          return historyInventories(context.userDb, id);
         },
         me: async (_: unknown, __: unknown, context: GqlContext) => {
           const { userId, userDb } = context;

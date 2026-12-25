@@ -35,6 +35,7 @@ export function normalizePlan(plan: GrowthPlan): GrowthPlan {
     star: clampStar(plan.current.star),
     equipment: [0, 0, 0],
     potential: { hp: 0, atk: 0, heal: 0 },
+    ...(plan.current.engrave ? { engrave: 0 } : {}),
   };
 
   const target: GrowthPlan['target'] = {

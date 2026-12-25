@@ -1,9 +1,12 @@
 import type { GrowthPlan } from '~/store/planner/useGlobalStore';
-import type { IconInfos, StudentData } from '~/types/plannerData';
-import type { SummaryPoolStat } from '~/features/inventory/types';
+import type { EventData, IconInfos, StudentData } from '~/types/plannerData';
+import type { GiftRule } from '~/utils/student/affectionCalc';
+import type { SheetPoolTotal, SummaryPoolStat } from '~/features/inventory/types';
 import { calculatedGrowthNeeds } from '~/utils/calculatedGrowthNeeds';
-import { compactPoolNet, compactPoolOwned, compactSubPool, computeSubPoolXp, FUNGIBLE_POOLS, type FungibleSubPool } from '~/utils/groupMaterialNeeds';
+import { compactPoolNet, compactPoolOwned, compactSubPool, computeSubPoolXp, FUNGIBLE_POOLS, UW_GROWTH_KEYS, type FungibleSubPool } from '~/utils/groupMaterialNeeds';
 import { applyUniversalBlueprints } from '~/utils/blueprintUtils';
+import { SELECTION_BOX_ID } from '~/utils/student/affectionCalc';
+import { calcAffectionPool } from '~/features/inventory/logic/affectionPool';
 import { buildUwDemandFromPlans, calcUwMaterialXp } from '~/utils/uwMaterialXp';
 import type { IncomeByKey } from '~/utils/itemOutlook';
 
@@ -22,6 +25,8 @@ export function buildDisplayInventory({ materialInventory, ownedGifts, draftInve
       if (info.ItemCategory === 6) base[`Item_${id}`] = ownedGifts[id] ?? 0;
     }
   }
+  // The gift selection box is kept with the gifts too.
+  base[`Item_${SELECTION_BOX_ID}`] ??= ownedGifts[SELECTION_BOX_ID] ?? 0;
   return { ...base, ...draftInventory };
 }
 
@@ -63,16 +68,22 @@ export interface FungiblePoolInput {
   needed: Record<string, number>;
   growthPlans: GrowthPlan[];
   students: StudentData;
+  /** Gift data for the affection goals; without it gifts are left out. */
+  eventData?: EventData | null;
+  giftRule?: GiftRule;
 }
 
 /** Fungible-pool accounting shared by the goal summary row, the item grid deficits and the pool-visibility filter. */
-export function calcFungiblePoolData({ showTarget, displayInventory, needed, growthPlans, students }: FungiblePoolInput) {
+export function calcFungiblePoolData({ showTarget, displayInventory, needed, growthPlans, students, eventData = null, giftRule }: FungiblePoolInput) {
   const deficitByKey: Record<string, number> = {};
   const diffByKey: Record<string, number> = {};
+  // Goal counts of the reports and enhancement stones, as the fewest highest-denomination items (carry-up).
+  const neededByKey: Record<string, number> = {};
   const poolVisibleKeys = new Set<string>();
   const summaryPools: SummaryPoolStat[] = [];
 
-  if (!showTarget) return { fungibleDeficitByKey: deficitByKey, fungibleDiffByKey: diffByKey, poolVisibleKeys, goalSummaryPools: summaryPools, blueprintSpentByKey: {} };
+  if (!showTarget)
+    return { fungibleDeficitByKey: deficitByKey, fungibleDiffByKey: diffByKey, fungibleNeededByKey: neededByKey, poolVisibleKeys, goalSummaryPools: summaryPools, standInNeededByKey: {} };
 
   // Nets one sub-pool's owned XP against its needed XP, keeps all its tiers together in
   // poolVisibleKeys ("Show with 1+ Items"), and records the pool-corrected
@@ -106,7 +117,9 @@ export function calcFungiblePoolData({ showTarget, displayInventory, needed, gro
     ['game:equipEnh', EQUIP_POOL],
   ] as const) {
     const { ownedXp, requiredXp, included } = applyPoolVisibility(pool);
-    if (included) summaryPools.push({ labelKey, ownedXp, requiredXp, iconKey: pool.keys[pool.keys.length - 1] });
+    if (!included) continue;
+    Object.assign(neededByKey, compactPoolOwned(pool, needed));
+    summaryPools.push({ labelKey, ownedXp, requiredXp, iconKey: pool.keys[pool.keys.length - 1], keys: pool.keys });
   }
 
   // Unique weapon growth materials summary row: bonus-aware cross-series aggregate. Computed
@@ -157,12 +170,35 @@ export function calcFungiblePoolData({ showTarget, displayInventory, needed, gro
       requiredXp: uw.required,
       tooltipKey: 'planner:inventory.uwSummaryTooltip',
       iconKey: FIRING_PIN_POOL.keys[FIRING_PIN_POOL.keys.length - 1],
+      keys: [...UW_GROWTH_KEYS],
     });
   }
 
   const blueprintSpentByKey = applyUniversalBlueprints(displayInventory, needed, deficitByKey, diffByKey);
 
-  return { fungibleDeficitByKey: deficitByKey, fungibleDiffByKey: diffByKey, poolVisibleKeys, goalSummaryPools: summaryPools, blueprintSpentByKey };
+  // Gifts: shared between students and worth different EXP to each, so their coverage is an allocation against the affection goals.
+  const affection = calcAffectionPool({ growthPlans: activePlans, students, eventData, inventory: displayInventory, giftRule });
+  if (affection) summaryPools.push(affection.pool);
+
+  // Items with no goal of their own whose share of the goals stands in as their needed count: universal blueprints
+  // (what the gear goals take of them) and gifts (what the allocation hands to the affection goals).
+  const standInNeededByKey: Record<string, number> = { ...blueprintSpentByKey, ...affection?.allocatedByKey };
+
+  return { fungibleDeficitByKey: deficitByKey, fungibleDiffByKey: diffByKey, fungibleNeededByKey: neededByKey, poolVisibleKeys, goalSummaryPools: summaryPools, standInNeededByKey };
+}
+
+/** `pools` with what expected income adds: `withIncome` is the same accounting with all expected income owned. */
+export function addPoolIncome(pools: SummaryPoolStat[], withIncome: SummaryPoolStat[]): SheetPoolTotal[] {
+  return pools.map((pool) => {
+    const next = withIncome.find((other) => other.labelKey === pool.labelKey) ?? pool;
+    return { ...pool, incomeXp: Math.max(next.ownedXp - pool.ownedXp, 0), incomeDeficitXp: Math.max(next.requiredXp - next.ownedXp, 0) };
+  });
+}
+
+/** `entry` with its stand-in needed count (from calcFungiblePoolData) in place of its own, where it has one. */
+export function withStandInNeeded<T extends { key: string; needed: number }>(entry: T, standInNeededByKey: Record<string, number>): T {
+  const standIn = standInNeededByKey[entry.key];
+  return standIn ? { ...entry, needed: standIn } : entry;
 }
 
 /** Every fungible pool's owned count re-expressed as the fewest highest-denomination items. */

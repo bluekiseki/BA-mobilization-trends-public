@@ -1,6 +1,7 @@
 import { useArenaHistoryStore } from '~/features/my/arena/useArenaHistoryStore';
 import { ARENA_SERVERS, currentSeasonKey, seasonLabel } from '~/features/my/arena/scan/seasons';
 import { Segmented } from './ArenaSearch';
+import { Select } from '~/components/ui/Select';
 
 // Server, then season, for the whole page: search, records and stats all use the selected season only (a new season resets
 // the meta, so older battles are kept apart rather than mixed in). Without a profile, the server can be switched here; with one it is shown read-only.
@@ -26,18 +27,14 @@ export function ArenaSeasonBar({ serverLocked }: { serverLocked: boolean }) {
       )}
       <label className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
         Season
-        <select
-          value={seasonKey}
-          onChange={(e) => void selectSeason(e.target.value)}
-          className="border border-neutral-300 bg-transparent px-1 py-0.5 text-sm text-neutral-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
-        >
+        <Select value={seasonKey} onChange={(e) => void selectSeason(e.target.value)} size="xs">
           {seasonKeys.map((key) => (
             <option key={key} value={key}>
               {seasonLabel(key)}
               {key === current ? ' (current)' : ''}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
     </div>
   );

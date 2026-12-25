@@ -5,6 +5,7 @@ import { useAuthStore, type User } from '~/store/authStore';
 import { filterUsernameInput, filterPrintableAscii } from '~/features/account/logic/authHash';
 import { localeLink } from '~/utils/localeLink';
 import { TurnstileWidget } from './TurnstileWidget';
+import { Button } from '~/components/ui/Button';
 
 // type Mode = 'login' | 'signup';
 
@@ -127,13 +128,9 @@ export function LoginForm({ onSwitchToSignup }: Props) {
       {errorMsg && <div className="p-3 bg-red-100 dark:bg-red-900/20 text-red-700 dark:text-red-300 text-sm rounded">{errorMsg}</div>}
 
       {/* While the security check is pending the button shows why it is locked, and the cursor says so */}
-      <button
-        type="submit"
-        disabled={isLoading || !turnstileToken}
-        className="w-full py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-neutral-400 disabled:hover:bg-neutral-400 text-white font-medium rounded-md transition"
-      >
+      <Button type="submit" disabled={isLoading || !turnstileToken} variant="primary" size="lg" className="w-full">
         {isLoading ? t('common.loggingIn') : !turnstileToken ? (turnstileFailed ? t('signup.turnstileFailed') : t('login.verifying')) : t('common.logIn')}
-      </button>
+      </Button>
 
       {onSwitchToSignup && (
         <p className="text-sm text-neutral-600 dark:text-neutral-400 text-center pt-1">

@@ -12,6 +12,8 @@ import type { RaidDetailConfig } from '~/data/raidCoinData';
 import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
 import type { Locale } from '~/utils/i18n/config';
 import { getItemTitle } from '~/utils/scheduleDisplay';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
+import { Button } from '~/components/ui/Button';
 
 const INPUT_CLS =
   'px-2 py-1 text-xs rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-100 focus:outline-none focus:border-blue-400';
@@ -79,7 +81,7 @@ function JfdSection({ jfd }: { jfd: JfdProps }) {
           value={jfd.jfdDefaultDailyCoins}
           onChange={(coins) => coins !== null && jfd.onUpdate({ jfdDefaultDailyCoins: coins })}
           ariaLabel={t('income.defaultCoinsPerRun')}
-          className={`w-24 ${INPUT_CLS}`}
+          className="w-24"
         />
         <span className="text-xs text-neutral-400 dark:text-neutral-500">{t('income.coinsPerRun')}</span>
       </div>
@@ -106,7 +108,7 @@ function JfdSection({ jfd }: { jfd: JfdProps }) {
                     else next[item.id] = v;
                     jfd.onUpdate({ jfdPerPeriodCoins: next });
                   }}
-                  className={`w-28 ${INPUT_CLS}`}
+                  className="w-28"
                 />
               </div>
             );
@@ -167,16 +169,9 @@ function RaidSection({ raid }: { raid: RaidProps }) {
                     </span>
                     <span className="ml-2 text-[10px] text-neutral-400 dark:text-neutral-500">{day(item.startTime)}</span>
                   </div>
-                  <button
-                    onClick={() => raid.setRaidDetailConfig(item.id, hasOverride ? null : (globalConfig ?? DEFAULT_RAID_CONFIG))}
-                    className={`px-2 py-0.5 text-[11px] font-semibold rounded transition-colors shrink-0 ${
-                      hasOverride
-                        ? 'bg-neutral-200 dark:bg-neutral-700 text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400'
-                        : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-700'
-                    }`}
-                  >
+                  <Button onClick={() => raid.setRaidDetailConfig(item.id, hasOverride ? null : (globalConfig ?? DEFAULT_RAID_CONFIG))} className="shrink-0">
                     {hasOverride ? t('income.removeOverride') : t('income.override')}
-                  </button>
+                  </Button>
                 </div>
                 {!hasOverride && !globalConfig && <p className="text-[11px] text-neutral-400 dark:text-neutral-500">{t('income.noDefaultSet')}</p>}
                 {!hasOverride && globalConfig && <p className="text-[11px] text-neutral-400 dark:text-neutral-500">{t('income.usingDefaultConfig')}</p>}
@@ -194,21 +189,14 @@ function ExpertPermitSection({ expertPermit }: { expertPermit: ExpertPermitProps
   const { t } = useTranslation('resources');
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        {(['weekly_max', 'daily'] as const).map((mode) => (
-          <button
-            key={mode}
-            onClick={() => expertPermit.onUpdate({ expertPermitMode: mode })}
-            className={`px-3 py-1 text-xs font-semibold rounded transition-colors ${
-              expertPermit.expertPermitMode === mode
-                ? 'bg-blue-600 text-white dark:bg-blue-500'
-                : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-700'
-            }`}
-          >
-            {mode === 'weekly_max' ? t('income.weeklyMax') : t('income.dailyMode')}
-          </button>
-        ))}
-      </div>
+      <SegmentedToggle
+        options={[
+          { value: 'weekly_max', label: t('income.weeklyMax') },
+          { value: 'daily', label: t('income.dailyMode') },
+        ]}
+        value={expertPermit.expertPermitMode}
+        onChange={(mode) => expertPermit.onUpdate({ expertPermitMode: mode })}
+      />
 
       {expertPermit.expertPermitMode === 'weekly_max' ? (
         <div className="flex items-center gap-3">

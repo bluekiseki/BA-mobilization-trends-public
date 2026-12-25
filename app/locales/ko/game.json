@@ -1,12 +1,16 @@
 {
   "raid": "총력전",
   "eraid": "대결전",
+  "raidShort": "총력전",
+  "eraidShort": "대결전",
   "raidAndEraid": "총력전·대결전",
   "campaign": "캠페인",
   "multifloor": "제약해제결전",
   "fest": "페스",
   "limited": "한정",
   "jfd": "종합전술시험",
+  "jfdShort": "종전시",
+  "multifloorShort": "제결전",
   "jfds": {
     "shooting": "사격시험",
     "defense": "방어시험",
@@ -14,12 +18,54 @@
     "escort": "호위시험"
   },
   "tacticalRelay": "가상적성시험",
-  "tacticalChallenge": "전술대항전",
+  "tacticalChallenge": "전술 대회",
   "expertPermit": "숙련 증서",
   "event": "이벤트",
   "schedule": "스케쥴",
   "difficulty": "난이도",
   "boss_armor_type": "보스 방어 타입",
+  "combatType": {
+    "LightArmor": {
+      "full": "경장갑",
+      "short": "경장"
+    },
+    "HeavyArmor": {
+      "full": "중장갑",
+      "short": "중장"
+    },
+    "Unarmed": {
+      "full": "특수장갑",
+      "short": "특장"
+    },
+    "ElasticArmor": {
+      "full": "탄력장갑",
+      "short": "탄력"
+    },
+    "CompositeArmor": {
+      "full": "복합장갑",
+      "short": "복합"
+    },
+    "Explosion": {
+      "full": "폭발"
+    },
+    "Pierce": {
+      "full": "관통"
+    },
+    "Mystic": {
+      "full": "신비"
+    },
+    "Sonic": {
+      "full": "진동"
+    },
+    "Chemical": {
+      "full": "분해"
+    }
+  },
+  "terrain": {
+    "Outdoor": "야외",
+    "Indoor": "실내",
+    "Street": "시가지"
+  },
   "difficulties": {
     "lunatic": "루나틱",
     "torment": "토먼트",
@@ -77,6 +123,7 @@
   "equipment": "장비",
   "skills": "스킬",
   "potential": "능력개방",
+  "engrave": "심층상담",
   "affection": "인연랭크",
   "affectionShort": "인연",
   "eleph": "엘레프",

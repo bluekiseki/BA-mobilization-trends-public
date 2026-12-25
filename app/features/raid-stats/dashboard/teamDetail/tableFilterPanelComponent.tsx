@@ -8,9 +8,11 @@ import { StarRating } from '~/components/student/StarRating';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
 import type { Locale } from '~/utils/i18n/config';
 import { FiCopy, FiCheck, FiCode, FiDownload, FiX, FiPlus, FiRotateCcw } from 'react-icons/fi';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
-import { SearchableDropdown } from '~/components/common/SearchableDropdown';
+import { SearchableDropdown } from '~/components/ui/SearchableDropdown';
+import { Button, buttonClass } from '~/components/ui/Button';
+import { IconButton } from '~/components/ui/IconButton';
 
 const StudentDropdownItem: React.FC<{
   studentId: number;
@@ -168,9 +170,9 @@ const StudentDropdownItem: React.FC<{
             </div>
           )}
 
-          <button onClick={handleApply} disabled={isApplyDisabled} className="w-full bg-ba-btn-blue hover:bg-sky-500 text-black p-1 mt-2 rounded disabled:opacity-50">
+          <Button onClick={handleApply} disabled={isApplyDisabled} variant="primary" className="mt-2 w-full">
             {t_ui('confirm')}
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -226,7 +228,7 @@ const FilterConditionBuilder: React.FC<{
       isOpen={isDropdownOpen}
       onOpenChange={setDropdownOpen}
       placeholder={placeholderText}
-      inputClassName="w-full rounded-md border border-neutral-300 bg-white p-2 pr-8 text-neutral-900 placeholder:text-neutral-400 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white dark:placeholder:text-neutral-400"
+      inputClassName="w-full rounded-control border border-neutral-300 bg-white p-2 pr-8 text-neutral-900 placeholder:text-neutral-400 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white dark:placeholder:text-neutral-400"
       itemCount={visibleOptions.length}
       onSelectIndex={(i) => handleToggleExpand(Number(visibleOptions[i][0]))}
     >
@@ -401,9 +403,9 @@ export const TableFilterPanelComponent: React.FC<{
             <span className="text-red-600 dark:text-red-400 font-semibold ml-1">{getExcludableTagText(cond)}</span>
           )}
         </span>
-        <button onClick={onRemove} className="text-red-400 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300 transition-colors">
+        <IconButton onClick={onRemove} label={t_ui('delete')} variant="danger" size="xs">
           <FiX size={14} />
-        </button>
+        </IconButton>
       </div>
     );
   };
@@ -425,7 +427,7 @@ export const TableFilterPanelComponent: React.FC<{
               <label htmlFor="tf-usePartyCount" className={`cursor-pointer ${tableFilters.usePartyCount ? 'text-neutral-700 dark:text-neutral-200' : 'text-neutral-400'}`}>
                 {t('composition.total_parties')}:
               </label>
-              <CustomNumberInput
+              <PlainNumberInput
                 className="w-11 px-1 py-0.5 border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-center text-xs disabled:opacity-40"
                 disabled={!tableFilters.usePartyCount}
                 value={tableFilters.minParty ?? partyCountMin}
@@ -434,7 +436,7 @@ export const TableFilterPanelComponent: React.FC<{
                 onChange={handleNumInput((v) => updateFilters({ minParty: v }))}
               />
               <span className="text-neutral-400">~</span>
-              <CustomNumberInput
+              <PlainNumberInput
                 className="w-11 px-1 py-0.5 border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-center text-xs disabled:opacity-40"
                 disabled={!tableFilters.usePartyCount}
                 value={tableFilters.maxParty ?? partyCountMax}
@@ -444,14 +446,11 @@ export const TableFilterPanelComponent: React.FC<{
               />
             </div>
             <div className="ml-auto flex gap-2">
-              <button
-                onClick={resetFilters}
-                className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 text-xs font-medium cursor-pointer border shadow-sm transition-colors bg-ba-btn-gray text-neutral-600 border-neutral-300 hover:brightness-95 dark:bg-neutral-700 dark:text-neutral-300 dark:border-neutral-600"
-              >
+              <Button onClick={resetFilters}>
                 <FiRotateCcw size={11} />
                 {t_ui('reset')}
-              </button>
-              <label className="flex items-center gap-1.5 px-1 sm:px-2.5 py-1 text-xs font-medium cursor-pointer border shadow-sm transition-colors bg-ba-btn-gray text-neutral-600 border-neutral-300 hover:brightness-95 dark:bg-neutral-700 dark:text-neutral-300 dark:border-neutral-600">
+              </Button>
+              <label className={`cursor-pointer ${buttonClass()}`}>
                 <input type="checkbox" onChange={switchToCode} className="hidden" />
                 <FiCode size={11} />
                 {t('filter_view_code')}
@@ -474,13 +473,10 @@ export const TableFilterPanelComponent: React.FC<{
               <div className="flex items-center justify-between">
                 <h3 className="font-bold text-lg text-red-500 dark:text-red-400">{t('excludableStudentTitle')}</h3>
                 {growthPlans.length > 30 && (
-                  <button
-                    onClick={addAllMyStudentsAsAssist}
-                    className="flex items-center gap-1.5 px-2 py-1 text-xs font-medium border border-neutral-300 bg-neutral-100 text-neutral-600 hover:bg-neutral-200 dark:border-neutral-600 dark:bg-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-600 transition-colors"
-                  >
+                  <Button onClick={addAllMyStudentsAsAssist}>
                     <FiPlus size={12} />
                     {t('add_my_students')}
-                  </button>
+                  </Button>
                 )}
               </div>
               <FilterConditionBuilder studentData={studentData} usageStats={usageStats} onAdd={(c) => addCondition('excludable', c)} type="excludable" placeholderText={t('searchStudentByName')} />
@@ -508,25 +504,19 @@ export const TableFilterPanelComponent: React.FC<{
           />
           {codeError && <p className="text-red-500 text-xs">{codeError}</p>}
           <div className="flex gap-2 items-center">
-            <label className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium cursor-pointer border shadow-sm transition-colors bg-ba-btn-blue text-black border-ba-btn-blue`}>
+            <label className={`cursor-pointer ${buttonClass('primary')}`}>
               <input type="checkbox" checked onChange={() => setViewMode('gui')} className="hidden" />
               <FiCode size={11} />
               {t('filter_view_code')}
             </label>
-            <button
-              onClick={handleCopy}
-              className={`flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold transition-colors shadow-sm text-black ${copied ? 'bg-ba-btn-yellow' : 'bg-ba-btn-blue hover:brightness-110 active:brightness-95'}`}
-            >
+            <Button onClick={handleCopy} variant="primary">
               {copied ? <FiCheck size={13} /> : <FiCopy size={13} />}
               {copied ? t('filter_copy_done') : t('filter_export')}
-            </button>
-            <button
-              onClick={handleApplyCode}
-              className="flex items-center gap-1.5 bg-ba-btn-gray hover:brightness-95 text-black px-4 py-1.5 text-xs font-bold transition-colors shadow-sm border border-neutral-300 dark:bg-neutral-700 dark:text-neutral-300 dark:border-neutral-600"
-            >
+            </Button>
+            <Button onClick={handleApplyCode}>
               <FiDownload size={13} />
               {t_ui('apply')}
-            </button>
+            </Button>
           </div>
         </div>
       )}

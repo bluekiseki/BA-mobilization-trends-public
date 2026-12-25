@@ -21,6 +21,9 @@ import {
 } from '~/features/my/arena/scan/records';
 import { ArenaTeamRow, StudentPortrait, TeamHeader } from './ArenaTeamRow';
 import { ArenaNicknameSearch } from './ArenaNicknameSearch';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
+import { Select } from '~/components/ui/Select';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 export interface ArenaSearchState {
   nickname: string;
@@ -97,19 +100,7 @@ export function Segmented<T extends string | number>({ label, options, value, on
   return (
     <div className="flex items-center gap-1 text-xs text-neutral-500 dark:text-neutral-400">
       <span className="mr-0.5">{label}</span>
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          onClick={() => onChange(o.value)}
-          aria-pressed={value === o.value}
-          className={`border px-1.5 py-0.5 ${
-            value === o.value ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300' : 'border-neutral-300 hover:border-neutral-500 dark:border-neutral-700'
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
+      <SegmentedToggle size="xs" options={options} value={value} onChange={onChange} />
     </div>
   );
 }
@@ -286,17 +277,13 @@ export function ArenaSearch({ records, search, onSearchChange, students, locale 
               <span className="text-xs text-neutral-500 dark:text-neutral-400">against the {matchups.length} listed</span>
               <label className="ml-auto flex items-center gap-1 text-xs text-neutral-500 dark:text-neutral-400">
                 Sort
-                <select
-                  value={sort}
-                  onChange={(e) => setSort(e.target.value as CounterSort)}
-                  className="border border-neutral-300 bg-transparent px-1 py-0.5 text-xs text-neutral-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
-                >
+                <Select value={sort} onChange={(e) => setSort(e.target.value as CounterSort)} size="xs">
                   {SORT_OPTIONS.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             </div>
             {counters.length === 0 && <p className="border-t border-neutral-200 py-4 text-sm text-neutral-500 dark:border-neutral-800">No battles yet</p>}
@@ -320,19 +307,9 @@ export function ArenaSearch({ records, search, onSearchChange, students, locale 
                   <span>Missing allowed</span>
                   {/* Allowing every queried student to be missing would match unrelated teams, so cap at queried - 1. */}
                   {Array.from({ length: Math.min(4, queriedCount) }, (_, n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => setMaxMissing(n)}
-                      aria-pressed={Math.min(maxMissing, queriedCount - 1) === n}
-                      className={`min-w-7 border px-1.5 py-0.5 tabular-nums ${
-                        Math.min(maxMissing, queriedCount - 1) === n
-                          ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
-                          : 'border-neutral-300 hover:border-neutral-500 dark:border-neutral-700'
-                      }`}
-                    >
+                    <ToggleButton key={n} onClick={() => setMaxMissing(n)} active={Math.min(maxMissing, queriedCount - 1) === n} className="min-w-7">
                       {n === 0 ? 'Exact' : n}
-                    </button>
+                    </ToggleButton>
                   ))}
                 </div>
               )}

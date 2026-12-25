@@ -1,7 +1,7 @@
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiEdit3 } from 'react-icons/fi';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { LockedLevelValue } from './CurrentLockToggle';
 
 // Set while a forward Tab leaves an input being edited, so the next value's display can open itself
@@ -79,7 +79,7 @@ export function EditableLevelDisplay({
 
   if (isEditing) {
     return (
-      <CustomNumberInput
+      <PlainNumberInput
         autoFocus
         value={localVal}
         min={min}

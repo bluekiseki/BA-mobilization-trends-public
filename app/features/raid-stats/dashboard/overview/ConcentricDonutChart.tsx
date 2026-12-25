@@ -10,6 +10,7 @@ import type { GameServer } from '~/types/data';
 import { placeBesidePointer } from '~/features/raid-stats/common/tooltipPlacement';
 import ReactDOMServer from 'react-dom/server';
 import { ChartTooltipCard } from '../ChartTooltipCard';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 interface PlayerData {
   rank: number;
@@ -404,13 +405,9 @@ const ConcentricDonutChart: React.FC<ConcentricDonutChartProps> = React.memo(({ 
         <h3 className="font-bold text-center mb-3">{t('timeIntervalSettings')}</h3>
         <div className="flex items-center justify-center gap-2">
           {[0.5, 1, 3, 4].map((min) => (
-            <button
-              key={min}
-              onClick={() => setTimeBinMinutes(min)}
-              className={`cursor-pointer px-4 py-1.5 text-sm rounded-md font-semibold transition-colors ${timeBinMinutes === min ? 'bg-blue-500 text-white shadow' : 'bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600'}`}
-            >
+            <ToggleButton key={min} onClick={() => setTimeBinMinutes(min)} active={timeBinMinutes === min}>
               {min >= 1 ? `${min}${t('unitMinute')}` : `${min * 60}${t('unitSecond')}`}
-            </button>
+            </ToggleButton>
           ))}
           <input
             type="text"
@@ -421,7 +418,7 @@ const ConcentricDonutChart: React.FC<ConcentricDonutChartProps> = React.memo(({ 
             }}
             min="1"
             max="60"
-            className="w-16 p-1 text-center border border-neutral-300 dark:border-neutral-600 bg-transparent rounded-md"
+            className="w-16 p-1 text-center border border-neutral-300 dark:border-neutral-600 bg-transparent rounded-control"
           />
         </div>
       </div>

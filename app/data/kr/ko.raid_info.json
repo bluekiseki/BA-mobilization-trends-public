@@ -1,11 +1,11 @@
 [
   {
     "Id": "R15",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "시가지",
     "ArmorTypes": ["LightArmor"],
     "Date": "2022-06-14",
-    "Alias": "카이텐-시가지",
+    "Alias": "KAITEN FX Mk.0-시가지",
     "MaxLv": 75,
     "Cnt": { "All": 77398, "Extreme": 17112, "Hardcore": 42954, "Veryhard": 11138, "Hard": 3860, "Normal": 2334 }
   },
@@ -81,11 +81,11 @@
   },
   {
     "Id": "R23",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "야외",
     "ArmorTypes": ["LightArmor"],
     "Date": "2022-10-11",
-    "Alias": "카이텐-야외",
+    "Alias": "KAITEN FX Mk.0-야외",
     "MaxLv": 78,
     "Cnt": { "All": 82381, "Insane": 9225, "Extreme": 15847, "Hardcore": 37900, "Veryhard": 11746, "Hard": 4868, "Normal": 2795 }
   },
@@ -131,11 +131,11 @@
   },
   {
     "Id": "R28",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "시가지",
     "ArmorTypes": ["LightArmor"],
     "Date": "2022-12-20",
-    "Alias": "카이텐-시가지",
+    "Alias": "KAITEN FX Mk.0-시가지",
     "MaxLv": 80,
     "Cnt": { "All": 90332, "Insane": 10968, "Extreme": 21074, "Hardcore": 39309, "Veryhard": 11558, "Hard": 4672, "Normal": 2751 }
   },
@@ -201,11 +201,11 @@
   },
   {
     "Id": "R35",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "야외",
     "ArmorTypes": ["LightArmor"],
     "Date": "2023-03-28",
-    "Alias": "카이텐-야외",
+    "Alias": "KAITEN FX Mk.0-야외",
     "MaxLv": 83,
     "Cnt": { "All": 113214, "Insane": 19616, "Extreme": 33196, "Hardcore": 39871, "Veryhard": 12595, "Hard": 4676, "Normal": 3260 }
   },
@@ -341,11 +341,11 @@
   },
   {
     "Id": "R49",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "야외",
     "ArmorTypes": ["LightArmor"],
     "Date": "2023-11-14",
-    "Alias": "카이텐-야외",
+    "Alias": "KAITEN FX Mk.0-야외",
     "MaxLv": 85,
     "Cnt": { "All": 112304, "Torment": 1817, "Insane": 31544, "Extreme": 31496, "Hardcore": 31307, "Veryhard": 10591, "Hard": 3076, "Normal": 2473 }
   },
@@ -381,31 +381,31 @@
   },
   {
     "Id": "E0",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "시가지",
     "Type": "LightArmor",
     "Date": "2024-01-16",
-    "Alias": "카이텐-시가지",
+    "Alias": "KAITEN FX Mk.0-시가지",
     "MaxLv": 85,
     "Cnt": { "All": 86137, "Torment": 2244, "Insane": 30504, "Extreme": 22671, "Hardcore": 24200, "Veryhard": 3991, "Hard": 1664, "Normal": 863 }
   },
   {
     "Id": "E0",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "시가지",
     "Type": "HeavyArmor",
     "Date": "2024-01-16",
-    "Alias": "카이텐-시가지",
+    "Alias": "KAITEN FX Mk.0-시가지",
     "MaxLv": 85,
     "Cnt": { "All": 86137, "Insane": 31918, "Extreme": 22733, "Hardcore": 24928, "Veryhard": 3920, "Hard": 1717, "Normal": 921 }
   },
   {
     "Id": "E0",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "시가지",
     "Type": "Unarmed",
     "Date": "2024-01-16",
-    "Alias": "카이텐-시가지",
+    "Alias": "KAITEN FX Mk.0-시가지",
     "MaxLv": 85,
     "Cnt": { "All": 86137, "Insane": 27945, "Extreme": 23393, "Hardcore": 27163, "Veryhard": 4539, "Hard": 1896, "Normal": 1201 }
   },
@@ -492,31 +492,31 @@
   },
   {
     "Id": "E3",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "야외",
     "Type": "LightArmor",
     "Date": "2024-04-23",
-    "Alias": "카이텐-야외",
+    "Alias": "KAITEN FX Mk.0-야외",
     "MaxLv": 87,
     "Cnt": { "All": 93292, "Insane": 35746, "Extreme": 24784, "Hardcore": 25876, "Veryhard": 3805, "Hard": 1825, "Normal": 1256 }
   },
   {
     "Id": "E3",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "야외",
     "Type": "HeavyArmor",
     "Date": "2024-04-23",
-    "Alias": "카이텐-야외",
+    "Alias": "KAITEN FX Mk.0-야외",
     "MaxLv": 87,
     "Cnt": { "All": 93292, "Insane": 38672, "Extreme": 24074, "Hardcore": 24175, "Veryhard": 3489, "Hard": 1680, "Normal": 1202 }
   },
   {
     "Id": "E3",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "야외",
     "Type": "Unarmed",
     "Date": "2024-04-23",
-    "Alias": "카이텐-야외",
+    "Alias": "KAITEN FX Mk.0-야외",
     "MaxLv": 87,
     "Cnt": { "All": 93292, "Torment": 2826, "Insane": 31380, "Extreme": 24775, "Hardcore": 27082, "Veryhard": 4001, "Hard": 1758, "Normal": 1470 }
   },
@@ -652,31 +652,31 @@
   },
   {
     "Id": "E7",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "야외",
     "Type": "LightArmor",
     "Date": "2024-08-13",
-    "Alias": "카이텐-야외",
+    "Alias": "KAITEN FX Mk.0-야외",
     "MaxLv": 90,
     "Cnt": { "All": 96158, "Torment": 12105, "Insane": 33012, "Extreme": 22504, "Hardcore": 21871, "Veryhard": 3905, "Hard": 1656, "Normal": 1105 }
   },
   {
     "Id": "E7",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "야외",
     "Type": "HeavyArmor",
     "Date": "2024-08-13",
-    "Alias": "카이텐-야외",
+    "Alias": "KAITEN FX Mk.0-야외",
     "MaxLv": 90,
     "Cnt": { "All": 96158, "Insane": 41801, "Extreme": 23965, "Hardcore": 23223, "Veryhard": 4059, "Hard": 1922, "Normal": 1188 }
   },
   {
     "Id": "E7",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "야외",
     "Type": "Unarmed",
     "Date": "2024-08-13",
-    "Alias": "카이텐-야외",
+    "Alias": "KAITEN FX Mk.0-야외",
     "MaxLv": 90,
     "Cnt": { "All": 96158, "Insane": 35999, "Extreme": 25400, "Hardcore": 26516, "Veryhard": 4622, "Hard": 2131, "Normal": 1490 }
   },
@@ -952,11 +952,11 @@
   },
   {
     "Id": "R67",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "시가지",
     "ArmorTypes": ["LightArmor"],
     "Date": "2025-03-25",
-    "Alias": "카이텐-시가지",
+    "Alias": "KAITEN FX Mk.0-시가지",
     "MaxLv": 90,
     "Cnt": { "All": 87318, "Torment": 13897, "Insane": 31422, "Extreme": 18968, "Hardcore": 13430, "Veryhard": 6522, "Hard": 1429, "Normal": 1650 }
   },
@@ -1082,31 +1082,31 @@
   },
   {
     "Id": "E18",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "시가지",
     "Type": "LightArmor",
     "Date": "2025-07-01",
-    "Alias": "카이텐-시가지",
+    "Alias": "KAITEN FX Mk.0-시가지",
     "MaxLv": 90,
     "Cnt": { "All": 69615, "Torment": 13525, "Insane": 20800, "Extreme": 17579, "Hardcore": 13361, "Veryhard": 2192, "Hard": 1100, "Normal": 1058 }
   },
   {
     "Id": "E18",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "시가지",
     "Type": "HeavyArmor",
     "Date": "2025-07-01",
-    "Alias": "카이텐-시가지",
+    "Alias": "KAITEN FX Mk.0-시가지",
     "MaxLv": 90,
     "Cnt": { "All": 69231, "Insane": 31832, "Extreme": 18817, "Hardcore": 14247, "Veryhard": 2217, "Hard": 1101, "Normal": 1017 }
   },
   {
     "Id": "E18",
-    "Boss": "카이텐",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "시가지",
     "Type": "Unarmed",
     "Date": "2025-07-01",
-    "Alias": "카이텐-시가지",
+    "Alias": "KAITEN FX Mk.0-시가지",
     "MaxLv": 90,
     "Cnt": { "All": 69277, "Insane": 30103, "Extreme": 19898, "Hardcore": 14740, "Veryhard": 2261, "Hard": 1167, "Normal": 1108 }
   },

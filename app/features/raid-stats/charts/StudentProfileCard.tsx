@@ -18,6 +18,9 @@ import { formatSkillBuffDesc } from '../../../components/student/SkillDisplay';
 import { getPreferenceIcon, type GiftEntry } from '../../../components/student/GiftStudentSheet';
 import { SQUAD_TYPE_COLORS } from '~/utils/gameColors';
 import { SheetIcon, useIconSheet } from '~/components/common/SheetIcon';
+import { Select } from '~/components/ui/Select';
+import { ToggleButton } from '~/components/ui/ToggleButton';
+import { Button } from '~/components/ui/Button';
 
 export default function StudentProfileCard() {
   const [studentData, setStudentsData] = useState<Record<string, Student>>({});
@@ -297,25 +300,26 @@ export default function StudentProfileCard() {
         >
           <span className="text-base font-semibold text-neutral-700 dark:text-neutral-200">{t('label.skillInfo')}</span>
           <div className="flex items-center gap-2">
-            <button
+            <ToggleButton
               onClick={(e) => {
                 e.stopPropagation();
                 setShowUW(!showUW);
               }}
-              className={`text-xs font-bold px-2 py-1 rounded-sm border transition-colors ${showUW ? 'bg-amber-500 text-white border-amber-500' : 'bg-transparent text-neutral-400 border-neutral-300 dark:border-neutral-600 hover:border-amber-400'}`}
+              active={showUW}
+              tone="yellow"
             >
               {t('game:uniqueWeapon')}
-            </button>
+            </ToggleButton>
             {hasGear && (
-              <button
+              <ToggleButton
                 onClick={(e) => {
                   e.stopPropagation();
                   setShowUE(!showUE);
                 }}
-                className={`text-xs font-bold px-2 py-1 rounded-sm border transition-colors ${showUE ? 'bg-emerald-500 text-white border-emerald-500' : 'bg-transparent text-neutral-400 border-neutral-300 dark:border-neutral-600 hover:border-emerald-400'}`}
+                active={showUE}
               >
                 {t('game:gear')}
-              </button>
+              </ToggleButton>
             )}
             {isSkillsOpen ? <HiChevronUp className="text-neutral-400" /> : <HiChevronDown className="text-neutral-400" />}
           </div>
@@ -337,17 +341,19 @@ export default function StudentProfileCard() {
                       {'summonName' in skill ? `${t('students:summon')} · ${skill.summonName} · ${skill.Name}` : skill.Name}
                     </span>
                   </div>
-                  <select
+                  <Select
                     value={skill.type === 'EX' ? exLevel : normalLevel}
                     onChange={(e) => (skill.type === 'EX' ? setExLevel : setNormalLevel)(Number(e.target.value))}
-                    className="shrink-0 text-xs font-bold bg-transparent outline-none text-neutral-400 hover:text-neutral-900 dark:hover:text-white cursor-pointer"
+                    variant="plain"
+                    size="xs"
+                    className="shrink-0"
                   >
                     {Array.from({ length: skill.type === 'EX' ? 5 : 10 }, (_, i) => (
                       <option key={i + 1} value={i + 1} className="dark:bg-neutral-800 text-black dark:text-white">
                         {t('game:level')} {i + 1}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 {skill.type === 'EX' && skill.Cost && (
@@ -393,7 +399,7 @@ export default function StudentProfileCard() {
                 </button>
                 {storyDetailLevel > 0 && (
                   <div className="flex items-center gap-1.5 pr-3">
-                    <button
+                    <Button
                       onClick={() => {
                         if (isTitlesRevealed) {
                           setRevealedTitles(new Set());
@@ -401,11 +407,10 @@ export default function StudentProfileCard() {
                           setRevealedTitles(new Set(allStoryIndices));
                         }
                       }}
-                      className="text-xs font-bold px-2 py-1 rounded-sm border transition-colors bg-transparent text-neutral-400 border-neutral-300 dark:border-neutral-600 hover:border-blue-400"
                     >
                       {isTitlesRevealed ? t('label.story_rank_title') : t_g('rank')}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       onClick={() => {
                         if (isSummariesRevealed) {
                           setRevealedSummaries(new Set());
@@ -415,18 +420,10 @@ export default function StudentProfileCard() {
                           setRevealedTitles(new Set(allStoryIndices));
                         }
                       }}
-                      className="text-xs font-bold px-2 py-1 rounded-sm border transition-colors bg-transparent text-neutral-400 border-neutral-300 dark:border-neutral-600 hover:border-blue-400"
                     >
                       {isSummariesRevealed ? t('label.story_summary_hide') : t('label.story_summary_show')}
-                    </button>
-                    {isJpOnly && (
-                      <button
-                        onClick={() => setShowGlobalStories(!showGlobalStories)}
-                        className="text-xs font-bold px-2 py-1 rounded-sm border transition-colors bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 border-orange-200 dark:border-orange-800"
-                      >
-                        {showGlobalStories ? t('label.story_global_show') : t('label.story_global_soon')}
-                      </button>
-                    )}
+                    </Button>
+                    {isJpOnly && <Button onClick={() => setShowGlobalStories(!showGlobalStories)}>{showGlobalStories ? t('label.story_global_show') : t('label.story_global_soon')}</Button>}
                   </div>
                 )}
               </div>

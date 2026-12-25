@@ -1,3 +1,4 @@
+import { ENGRAVE_ITEM_BASE_ID } from '~/data/engraveData';
 import { equipmentReinforcementExp, reportExp, reportItemIds, UW_FIRING_PIN_BASE_ID, UW_MATERIAL_SERIES, weaponEnhancementExp, weaponEnhancementExpBase } from '~/data/growthData';
 
 export type MaterialCategory = {
@@ -108,6 +109,8 @@ const POTENTIAL = new Set(['Item_2000', 'Item_2001', 'Item_2002']);
 // planner (Equipment.tsx) to keep these out of its "what blueprint should I farm" list.
 export const NON_BLUEPRINT_EQUIPMENT_KEYS = new Set([...EQUIP_ENH, ...UW_GROWTH_KEYS]);
 
+const isEngraveItem = (id: number) => id > ENGRAVE_ITEM_BASE_ID && id < ENGRAVE_ITEM_BASE_ID + 400;
+
 const itemId = (key: string) => parseInt(key.split('_')[1] ?? '0', 10);
 
 /** Returns true for items that should always appear in inventory input mode */
@@ -116,14 +119,14 @@ export function isInventoryMaterial(key: string): boolean {
   if (key === 'Item_9999') return true;
   if (key.startsWith('Item_')) {
     const id = itemId(key);
-    return (id >= 100 && id <= 299) || (id >= 3000 && id <= 4999); // || (id >= 10000 && id <= 29999);
+    return (id >= 100 && id <= 299) || (id >= 3000 && id <= 4999) || isEngraveItem(id); // || (id >= 10000 && id <= 29999);
   }
   if (UW_GROWTH_KEYS.has(key)) return true;
   if (key.startsWith('Equipment_') && !EQUIP_ENH.has(key)) return true; // Equipment blueprint
   return false;
 }
 
-const ORDER = ['credits', 'eligma', 'eleph', 'xpReports', 'equipEnh', 'uwGrowth', 'potential', 'opart', 'tacticalBD', 'techNote', 'equipment', 'skill', 'other'] as const;
+const ORDER = ['credits', 'eligma', 'eleph', 'xpReports', 'equipEnh', 'uwGrowth', 'potential', 'engrave', 'opart', 'tacticalBD', 'techNote', 'equipment', 'skill', 'other'] as const;
 type CategoryKey = (typeof ORDER)[number];
 
 export function groupMaterialNeeds(needs: Record<string, number>): MaterialCategory[] {
@@ -134,6 +137,7 @@ export function groupMaterialNeeds(needs: Record<string, number>): MaterialCateg
     equipEnh: [],
     uwGrowth: [],
     potential: [],
+    engrave: [],
     opart: [],
     tacticalBD: [],
     techNote: [],
@@ -153,7 +157,8 @@ export function groupMaterialNeeds(needs: Record<string, number>): MaterialCateg
     else if (key.startsWith('Equipment_')) groups.equipment.push({ key, amount });
     else if (key.startsWith('Item_')) {
       const id = itemId(key);
-      if (id >= 100 && id <= 299) groups.opart.push({ key, amount });
+      if (isEngraveItem(id)) groups.engrave.push({ key, amount });
+      else if (id >= 100 && id <= 299) groups.opart.push({ key, amount });
       else if (id >= 3000 && id <= 3999) groups.tacticalBD.push({ key, amount });
       else if (id >= 4000 && id <= 4999) groups.techNote.push({ key, amount });
       else if (id >= 10000 && id <= 29999) groups.eleph.push({ key, amount });

@@ -41,4 +41,27 @@ describe('VideoRecognition snapshot', () => {
     expect(iconCalls).toBe(2);
     expect(quantityCalls).toBe(2);
   });
+
+  it('hands crops to an outside reader and shows its readings without reading on the main thread', () => {
+    const readIcon: IconRecognizer = () => {
+      throw new Error('main-thread icon read');
+    };
+    const readQuantity: QuantityRecognizer = () => {
+      throw new Error('main-thread quantity read');
+    };
+    const recognition = new VideoRecognition(readIcon, readQuantity, 0.5, 0.5);
+    recognition.push(image, 1, [
+      { id: 1, row: 0, col: 0, cell: cell(2) },
+      { id: 2, row: 0, col: 1, cell: { ...cell(48), partial: true } },
+    ]);
+
+    const requests = recognition.previewRequests();
+    expect(requests.map((request) => request.id)).toEqual([1]);
+    expect(recognition.previewRequests()).toEqual([]);
+    expect(recognition.snapshot(24, 0)).toEqual([]);
+
+    recognition.applyPreview(1, { icon: 'Item_5', confidence: 1, score: 1 }, { text: '7', confidence: 1 });
+    expect(recognition.snapshot(24, 0).map((item) => [item.id, item.icon, item.text])).toEqual([[1, 'Item_5', '7']]);
+    expect(recognition.previewRequests()).toEqual([]);
+  });
 });

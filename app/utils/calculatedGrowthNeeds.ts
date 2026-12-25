@@ -28,13 +28,15 @@ import {
 } from '~/data/growthData';
 import type { GrowthPlan } from '~/store/planner/useGlobalStore';
 import type { Student, StudentData } from '~/types/plannerData';
+import { calcEngraveEleph, calcEngraveNeeds, exSkillMaterials } from '~/utils/student/engrave';
 import { seriesForWeaponType } from '~/utils/uwMaterialXp';
 
 export const calculateAffectionExp = (currentLevel: number, targetLevel: number): number => {
   if (targetLevel <= currentLevel) return 0;
 
   let totalNeededExp = 0;
-  for (let i = currentLevel; i <= targetLevel; i++) {
+  // affectionExpToNextLevel[i] is the EXP from rank i to i + 1, so the target rank's own entry is not needed.
+  for (let i = currentLevel; i < targetLevel; i++) {
     const expToNext = affectionExpToNextLevel[i];
     if (expToNext) {
       totalNeededExp += expToNext;
@@ -243,7 +245,7 @@ const POTENTIAL_OPART_TIERS = [...new Set(potentialLevelCost.map((c) => c.opartT
 export function getStudentsUsingMaterial(itemId: number, allStudents: StudentData): number[] {
   const result: number[] = [];
   for (const [idStr, student] of Object.entries(allStudents)) {
-    const skillMats = [...(student.SkillMaterial ?? []), ...(student.SkillExMaterial ?? [])].flat();
+    const skillMats = [...(student.SkillMaterial ?? []), ...exSkillMaterials(Number(idStr), student).material].flat();
     const usesSkillMat = skillMats.includes(itemId);
     const usesPotentialMat = student.PotentialMaterial != null && POTENTIAL_OPART_TIERS.some((tier) => student.PotentialMaterial + tier === itemId);
     if (usesSkillMat || usesPotentialMat) result.push(Number(idStr));
@@ -289,6 +291,9 @@ export const calculatedGrowthNeeds = (plansForThisEvent: GrowthPlan[], allStuden
       }
     }
 
+    neededEleph += calcEngraveEleph(current.engrave ?? 0, target.engrave ?? 0);
+    for (const [k, v] of Object.entries(calcEngraveNeeds(current.engrave ?? 0, target.engrave ?? 0, studentInfo.BulletType))) needs[k] = (needs[k] || 0) + v;
+
     const elephDeficit = neededEleph - current.eleph;
     if (elephDeficit > 0) {
       if (plan.useEligmaForStar) {
@@ -300,8 +305,9 @@ export const calculatedGrowthNeeds = (plansForThisEvent: GrowthPlan[], allStuden
       }
     }
 
+    const exMaterials = exSkillMaterials(plan.studentId, studentInfo);
     const skillNeeds = [
-      calcSkillCostNeeds(current.ex, target.ex, studentInfo.SkillExMaterial, studentInfo.SkillExMaterialAmount, 'EX'),
+      calcSkillCostNeeds(current.ex, target.ex, exMaterials.material, exMaterials.amount, 'EX'),
       calcSkillCostNeeds(current.normal, target.normal, studentInfo.SkillMaterial, studentInfo.SkillMaterialAmount, 'Normal'),
       calcSkillCostNeeds(current.passive, target.passive, studentInfo.SkillMaterial, studentInfo.SkillMaterialAmount, 'Normal'),
       calcSkillCostNeeds(current.sub, target.sub, studentInfo.SkillMaterial, studentInfo.SkillMaterialAmount, 'Normal'),

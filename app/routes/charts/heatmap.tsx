@@ -1,7 +1,7 @@
 // app/page.tsx
 import { useTranslation } from 'react-i18next';
 import ClientHeatmapLoader from '~/features/raid-stats/charts/heatmap/ClientHeatmapLoader';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 
 import type { Route } from './+types/heatmap';
 import { Link, useParams, type LoaderFunctionArgs } from 'react-router'; // useRouteLoaderData, type LoaderFunctionArgs,
@@ -15,6 +15,8 @@ import { localeLink } from '~/utils/localeLink';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
+
+export { shouldRevalidateExceptView3d as shouldRevalidate } from '~/features/raid-stats/charts/view3d';
 
 export const links: Route.LinksFunction = () => {
   return [

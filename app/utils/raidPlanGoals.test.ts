@@ -12,7 +12,9 @@ import {
   mergeRaidPlanGoals,
   resolveRaidPlanGoals,
   raidGoalId,
+  suggestPartyStudentBuild,
 } from './raidPlanGoals';
+import { buildGrowthPlanForStudent } from './growthPlanFactory';
 
 const team = (m: (RaidHistoryStudent | null)[], s: (RaidHistoryStudent | null)[] = []): RaidHistoryTeam => ({ m, s });
 const period = { startDate: '2026-05-10', endDate: '2026-05-17' };
@@ -181,5 +183,69 @@ describe('findRaidPlanPeriod', () => {
     const items = [{ id: 'raid-10', startTime: '2026-05-10T11:00:00+09:00', endTime: '2026-05-17T03:59:00+09:00' }];
     expect(findRaidPlanPeriod(plan([]), items)).toEqual(period);
     expect(findRaidPlanPeriod({ ...plan([]), raidId: 'R11' }, items)).toBeUndefined();
+  });
+});
+
+describe('suggestPartyStudentBuild', () => {
+  const periods: Record<string, { startDate: string; endDate: string }> = {
+    R9: { startDate: '2026-04-01', endDate: '2026-04-08' },
+    R10: period,
+    R11: { startDate: '2026-06-10', endDate: '2026-06-17' },
+    R12: { startDate: '2026-07-10', endDate: '2026-07-17' },
+  };
+  const raid = (raidId: string, student: RaidHistoryStudent, extra: Partial<RaidPlan> = {}): RaidPlan => ({
+    ...plan([{ id: `${raidId}-party`, included: true, teams: [team([student])] }]),
+    id: raidId,
+    raidId,
+    ...extra,
+  });
+  const grown = buildGrowthPlanForStudent(1, 4, 4, true, 'own');
+  grown.current = { ...grown.current, level: 80, equipment: [7, 6, 5], ex: 3, normal: 4, affection: 20 };
+  const suggest = (plans: RaidPlan[], growthPlans = [grown]) =>
+    suggestPartyStudentBuild(1, { server: 'kr', startDate: periods.R11.startDate, plans, growthPlans, today: '2026-05-01', periodOf: (item) => periods[item.raidId] });
+
+  it('starts from the current growth, with the optional values unchecked', () => {
+    expect(suggest([])).toMatchObject({
+      star: 4,
+      hasWeapon: false,
+      level: 80,
+      equipment: [7, 6, 5],
+      skills: { ex: 3, normal: 4, passive: 1, sub: 1 },
+      affection: 20,
+      include: { equipment: false, skills: false, affection: false, potential: false },
+    });
+  });
+
+  it('takes the higher value one by one and checks what an earlier plan asks for', () => {
+    const earlier = raid('R10', { id: 1, star: 5, hasWeapon: true, weaponStar: 2, level: 75, equipment: [5, 8, 5] });
+    expect(suggest([earlier])).toMatchObject({
+      star: 5,
+      hasWeapon: true,
+      weaponStar: 2,
+      level: 80,
+      equipment: [7, 8, 5],
+      include: { equipment: true, skills: false, affection: false, potential: false },
+    });
+  });
+
+  it('ignores ended, same-time, later, uncounted and other-server plans, and assists', () => {
+    const high: RaidHistoryStudent = { id: 1, star: 5, level: 90 };
+    const plans = [
+      raid('R9', high),
+      raid('R11', high),
+      raid('R12', high),
+      raid('R10', high, { id: 'off', included: false }),
+      raid('R10', high, { id: 'jp', server: 'jp' }),
+      raid('R10', { ...high, isAssist: true }, { id: 'assist' }),
+    ];
+    expect(suggest(plans)).toMatchObject({ star: 4, level: 80 });
+  });
+
+  it('knows only the star of an unrecruited student, and nothing without a growth plan', () => {
+    const unrecruited = suggest([], [buildGrowthPlanForStudent(1, 3, 5, false, 'recruit')]);
+    expect(unrecruited.star).toBe(3);
+    expect(unrecruited.level).toBeUndefined();
+    expect(unrecruited.equipment).toBeUndefined();
+    expect(suggest([], []).star).toBeUndefined();
   });
 });

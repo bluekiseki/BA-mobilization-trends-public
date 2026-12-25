@@ -1,12 +1,13 @@
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CustomNumberInput } from '~/components/common/CustomInput';
-import { CheckboxSelect } from '~/components/common/CheckboxSelect';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
+import { CheckboxSelect } from '~/components/ui/CheckboxSelect';
 import { StudentFilterBar } from '../../dashboard/StudentFilterBar';
 import type { VideoFilterState, VideoSort } from './videoFilters';
 
 const sorts: VideoSort[] = ['score_desc', 'score_asc', 'upload_desc', 'upload_asc'];
-const inputClass = 'min-h-9 sm:min-h-7 sm:text-sm min-w-0 w-full border border-neutral-300 bg-white px-2 text-base text-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100';
+const inputClass =
+  'min-h-9 sm:min-h-7 sm:text-sm min-w-0 w-full rounded-control border border-neutral-300 bg-white px-2 text-base text-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100';
 
 export function VideoQuickControls({
   difficulty,
@@ -60,6 +61,7 @@ export function VideoQuickControls({
 export function VideoAdvancedFilters({
   filters,
   isGrandAssault,
+  hasMyStudents,
   onChange,
   studentNames,
   starOptions,
@@ -71,6 +73,7 @@ export function VideoAdvancedFilters({
 }: {
   filters: VideoFilterState;
   isGrandAssault: boolean;
+  hasMyStudents: boolean;
   onChange: (patch: Partial<VideoFilterState>) => void;
   studentNames: Map<number, string>;
   starOptions: Map<number, Map<number, number>>;
@@ -88,6 +91,7 @@ export function VideoAdvancedFilters({
     ['tlOnly', 'videos_filter_tl'],
     ['targetTypeOnly', 'videos_filter_target_type'],
     ['partyInfoOnly', 'videos_filter_party_info'],
+    ['recruitedOnly', 'videos_filter_recruited_only'],
   ] as const;
   return (
     <div className="space-y-4 sm:space-y-2">
@@ -101,7 +105,7 @@ export function VideoAdvancedFilters({
               <label htmlFor={minId} className="mb-1 block sm:sr-only text-xs text-neutral-500 dark:text-neutral-400">
                 {t('videos_score_min_placeholder')}
               </label>
-              <CustomNumberInput
+              <PlainNumberInput
                 id={minId}
                 value={filters.scoreMin}
                 onChange={(scoreMin) => onChange({ scoreMin })}
@@ -113,13 +117,13 @@ export function VideoAdvancedFilters({
               <label htmlFor={maxId} className="mb-1 block sm:sr-only text-xs text-neutral-500 dark:text-neutral-400">
                 {tu('max')}
               </label>
-              <CustomNumberInput id={maxId} value={filters.scoreMax} onChange={(scoreMax) => onChange({ scoreMax })} placeholder={tu('max')} className={`${inputClass} sm:w-24`} />
+              <PlainNumberInput id={maxId} value={filters.scoreMax} onChange={(scoreMax) => onChange({ scoreMax })} placeholder={tu('max')} className={`${inputClass} sm:w-24`} />
             </div>
           </div>
         </fieldset>
         <div className="grid gap-1 sm:flex sm:flex-wrap sm:gap-x-4 sm:self-end">
           {toggles
-            .filter(([key]) => key !== 'targetTypeOnly' || isGrandAssault)
+            .filter(([key]) => (key !== 'targetTypeOnly' || isGrandAssault) && (key !== 'recruitedOnly' || hasMyStudents))
             .map(([key, label]) => (
               <label key={key} className="flex min-h-9 sm:min-h-7 cursor-pointer items-center gap-2 text-neutral-700 dark:text-neutral-200">
                 <input type="checkbox" className="h-4 w-4" checked={filters[key]} onChange={(event) => onChange({ [key]: event.target.checked })} />

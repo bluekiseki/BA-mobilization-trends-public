@@ -20,7 +20,7 @@ it('restores a saved view and valid filters while filling missing settings', () 
 });
 
 it('falls back for invalid settings and normalizes conflicting views', () => {
-  expect(readInventoryPreferences({ view: 'matrix', sortBy: 99, showTarget: false, groupByStudent: true, displayMode: 'diff' })).toMatchObject({
+  expect(readInventoryPreferences({ view: 'matrix', sortBy: 99, showTarget: false, groupByStudent: true, displayMode: 'diff', filters: { types: ['Gem'] } })).toMatchObject({
     view: 'grid',
     sortBy: 'type',
     showTarget: false,
@@ -31,4 +31,6 @@ it('falls back for invalid settings and normalizes conflicting views', () => {
     view: 'matrix',
     groupByStudent: false,
   });
+  // One matrix-capable type among the selected ones is enough
+  expect(readInventoryPreferences({ view: 'matrix', filters: { types: ['Gem', 'TechNote', 'Equipment'] } }).view).toBe('matrix');
 });

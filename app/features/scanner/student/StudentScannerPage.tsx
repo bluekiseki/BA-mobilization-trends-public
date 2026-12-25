@@ -2,24 +2,25 @@ import { useReducer, useRef, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams, Link } from 'react-router';
 import { RiUserSearchLine } from 'react-icons/ri';
-import { FaArrowLeft } from 'react-icons/fa';
-import { PageHeader } from '~/components/common/PageHeader';
+import { HiOutlineComputerDesktop } from 'react-icons/hi2';
+import { FaArrowLeft, FaCheck } from 'react-icons/fa';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { ScanProgressPanel } from '~/components/common/ScanProgressPanel';
 import { LogPanel } from '~/features/scanner/core/LogPanel';
 import { DataCollectionBanner } from '~/features/scanner/core/DataCollectionBanner';
 import { DesktopNotice } from '~/features/scanner/core/DesktopNotice';
 import { DropZone } from '~/features/scanner/core/DropZone';
 import { shouldAutoLoadModels } from '~/features/scanner/core/deviceDetect.client';
+import { canShareScreen, useStreamVideo } from '~/features/scanner/core/screenShare';
 import type { ModelLoadPhase, ScanPhase, LogEntry } from '~/features/scanner/core/types';
 import type { Locale } from '~/utils/i18n/config';
 import { getLocaleShortName } from '~/utils/i18n/config';
 import { cdn } from '~/utils/cdn';
 import type { StudentData } from '~/types/plannerData';
-import { loadAllModels, isModelsLoaded } from '~/features/scanner/student/modelLoader.client';
-import { processImages, processVideoBatch, type BatchScanRunner } from '~/features/scanner/student/pipeline.client';
+import { loadAllModels, isModelsLoaded } from '~/features/scanner/student/extractClient';
+import { processImages, processVideoBatch, processLiveStream, type BatchScanRunner, type LiveCapture, type LiveStatus, type StudentScanCallbacks } from '~/features/scanner/student/pipeline.client';
 import type { DecoderMode } from '~/features/scanner/student/pipeline/video';
 import { toStudentRecords } from '~/features/scanner/student/studentDatabase';
-import { loadReferencePortrait } from '~/features/scanner/student/portraitLoader';
 import { mergeReviewRow } from '~/features/scanner/student/buildReviewRows';
 import { applyReviewRows } from '~/features/scanner/student/applyReviewRows';
 import { runAsync } from '~/utils/runAsync';
@@ -28,6 +29,7 @@ import type { StudentReviewRow } from '~/features/scanner/student/reviewTypes';
 import { ResultsReviewTable } from './ResultsReviewTable';
 import { ApplySuccessDialog } from '~/features/scanner/core/ApplySuccessDialog';
 import { uploadScannerSource } from '~/features/scanner/core/r2Upload.client';
+import { Button } from '~/components/ui/Button';
 
 const STUDENT_SCANNER_MODEL_VERSION = 'student-v1';
 // Total download size in MB (uncompressed): icons 6.7 + portrait histograms 4.4 + embed model 9.9 + OCR model 21.2
@@ -56,7 +58,7 @@ type Action =
   | { type: 'LOAD_PROGRESS'; step: string; percent: number }
   | { type: 'MODELS_READY' }
   | { type: 'MODELS_ERROR'; msg: string }
-  | { type: 'SCAN_START'; file: File }
+  | { type: 'SCAN_START'; file: File | null }
   | { type: 'SCAN_PROGRESS'; step: string; percent: number }
   | { type: 'SCAN_RESULT'; result: StudentResult; rows: StudentReviewRow[] }
   | { type: 'SCAN_COMPLETE' }
@@ -128,6 +130,14 @@ export function StudentScannerPage() {
   const { t: tPlanner } = useTranslation('planner');
   const { t: tItemScanner } = useTranslation('planner', { keyPrefix: 'itemScanner' });
   const { t: t_ui } = useTranslation('ui');
+  const { t: tShare } = useTranslation('planner', { keyPrefix: 'itemScannerV2' });
+  // Screen sharing is desktop-only; decided after mount so server and first client render match.
+  const [canShare, setCanShare] = useState(false);
+  const [liveStream, setLiveStream] = useState<MediaStream | null>(null);
+  const [liveStatus, setLiveStatus] = useState<LiveStatus | null>(null);
+  useEffect(() => {
+    setCanShare(canShareScreen());
+  }, []);
   // Decoder reported by the pipeline once a video scan has picked one; null before that.
   const [decoderMode, setDecoderMode] = useState<DecoderMode | null>(null);
   const decoderLabel = decoderMode === 'webcodecs' ? 'WebCodecs' : decoderMode === 'libav' ? 'libav.js' : decoderMode === 'compat' ? '<video>' : '-';
@@ -167,6 +177,7 @@ export function StudentScannerPage() {
 
   useEffect(() => {
     return () => {
+      abortRef.current?.abort();
       for (const r of resultsRef.current) URL.revokeObjectURL(r.previewUrl);
     };
   }, []);
@@ -225,6 +236,28 @@ export function StudentScannerPage() {
     void runScan(files, isVideo ? processVideoBatch : processImages);
   }
 
+  function scanCallbacks(): StudentScanCallbacks {
+    return {
+      onLog: log,
+      onProgress: (step, percent) => dispatch({ type: 'SCAN_PROGRESS', step, percent }),
+      onResult: handleResult,
+      onDecoderMode: setDecoderMode,
+      onLiveStatus: setLiveStatus,
+      progressMessages: {
+        fastDecode: (current, duration, candidates) => t('progressFastDecode', { current, duration, candidates }),
+        softwareDecode: (current, duration, candidates) => t('progressSoftwareDecode', { current, duration, candidates }),
+        softwareFallback: t('progressSoftwareFallback'),
+        compatDecode: (current, duration, candidates) => t('progressCompatDecode', { current, duration, candidates }),
+        compatFallback: t('progressCompatFallback'),
+        layoutSample: (current, total) => t('progressLayoutSample', { current, total }),
+        deduplicate: (current, total) => t('progressDeduplicate', { current, total }),
+        deduplicateRejected: (rejected, current, total) => t('progressDeduplicateRejected', { rejected, current, total }),
+        analyzingFrame: (current, total) => t('progressAnalyzingFrame', { current, total }),
+        analyzingImage: (current, total) => t('progressAnalyzingImage', { current, total }),
+      },
+    };
+  }
+
   async function runScan(files: File[], runner: BatchScanRunner) {
     if (scanningRef.current || files.length === 0) return;
     if (!allStudents) {
@@ -255,36 +288,60 @@ export function StudentScannerPage() {
     abortRef.current = controller;
     try {
       const database = toStudentRecords(allStudents);
-      await runner(
-        files,
-        database,
-        loadReferencePortrait,
-        {
-          onLog: log,
-          onProgress: (step, percent) => dispatch({ type: 'SCAN_PROGRESS', step, percent }),
-          onResult: handleResult,
-          onDecoderMode: setDecoderMode,
-          progressMessages: {
-            fastDecode: (current, duration, candidates) => t('progressFastDecode', { current, duration, candidates }),
-            softwareDecode: (current, duration, candidates) => t('progressSoftwareDecode', { current, duration, candidates }),
-            softwareFallback: t('progressSoftwareFallback'),
-            compatDecode: (current, duration, candidates) => t('progressCompatDecode', { current, duration, candidates }),
-            compatFallback: t('progressCompatFallback'),
-            layoutSample: (current, total) => t('progressLayoutSample', { current, total }),
-            deduplicate: (current, total) => t('progressDeduplicate', { current, total }),
-            deduplicateRejected: (rejected, current, total) => t('progressDeduplicateRejected', { rejected, current, total }),
-            analyzingFrame: (current, total) => t('progressAnalyzingFrame', { current, total }),
-            analyzingImage: (current, total) => t('progressAnalyzingImage', { current, total }),
-          },
-        },
-        controller.signal,
-      );
+      await runner(files, database, scanCallbacks(), controller.signal);
       dispatch({ type: 'SCAN_COMPLETE' });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       dispatch({ type: 'SCAN_ERROR', msg });
       log(msg, 'error');
     } finally {
+      abortRef.current = null;
+      scanningRef.current = false;
+    }
+  }
+
+  async function handleShare() {
+    if (scanningRef.current) return;
+    if (!allStudents) {
+      log('Student roster is still loading — try again in a moment.', 'warn');
+      return;
+    }
+    let stream: MediaStream;
+    try {
+      // Ask for the screen's native pixels: without a size some browsers (Firefox) capture scaled down,
+      // which leaves the student UI badges too small to locate.
+      const width = Math.round(window.screen.width * window.devicePixelRatio);
+      const height = Math.round(window.screen.height * window.devicePixelRatio);
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: width }, height: { ideal: height } }, audio: false });
+    } catch (cause) {
+      // Dismissing the picker is not an error.
+      const dismissed = cause instanceof DOMException && (cause.name === 'AbortError' || cause.name === 'NotAllowedError');
+      if (!dismissed) log(cause instanceof Error ? cause.message : String(cause), 'warn');
+      return;
+    }
+    scanningRef.current = true;
+    reviewRowsRef.current = [];
+    resultsRef.current = [];
+    dispatch({ type: 'SCAN_START', file: null });
+    const controller = new AbortController();
+    abortRef.current = controller;
+    // Ending the share from the browser UI stops the capture the same way as the stop button.
+    stream.getVideoTracks().forEach((track) => track.addEventListener('ended', () => controller.abort(), { once: true }));
+    // Release the capture right away on stop; queued frames are still processed afterwards.
+    controller.signal.addEventListener('abort', () => stream.getTracks().forEach((track) => track.stop()), { once: true });
+    setLiveStatus(null);
+    setLiveStream(stream);
+    try {
+      await processLiveStream(stream, toStudentRecords(allStudents), scanCallbacks(), controller.signal);
+      dispatch({ type: 'SCAN_COMPLETE' });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      dispatch({ type: 'SCAN_ERROR', msg });
+      log(msg, 'error');
+    } finally {
+      stream.getTracks().forEach((track) => track.stop());
+      setLiveStream(null);
+      setLiveStatus(null);
       abortRef.current = null;
       scanningRef.current = false;
     }
@@ -371,15 +428,11 @@ export function StudentScannerPage() {
       <DataCollectionBanner allowDataCollection={state.allowDataCollection} onToggle={(allow) => dispatch({ type: 'SET_CONSENT', allow })} translationKeyPrefix="studentScanner" />
 
       {loadPhase === 'loading' && <ScanProgressPanel step={loadStep} percent={loadPercent} />}
-      {scanPhase === 'scanning' && (
+      {scanPhase === 'scanning' && liveStream && <LiveScanPanel stream={liveStream} status={liveStatus} rows={state.reviewRows} onStop={handleCancel} stopLabel={tShare('stopShare')} />}
+      {scanPhase === 'scanning' && !liveStream && (
         <div className="mb-3 space-y-1">
           <ScanProgressPanel step={scanStep} percent={Math.round(scanPercent)} />
-          <button
-            onClick={handleCancel}
-            className="rounded border border-neutral-300 dark:border-neutral-600 px-3 py-1 text-xs text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-          >
-            {t_ui('cancel')}
-          </button>
+          <Button onClick={handleCancel}>{t_ui('cancel')}</Button>
         </div>
       )}
 
@@ -412,9 +465,27 @@ export function StudentScannerPage() {
           accept="image/*,video/*"
           multiple
           translationKeyPrefix="studentScanner"
-          exampleSrc={state.videoFile === null ? cdn('/student-scanner/example-scan.mp4') : undefined}
+          exampleSrc={cdn('/student-scanner/example-scan.mp4')}
           onFiles={handleFiles}
           onRejected={() => log(t('unsupportedFile'), 'warn')}
+          // Once ready, files and screen share are two buttons of one input, as in the item scanner.
+          compact={
+            loadPhase === 'ready' && allStudents
+              ? {
+                  title: t('uploadTitle'),
+                  hint: t('exampleCaption'),
+                  label: tShare('files'),
+                  rejected: t('unsupportedFile'),
+                  caption: canShare ? t('shareHint') : undefined,
+                  secondaryAction: canShare ? (
+                    <Button onClick={() => void handleShare()} size="md">
+                      <HiOutlineComputerDesktop className="size-4" aria-hidden />
+                      {tShare('share')}
+                    </Button>
+                  ) : undefined,
+                }
+              : undefined
+          }
         />
       )}
 
@@ -447,6 +518,94 @@ export function StudentScannerPage() {
           onClose={() => setAppliedCount(null)}
         />
       )}
+    </div>
+  );
+}
+
+// Below this capture width the student UI badges get too small to locate reliably (seen with
+// Firefox, which captures a Retina screen at half the pixels).
+const LIVE_MIN_CAPTURE_WIDTH = 1200;
+
+type LiveTone = 'neutral' | 'info' | 'warn' | 'success' | 'danger';
+// Text colour per state, so the state reads at a glance from beside the game window.
+const LIVE_TONE_CLASS: Record<LiveTone, { dot: string; text: string }> = {
+  neutral: { dot: 'bg-neutral-400', text: 'text-neutral-600 dark:text-neutral-300' },
+  info: { dot: 'bg-blue-500', text: 'text-blue-600 dark:text-blue-400' },
+  warn: { dot: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400' },
+  success: { dot: 'bg-green-500', text: 'text-green-600 dark:text-green-400' },
+  danger: { dot: 'bg-red-500', text: 'text-red-600 dark:text-red-400' },
+};
+
+// One message telling the user what to do now. A capture is the cue to swipe on; recognition
+// runs behind it and is shown per capture in the strip.
+type LiveMessageKey = 'liveWaiting' | 'liveMoving' | 'liveSettling' | 'liveCaptured';
+function liveMessage(status: LiveStatus | null): { tone: LiveTone; key: LiveMessageKey; done?: boolean } {
+  if (status?.capture === 'moving') return { tone: 'neutral', key: 'liveMoving' };
+  if (status?.capture === 'settling') return { tone: 'warn', key: 'liveSettling' };
+  if (status?.capture === 'held') return { tone: 'success', key: 'liveCaptured', done: true };
+  return { tone: 'neutral', key: 'liveWaiting' };
+}
+
+function CaptureTile({ capture }: { capture: LiveCapture }) {
+  const { t } = useTranslation('planner', { keyPrefix: 'studentScanner' });
+  const { outcome } = capture;
+  const label =
+    capture.state === 'queued'
+      ? { tone: 'neutral' as const, text: t('liveQueued') }
+      : capture.state === 'recognizing' || !outcome
+        ? { tone: 'info' as const, text: t('liveRecognizing') }
+        : outcome.kind === 'recognized'
+          ? { tone: 'success' as const, text: outcome.name }
+          : outcome.kind === 'unmatched'
+            ? { tone: 'danger' as const, text: t('liveUnmatched') }
+            : { tone: 'warn' as const, text: t('liveNotStudent') };
+  return (
+    <li className="flex w-28 shrink-0 flex-col gap-0.5">
+      <img src={capture.url} alt="" className="h-16 w-28 rounded bg-neutral-900 object-cover" />
+      <span className={`flex h-4 items-center gap-1 text-xs ${LIVE_TONE_CLASS[label.tone].text}`}>
+        {capture.state === 'recognizing' && <span className="inline-block size-3 shrink-0 animate-spin rounded-full border-2 border-current/30 border-t-current" aria-hidden />}
+        <span className="truncate" title={label.text}>
+          {label.text}
+        </span>
+      </span>
+    </li>
+  );
+}
+
+// Preview at half width beside the current state, so the review table below stays close.
+function LiveScanPanel({ stream, status, rows, onStop, stopLabel }: { stream: MediaStream; status: LiveStatus | null; rows: StudentReviewRow[]; onStop: () => void; stopLabel: string }) {
+  // Counted from the review rows (duplicates already merged) so it adds up to the table header.
+  const recognized = rows.filter((row) => row.studentId !== null).length;
+  const { t } = useTranslation('planner', { keyPrefix: 'studentScanner' });
+  const message = liveMessage(status);
+  const tone = LIVE_TONE_CLASS[message.tone];
+  const text = t(message.key);
+  const video = useStreamVideo(stream);
+  return (
+    <div className="mb-3 flex flex-col gap-3 rounded border border-neutral-200 dark:border-neutral-700 p-3 sm:flex-row sm:items-center">
+      <video ref={video} autoPlay muted playsInline className="aspect-video w-full shrink-0 rounded bg-neutral-900 object-contain sm:w-1/2" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div role="status" aria-live="polite" className={`flex h-7 items-center gap-2 text-lg font-semibold ${tone.text}`}>
+          {message.done && <FaCheck className="size-4 shrink-0" aria-hidden />}
+          {!message.done && <span className={`size-2.5 shrink-0 rounded-full ${tone.dot}`} aria-hidden />}
+          <span className="truncate" title={text}>
+            {text}
+          </span>
+        </div>
+        <p className="text-sm tabular-nums text-neutral-700 dark:text-neutral-300">{t('liveCount', { recognized, unmatched: rows.length - recognized, queued: status?.pending ?? 0 })}</p>
+        {status?.size && status.size.width < LIVE_MIN_CAPTURE_WIDTH && (
+          <p className="text-sm text-amber-600 dark:text-amber-400">{t('liveLowResolution', { width: status.size.width, height: status.size.height })}</p>
+        )}
+        {/* Height reserved even when empty so the panel does not jump on the first capture. */}
+        <ul className="mt-1 flex h-21 gap-2 overflow-hidden">
+          {status?.captures.map((capture) => (
+            <CaptureTile key={capture.id} capture={capture} />
+          ))}
+        </ul>
+      </div>
+      <Button onClick={onStop} size="md" className="shrink-0 self-start sm:self-center">
+        {stopLabel}
+      </Button>
     </div>
   );
 }

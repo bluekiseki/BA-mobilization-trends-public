@@ -13,8 +13,10 @@ import {
   type HardRunsByDay,
   type LedgerWeek,
   type LeftoverDest,
+  type RelayFarm,
   type OutlookWeek,
 } from '~/features/inventory/logic/supplyOutlook';
+import { TACTICAL_RELAY_PATCH, TACTICAL_RELAY_STAGES } from '~/data/tacticalRelayDrops';
 import { autoIncomeResultOf } from '~/hooks/useAutoEventIncome';
 import { useExpectedIncomeWithAuto } from '~/hooks/useExpectedIncome';
 import { useAutoIncomeSettings } from '~/store/planner/autoEventIncomeSettings';
@@ -28,7 +30,7 @@ import { dungeonTimeline, goalShortage, runDungeonDays, stagesOn, type DungeonDa
 import { dailyTickets, type DungeonKind } from '~/utils/dungeonTickets';
 import { krPatchDay } from '~/utils/serverLag';
 
-const BOOSTED_CAMPAIGNS = ['Normal', 'Hard', 'Commission', 'Bounty', 'Scrimmage'] as const;
+const BOOSTED_CAMPAIGNS = ['Normal', 'Hard', 'Commission', 'Bounty', 'Scrimmage', 'TacticalRelay'] as const;
 const DUNGEON_KINDS: readonly DungeonKind[] = ['bounty', 'scrimmage'];
 const DUNGEON_BOOST = { bounty: 'Bounty', scrimmage: 'Scrimmage' } as const;
 
@@ -74,10 +76,10 @@ export interface OutlookSource {
   name: string;
   date: string;
   items: Record<string, number>;
-  /** Content running over several weeks: each of them lists it, and its whole total sits in the last one (`paidIn`).
+  /** Content running over several weeks: each of them lists it, and its whole total sits in one of them (`paidIn`).
    *  Schedule times as stored (KST); the panel shows them as the viewer's local dates. */
   span?: { start: string; end: string };
-  /** Start of the week holding the total; set on the earlier weeks, which list the content without items. */
+  /** Start of the week holding the total; set on the other weeks, which list the content without items. */
   paidIn?: string;
 }
 
@@ -126,7 +128,7 @@ export function useSupplyOutlook({
   owned,
   active = true,
 }: UseSupplyOutlookOptions) {
-  const { mode, ap, defaultLeftover, dungeons: dungeonSettings } = useAutoIncomeSettings();
+  const { mode, ap, defaultLeftover, dungeons: dungeonSettings, relay } = useAutoIncomeSettings();
   const weekOverrides = useAutoEventIncomeStore((s) => s.weeks);
   const pvpAverageRank = useResourcePlanStore((s) => s.pvpAverageRank);
   const pvpDailyDefenseWins = useResourcePlanStore((s) => s.pvpDailyDefenseWins);
@@ -168,7 +170,7 @@ export function useSupplyOutlook({
   );
 
   // What the goals lack after what is owned and the other expected income: the shortage mode's target.
-  const usesShortage = dungeonSettings.bounty === 'shortage' || dungeonSettings.scrimmage === 'shortage';
+  const usesShortage = dungeonSettings.bounty === 'shortage' || dungeonSettings.scrimmage === 'shortage' || relay.mode === 'shortage';
   const baseShortage = useMemo(() => {
     if (!usesShortage) return {};
     const have: Record<string, number> = { ...owned };
@@ -180,6 +182,11 @@ export function useSupplyOutlook({
 
   const rows = useMemo((): OutlookWeekRow[] => {
     if (!active) return [];
+    const relayFrom = server === 'jp' ? '' : krPatchDay(TACTICAL_RELAY_PATCH);
+    const relayFarm: RelayFarm | undefined =
+      relayFrom === null
+        ? undefined
+        : { from: relayFrom, mode: relay.mode, first: relay.first, stages: stagesOn([{ from: '', stages: TACTICAL_RELAY_STAGES }], today, relay.difficulty), shortage: { ...baseShortage } };
     const resolve = (overrides: WeekOverrides | undefined): WeekSettings => ({
       ...outlookRefills(ap, overrides),
       dest: overrides?.dest ?? defaultLeftover,
@@ -243,12 +250,13 @@ export function useSupplyOutlook({
       const end = endDateOf(item);
       return weeks.filter((week) => week.start <= end && start <= week.end).map((week): [OutlookWeek, string] => [week, start > week.start ? start : week.start]);
     };
-    // Content of any kind lists its whole total in the week it ends (raid and floor rewards come then, and an event's
-    // total is only all collected by its end); the earlier weeks it runs list it empty, pointing to that week.
+    // Content lists its whole total in the week it ends (raid rewards come then, and an event's total is only all
+    // collected by its end), except multifloor seasons, whose floors are cleared in the first week. The other weeks it
+    // runs list it empty, pointing to that week.
     const addSource = (base: Omit<OutlookSource, 'items' | 'date'>, item: ScheduleItemV2 | undefined, date: string, items: Record<string, number>) => {
       const spanWeeks = weeksOf(item, date);
       const span = item && spanWeeks.length > 1 ? { start: item.startTime, end: item.endTime ?? item.startTime } : undefined;
-      const paidIn = spanWeeks[spanWeeks.length - 1]?.[0].start;
+      const paidIn = spanWeeks.at(base.kind === 'multifloor' ? 0 : -1)?.[0].start;
       for (const [week, weekDate] of spanWeeks) {
         let bucket = sourcesByWeek.get(week.start);
         if (!bucket) sourcesByWeek.set(week.start, (bucket = new Map<string, OutlookSource>()));
@@ -281,10 +289,11 @@ export function useSupplyOutlook({
       const farmDays = spreadEventAp(weekLedger.farmAp, activeDays, leftoverByDay);
       const farm =
         campaigns && farmIcons && weekLedger.farmAp >= MIN_FARM_AP
-          ? farmLeftoverAp(settings.dest, farmDays, { campaigns, icons: farmIcons, multipliers, routineHardAp: ap.hardStages * 20, plannedHardRuns })
+          ? farmLeftoverAp(settings.dest, farmDays, { campaigns, icons: farmIcons, multipliers, routineHardAp: ap.hardStages * 20, plannedHardRuns, relay: relayFarm })
           : { apUsed: 0, drops: {} };
       const sources = [...(sourcesByWeek.get(week.start)?.values() ?? [])].sort((a, b) => a.date.localeCompare(b.date));
       if (Object.keys(farm.drops).length > 0) sources.push({ id: `farming-${week.start}`, kind: 'farming', name: '', date: week.end, items: farm.drops });
+      if (Object.keys(farm.relayDrops ?? {}).length > 0) sources.push({ id: `relay-${week.start}`, kind: 'relay', name: '', date: week.end, items: farm.relayDrops ?? {} });
       const dungeonWeeks: Partial<Record<DungeonKind, DungeonWeek>> = {};
       for (const kind of DUNGEON_KINDS) {
         const byDay = dungeonByDay[kind];
@@ -347,22 +356,23 @@ export function useSupplyOutlook({
     stageFarmingPlans,
     dungeons,
     dungeonSettings,
+    relay,
     baseShortage,
     ticketDay,
   ]);
 
   const pending = autoIncome.rows.filter((row) => row.status?.state === 'pending').length;
-  return { mode, rows, pending, autoRows: autoIncome.rows };
+  return useMemo(() => ({ mode, rows, pending, autoRows: autoIncome.rows }), [mode, rows, pending, autoIncome.rows]);
 }
 
 export type SupplyOutlook = ReturnType<typeof useSupplyOutlook>;
 
 /**
- * What each week's bounties and scrimmages yield, plus its campaign farming when `withFarming` (it only counts while the
- * event estimate is on), as expected income paid at the week's end (as the outlook lists it).
+ * What each week's bounties, scrimmages and farming with leftover AP yield, as expected income paid at the week's end
+ * (as the outlook lists it).
  */
-export function farmingIncome(rows: readonly OutlookWeekRow[], nameOf: (source: OutlookSource, row: OutlookWeekRow) => string, withFarming: boolean): IncomeByKey {
-  const counted = new Set<IncomeKind>(withFarming ? ['farming', ...DUNGEON_KINDS] : DUNGEON_KINDS);
+export function farmingIncome(rows: readonly OutlookWeekRow[], nameOf: (source: OutlookSource, row: OutlookWeekRow) => string): IncomeByKey {
+  const counted = new Set<IncomeKind>(['farming', 'relay', ...DUNGEON_KINDS]);
   const income: IncomeByKey = {};
   for (const row of rows) {
     for (const source of row.sources) {

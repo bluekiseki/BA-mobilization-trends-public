@@ -13,6 +13,12 @@ export function normalizeSlots(slots: (RaidHistoryStudent | null)[], length: num
   return Array.from({ length }, (_, index) => slots[index] ?? null);
 }
 
+/** Writes parties to the clipboard in the format the teams editor pastes (`raidPartyClipboardSchema`). */
+export async function copyPartiesToClipboard(teams: RaidHistoryTeam[]): Promise<void> {
+  const parties = teams.map(({ m, s }) => ({ m, s }));
+  await navigator.clipboard.writeText(JSON.stringify(parties.length === 1 ? { type: 'ba-raid-party', ...parties[0] } : { type: 'ba-raid-parties', teams: parties }));
+}
+
 export function hasStudents(team: RaidHistoryTeam): boolean {
   return [...team.m, ...team.s].some((student) => student !== null);
 }

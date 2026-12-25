@@ -21,6 +21,10 @@ import { useEventSettings } from '~/features/event-planner/useSettingsStore';
 import { cachedSimAll, minPrecomputedRuns, useSimBundle, useSimSource, type SimMode } from '~/features/event-planner/sim/cachedSim';
 import { PrecomputedSwitch, usePrecomputedSwitch } from '../components/PrecomputedSwitch';
 import { maxEndRound } from '~/features/event-planner/logic/maxEndRound';
+import { Tabs } from '~/components/ui/Tabs';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
+import { Button } from '~/components/ui/Button';
+import { PlanSettingsBox } from '~/features/event-planner/components/PlanSettingsBox';
 
 export type { TreasureSimConfig };
 export { DefaultTreasureSimConfig };
@@ -196,20 +200,15 @@ const TreasurePlannerContent = ({
 
       <div className="mt-4 space-y-4">
         {/* Tab Navigation */}
-        <div className="flex border-b border-neutral-200 dark:border-neutral-700">
-          {(['info', 'calculator', 'probability'] as const).map((tab) => {
-            const label = tab === 'info' ? t_ui('info') : tab === 'calculator' ? t_ui('calculator') : t('treasure.probCalc');
-            return (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 ${activeTab === tab ? 'border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400' : 'border-transparent text-neutral-500 dark:text-neutral-400 hover:border-neutral-300 dark:hover:border-neutral-600'}`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+        <Tabs
+          options={[
+            { value: 'info', label: t_ui('info') },
+            { value: 'calculator', label: t_ui('calculator') },
+            { value: 'probability', label: t('treasure.probCalc') },
+          ]}
+          value={activeTab}
+          onChange={setActiveTab}
+        />
 
         {/* ── Info Tab ── */}
         {activeTab === 'info' && (
@@ -295,34 +294,24 @@ const TreasurePlannerContent = ({
               <div className="p-3 bg-neutral-50 dark:bg-neutral-800/50 rounded-lg space-y-3">
                 <div>
                   <label className="text-sm font-bold dark:text-neutral-300">{t('treasure.selectStrategy')}</label>
-                  <div className="flex flex-wrap gap-2 mt-1">
-                    {strategyOptions.map((s) => (
-                      <button
-                        key={s.id}
-                        onClick={() => setConfig((p) => ({ ...p, strategy: s.id as TreasureStrategy }))}
-                        className={`${config.strategy === s.id ? 'border-ba-btn-blue bg-ba-btn-blue text-neutral-900' : 'bg-white dark:bg-neutral-700 dark:border-neutral-600 dark:hover:bg-neutral-600'} border rounded-md px-2 py-1 text-xs`}
-                      >
-                        {s.name}
-                      </button>
-                    ))}
-                  </div>
+                  <SegmentedToggle
+                    options={strategyOptions.map((s) => ({ value: s.id, label: s.name }))}
+                    value={config.strategy}
+                    onChange={(id) => setConfig((p) => ({ ...p, strategy: id as TreasureStrategy }))}
+                    className="mt-1"
+                  />
                 </div>
 
                 {config.strategy !== 'custom' ? (
                   <>
                     <div>
                       <label className="text-sm font-bold dark:text-neutral-300">{t('treasure.selectGoal')}</label>
-                      <div className="flex flex-wrap gap-2 mt-1">
-                        {goalOptions.map((g) => (
-                          <button
-                            key={g.id}
-                            onClick={() => setConfig((p) => ({ ...p, goal: g.id as TreasureGoal }))}
-                            className={`${config.goal === g.id ? 'border-ba-btn-blue bg-ba-btn-blue text-neutral-900' : 'bg-white dark:bg-neutral-700 dark:border-neutral-600 dark:hover:bg-neutral-600'} border rounded-md px-2 py-1 text-xs`}
-                          >
-                            {g.name}
-                          </button>
-                        ))}
-                      </div>
+                      <SegmentedToggle
+                        options={goalOptions.map((g) => ({ value: g.id, label: g.name }))}
+                        value={config.goal}
+                        onChange={(id) => setConfig((p) => ({ ...p, goal: id as TreasureGoal }))}
+                        className="mt-1"
+                      />
                     </div>
                     {hasCertainOpen && (
                       <div>
@@ -343,17 +332,16 @@ const TreasurePlannerContent = ({
                             </button>
                           </Tooltip>
                         </div>
-                        <div className="flex flex-wrap gap-2 mt-1">
-                          {(['none', 'asap', 'bank'] as const).map((m) => (
-                            <button
-                              key={m}
-                              onClick={() => setCertainOpenMode(m)}
-                              className={`${certainOpenMode === m ? 'border-ba-btn-blue bg-ba-btn-blue text-neutral-900' : 'bg-white dark:bg-neutral-700 dark:border-neutral-600 dark:hover:bg-neutral-600'} border rounded-md px-2 py-1 text-xs`}
-                            >
-                              {t(m === 'none' ? 'treasure.certainOpenNone' : m === 'asap' ? 'treasure.certainOpenAsap' : 'treasure.certainOpenBank')}
-                            </button>
-                          ))}
-                        </div>
+                        <SegmentedToggle
+                          options={[
+                            { value: 'none', label: t('treasure.certainOpenNone') },
+                            { value: 'asap', label: t('treasure.certainOpenAsap') },
+                            { value: 'bank', label: t('treasure.certainOpenBank') },
+                          ]}
+                          value={certainOpenMode}
+                          onChange={setCertainOpenMode}
+                          className="mt-1"
+                        />
                       </div>
                     )}
                     <div>
@@ -375,12 +363,7 @@ const TreasurePlannerContent = ({
                           onChange={(e) => setConfig((p) => ({ ...p, simRuns: parseInt(e.target.value) || 100 }))}
                           className="flex-1 min-w-0 p-2 rounded border dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200 disabled:text-neutral-400 dark:disabled:text-neutral-500"
                         />
-                        <SimRunButton
-                          isRunning={isSimulating}
-                          onClick={() => handleRunSimulation('local')}
-                          disabled={precomputedSwitch.on}
-                          className="bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg shrink-0"
-                        >
+                        <SimRunButton isRunning={isSimulating} onClick={() => handleRunSimulation('local')} disabled={precomputedSwitch.on} className="shrink-0 self-stretch">
                           {t('treasure.runAvgCalc')}
                         </SimRunButton>
                       </div>
@@ -391,13 +374,9 @@ const TreasurePlannerContent = ({
                     <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-2">{t('treasure.customStrategyDescription')}</p>
                     <div className="grid grid-cols-3 gap-2 mt-1">
                       {treasureData.round.map((r) => (
-                        <button
-                          key={r.TreasureRound}
-                          onClick={() => setInteractiveSimState({ show: true, roundData: r })}
-                          className="bg-purple-500 hover:bg-purple-600 dark:bg-purple-600 dark:hover:bg-purple-700 text-white border rounded-md px-2 py-1 text-xs"
-                        >
+                        <Button key={r.TreasureRound} onClick={() => setInteractiveSimState({ show: true, roundData: r })}>
                           {t('treasure.recordRound', { round: r.TreasureRound })}
-                        </button>
+                        </Button>
                       ))}
                     </div>
                   </div>
@@ -405,37 +384,31 @@ const TreasurePlannerContent = ({
               </div>
 
               {/* Round Range */}
-              <div className="p-3 bg-yellow-50 dark:bg-yellow-900/40 rounded-lg">
-                <h3 className="font-bold text-sm mb-2 dark:text-yellow-200">{t('treasure.planSettingsRoundRange')}</h3>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min="1"
-                    className="w-full p-2 text-lg rounded border text-center dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
-                    value={startRound || ''}
-                    onChange={(e) => setStartRound(parseInt(e.target.value) || 1)}
-                  />
-                  <span className="shrink-0 dark:text-neutral-300">{t('treasure.fromRound')}</span>
-                  <input
-                    type="number"
-                    min={startRound}
-                    className="w-full p-2 text-lg rounded border text-center dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
-                    value={finalTotalRounds || ''}
-                    onChange={(e) => setFinalTotalRounds(parseInt(e.target.value) || 0)}
-                  />
-                  <span className="shrink-0 dark:text-neutral-300">{t('treasure.toRound')}</span>
-                  <button
-                    onClick={handleSetMaxRounds}
-                    className="bg-yellow-500 hover:bg-yellow-600 text-white font-bold px-4 py-2 rounded-lg shrink-0 disabled:bg-neutral-400 dark:disabled:bg-neutral-600"
-                    disabled={!simResult}
-                    title={!simResult ? t('treasure.runAvgCalcFirst') : t('treasure.setMaxRoundsTooltip')}
-                  >
-                    {t('treasure.setToMax')}
-                  </button>
-                </div>
-                {/* Without the cells-per-round figures the range has nothing to multiply, so say so instead of silently ignoring it. */}
-                {!simResult && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">{t('treasure.runAvgCalcFirst')}</p>}
-              </div>
+              {/* Without the cells-per-round figures the range has nothing to multiply, so say so instead of silently ignoring it. */}
+              <PlanSettingsBox
+                note={!simResult ? t('treasure.runAvgCalcFirst') : undefined}
+                title={t('treasure.planSettingsRoundRange')}
+                onMax={handleSetMaxRounds}
+                maxDisabled={!simResult}
+                maxTitle={!simResult ? t('treasure.runAvgCalcFirst') : t('treasure.setMaxRoundsTooltip')}
+              >
+                <input
+                  type="number"
+                  min="1"
+                  className="w-full min-w-0 p-2 text-lg rounded border bg-white text-center dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
+                  value={startRound || ''}
+                  onChange={(e) => setStartRound(parseInt(e.target.value) || 1)}
+                />
+                <span className="shrink-0 dark:text-neutral-300">{t('treasure.fromRound')}</span>
+                <input
+                  type="number"
+                  min={startRound}
+                  className="w-full min-w-0 p-2 text-lg rounded border bg-white text-center dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
+                  value={finalTotalRounds || ''}
+                  onChange={(e) => setFinalTotalRounds(parseInt(e.target.value) || 0)}
+                />
+                <span className="shrink-0 dark:text-neutral-300">{t('treasure.toRound')}</span>
+              </PlanSettingsBox>
 
               {/* Per-round sim results */}
               {simResult && (

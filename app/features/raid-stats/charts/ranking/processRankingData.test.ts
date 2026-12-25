@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { includedParticipants, processRankingData, rankLimitedParticipants } from './processRankingData';
+import { buildRankingLayers, includedParticipants, processRankingData, rankLimitedParticipants } from './processRankingData';
 import type { RaidInfo } from '~/types/data';
 import type { RaidKindSelect } from '../raidKind';
 import type { RankStudent } from './types';
@@ -107,5 +107,40 @@ describe('processRankingData raid kind', () => {
     expect(run2(false)).toBe(310);
     // R1 is replaced by R2 (same terrain); R3 is replaced by the later grand assault E5 (kind is ignored); R4 has another armor type and stays
     expect(run2(true)).toBe(260);
+  });
+});
+
+describe('buildRankingLayers', () => {
+  it('splits the ranking by raid, newest first, and sums back to it', () => {
+    const raids = [
+      { Id: 'R1', Boss: 'x', Location: '', Cnt: { All: 100, Insane: 100 } },
+      { Id: 'R2', Boss: 'y', Location: '', Cnt: { All: 100, Insane: 100 } },
+    ] as unknown as RaidInfo[];
+    const input = base(raids, { '0|1|3|2': 10, '1|1|3|2': 20, '1|1|-3|2': 5 });
+    const { raids: rows, layers } = buildRankingLayers(input, [1]);
+    expect(rows).toEqual([1, 0]);
+    expect(layers.map(({ grade, heights }) => [grade, Array.from(heights)])).toEqual([
+      [3, [20, 10]],
+      [-3, [5, 0]],
+    ]);
+    expect(layers.map(({ rowTotals }) => Array.from(rowTotals))).toEqual([
+      [20, 10],
+      [5, 0],
+    ]);
+    expect(layers.reduce((sum, { columnTotals }) => sum + columnTotals[0], 0)).toBe(processRankingData(input)[0].total);
+  });
+
+  it('narrows grand assault rows only when the 1/3 weight is on, keeping the heights', () => {
+    const raids = [
+      { Id: 'R1', Boss: 'x', Location: '', Cnt: { All: 100, Insane: 100 } },
+      { Id: 'E1', Boss: 'y', Location: '', Cnt: { All: 100, Insane: 100 } },
+    ] as unknown as RaidInfo[];
+    const input = base(raids, { '0|1|3|2': 10, '1|1|3|2': 30 });
+    const weighted = { ...input, weightGrandAssault: true };
+    expect(buildRankingLayers(input, [1]).rowWeights).toEqual([1, 1]);
+    const { rowWeights, layers } = buildRankingLayers(weighted, [1]);
+    expect(rowWeights).toEqual([1 / 3, 1]);
+    expect(Array.from(layers[0].heights)).toEqual([30, 10]);
+    expect(layers[0].columnTotals[0]).toBeCloseTo(processRankingData(weighted)[0].total);
   });
 });

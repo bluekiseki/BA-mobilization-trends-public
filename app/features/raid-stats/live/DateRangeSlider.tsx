@@ -4,6 +4,7 @@ import { useTierDashboardStore, resolveDateRange } from '~/features/raid-stats/l
 import { FiCalendar, FiRefreshCcw } from 'react-icons/fi';
 import 'rc-slider/assets/index.css';
 import { useTranslation } from 'react-i18next';
+import { IconButton } from '~/components/ui/IconButton';
 
 interface DateRangeSliderProps {
   distinctDays: string[];
@@ -104,9 +105,9 @@ export const DateRangeSlider: React.FC<DateRangeSliderProps> = ({ distinctDays }
             {distinctDays[currentIndex[0]]} ~ {distinctDays[currentIndex[1]]}
           </span>
 
-          <button onClick={handleReset} title="Reset to full range" className="p-1 hover:bg-neutral-200 dark:hover:bg-neutral-700 rounded-full text-neutral-500 transition-colors">
+          <IconButton onClick={handleReset} title="Reset to full range" label={t_ui('reset')} size="xs">
             <FiRefreshCcw size={12} />
-          </button>
+          </IconButton>
         </div>
       </div>
 

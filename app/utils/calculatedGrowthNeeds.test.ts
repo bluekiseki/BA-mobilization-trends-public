@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calcUWLevelNeeds } from './calculatedGrowthNeeds';
+import { calcUWLevelNeeds, calculateAffectionExp } from './calculatedGrowthNeeds';
 import { calcUwRequiredXp, weaponEnhancementExp, weaponEnhancementItemIds } from '~/data/growthData';
 
 describe('calcUwRequiredXp', () => {
@@ -61,5 +61,14 @@ describe('calcUWLevelNeeds', () => {
       const suppliedXp = ([0, 1, 2, 3] as const).reduce<number>((sum, i) => sum + (springNeeds[`Equipment_${10 + i}`] ?? 0) * weaponEnhancementExp[(i + 1) as 1 | 2 | 3 | 4], 0);
       expect(suppliedXp).toBeGreaterThanOrEqual(requiredXp);
     }
+  });
+});
+
+describe('calculateAffectionExp', () => {
+  it('sums the EXP from the current rank up to, not past, the target rank', () => {
+    expect(calculateAffectionExp(1, 2)).toBe(15);
+    expect(calculateAffectionExp(1, 3)).toBe(45);
+    expect(calculateAffectionExp(99, 100)).toBe(7215);
+    expect(calculateAffectionExp(5, 5)).toBe(0);
   });
 });

@@ -10,6 +10,8 @@ import { getRelativeTime } from '~/utils/time';
 import type { Locale } from '~/utils/i18n/config';
 
 import { getPersistenceConflicts, persistenceRevision, resolvePersistenceConflicts, subscribePersistence } from '~/store/history/localPersistence';
+import { Button } from '~/components/ui/Button';
+import { IconButton } from '~/components/ui/IconButton';
 
 function parseStoredValue(raw: string | null | undefined): unknown {
   if (raw == null) return null;
@@ -173,29 +175,17 @@ export function SyncConflictModal() {
                 <h3 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">
                   {t(conflict.source === 'tab' ? 'settings.profiles.otherTabVersion' : 'settings.profiles.serverVersion')}
                 </h3>
-                <button
-                  type="button"
-                  onClick={() => handleDownload(conflict.serverValue, 'server')}
-                  aria-label={t('common.save')}
-                  title={t('common.save')}
-                  className="shrink-0 text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-100"
-                >
+                <IconButton onClick={() => handleDownload(conflict.serverValue, 'server')} label={t('common.save')} size="xs">
                   <LuDownload size={16} />
-                </button>
+                </IconButton>
               </div>
               <p className="mt-2 text-sm text-neutral-900 dark:text-neutral-100">{formatSummary(conflict.serverValue)}</p>
               <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{formatTime(conflict.serverUpdatedAt)}</p>
               {formatSize('server') && <p className="mt-0.5 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">{formatSize('server')}</p>}
             </div>
-            <button
-              ref={serverButtonRef}
-              type="button"
-              onClick={() => selectVersion('server')}
-              disabled={conflict.source === 'tab' && conflict.remoteValue === undefined}
-              className="w-full disabled:cursor-not-allowed disabled:opacity-50 border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-100 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
-            >
+            <Button ref={serverButtonRef} onClick={() => selectVersion('server')} disabled={conflict.source === 'tab' && conflict.remoteValue === undefined} size="md" className="w-full">
               {t('settings.profiles.useThisVersion')}
-            </button>
+            </Button>
           </section>
 
           <section className="space-y-3 p-4">
@@ -204,27 +194,17 @@ export function SyncConflictModal() {
                 <h3 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">
                   {t(conflict.source === 'tab' ? 'settings.profiles.thisTabVersion' : 'settings.profiles.deviceVersion')}
                 </h3>
-                <button
-                  type="button"
-                  onClick={() => handleDownload(conflict.localValue, 'local')}
-                  aria-label={t('common.save')}
-                  title={t('common.save')}
-                  className="shrink-0 text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-100"
-                >
+                <IconButton onClick={() => handleDownload(conflict.localValue, 'local')} label={t('common.save')} size="xs">
                   <LuDownload size={16} />
-                </button>
+                </IconButton>
               </div>
               <p className="mt-2 text-sm text-neutral-900 dark:text-neutral-100">{formatSummary(conflict.localValue)}</p>
               <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{formatTime(conflict.localUpdatedAt)}</p>
               {formatSize('local') && <p className="mt-0.5 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">{formatSize('local')}</p>}
             </div>
-            <button
-              type="button"
-              onClick={() => selectVersion('local')}
-              className="w-full bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600"
-            >
+            <Button onClick={() => selectVersion('local')} variant="primary" size="md" className="w-full">
               {t('settings.profiles.useThisVersion')}
-            </button>
+            </Button>
           </section>
         </div>
       </div>

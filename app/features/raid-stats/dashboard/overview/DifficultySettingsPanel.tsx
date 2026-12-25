@@ -85,7 +85,7 @@ const TimeInput: React.FC<TimeInputProps> = ({ valueInUnits, onChangeInUnits, di
       value={displayValue}
       onChange={handleChange}
       onBlur={handleBlur}
-      className={`w-full p-1 text-center bg-transparent border rounded-md transition-colors ${invalidClass}`}
+      className={`w-full p-1 text-center bg-transparent border rounded-control transition-colors ${invalidClass}`}
       disabled={disabled}
       placeholder="mm:ss.sss"
     />

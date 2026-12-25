@@ -12,6 +12,8 @@ import { useAuthStore } from '~/store/authStore';
 import { editHistory } from '~/store/history/history';
 import { readLocalProfile } from '~/store/history/profileSnapshot';
 import { compareProfileValues, profileSummary, sameProfileValue } from '~/utils/profileDataComparison';
+import { IconButton } from '~/components/ui/IconButton';
+import { Button } from '~/components/ui/Button';
 
 interface Point {
   disabled?: boolean;
@@ -264,16 +266,9 @@ export function ProfileHistoryDialog() {
               </p>
             )}
           </div>
-          <button
-            ref={closeButton}
-            type="button"
-            disabled={busy}
-            onClick={() => setOpen(false)}
-            className="-mr-2 rounded-sm p-2 hover:bg-neutral-100 disabled:opacity-40 dark:hover:bg-neutral-800"
-            aria-label={t('ui:history.close')}
-          >
+          <IconButton ref={closeButton} disabled={busy} onClick={() => setOpen(false)} label={t('ui:history.close')} size="md" className="-mr-2">
             <HiOutlineXMark className="h-5 w-5" />
-          </button>
+          </IconButton>
         </header>
         {!user || !profileId ? (
           <div className="space-y-4 p-5">
@@ -444,14 +439,9 @@ export function ProfileHistoryDialog() {
                 {selected && (
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="flex-1 text-xs text-neutral-600 dark:text-neutral-300">{t('ui:history.replaceSelected')}</p>
-                    <button
-                      type="button"
-                      disabled={busy || !keys.length || stale}
-                      className="min-h-10 bg-ba-btn-yellow px-4 py-2 text-sm font-medium text-neutral-900 hover:opacity-90 disabled:opacity-40"
-                      onClick={() => void run(restore)}
-                    >
+                    <Button disabled={busy || !keys.length || stale} variant="apply" size="md" onClick={() => void run(restore)}>
                       {busy ? t('ui:history.working') : keys.length ? t('ui:history.restoreCount', { count: keys.length }) : t('ui:history.restore')}
-                    </button>
+                    </Button>
                   </div>
                 )}
               </footer>

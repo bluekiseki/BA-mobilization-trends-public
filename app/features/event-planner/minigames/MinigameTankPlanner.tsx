@@ -1,7 +1,8 @@
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ItemIcon } from '../../../components/item/Icon';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
+import { Tabs } from '~/components/ui/Tabs';
 import type { EventData, IconData, MinigameMission, MinigameTankStage } from '~/types/plannerData';
 import type { Locale } from '~/utils/i18n/config';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
@@ -9,6 +10,9 @@ import { getItemSortPriority } from '../logic/itemSort';
 import { getRewardBadge } from '../logic/rewardBadge';
 import { defaultTankConfig } from '~/types/minigame/tank';
 import { computeTankResult, getTankGroups, getTankStages, resolveTankGrades } from '~/features/event-planner/logic/planSources/minigames';
+import { Select } from '~/components/ui/Select';
+import { Button } from '~/components/ui/Button';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 interface MinigameTankPlannerProps {
   eventId: number;
@@ -168,39 +172,17 @@ export const MinigameTankPlanner: React.FC<MinigameTankPlannerProps> = ({ eventI
   ];
 
   const bulkButtonClass = 'text-xs font-semibold text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 transition-colors';
-  const selectClass = 'p-1.5 rounded bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-600 text-sm ios-compact-14';
 
   return (
     <>
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
         <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100">{t_planner('minigame.minigame_tank')} (BETA)</h2>
-        <button
-          onClick={() => setHideOneTimeRewards(!hideOneTimeRewards)}
-          className={`px-3 py-1.5 text-xs font-medium rounded-full transition-colors ${
-            hideOneTimeRewards
-              ? 'bg-neutral-800 text-white dark:bg-white dark:text-neutral-900'
-              : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200 dark:bg-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-600'
-          }`}
-        >
+        <ToggleButton onClick={() => setHideOneTimeRewards(!hideOneTimeRewards)} active={hideOneTimeRewards}>
           {hideOneTimeRewards ? t_planner('button.hideOneTimeRewards') : t_planner('button.showOneTimeRewards')}
-        </button>
+        </ToggleButton>
       </div>
 
-      <div className="flex border-b border-neutral-200 dark:border-neutral-700 mb-4 overflow-x-auto">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 whitespace-nowrap ${
-              activeTab === tab.id
-                ? 'border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400'
-                : 'border-transparent text-neutral-500 dark:text-neutral-400 hover:border-neutral-300 dark:hover:border-neutral-600'
-            }`}
-          >
-            {tab.name}
-          </button>
-        ))}
-      </div>
+      <Tabs options={tabs.map((tab) => ({ value: tab.id, label: tab.name }))} value={activeTab} onChange={setActiveTab} className="mb-4" />
 
       <div className="divide-y divide-neutral-100 dark:divide-neutral-700 bg-white dark:bg-neutral-800 rounded-lg border border-neutral-200 dark:border-neutral-700">
         {activeTab === 'farming' && (
@@ -247,20 +229,17 @@ export const MinigameTankPlanner: React.FC<MinigameTankPlannerProps> = ({ eventI
 
                       <div className="flex flex-col sm:items-end justify-center shrink-0 w-full sm:w-auto gap-1">
                         <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400 uppercase hidden sm:block">{t_ui('count')}</span>
-                        <div className="flex rounded-md h-8">
-                          <CustomNumberInput
+                        <div className="flex h-8 gap-1">
+                          <PlainNumberInput
                             min={0}
                             max={9999}
                             value={config.runCounts[s.UniqueId] || 0}
                             onChange={(val) => handleRunCountChange(s.UniqueId, val || 0)}
-                            className="w-16 min-w-0 flex-1 rounded-l-md border border-r-0 border-neutral-300 bg-white px-2 text-center text-sm focus:border-blue-500 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white"
+                            className="w-16 min-w-0 flex-1 rounded border border-neutral-300 bg-white px-2 text-center text-sm focus:border-blue-500 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white"
                           />
-                          <button
-                            onClick={() => handleSetMaxRuns(s)}
-                            className="inline-flex items-center rounded-r-md border border-l-0 border-neutral-300 bg-neutral-50 px-3 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 dark:border-neutral-600 dark:bg-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-500"
-                          >
+                          <Button onClick={() => handleSetMaxRuns(s)} size="md" className="shrink-0">
                             MAX
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     </div>
@@ -315,17 +294,27 @@ export const MinigameTankPlanner: React.FC<MinigameTankPlannerProps> = ({ eventI
                 <div className="flex flex-wrap items-center gap-3 text-sm text-neutral-700 dark:text-neutral-300">
                   <label className="flex items-center gap-2">
                     {t('current_grade')}
-                    <select value={current} onChange={(e) => setMinigameTankConfig({ ...config, currentGrade: { ...config.currentGrade, [groupId]: Number(e.target.value) } })} className={selectClass}>
+                    <Select
+                      value={current}
+                      onChange={(e) => setMinigameTankConfig({ ...config, currentGrade: { ...config.currentGrade, [groupId]: Number(e.target.value) } })}
+                      size="md"
+                      className="ios-compact-14"
+                    >
                       {grades.map((c) => (
                         <option key={c.Grade} value={c.Grade}>
                           {c.Grade}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   <label className="flex items-center gap-2">
                     {t('target_grade')}
-                    <select value={target} onChange={(e) => setMinigameTankConfig({ ...config, targetGrade: { ...config.targetGrade, [groupId]: Number(e.target.value) } })} className={selectClass}>
+                    <Select
+                      value={target}
+                      onChange={(e) => setMinigameTankConfig({ ...config, targetGrade: { ...config.targetGrade, [groupId]: Number(e.target.value) } })}
+                      size="md"
+                      className="ios-compact-14"
+                    >
                       {grades
                         .filter((c) => c.Grade >= current)
                         .map((c) => (
@@ -333,7 +322,7 @@ export const MinigameTankPlanner: React.FC<MinigameTankPlannerProps> = ({ eventI
                             {c.Grade}
                           </option>
                         ))}
-                    </select>
+                    </Select>
                   </label>
                   {upgradeItem && upgradeCost > 0 && renderCost(upgradeCost, upgradeItem.UpgradeItemParcelId, upgradeItem.UpgradeItemParcelTypeStr ?? 'Item', 8)}
                 </div>

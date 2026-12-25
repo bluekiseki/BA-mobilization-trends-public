@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { compareProfileValues, profileSummary } from '~/utils/profileDataComparison';
+import { Button } from '~/components/ui/Button';
 
 interface Props {
   values: Map<string, unknown> | null;
@@ -62,17 +63,12 @@ export function LocalProfileImportDialog({ values, current, signedIn, onConfirm,
             )}
           </div>
           <div className="flex justify-end gap-2 border-t border-neutral-200 px-4 py-3 dark:border-neutral-700">
-            <button autoFocus type="button" onClick={onClose} className="min-h-10 px-3 text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800">
+            <Button autoFocus onClick={onClose} size="md">
               {t('ui:cancel')}
-            </button>
-            <button
-              type="button"
-              disabled={!changes.length}
-              onClick={onConfirm}
-              className="min-h-10 bg-ba-btn-blue px-3 text-sm font-medium text-neutral-950 hover:bg-ba-btn-blue-dark disabled:opacity-40"
-            >
+            </Button>
+            <Button disabled={!changes.length} onClick={onConfirm} variant="primary" size="md">
               {t('ui:history.importApply')}
-            </button>
+            </Button>
           </div>
         </>
       )}

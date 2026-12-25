@@ -1,18 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { EventData, IconData, StudentData } from '~/types/plannerData';
 import { cdn } from '~/utils/cdn';
+import { withEngraveIcons, withEngraveInfos } from '~/utils/engraveItems';
+import { fetchJson } from '~/utils/fetchJson';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
 
 export interface PlannerAssets {
   allStudents: StudentData;
   iconData: IconData;
   iconInfo: EventData['icons'];
-}
-
-async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  return res.json();
 }
 
 // The student catalog and item icons the growth plans are calculated and drawn with. `null` until loaded.
@@ -32,7 +28,7 @@ export function usePlannerAssets(locale: Locale, enabled = true): { assets: Plan
       fetchJson<EventData['icons']>(cdn('/ew/icon_info.json')),
     ])
       .then(([allStudents, iconData, iconInfo]) => {
-        if (!cancelled) setAssets({ allStudents, iconData, iconInfo });
+        if (!cancelled) setAssets({ allStudents, iconData: withEngraveIcons(iconData), iconInfo: withEngraveInfos(iconInfo) });
       })
       .catch(() => {
         if (!cancelled) setFailed(true);

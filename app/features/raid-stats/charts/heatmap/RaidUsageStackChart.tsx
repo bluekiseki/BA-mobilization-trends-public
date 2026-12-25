@@ -29,9 +29,11 @@ import { raidToString } from '../../../../components/raid/raidToString';
 import type { Locale } from '~/utils/i18n/config';
 import { difficultyInfo } from '../../../../components/raid/Difficulty';
 import { type DifficultySelect } from '~/utils/difficultyPolicy';
-import { CheckboxSelect, type CheckboxSelectOption } from '../../../../components/common/CheckboxSelect';
+import { CheckboxSelect, type CheckboxSelectOption } from '~/components/ui/CheckboxSelect';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { countRaidsByDifficulty } from '../raidFacetCounts';
 import { formatLocations } from '~/utils/raidLocation';
+import { IconButton } from '~/components/ui/IconButton';
 
 interface RaidUsageData {
   raidId: string;
@@ -362,25 +364,19 @@ export const RaidUsageStackChart: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 self-end">
-          <button
-            onClick={() => setIsReversed(!isReversed)}
-            className="p-1.5 rounded-md bg-neutral-100 dark:bg-neutral-700 text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 transition-colors"
-            title={isReversed ? 'Oldest First' : 'Newest First'}
-          >
+          <IconButton onClick={() => setIsReversed(!isReversed)} label={isReversed ? 'Oldest First' : 'Newest First'} variant="outline">
             <HiArrowsUpDown className="w-4 h-4" />
-          </button>
+          </IconButton>
 
-          <div className="flex rounded-md bg-neutral-100 dark:bg-neutral-700 p-1">
-            {(['all', 'own', 'assist'] as AssistantFilter[]).map((mode) => (
-              <button
-                key={mode}
-                onClick={() => setAssistantFilter(mode)}
-                className={`whitespace-nowrap px-3 py-1.5 text-xs font-medium rounded transition-all ${assistantFilter === mode ? 'bg-white dark:bg-neutral-600 shadow-sm text-blue-600 dark:text-blue-300' : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200'}`}
-              >
-                {mode === 'all' ? t_ui('all') : mode === 'own' ? t_chart('rank_normal') : t_chart('rank_assist')}
-              </button>
-            ))}
-          </div>
+          <SegmentedToggle
+            options={[
+              { value: 'all', label: t_ui('all') },
+              { value: 'own', label: t_chart('rank_normal') },
+              { value: 'assist', label: t_chart('rank_assist') },
+            ]}
+            value={assistantFilter}
+            onChange={setAssistantFilter}
+          />
 
           <CheckboxSelect<DifficultySelect>
             ariaLabel={t_raids('allDifficulties')}

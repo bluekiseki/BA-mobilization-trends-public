@@ -1,4 +1,5 @@
 import { SheetIcon } from '~/components/common/SheetIcon';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import emblemDataList from '~/data/jp/emblem_counter/list.json';
@@ -12,6 +13,7 @@ import type { AggregationType, TreemapSourceEntry } from './types';
 import { FavorTrendChart, type FavorTrendContextSeries, type FavorTrendMode, type FavorTrendPoint } from './FavorTrendChart';
 import { cdn } from '~/utils/cdn';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { Select } from '~/components/ui/Select';
 
 const emblemDataModules = import.meta.glob(['/app/data/jp/emblem_counter/*.json', '!/app/data/jp/emblem_counter/list.json']);
 
@@ -520,55 +522,52 @@ export function EmblemCounter({}) {
         {/* Date Selection Dropdown */}
         <div>
           <label className="block font-medium mb-1 text-neutral-700 dark:text-neutral-300">{t('dataDate')}</label>
-          <select
+          <Select
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
             disabled={isLoading} // Disable only during initial load
-            className="w-full p-2 border rounded bg-white dark:bg-neutral-700 dark:border-neutral-600"
+            size="md"
+            className="w-full"
           >
             {dataList.map((item) => (
               <option key={item.name} value={item.name}>
                 {item.date} ({item.name})
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         {/* Tier Filter */}
         <div>
           <label className="block font-medium mb-1 text-neutral-700 dark:text-neutral-300">{t('rankRange')}</label>
-          <select value={tierFilter} onChange={(e) => setTierFilter(Number(e.target.value))} className="w-full p-2 border rounded bg-white dark:bg-neutral-700 dark:border-neutral-600">
+          <Select value={tierFilter} onChange={(e) => setTierFilter(Number(e.target.value))} size="md" className="w-full">
             <option value={4}>{t('in20k')}</option>
             <option value={3}>{t('in120k')}</option>
             <option value={2}>{t('in240k')}</option>
             <option value={1}>{t('overall')}</option>
-          </select>
+          </Select>
         </div>
 
         {/* Bond Level Filter */}
         <div>
           <label className="block font-medium mb-1 text-neutral-700 dark:text-neutral-300">{t('emblemType')}</label>
-          <select value={bondLevelFilter} onChange={(e) => setBondLevelFilter(Number(e.target.value))} className="w-full p-2 border rounded bg-white dark:bg-neutral-700 dark:border-neutral-600">
+          <Select value={bondLevelFilter} onChange={(e) => setBondLevelFilter(Number(e.target.value))} size="md" className="w-full">
             <option value={0}>{t('bond0')}</option>
             <option value={20}>{t('bond20')}</option>
             <option value={50}>{t('bond50')}</option>
             <option value={100}>{t('bond100')}</option>
-          </select>
+          </Select>
         </div>
 
         {/* Aggregation Filter */}
         <div>
           <label className="block font-medium mb-1 text-neutral-700 dark:text-neutral-300">{t('aggregationType')}</label>
-          <select
-            value={aggregationType}
-            onChange={(e) => setAggregationType(e.target.value as AggregationType)}
-            className="w-full p-2 border rounded bg-white dark:bg-neutral-700 dark:border-neutral-600"
-          >
+          <Select value={aggregationType} onChange={(e) => setAggregationType(e.target.value as AggregationType)} size="md" className="w-full">
             <option value="student_separate">{t('byStudentSeparate')}</option>
             <option value="student_combined">{t('byStudentCombined')}</option>
             <option value="club">{t('byClub')}</option>
             <option value="school">{t('bySchool')}</option>
-          </select>
+          </Select>
         </div>
       </div>
 
@@ -699,25 +698,15 @@ export function EmblemCounter({}) {
                                 <span className="truncate text-xs font-medium text-neutral-600 dark:text-neutral-400" title={displayName}>
                                   {displayName}
                                 </span>
-                                <div className="flex shrink-0 gap-1 text-xs">
-                                  {(['percent', 'absolute'] as const).map((m) => (
-                                    <button
-                                      key={m}
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setTrendMode(m);
-                                      }}
-                                      className={`rounded px-2 py-1 font-medium transition-colors ${
-                                        trendMode === m
-                                          ? 'bg-ba-btn-blue text-black'
-                                          : 'bg-neutral-100 text-neutral-500 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-700'
-                                      }`}
-                                    >
-                                      {m === 'percent' ? t_charts('heatmap.draw.unit.percent') : t_charts('heatmap.draw.unit.absolute')}
-                                    </button>
-                                  ))}
-                                </div>
+                                <SegmentedToggle
+                                  options={[
+                                    { value: 'percent', label: t_charts('heatmap.draw.unit.percent') },
+                                    { value: 'absolute', label: t_charts('heatmap.draw.unit.absolute') },
+                                  ]}
+                                  value={trendMode}
+                                  onChange={setTrendMode}
+                                  size="xs"
+                                />
                               </div>
                               {isLoadingAll && allDatasets.size === 0 ? (
                                 <div className="py-8 text-center text-sm text-neutral-500">{t('loading', 'loading')}</div>

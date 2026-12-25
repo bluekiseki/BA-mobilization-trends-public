@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MATRIX_CAPABLE_TYPES, TYPE_DISPLAY_ORDER, type DisplayMode, type SortKey } from './inventoryDashboard';
+import { matrixTypesOf, TYPE_DISPLAY_ORDER, type DisplayMode, type SortKey } from './inventoryDashboard';
 import type { Student } from '~/types/plannerData';
 import type { ItemType } from '~/utils/itemType';
 
@@ -46,7 +46,7 @@ export function readInventoryPreferences(value: unknown): InventoryPreferences {
   const filters = parsed(record, data.filters, {});
   const types = choices(filters.types, TYPE_DISPLAY_ORDER);
   const savedView = parsed(z.enum(['grid', 'table', 'matrix', 'outlook']), data.view, defaults.view);
-  const view = savedView === 'matrix' && (types.length !== 1 || !MATRIX_CAPABLE_TYPES.has(types[0])) ? 'grid' : savedView;
+  const view = savedView === 'matrix' && matrixTypesOf(new Set(types)).length === 0 ? 'grid' : savedView;
   const bool = (key: keyof InventoryPreferences, fallback: boolean) => parsed(z.boolean(), data[key], fallback);
   const showTarget = bool('showTarget', defaults.showTarget);
   return {

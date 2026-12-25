@@ -17,6 +17,8 @@ import { cardMatchFlipsSim, findPrecomputed, runSimDef } from '~/features/event-
 import { buildCardMatchRoundReward, computeCardMatchResult } from '~/features/event-planner/logic/planSources/simMinigames';
 import { useSimBundle, type SimMode, type SimSourceInfo } from '~/features/event-planner/sim/cachedSim';
 import { PrecomputedSwitch, usePrecomputedSwitch } from '../components/PrecomputedSwitch';
+import { Tabs } from '~/components/ui/Tabs';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 
 export type { CardMatchSimConifg };
 export { defaultCardMatchSimConfig };
@@ -289,20 +291,15 @@ export const CardMatchPlanner = ({ eventId, eventData, iconData, remainingCurren
 
       <div className="mt-4 ">
         {/* Tabs */}
-        <div className="flex border-b dark:border-neutral-700 mb-4">
-          <button
-            className={`px-4 py-2 font-bold border-b-2 transition-colors ${activeTab === 'simulation' ? 'text-blue-600 border-blue-600' : 'text-neutral-500 border-transparent hover:text-neutral-700'}`}
-            onClick={() => setActiveTab('simulation')}
-          >
-            {t('tab.simulation', 'Simulator')}
-          </button>
-          <button
-            className={`px-4 py-2 font-bold border-b-2 transition-colors ${activeTab === 'info' ? 'text-blue-600 border-blue-600' : 'text-neutral-500 border-transparent hover:text-neutral-700'}`}
-            onClick={() => setActiveTab('info')}
-          >
-            {t('tab.rewardInfo', 'Reward Info')}
-          </button>
-        </div>
+        <Tabs
+          className="mb-4"
+          options={[
+            { value: 'simulation', label: t('tab.simulation', 'Simulator') },
+            { value: 'info', label: t('tab.rewardInfo', 'Reward Info') },
+          ]}
+          value={activeTab}
+          onChange={setActiveTab}
+        />
 
         {/* ---------------------------------------------------------------------- */}
         {/* Tab 1: Simulation & Planner */}
@@ -390,11 +387,7 @@ export const CardMatchPlanner = ({ eventId, eventData, iconData, remainingCurren
                       }
                       className="grow p-2 rounded bg-neutral-50 border dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-100"
                     />
-                    <SimRunButton
-                      isRunning={isRunning}
-                      onClick={() => handleRunSimulationButton(precomputedSwitch.on ? 'precomputed' : 'local')}
-                      className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 rounded shadow-sm transition-all active:scale-95"
-                    >
+                    <SimRunButton isRunning={isRunning} onClick={() => handleRunSimulationButton(precomputedSwitch.on ? 'precomputed' : 'local')}>
                       {t_planner('button.runSimulation')}
                     </SimRunButton>
                   </div>
@@ -462,20 +455,14 @@ export const CardMatchPlanner = ({ eventId, eventData, iconData, remainingCurren
                   <h3 className="font-bold text-lg text-neutral-800 dark:text-neutral-100">{t('ui.simulationResults', 'Simulation Results')}</h3>
 
                   {/* View Mode Toggle */}
-                  <div className="bg-neutral-100 dark:bg-neutral-700 p-1 rounded-lg flex text-xs font-bold">
-                    <button
-                      onClick={() => setViewMode('total')}
-                      className={`px-3 py-1.5 rounded-md transition-all ${viewMode === 'total' ? 'bg-white dark:bg-neutral-600 shadow text-blue-600 dark:text-blue-400' : 'text-neutral-500 dark:text-neutral-400'}`}
-                    >
-                      {t('label.total', 'Total')}
-                    </button>
-                    <button
-                      onClick={() => setViewMode('average')}
-                      className={`px-3 py-1.5 rounded-md transition-all ${viewMode === 'average' ? 'bg-white dark:bg-neutral-600 shadow text-blue-600 dark:text-blue-400' : 'text-neutral-500 dark:text-neutral-400'}`}
-                    >
-                      {t('label.average', 'Avg / Round')}
-                    </button>
-                  </div>
+                  <SegmentedToggle
+                    options={[
+                      { value: 'total', label: t('label.total', 'Total') },
+                      { value: 'average', label: t('label.average', 'Avg / Round') },
+                    ]}
+                    value={viewMode}
+                    onChange={setViewMode}
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

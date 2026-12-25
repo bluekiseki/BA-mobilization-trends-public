@@ -3,7 +3,7 @@ import type { Dispatch, ReactNode, Ref, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Area, Bar, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { MouseHandlerDataParam, XAxisTickContentProps } from 'recharts';
-import { ToggleButtonGroup } from '~/components/common/ToggleButtonGroup';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { useIsDarkState } from '~/store/isDarkState';
 import { getBackgroundRatingColor } from '~/utils/raid/report';
 import { barFieldings, FloatingTooltip, formatHeatmapRank, HeatmapBarTooltipContent } from './HeatmapCellTooltip';
@@ -132,7 +132,7 @@ export function RankTotalsChart({ chart, histogramMode }: { chart: HeatmapSeries
           <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{t('rankChartStyle.desc')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ToggleButtonGroup options={rankChartStyles.map((value) => ({ value, label: t(`rankChartStyle.${value}`) }))} selectedValue={style} onSelect={setStyle} />
+          <SegmentedToggle options={rankChartStyles.map((value) => ({ value, label: t(`rankChartStyle.${value}`) }))} value={style} onChange={setStyle} />
         </div>
       </div>
       <div

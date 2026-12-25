@@ -1,7 +1,7 @@
 // app/components/gacha/BannerPlanner_v2.tsx
 import { useRef, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CustomNumberInput } from '../common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { SheetIcon } from '../common/SheetIcon';
 import { FaHistory, FaChevronDown, FaChevronUp, FaGem, FaInfoCircle } from 'react-icons/fa';
 import { TbCalendarOff, TbAlertTriangle } from 'react-icons/tb';
@@ -10,6 +10,7 @@ import 'rc-tooltip/assets/bootstrap.css';
 import type { BannerStrategy, StudentStrategyConfig } from '~/types/gacha';
 import type { BannerPeriod } from '~/utils/gachaData';
 import { resolveMaxPull, type GlobalAggregatedResult } from '~/utils/gachaEngine';
+import { Button } from '~/components/ui/Button';
 
 interface Props {
   banners: BannerPeriod[];
@@ -137,23 +138,17 @@ export default function BannerPlanner_v2({ banners, strategies, pyroxeneIcon, on
             </button>
           )}
           {activePastBannerIds.length > 0 && (
-            <button
-              onClick={() => activePastBannerIds.forEach((id) => onUpdateStrategy(id, { isActive: false }))}
-              className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 text-neutral-500 dark:text-neutral-400 hover:border-neutral-300 transition-colors"
-            >
+            <Button onClick={() => activePastBannerIds.forEach((id) => onUpdateStrategy(id, { isActive: false }))}>
               <TbCalendarOff size={13} />
               {t('header.deactivate_past', { count: activePastBannerIds.length })}
-            </button>
+            </Button>
           )}
           {(hiddenCount > 0 || showOldBanners) && (
-            <button
-              onClick={() => setShowOldBanners(!showOldBanners)}
-              className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 text-neutral-500 dark:text-neutral-400 hover:border-neutral-300 transition-colors"
-            >
+            <Button onClick={() => setShowOldBanners(!showOldBanners)}>
               <FaHistory size={11} />
               {showOldBanners ? t('header.toggle_hide') : t('header.toggle_show', { count: hiddenCount })}
               {showOldBanners ? <FaChevronUp className="text-[10px]" /> : <FaChevronDown className="text-[10px]" />}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -381,7 +376,7 @@ export default function BannerPlanner_v2({ banners, strategies, pyroxeneIcon, on
                               style={!presets.includes(curBudget) ? { background: '#77e0ff', color: '#06262f' } : { color: '#737373' }}
                             >
                               <span className="whitespace-nowrap">{t('settings.manual_sparks')}</span>
-                              <CustomNumberInput
+                              <PlainNumberInput
                                 min={0}
                                 step={10}
                                 aria-label={t('settings.manual_sparks')}
@@ -402,7 +397,7 @@ export default function BannerPlanner_v2({ banners, strategies, pyroxeneIcon, on
                         {t('settings.min_pulls')}
                       </div>
                       <div className="flex items-center gap-2 rounded-lg bg-neutral-100 dark:bg-neutral-800 px-3 py-1.5">
-                        <CustomNumberInput
+                        <PlainNumberInput
                           min={0}
                           className="w-full bg-transparent text-sm font-bold text-neutral-800 dark:text-neutral-100 outline-none"
                           style={monoStyle}
@@ -431,7 +426,7 @@ export default function BannerPlanner_v2({ banners, strategies, pyroxeneIcon, on
                         <div className="flex items-center gap-1 pl-5 text-xs">
                           <span className="text-neutral-400">↳</span>
                           <span className="text-neutral-400">{t('recruit_bonus_claim.remains_le')}</span>
-                          <CustomNumberInput
+                          <PlainNumberInput
                             min={0}
                             className="w-12 border border-neutral-300 dark:border-neutral-600 rounded bg-transparent outline-none focus:border-ba-btn-blue"
                             value={strat.recruitBonusThreshold ?? 10}
@@ -510,7 +505,7 @@ export default function BannerPlanner_v2({ banners, strategies, pyroxeneIcon, on
                           {config.mode === 'opportunistic' && (
                             <div className="mt-2 items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
                               <span>{banner.useChargeSystem ? t('condition.label_charge') : t('condition.label')}</span>
-                              <CustomNumberInput
+                              <PlainNumberInput
                                 className="inline-block w-12 border border-neutral-300 dark:border-neutral-600 rounded bg-transparent outline-none focus:border-amber-400"
                                 value={config.opportunisticThreshold}
                                 onChange={(val) => onUpdateStudentConfig(banner.id, student.id, { opportunisticThreshold: val || 0 })}
@@ -535,7 +530,7 @@ export default function BannerPlanner_v2({ banners, strategies, pyroxeneIcon, on
                                 <div className="flex items-center gap-1 pl-5 text-xs">
                                   <span className="text-neutral-400">↳</span>
                                   <span className="text-neutral-400">{t('intentional_spark.after_obtain')}</span>
-                                  <CustomNumberInput
+                                  <PlainNumberInput
                                     min={10}
                                     max={190}
                                     className="w-12 border border-neutral-300 dark:border-neutral-600 rounded bg-transparent outline-none focus:border-ba-btn-blue"

@@ -14,6 +14,7 @@ import type { TooltipContentProps } from 'recharts';
 import { useIsDarkState } from '~/store/isDarkState';
 import { StudentIcon } from '../../../../components/student/studentIcon';
 import { StarRating } from '~/components/student/StarRating';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { IoChevronDown, IoClose } from 'react-icons/io5';
 import { YouTubeSearchGenerator } from '../../common/YouTubeSearchGenerator';
 import BinSizeControls from '../BinSizeControls';
@@ -21,8 +22,11 @@ import { integerBinWidth, MAX_HISTOGRAM_BINS, visibleBinIndices } from '../histo
 import ChartOptions from '../ChartOptions';
 import { plotValues, yAxisConfig, type YScale } from '../yScale';
 import StackedTick from '../StackedTick';
-import { formatScoreInMillions, useXTickCount, X_AXIS_HEIGHT, xLabelLines, type XLabelKind } from '../xLabel';
+import { formatScoreInMillions, scorePrecision, useXTickCount, X_AXIS_HEIGHT, xLabelLines, type XLabelKind } from '../xLabel';
 import { ChartTooltipCard } from '../ChartTooltipCard';
+import { Button } from '~/components/ui/Button';
+import { IconButton } from '~/components/ui/IconButton';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 interface BinEntry {
   count: number;
@@ -237,16 +241,15 @@ const IncludedFormations: React.FC<{
               ))}
             </div>
             {visible < formations.length && (
-              <button
-                type="button"
+              <Button
                 onClick={(e) => {
                   e.stopPropagation();
                   setVisible((v) => v + FORMATION_PAGE);
                 }}
-                className="mt-2 w-full py-1.5 text-xs bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-700 dark:hover:bg-neutral-600 cursor-pointer"
+                className="mt-2 w-full"
               >
                 {t_ui('loadMore')}
-              </button>
+              </Button>
             )}
           </>
         )}
@@ -459,12 +462,12 @@ export const CompositionDetailView: React.FC<{
   const ticks = Array.from({ length: labelCount }, (_, index) => histogram[Math.round(index * tickStep)].name);
   const scoreAt = (value: number) => (dataType === 'time' ? calculateScoreFromTime(value / FRAMES_PER_SECOND, maxDifficulty, boss, server, id) : value);
   const scoreStep = Math.abs((scoreAt(0) ?? 0) - (scoreAt(binSize) ?? 0));
-  const precision = Math.max(3, 6 - Math.floor(Math.log10(Math.max(1, scoreStep * Math.floor(tickStep)))));
+  const precision = scorePrecision(scoreStep * Math.floor(tickStep));
   const getTickLines = (value: string) => {
     const score = scoreAt(Number(value));
     const time = dataType === 'time' ? formatTimeToTimestamp(Number(value) / FRAMES_PER_SECOND) : scoreTime(Number(value), boss, server, id);
     const label = score === undefined ? '' : formatScoreInMillions(score, precision);
-    return xLabelLines(xLabels, label, time ?? '', undefined, dataType === 'time' || !xLabels.has('score'));
+    return xLabelLines(xLabels, label, time ?? '', undefined, dataType === 'time' || !xLabels.has('score') ? 3 : 0);
   };
 
   return (
@@ -538,16 +541,15 @@ export const CompositionDetailView: React.FC<{
         </div>
 
         {/* Top Right: Close button */}
-        <button
+        <IconButton
           onClick={(e) => {
             e.stopPropagation();
             onClose();
           }}
-          className="text-xl p-1 text-neutral-400 hover:text-red-500 hover:bg-red-50 transition-all rounded-md shrink-0 flex-none"
-          aria-label="Close"
+          label={t_ui('close')}
         >
           <IoClose />
-        </button>
+        </IconButton>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-4 p-2 rounded-md bg-neutral-50 dark:bg-neutral-700/50">
@@ -555,15 +557,15 @@ export const CompositionDetailView: React.FC<{
           <label className="text-xs font-bold">{t('viewByStudent')}</label>
 
           <div className="flex flex-wrap items-center gap-2 mt-1">
-            <button
+            <ToggleButton
               onClick={(e) => {
                 e.stopPropagation();
                 setSelectedStudentId('all');
               }}
-              className={`px-2.5 py-1 text-xs rounded ${selectedStudentId === 'all' ? 'bg-sky-500 text-white font-bold' : 'bg-neutral-200 dark:bg-neutral-600'}`}
+              active={selectedStudentId === 'all'}
             >
               {t_ui('all')}
-            </button>
+            </ToggleButton>
             {uniqueIds.map((sid: number) => (
               <button
                 key={sid}
@@ -581,39 +583,20 @@ export const CompositionDetailView: React.FC<{
         </div>
         <div>
           <label className="text-xs font-bold">{t('dataType')}</label>
-          <div className="flex gap-1 mt-1">
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setBinScale(1);
-                setDataType('rank');
-              }}
-              className={`px-2 py-0.5 text-xs rounded ${dataType === 'rank' ? 'bg-sky-500 text-white' : 'bg-neutral-200 dark:bg-neutral-600'}`}
-            >
-              {t('byRank')}
-            </button>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setBinScale(1);
-                setDataType('score');
-              }}
-              className={`px-2 py-0.5 text-xs rounded ${dataType === 'score' ? 'bg-sky-500 text-white' : 'bg-neutral-200 dark:bg-neutral-600'}`}
-            >
-              {t('byScore')}
-            </button>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setBinScale(1);
-                setDataType('time');
-              }}
-              className={`px-2 py-0.5 text-xs rounded disabled:opacity-50 ${dataType === 'time' ? 'bg-sky-500 text-white' : 'bg-neutral-200 dark:bg-neutral-600'}`}
-              disabled={!isTimeViewable}
-            >
-              {t_ui('time')}
-            </button>
-          </div>
+          <SegmentedToggle
+            options={[
+              { value: 'rank', label: t('byRank') },
+              { value: 'score', label: t('byScore') },
+              { value: 'time', label: t_ui('time'), disabled: !isTimeViewable },
+            ]}
+            value={dataType}
+            onChange={(type) => {
+              setBinScale(1);
+              setDataType(type);
+            }}
+            size="xs"
+            className="mt-1"
+          />
           {!isTimeViewable && <div className="text-xs text-yellow-600 dark:text-yellow-400 mt-1.5">{t('timeViewUnavailableNotice')}</div>}
         </div>
       </div>
@@ -623,19 +606,17 @@ export const CompositionDetailView: React.FC<{
         <div className="mb-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <h4 className="col-start-2 row-start-1 text-center font-bold">{dataType === 'score' ? t('scoreDistribution') : dataType === 'time' ? t('timeDistribution') : t('rankDistribution')}</h4>
           {analysisUnit === 'team' && selectedStudentId === 'all' && (
-            <div className="col-span-full row-start-2 flex flex-wrap items-center justify-center gap-1 text-xs">
-              {(['none', 'totalCount', 'position'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPartyCountView(mode);
-                  }}
-                  className={`px-2 py-0.5 rounded transition-colors ${partyCountView === mode ? 'bg-sky-500 text-white' : 'bg-neutral-200 dark:bg-neutral-600 text-neutral-600 dark:text-neutral-300'}`}
-                >
-                  {mode === 'none' ? t_ui('default') : t(mode === 'totalCount' ? 'byTotalPartyCount' : 'byPartyPosition')}
-                </button>
-              ))}
+            <div className="col-span-full row-start-2 flex justify-center">
+              <SegmentedToggle
+                options={[
+                  { value: 'none', label: t_ui('default') },
+                  { value: 'totalCount', label: t('byTotalPartyCount') },
+                  { value: 'position', label: t('byPartyPosition') },
+                ]}
+                value={partyCountView}
+                onChange={setPartyCountView}
+                size="xs"
+              />
             </div>
           )}
           <div className="col-start-3 row-start-1 flex items-center justify-self-end gap-1">

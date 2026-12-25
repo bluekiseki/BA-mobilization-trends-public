@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Await, Link, redirect, useLoaderData, useLocation, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { HiArrowLeft, HiExternalLink } from 'react-icons/hi';
@@ -23,6 +23,7 @@ import { StudentUsageSection } from '~/features/students/components/StudentUsage
 import { StudentUsageSummary } from '~/features/students/components/StudentUsageSummary';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import { localeLink } from '~/utils/localeLink';
+import { isTypingTarget } from '~/utils/typingTarget';
 import { StudentTraits } from '~/features/students/components/StudentTraits';
 import { StudentQuickSearch } from '~/features/students/components/StudentQuickSearch';
 import { BULLET_COLORS } from '~/utils/gameColors';
@@ -34,24 +35,34 @@ import { studentSheetPreloadLinks } from '~/utils/iconSheet';
 import type { AppHandle } from '~/types/link';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
 import i18next from 'i18next';
+import { Kbd } from '~/components/ui/Kbd';
+import { tabClass } from '~/components/ui/Tabs';
+import { isView3dPath } from '~/features/raid-stats/charts/view3d';
+
+export { shouldRevalidateExceptView3d as shouldRevalidate } from '~/features/raid-stats/charts/view3d';
 
 // Pulls in the story data, so it only loads when the tab is opened
 const StudentScenarioSection = lazy(() => import('~/features/students/components/StudentScenarioSection').then((m) => ({ default: m.StudentScenarioSection })));
 
-// The growth plan and the stories belong to the primary combat style, so the secondary form's tabs open on the primary one
-function representativeRedirect(url: URL, locale: Locale, studentId: string | undefined) {
+// The growth plan and the stories belong to the primary combat style, so the secondary form's tabs open on the primary one.
+// The 3D view belongs to the statistics tab.
+function tabRedirect(url: URL, locale: Locale, studentId: string | undefined) {
   const tab = url.searchParams.get('tab');
+  if (isView3dPath(url.pathname) && tab !== 'stats') {
+    const search = new URLSearchParams(url.searchParams);
+    search.set('tab', 'stats');
+    return redirect(localeLink(locale, `/students/${studentId}/3d?${search.toString()}`));
+  }
   const requestedId = Number(studentId);
   if (!Number.isInteger(requestedId) || (tab !== 'growth' && tab !== 'story')) return null;
   const primaryId = String(getCombatStyleRepresentativeId(requestedId));
   return primaryId === studentId ? null : redirect(localeLink(locale, `/students/${primaryId}?${url.searchParams.toString()}`));
 }
 
-export async function loader({ request, params, context }: Route.LoaderArgs) {
+export async function loader({ request, url, params, context }: Route.LoaderArgs) {
   const i18n = getInstance(context);
   const locale = i18n.language as Locale;
-  const url = new URL(request.url);
-  const moved = representativeRedirect(url, locale, params.studentId);
+  const moved = tabRedirect(url, locale, params.studentId);
   if (moved) throw moved;
   const tab = parseStudentTab(url.searchParams.get('tab'));
   // loadStudentDetail rejects every id that is not a positive integer, so the parsed id is the student's Id whenever the page renders
@@ -77,13 +88,12 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 // Moving to a student inside the site builds the profile from the student files the browser keeps, instead of a server
 // round trip per student. Only the schedules, recruit history and statistics come from the server, and they stream in
 // after the profile is shown. The first visit is rendered on the server as before (no hydrate).
-export async function clientLoader({ request, params, serverLoader }: Route.ClientLoaderArgs) {
-  const url = new URL(request.url);
+export async function clientLoader({ url, params, serverLoader }: Route.ClientLoaderArgs) {
   const lang = url.searchParams.get('lang') ?? params.locale;
   const locale: Locale = lang && SUPORTED_LOCALES.includes(lang as Locale) ? (lang as Locale) : DEFAULT_LOCALE;
   // A language switch also needs the other locale's translations, which the server load brings along
   if (locale !== i18next.language) return serverLoader();
-  const moved = representativeRedirect(url, locale, params.studentId);
+  const moved = tabRedirect(url, locale, params.studentId);
   if (moved) throw moved;
   const tab = parseStudentTab(url.searchParams.get('tab'));
   let detail: ReturnType<typeof buildStudentDetail>;
@@ -141,10 +151,6 @@ function useSettled<T>(value: T | Promise<T>): T | null {
   return settled?.source === value ? settled.value : null;
 }
 
-// Underline marks the open tab; the -mb-px lets it cover the nav's own bottom border
-const tabClass = (active: boolean) =>
-  `-mb-px border-b-2 px-3 py-2.5 ${active ? 'border-neutral-900 font-bold text-neutral-900 dark:border-neutral-100 dark:text-neutral-100' : 'border-transparent text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100'}`;
-
 export default function StudentDetail() {
   const data = useLoaderData<typeof clientLoader>();
   const { student, summons, styles, related, posters, fullArt, usageSummary, locale } = data;
@@ -159,6 +165,20 @@ export default function StudentDetail() {
   const studentLink = useStudentLink(locale);
   const studentListLink = useStudentListLink(locale);
   const listSearch = (location.state as { listSearch?: unknown } | null)?.listSearch;
+  // "U" goes up to the list, like the link itself
+  const listLinkRef = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      // `code`, not `key`: with a Korean or Japanese input mode on, `key` is not "u"
+      if (event.code !== 'KeyU' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (event.repeat || event.defaultPrevented || event.isComposing || isTypingTarget(event.target)) return;
+      if (document.querySelector('dialog[open], [role="dialog"], [aria-modal="true"]')) return;
+      event.preventDefault();
+      listLinkRef.current?.click();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
   // The tab lives in the URL so it survives reloads and can be linked directly
   const tabParam = searchParams.get('tab');
   // Tabs of the student's primary combat style, the one the growth plan and the stories are kept under
@@ -219,12 +239,17 @@ export default function StudentDetail() {
     <div className="px-4 py-6 text-neutral-900 dark:text-neutral-100">
       <div className="flex items-center justify-between gap-3">
         <Link
+          ref={listLinkRef}
+          aria-keyshortcuts="U"
           prefetch="intent"
           className="flex shrink-0 items-center gap-1 text-sm text-blue-600 hover:underline dark:text-blue-400"
           to={typeof listSearch === 'string' ? localeLink(locale, listSearch ? `/students?${listSearch}` : '/students') : studentListLink}
         >
           <HiArrowLeft aria-hidden size={14} />
           {t('title')}
+          <Kbd aria-hidden className="ml-1 text-neutral-500 max-sm:hidden dark:text-neutral-400">
+            U
+          </Kbd>
         </Link>
         <StudentQuickSearch locale={locale} tab={tab} listState={navState} />
       </div>
@@ -274,7 +299,7 @@ export default function StudentDetail() {
           )}
         </div>
       </header>
-      <nav aria-label={t('tabs')} className="mb-4 flex flex-wrap gap-x-1 border-b border-neutral-200 text-sm dark:border-neutral-700">
+      <nav aria-label={t('tabs')} className="mb-4 flex flex-wrap border-b border-neutral-200 dark:border-neutral-700">
         <Link
           replace
           preventScrollReset

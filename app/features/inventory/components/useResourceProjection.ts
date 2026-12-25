@@ -139,6 +139,16 @@ export interface UseResourceProjectionOptions extends ResourcePlanSlice {
   locale: Locale;
 }
 
+/** What a dated goal takes from a student's own pieces, and how the missing ones are covered. */
+interface ElephGoalSpend {
+  date: string;
+  needed: number;
+  spend: number;
+  shortfall: number;
+  /** Eligma that buys the shortfall; 0 when the plan does not use Eligma, so the pieces stay missing. */
+  eligmaCost: number;
+}
+
 export interface ResourceProjection {
   startDate: string;
   days: number;
@@ -330,11 +340,11 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
 
   // ── Growth plan deductions ───────────────────────────────────────────────
   const growthPlanDeductions = useMemo((): {
-    elephEventsByStudent: Record<number, Array<{ date: string; spend: number }>>;
+    elephEventsByStudent: Record<number, ElephGoalSpend[]>;
     eligmaByDate: Record<string, PercentileBand>;
     studentGoalSummaries: Array<Omit<StudentGoalStatus, 'eligmaBalanceAfter' | 'status'>>;
   } => {
-    const elephEventsByStudent: Record<number, Array<{ date: string; spend: number }>> = {};
+    const elephEventsByStudent: Record<number, ElephGoalSpend[]> = {};
     const eligmaByDate: Record<string, PercentileBand> = {};
     const studentGoalSummaries: Array<Omit<StudentGoalStatus, 'eligmaBalanceAfter' | 'status'>> = [];
     if (!enabled) return { elephEventsByStudent, eligmaByDate, studentGoalSummaries };
@@ -376,6 +386,8 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
       ];
 
       let cumulativeSpend = 0;
+      // Pieces earlier goals still miss: without Eligma nothing fills them, so the next goal needs them too
+      let unmetEleph = 0;
       let prevStar = plan.current.star;
       let prevUw = plan.current.uw;
 
@@ -391,9 +403,10 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
         maxDaysToGoal > 0 ? (buildResourceTimelines(startDate, maxDaysToGoal + 1, { [studentElephKey]: currEleph }, elephIncomeEvents, new Set([studentElephKey]))[studentElephKey] ?? []) : [];
 
       for (const goal of goals) {
-        const elephNeeded = calcElephNeeded(prevStar, goal.targetStar, prevUw, goal.targetUw);
-        prevStar = goal.targetStar;
-        prevUw = goal.targetUw;
+        const elephNeeded = calcElephNeeded(prevStar, goal.targetStar, prevUw, goal.targetUw) + unmetEleph;
+        // A goal below what the student already has (a party that asks for less) must not lower the next goal's start
+        prevStar = Math.max(prevStar, goal.targetStar);
+        prevUw = Math.max(prevUw, goal.targetUw);
         if (elephNeeded <= 0) continue;
 
         if (!goal.resolvedDate) {
@@ -406,8 +419,10 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
             requiredEleph: elephNeeded,
             naturalEleph: 0,
             elephShortfall: elephNeeded,
-            eligmaCost: calcEligmaCostForEleph(elephNeeded, alreadyBought),
+            eligmaCost: plan.useEligmaForStar ? calcEligmaCostForEleph(elephNeeded, alreadyBought) : 0,
           });
+          // Undated goals are summed, so only the first one takes over the missing pieces
+          unmetEleph = 0;
           continue;
         }
 
@@ -419,9 +434,9 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
 
         const elephSpend = Math.min(elephNeeded, Math.max(0, atGoal.p50 - cumulativeSpend));
         const elephShortfall = Math.max(0, elephNeeded - elephSpend);
-        const eligmaCost = calcEligmaCostForEleph(elephShortfall, alreadyBought);
+        const eligmaCost = plan.useEligmaForStar ? calcEligmaCostForEleph(elephShortfall, alreadyBought) : 0;
         if (!elephEventsByStudent[studentId]) elephEventsByStudent[studentId] = [];
-        elephEventsByStudent[studentId].push({ date: goal.resolvedDate, spend: elephSpend });
+        elephEventsByStudent[studentId].push({ date: goal.resolvedDate, needed: elephNeeded, spend: elephSpend, shortfall: elephShortfall, eligmaCost });
         studentGoalSummaries.push({
           studentId,
           studentName: studentsRecord[studentId]?.Name ?? `#${studentId}`,
@@ -434,6 +449,11 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
           eligmaCost,
         });
         cumulativeSpend += elephSpend;
+
+        if (!plan.useEligmaForStar) {
+          unmetEleph = elephShortfall;
+          continue;
+        }
 
         const existing = eligmaByDate[goal.resolvedDate] ?? { p10: 0, p50: 0, p90: 0 };
         existing.p10 -= calcEligmaCostForEleph(Math.max(0, elephNeeded - Math.max(0, atGoal.p10 - cumulativeSpend + elephSpend)), alreadyBought);
@@ -479,6 +499,7 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
           nextEquipment.some((tier, index) => tier > equipment[index]) ? tGame('equipment') : null,
           skills.ex > ex || skills.normal > normal || skills.passive > passive || skills.sub > sub ? tGame('skills') : null,
           nextAffection > affection ? tGame('affection') : null,
+          nextUwLevel > uwLevel ? tGame('uniqueWeapon') : null,
           nextPotential.hp > potential.hp || nextPotential.atk > potential.atk || nextPotential.heal > potential.heal ? tGame('potential') : null,
         ]
           .filter((name): name is string => name !== null)
@@ -543,8 +564,19 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
     }
     for (const [idStr, goalEvents] of Object.entries(growthPlanDeductions.elephEventsByStudent)) {
       const elephName = getItemName(`Item_${idStr}`, itemIconInfo, locale);
-      for (const { date, spend } of goalEvents)
-        if (spend > 0) events.push({ itemKey: `Item_${idStr}`, delta: -spend, date, source: 'growth_spend', labelKey: 'resources:eventLabels.growthSpendEleph', labelParams: { item: elephName } });
+      for (const { date, needed, spend, shortfall, eligmaCost } of goalEvents) {
+        const event = { itemKey: `Item_${idStr}`, delta: spend > 0 ? -spend : 0, date, source: 'growth_spend' };
+        if (shortfall > 0) {
+          // The pieces spent are not the whole goal: name what is missing, even when there is nothing to spend
+          events.push({
+            ...event,
+            labelKey: eligmaCost > 0 ? 'resources:eventLabels.growthSpendElephEligma' : 'resources:eventLabels.growthSpendElephShort',
+            labelParams: { needed, shortfall: Math.round(shortfall), eligma: eligmaCost },
+          });
+        } else if (spend > 0) {
+          events.push({ ...event, labelKey: 'resources:eventLabels.growthSpendEleph', labelParams: { item: elephName } });
+        }
+      }
     }
     if (campaigns && Object.keys(stageFarmingPlans).length > 0) events.push(...eventsFromHardStage(stageFarmingPlans, campaigns, startDate, { kr: krCampaign, jp: jpCampaign }));
     return events;
@@ -745,6 +777,8 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
     return growthPlanDeductions.studentGoalSummaries
       .map((summary) => {
         if (!summary.date) return { ...summary, status: 'no_deadline' as const };
+        // Missing pieces the plan does not buy with Eligma: the goal is not reached, whatever the Eligma balance
+        if (summary.elephShortfall > 0 && summary.eligmaCost === 0) return { ...summary, status: 'at_risk' as const };
         const eligmaBalanceAfter = pointByDate.get(summary.date);
         const status: StudentGoalStatus['status'] = summary.elephShortfall <= 0 ? 'on_track' : eligmaBalanceAfter !== undefined && eligmaBalanceAfter < 0 ? 'at_risk' : 'covered_by_eligma';
         return { ...summary, eligmaBalanceAfter, status };

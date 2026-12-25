@@ -15,7 +15,7 @@ export function useBossTabName(raidInfos: RaidInfo[]) {
 export const TabbedTitle: FC<{ title: string; isRaid: boolean; selectedName: string }> = ({ title, isRaid, selectedName }) => (isRaid ? title : `${title} - ${selectedName}`);
 
 /** Connected segmented bar holding the tabs of a selector. */
-export const tabTrackClass = 'flex w-fit max-w-full divide-x divide-neutral-300 overflow-x-auto rounded-md border border-neutral-300 dark:divide-neutral-600 dark:border-neutral-600';
+export const tabTrackClass = 'flex w-fit max-w-full divide-x divide-neutral-300 overflow-x-auto rounded-control border border-neutral-300 dark:divide-neutral-600 dark:border-neutral-600';
 
 /**
  * One segment of a tab selector. A selected boss tab is filled with its defense-type color (the total tab with inverted

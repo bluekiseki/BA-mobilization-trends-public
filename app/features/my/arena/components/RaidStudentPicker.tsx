@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StudentIcon } from '~/components/student/studentIcon';
-import { SearchableDropdown } from '~/components/common/SearchableDropdown';
+import { SearchableDropdown } from '~/components/ui/SearchableDropdown';
 import type { Character } from '~/types/raidReport';
 import type { Student } from '~/types/plannerData';
 import type { RaidHistoryStudent } from '~/types/raidHistory';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
 import type { Locale } from '~/utils/i18n/config';
+import { Button } from '~/components/ui/Button';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 
 interface RaidStudentPickerProps {
   students: Record<string, Student>;
@@ -106,41 +108,15 @@ export function RaidStudentPicker({ students, locale, onSelect }: RaidStudentPic
           </div>
           <div className="space-y-2">
             <div className="text-xs font-medium text-neutral-500 dark:text-neutral-400">{t_g('starRank')}</div>
-            <div className="flex gap-1">
-              {[1, 2, 3, 4, 5].map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setStar(value)}
-                  className={`h-8 flex-1 rounded border text-xs font-semibold ${star === value ? 'border-ba-btn-blue bg-ba-btn-blue text-neutral-900' : 'border-neutral-300 text-neutral-600 dark:border-neutral-700 dark:text-neutral-300'}`}
-                >
-                  {value}
-                </button>
-              ))}
-            </div>
+            <SegmentedToggle options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: n }))} value={star} onChange={setStar} fill />
           </div>
           <div className="space-y-2">
             <div className="text-xs font-medium text-neutral-500 dark:text-neutral-400">{tp('game:uniqueWeapon')}</div>
-            <div className="flex gap-1">
-              {[0, 1, 2, 3, 4, 5].map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setWeaponStar(value)}
-                  className={`h-8 flex-1 rounded border text-xs font-semibold ${weaponStar === value ? 'border-ba-btn-blue bg-ba-btn-blue text-neutral-900' : 'border-neutral-300 text-neutral-600 dark:border-neutral-700 dark:text-neutral-300'}`}
-                >
-                  {value}
-                </button>
-              ))}
-            </div>
+            <SegmentedToggle options={[0, 1, 2, 3, 4, 5].map((n) => ({ value: n, label: n }))} value={weaponStar} onChange={setWeaponStar} fill />
           </div>
-          <button
-            type="button"
-            onClick={() => onSelect({ id: selectedStudentId, star, hasWeapon: weaponStar > 0, weaponStar })}
-            className="w-full rounded bg-ba-btn-blue px-3 py-2 text-sm font-semibold text-neutral-900 hover:bg-ba-btn-blue-dark"
-          >
+          <Button onClick={() => onSelect({ id: selectedStudentId, star, hasWeapon: weaponStar > 0, weaponStar })} variant="primary" size="md" className="w-full">
             {t_ui('select')}
-          </button>
+          </Button>
         </div>
       )}
     </div>

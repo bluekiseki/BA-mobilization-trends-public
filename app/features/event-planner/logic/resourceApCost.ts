@@ -343,7 +343,7 @@ function formatSourceLabel(source: SourceRef): SourceLabelKey {
       };
     case 'mission': {
       const isMinigame = source.category === 'minigame_mission';
-      const missionKey = isMinigame ? 'minigame_mission' : 'mission';
+      const missionKey = isMinigame ? 'dream_maker.overview.missions' : 'ui:mission';
       if (source.daily && source.days !== undefined) {
         return {
           parts: [

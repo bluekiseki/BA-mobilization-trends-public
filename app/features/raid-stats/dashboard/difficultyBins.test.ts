@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDifficultyBins, type DifficultySeries } from './difficultyBins';
 import { integerBinWidth, visibleBinIndices } from './histogramGrid';
+import { timePrecision, xLabelLines, type XLabelKind } from './xLabel';
 
 const series: DifficultySeries = {
   difficulty: 'Torment',
@@ -44,6 +45,13 @@ describe('difficulty histograms', () => {
     expect(buildDifficultyBins([timed], 0.5).timeWidths.Torment).toBeCloseTo(200 / 30);
     expect(buildDifficultyBins([timed], 1).timeWidths.Torment).toBeCloseTo(10);
     expect(buildDifficultyBins([{ ...series, size: 80, scores: [9960, 9920] }], 1).canHalve).toBe(true);
+  });
+
+  it('adds time decimals only when neighboring labels are less than a second apart', () => {
+    const time = new Set<XLabelKind>(['time']);
+    expect(xLabelLines(time, '', '02:17.800', undefined, timePrecision(2.4))).toEqual(['02:17']);
+    expect(xLabelLines(time, '', '02:16.533', undefined, timePrecision(11 / 30))).toEqual(['02:16.5']);
+    expect(xLabelLines(time, '', '02:16.533', undefined, timePrecision(1 / 30))).toEqual(['02:16.53']);
   });
 
   it('limits dense charts and preserves short interior gaps on sparse charts', () => {

@@ -1,7 +1,7 @@
 {
   "header": {
     "title": "成長リソースプランナー",
-    "description": "生徒のアップグレード目標に向けてエレフ、エリグマ、コイン収入を予測します"
+    "description": "生徒の育成に必要な神名文字・神名のカケラ・コインの入手量を予測します"
   },
   "horizon": {
     "oneMonth": "1ヶ月",
@@ -13,25 +13,25 @@
   "tabs": {
     "resources": "リソース",
     "income": "収入と支出",
-    "students": "エレフ・エリグマ必要量予測",
+    "students": "神名文字・神名のカケラの必要数",
     "studentsShort": "目標"
   },
-  "incomeTabHint": "上で追跡するリソースを選択して、収入、購入、農業計画を構成してください。",
+  "incomeTabHint": "上で管理する素材を選び、入手量や購入・周回計画を設定してください。",
   "planStatus": {
-    "summary": "{{atRisk}}件 リスク中 · {{covered}}件 エリグマが必要 · {{onTrack}}件 順調",
-    "summaryWithDeadline": "{{atRisk}}件 リスク中 · {{covered}}件 エリグマが必要 · {{onTrack}}件 順調 · {{noDeadline}}件 期限なし",
-    "emptyState": "生徒の目標を追加して、自然なエレフ収入が十分か、エリグマが必要かを確認してください。",
-    "statusCovered": "エリグマでカバー",
+    "summary": "不足の恐れ {{atRisk}}件 · 神名のカケラが必要 {{covered}}件 · 順調 {{onTrack}}件",
+    "summaryWithDeadline": "不足の恐れ {{atRisk}}件 · 神名のカケラが必要 {{covered}}件 · 順調 {{onTrack}}件 · 期限なし {{noDeadline}}件",
+    "emptyState": "育成目標を追加すると、手持ちの神名文字で足りるか、神名のカケラが必要かを確認できます。",
+    "statusCovered": "神名のカケラで補える",
     "statusOnTrack": "順調",
     "statusNoDeadline": "期限なし",
     "noDeadlineDate": "期限なし",
-    "needsFromEligma": "エリグマから必要",
-    "costsEligma": "エリグマコスト",
-    "naturalEleph": "自然エレフ",
-    "eligmaShort": "{{amount}} エリグマ不足",
-    "eligmaLeft": "{{amount}} エリグマ残り",
+    "needsFromEligma": "交換が必要な神名文字",
+    "costsEligma": "必要な神名のカケラ",
+    "naturalEleph": "交換前の神名文字",
+    "eligmaShort": "神名のカケラが{{amount}}個不足",
+    "eligmaLeft": "神名のカケラ残り{{amount}}個",
     "resourceRisks": "リソースリスク",
-    "tacticalCoin": "戦術チャレンジコイン",
+    "tacticalCoin": "戦術コイン",
     "apPurchaseDays_one": "{{count}}日間のAP購入",
     "apPurchaseDays_other": "{{count}}日間のAP購入",
     "apPlanGains": "APプラン獲得",
@@ -43,7 +43,7 @@
     "bySchedule": "スケジュール別",
     "activePlans": "アクティブプランがある生徒",
     "noStudentSelected": "生徒が選択されていません",
-    "selectStudentHint": "上の追跡アイテムから生徒のエレフを選択して、目標を表示・編集してください。"
+    "selectStudentHint": "上の一覧で生徒の神名文字を選ぶと、育成目標を確認・編集できます。"
   },
   "trackedItems": {
     "neededMaterials": "必要素材",
@@ -69,7 +69,7 @@
     "weeklyMax": "週間最大",
     "dailyMode": "日次",
     "weeklyIncome": "週間収入",
-    "permitsPerWeek": "許可証/週",
+    "permitsPerWeek": "熟達証書/週",
     "dailyInputHint": "日次入力: 下のスケジュールカレンダーを使用して日次金額を入力してください。",
     "defaultMaxFloor": "制約解除決戦の到達階層(全シーズン)",
     "noMfPeriods": "スケジュールに能力解放WB期間がありません。"
@@ -82,16 +82,16 @@
     "finalGoal": "最終目標",
     "by": "期限",
     "noGoalsSet": "目標が設定されていません",
-    "goalsCount_one": "{{count}}個の目標 · 合計{{eleph}}エレフ",
-    "goalsCount_other": "{{count}}個の目標 · 合計{{eleph}}エレフ",
+    "goalsCount_one": "目標{{count}}件 · 神名文字 合計{{eleph}}個",
+    "goalsCount_other": "目標{{count}}件 · 神名文字 合計{{eleph}}個",
     "setGoalsBelow": "下に目標を設定",
     "current": "現在",
     "target": "目標",
     "remove": "削除",
     "intermediateGoals": "中間目標",
     "addGoal": "目標を追加",
-    "noGoalsYet": "まだ目標がありません。エレフ支出を計画するために目標を追加してください。",
-    "currentEleph": "現在のエレフ",
+    "noGoalsYet": "育成目標を追加すると、必要な神名文字の数を確認できます。",
+    "currentEleph": "所持神名文字",
     "gachaAvg": "ガチャ平均",
     "gachaAvgValue": "~{{value}} 合計"
   },
@@ -118,7 +118,7 @@
     "noEventDataPre": "イベント収入の連携なし。",
     "goToEventPlanner": "イベントプランナーで設定",
     "noEventDataPost": "するとイベントドロップが含まれます。",
-    "coinShopNote": "コインショップ、専門家許可証の購入、およびハードステージ運用は以下のスケジュールセクションで設定されます。"
+    "coinShopNote": "コインショップや熟達証書ショップでの交換、ハード任務の周回は下のスケジュールで設定できます。"
   },
   "schedule": {
     "title": "支出スケジュール",
@@ -130,8 +130,8 @@
   "stageFarming": {
     "runsPerDay": "回/日",
     "remove": "削除",
-    "runsScheduled_one": "{{count}}回の実行予定",
-    "runsScheduled_other": "{{count}}回の実行予定"
+    "runsScheduled_one": "{{count}}回周回予定",
+    "runsScheduled_other": "{{count}}回周回予定"
   },
   "purchasePanel": {
     "shopNotOpen": "ショップはまだ開いていません · {{date}}から利用可能",
@@ -145,12 +145,14 @@
     "jfdSeason": "合同火力演習 S{{season}}",
     "shopRefresh": "ショップ更新 ×{{count}}",
     "purchaseFrom": "{{item}} 交換",
-    "growthSpendStudent": "{{students}} - {{item}} 目標達成消費",
+    "growthSpendStudent": "{{students}} - {{item}}",
     "growthSpendEleph": "{{item}} 目標達成消費",
+    "growthSpendElephEligma": "目標達成消費 (必要 {{needed}} · 不足 {{shortfall}} → 神名のカケラ {{eligma}})",
+    "growthSpendElephShort": "目標達成消費 (必要 {{needed}} · 不足 {{shortfall}})",
     "growthSpendDefault": "成長支出",
-    "elephGoalReached": "{{studentName}} - エレフ (目標達成)",
+    "elephGoalReached": "{{studentName}}の神名文字（目標達成）",
     "goalLabel": "(目標)",
-    "coinShopAuto": "総合戦術試験ショップ(自動購入)"
+    "coinShopAuto": "合同火力演習ショップ(自動購入)"
   },
   "assumeAll": {
     "title": "収入の想定",
@@ -165,6 +167,6 @@
     }
   },
   "autoBuy": {
-    "jfd": "総合戦術試験ショップで毎月上限まで購入"
+    "jfd": "合同火力演習ショップで毎月上限まで購入"
   }
 }

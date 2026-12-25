@@ -27,6 +27,7 @@ import { useAuthStore } from '~/store/authStore';
 import { AccountMenu } from './AccountMenu';
 import { AccountPanel } from './AccountPanel';
 import { SyncStatusDot } from './SyncStatusIndicator';
+import { Kbd } from '~/components/ui/Kbd';
 import { SiteSearch } from './SiteSearch';
 
 // ==========================================
@@ -41,8 +42,8 @@ interface NavLink {
 
 const navLinks: NavLink[] = [
   { key: 'dashboard', label: 'dashboard', path: (c: string | null) => `/dashboard/${c || 'jp'}`, regex: /\/dashboard\/(kr|jp)/ },
-  { key: 'ranking', label: 'ranking', path: (c: string | null) => `/charts/${c || 'jp'}/ranking`, regex: /\/charts\/(kr|jp)\/ranking$/ },
-  { key: 'heatmap', label: 'students', path: () => '/students/10000?tab=stats', regex: /\/charts\/(kr|jp)\/heatmap$|\/students\/[^/]+/ },
+  { key: 'ranking', label: 'ranking', path: (c: string | null) => `/charts/${c || 'jp'}/ranking`, regex: /\/charts\/(kr|jp)\/ranking(\/3d)?$/ },
+  { key: 'heatmap', label: 'students', path: () => '/students/10000?tab=stats', regex: /\/charts\/(kr|jp)\/heatmap(\/3d)?$|\/students\/[^/]+/ },
 ];
 
 // ==========================================
@@ -514,6 +515,9 @@ export const Navigation = () => {
               >
                 <HiOutlineMagnifyingGlass className="shrink-0 text-base" />
                 <span className="truncate">{t_ui('siteSearchPlaceholder')}</span>
+                <Kbd aria-hidden className="ml-auto max-sm:hidden">
+                  /
+                </Kbd>
               </button>
               {navLinks.map((link) => {
                 const isActive = link.regex.test(pathname);

@@ -1,11 +1,13 @@
 import { useEffect, useState, useCallback, memo } from 'react';
 import type { GrowthPlan } from '~/store/planner/useGlobalStore';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
+import { readStat } from './statPath';
 import { useSpreadsheetKeydown } from './hooks/useSpreadsheetKeydown';
 
 interface NumInputProps {
   plan: GrowthPlan;
   section: 'current' | 'target';
+  /** Path of the number inside the section, e.g. "level" or "potential.hp" */
   field: string;
   value: number;
   min: number;
@@ -15,23 +17,20 @@ interface NumInputProps {
   td: string;
   inp: string;
   cellId?: string;
+  title?: string;
 }
 
-function NumInputComponent({ plan, section, field, value, min, max, disabled, updatePlan, td, inp, cellId }: NumInputProps) {
+function NumInputComponent({ plan, section, field, value, min, max, disabled, updatePlan, td, inp, cellId, title }: NumInputProps) {
   const [displayValue, setDisplayValue] = useState(String(value));
 
   useEffect(() => {
-    const actualValue = (plan[section] as Record<string, number | Record<string, number> | [number, number, number]>)[field];
-    if (typeof actualValue === 'number') {
-      setDisplayValue(String(actualValue));
-    }
+    setDisplayValue(String(readStat(plan[section], field)));
   }, [plan, section, field]);
 
   const isValidValue = useCallback(
     (newVal: number) => {
       if (section !== 'target') return true;
-      const currentVal = (plan.current as Record<string, number | Record<string, number> | [number, number, number] | string>)[field];
-      return newVal >= (currentVal as number);
+      return newVal >= readStat(plan.current, field);
     },
     [plan, section, field],
   );
@@ -57,8 +56,8 @@ function NumInputComponent({ plan, section, field, value, min, max, disabled, up
   });
 
   return (
-    <td className={td} data-cell-id={cellId}>
-      <CustomNumberInput
+    <td className={td} data-cell-id={cellId} title={title}>
+      <PlainNumberInput
         value={parseInt(displayValue, 10) || null}
         min={min}
         max={max}
@@ -142,7 +141,7 @@ function EquipmentInputComponent({ plan, section, index, value, handleEquip, equ
 
   return (
     <td className={td} data-cell-id={cellId}>
-      <CustomNumberInput
+      <PlainNumberInput
         value={parseInt(displayValue, 10) || null}
         min={0}
         max={10}
@@ -233,7 +232,7 @@ function GearInputComponent({ plan, section, value, updatePlan, td, inp, cellId,
 
   return (
     <td className={td} data-cell-id={cellId}>
-      <CustomNumberInput
+      <PlainNumberInput
         value={parseInt(displayValue, 10) || null}
         min={0}
         max={2}

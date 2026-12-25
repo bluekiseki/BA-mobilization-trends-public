@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { localeLink } from '~/utils/localeLink';
 import type { Locale } from '~/utils/i18n/config';
 import { isCombatStyleFormOne } from '~/utils/combatStyle';
+import { Button } from '~/components/ui/Button';
 
 interface StudentGrowthPlannerProps {
   eventId: number;
@@ -92,9 +93,9 @@ export const StudentGrowthPlanner = ({ eventId, eventData, iconData, allStudents
             <div className="text-center text-neutral-400 dark:text-neutral-500 p-4">{t('ui.noStudentPlanInEvent')}</div>
           )}
         </div>
-        <button onClick={() => addPlan(eventId)} className="w-full bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 text-white font-bold py-2 rounded-lg mt-2">
+        <Button onClick={() => addPlan(eventId)} variant="primary" size="lg" className="w-full mt-2">
           {t('ui.addNewPlan')}
-        </button>
+        </Button>
         {Object.keys(calculatedNeeds).length > 0 && <MaterialNeedsSection calculatedNeeds={calculatedNeeds} eventData={eventData} iconData={iconData} uwSummary={uwSummary} />}
       </div>
     </>

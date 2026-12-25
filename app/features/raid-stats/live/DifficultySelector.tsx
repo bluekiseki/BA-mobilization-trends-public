@@ -3,6 +3,7 @@ import { DIFFICULTY_COLORS } from '~/data/raidInfo';
 import { FiFilter, FiCheck, FiX } from 'react-icons/fi';
 import { useTranslation } from 'react-i18next';
 import 'rc-slider/assets/index.css';
+import { IconButton } from '~/components/ui/IconButton';
 
 interface DifficultySelectorProps {
   availableDifficulties: string[];
@@ -33,12 +34,12 @@ export const DifficultySelector: React.FC<DifficultySelectorProps> = ({ availabl
           <span>{t_game('difficulty')}</span>
         </div>
         <div className="flex gap-1">
-          <button onClick={handleSelectAll} title={t('selectAll')} className="p-1 hover:bg-neutral-200 dark:hover:bg-neutral-700 rounded text-neutral-500 transition-colors">
+          <IconButton onClick={handleSelectAll} label={t('selectAll')} size="xs">
             <FiCheck size={14} />
-          </button>
-          <button onClick={handleClear} title={t('deselectAll')} className="p-1 hover:bg-neutral-200 dark:hover:bg-neutral-700 rounded text-neutral-500 transition-colors">
+          </IconButton>
+          <IconButton onClick={handleClear} label={t('deselectAll')} size="xs">
             <FiX size={14} />
-          </button>
+          </IconButton>
         </div>
       </div>
 

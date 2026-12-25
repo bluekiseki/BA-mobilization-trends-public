@@ -34,3 +34,11 @@ export const CRAFT_CREDIT_COST = 12000;
 export const CRAFT_HOURS = 3;
 // Inventory key of the stone used for gift conversion (Advanced Fusion Keystone, yellow).
 export const CRAFT_STONE_ITEM_KEY = 'Item_82';
+
+/** Highest bond rank a student can reach at a star grade (any unique weapon star counts as 5 stars). */
+export const getAffectionLimit = (star: number, uw: number = 0): number => {
+  if (uw > 0 || star >= 5) return 100;
+  if (star === 4) return 30;
+  if (star === 3) return 20;
+  return 10;
+};

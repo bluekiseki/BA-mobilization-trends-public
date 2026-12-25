@@ -1,6 +1,6 @@
 import { rememberStudentListSearch } from '~/features/students/logic/studentListQuery';
 import { CombatTypeIcon } from '~/components/common/CombatTypeIcon';
-import { ClearableInput } from '~/components/common/ClearableInput';
+import { ClearableInput } from '~/components/ui/ClearableInput';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { HiXMark, HiChevronDown, HiOutlineAdjustmentsHorizontal, HiOutlineBarsArrowDown, HiOutlineBarsArrowUp, HiOutlineViewfinderCircle } from 'react-icons/hi2';
 import { Link, NavigationType, useLoaderData, useLocation, useNavigationType, useSearchParams, type ShouldRevalidateFunctionArgs } from 'react-router';
@@ -49,6 +49,9 @@ import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
 import { localeLink } from '~/utils/localeLink';
 import { buildRaidOptions } from '~/features/my/raids/raidOptions';
 import { RECRUIT_TYPE_LABEL_KEYS, recruitTypeLabel, recruitTypeOf, type RecruitType } from '~/features/students/logic/recruitType';
+import { Button } from '~/components/ui/Button';
+import { Tabs } from '~/components/ui/Tabs';
+import { IconButton } from '~/components/ui/IconButton';
 
 // Values missing from an explicit order go last, and everything else keeps the default string order
 // Multi-select filters keep their chosen options comma-separated in one search param
@@ -681,15 +684,10 @@ export default function StudentDirectory() {
               </button>
             ))}
             {activeFilters > 0 && (
-              <button
-                type="button"
-                onClick={() => clearAllFilters()}
-                // Same height and shape as the chips beside it, so it lines up on every wrapped row; the border sets it apart
-                className="inline-flex min-h-7 items-center gap-1 rounded border border-neutral-300 px-2 text-xs text-neutral-600 hover:border-ba-btn-blue dark:border-neutral-600 dark:text-neutral-300"
-              >
+              <Button onClick={() => clearAllFilters()}>
                 {t('ui:reset')}
                 <HiXMark className="h-4 w-4" aria-hidden />
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -730,30 +728,24 @@ export default function StudentDirectory() {
                 </select>
                 <HiChevronDown className="pointer-events-none absolute right-2 top-2 h-4 w-4 text-neutral-500 dark:text-neutral-400" aria-hidden />
               </label>
-              <button
-                type="button"
-                onClick={() => update('desc', params.get('desc') === '1' ? '' : '1')}
-                title={reversed ? t('sortDescending') : t('sortAscending')}
-                aria-label={reversed ? t('sortDescending') : t('sortAscending')}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded hover:bg-neutral-100 dark:hover:bg-neutral-800"
-              >
+              <IconButton onClick={() => update('desc', params.get('desc') === '1' ? '' : '1')} label={reversed ? t('sortDescending') : t('sortAscending')} size="md">
                 {reversed ? <HiOutlineBarsArrowDown className="h-4 w-4" aria-hidden /> : <HiOutlineBarsArrowUp className="h-4 w-4" aria-hidden />}
-              </button>
+              </IconButton>
             </div>
           )}
         </div>
-        <div className="col-span-2 flex gap-4 sm:col-span-1 sm:col-start-2 sm:row-start-1" role="group" aria-label={t('viewMode')}>
-          {(['cards', 'table', 'content'] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={(planView ?? 'cards') === value}
-              onClick={() => update('view', value === 'cards' ? '' : value)}
-              className={`-mb-px min-h-8 border-b-2 px-1 text-sm ${(planView ?? 'cards') === value ? 'border-ba-btn-blue-dark font-semibold text-neutral-900 dark:border-ba-btn-blue dark:text-neutral-100' : 'border-transparent text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100'}`}
-            >
-              {value === 'table' ? t('ui:table') : t(`planViews.${value}`)}
-            </button>
-          ))}
+        <Tabs
+          line={false}
+          label={t('viewMode')}
+          className="col-span-2 sm:col-span-1 sm:col-start-2 sm:row-start-1"
+          options={[
+            { value: 'cards', label: t('planViews.cards') },
+            { value: 'table', label: t('ui:table') },
+            { value: 'content', label: t('planViews.content') },
+          ]}
+          value={planView ?? 'cards'}
+          onChange={(value) => update('view', value === 'cards' ? '' : value)}
+        >
           {planView === 'table' && <TableColumnsMenu />}
           {!planView && (
             <button
@@ -766,7 +758,7 @@ export default function StudentDirectory() {
               <HiChevronDown size={12} className={cardFieldsOpen ? 'rotate-180' : ''} aria-hidden />
             </button>
           )}
-        </div>
+        </Tabs>
       </div>
       {!planView && cardFieldsOpen && (
         <div className="flex flex-wrap gap-x-4 gap-y-1">
@@ -855,9 +847,9 @@ export default function StudentDirectory() {
             {t(planFilter === 'goal' && !students.some((student) => matchesPlanFilter(planOf(student.Id), 'goal')) ? 'emptyGoals' : 'empty')}
           </p>
           {(activeFilters > 0 || query) && (
-            <button type="button" onClick={() => clearAllFilters(true)} className="rounded-md bg-ba-btn-blue px-4 py-2 text-sm font-medium text-neutral-900 hover:bg-ba-btn-blue-dark">
+            <Button onClick={() => clearAllFilters(true)} variant="primary" size="md">
               {t('showAllStudents')}
-            </button>
+            </Button>
           )}
         </div>
       )}

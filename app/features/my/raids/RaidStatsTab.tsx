@@ -5,16 +5,20 @@ import { getBackgroundRatingColor, getCharacterStarValue } from '~/utils/raid/re
 import { SheetIcon } from '~/components/common/SheetIcon';
 import type { Character } from '~/types/raidReport';
 import { type_translation } from '~/components/raid/raidToString';
-import { CheckboxSelect, type CheckboxSelectOption } from '~/components/common/CheckboxSelect';
-import { IndexRangeSlider, useIndexRange } from '~/components/common/IndexRangeSlider';
+import { CheckboxSelect, type CheckboxSelectOption } from '~/components/ui/CheckboxSelect';
+import { IndexRangeSlider, RangeLabel, useIndexRange } from '~/components/ui/IndexRangeSlider';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
+import { Switch } from '~/components/ui/Switch';
 import type { Student } from '~/types/plannerData';
-import type { RaidHistoryEntry, RaidHistoryStudent, RaidHistoryTeam, RaidType } from '~/types/raidHistory';
+import type { RaidHistoryEntry, RaidHistoryStudent, RaidType } from '~/types/raidHistory';
 import type { RaidTrophy } from '~/types/resourcePlan';
 import { useIsDarkState } from '~/store/isDarkState';
 import type { Locale } from '~/utils/i18n/config';
 import { getLocaleShortName } from '~/utils/i18n/config';
 import { formatJfdCoinReward } from '~/features/my/raids/jfdScore';
 import type { RaidOption } from './RaidHistoryTable';
+import { getEntryTeams, RaidClearOverview, TROPHY_COLOR } from './RaidClearOverview';
+import { armorColors } from '~/components/raid/raidArmor';
 
 type RestrictionMetric = 'floor' | 'time';
 type RaidResultMetric = 'score' | 'rank';
@@ -22,6 +26,8 @@ type UsageAssistFilter = 'all' | 'main_only' | 'assist_only';
 
 interface RaidStatsTabProps {
   entries: RaidHistoryEntry[];
+  /** The content filter `entries` went through, so the overview leaves out the raids of other types. */
+  typeFilter: ReadonlySet<RaidType | 'all'>;
   raidOptions: RaidOption[];
   students: Record<string, Student>;
   locale: Locale;
@@ -53,7 +59,7 @@ interface RestrictionPoint {
   shortLabel: string;
   date: string;
   boss: string;
-  metricValue: number;
+  metricValue?: number;
   floor?: number;
   clearTime?: string;
   difficulty?: string;
@@ -68,30 +74,9 @@ interface StudentDistributionPoint {
 
 const LEVEL_SEGMENT_COLORS = ['#171717', '#404040', '#737373', '#a3a3a3', '#d4d4d4'] as const;
 
-const TROPHY_COLOR: Record<RaidTrophy, string> = {
-  platinum: '#8C008C',
-  gold: '#d97706',
-  silver: '#a3a3a3',
-  bronze: '#92400e',
-};
-
 const SECTION_TITLE_CLS = 'text-base font-semibold text-neutral-950 dark:text-neutral-50';
 const SECTION_DESC_CLS = 'text-sm text-neutral-500 dark:text-neutral-400';
 const CHIP_LABEL_CLS = 'inline-flex items-center gap-2 rounded-full border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700 dark:border-neutral-700 dark:text-neutral-200';
-const FILTER_SELECT_BUTTON_CLS =
-  'flex w-full items-center justify-between gap-2 rounded border border-neutral-300 px-3 py-1.5 text-left text-sm text-neutral-700 dark:border-neutral-700 dark:text-neutral-200';
-
-function getEntryTeams(entry: RaidHistoryEntry): RaidHistoryTeam[] {
-  if (Array.isArray(entry.teams) && entry.teams.length > 0) {
-    return entry.teams;
-  }
-  return [
-    {
-      m: Array.isArray(entry.m) ? entry.m : [],
-      s: Array.isArray(entry.s) ? entry.s : [],
-    },
-  ];
-}
 
 function parseClearTimeToSeconds(value: string | undefined): number | null {
   if (!value) return null;
@@ -170,7 +155,7 @@ function getScoreValues(points: ScorePoint[], metric: RaidResultMetric): number[
 }
 
 function getRestrictionMetricValues(points: RestrictionPoint[]): number[] {
-  return points.flatMap((point) => (Number.isFinite(point.metricValue) ? [point.metricValue] : []));
+  return points.flatMap((point) => (typeof point.metricValue === 'number' && Number.isFinite(point.metricValue) ? [point.metricValue] : []));
 }
 
 function getStudentStarValue(student: RaidHistoryStudent, fallbackStar: number): number {
@@ -307,7 +292,7 @@ function DistributionStrip({ title, points, total }: { title: string; points: St
   );
 }
 
-export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidStatsTabProps) {
+export function RaidStatsTab({ entries, typeFilter, raidOptions, students, locale }: RaidStatsTabProps) {
   const { t } = useTranslation('mypage');
   const { t: td } = useTranslation('dashboard');
   const { t: tch } = useTranslation('charts');
@@ -338,6 +323,9 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
   const [scoreTypeFilters, setScoreTypeFilters] = useState<Set<RaidType | 'all'>>(new Set(['all']));
   const [scoreBossFilters, setScoreBossFilters] = useState<Set<string>>(new Set(['all']));
   const [scoreArmorFilters, setScoreArmorFilters] = useState<Set<string>>(new Set(['all']));
+  const [showEmptyResults, setShowEmptyResults] = useState(false);
+  const [showEmptyJfd, setShowEmptyJfd] = useState(false);
+  const [showEmptyRestriction, setShowEmptyRestriction] = useState(false);
   const [raidResultMetric, setRaidResultMetric] = useState<RaidResultMetric>('rank');
   const [usageTypeFilters, setUsageTypeFilters] = useState<Set<RaidType | 'all'>>(new Set(['all']));
   const [usageAssistFilter, setUsageAssistFilter] = useState<UsageAssistFilter>('all');
@@ -373,7 +361,7 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
   };
 
   const scoreChartData = useMemo<ScorePoint[]>(() => {
-    return normalizedEntries
+    const recorded: ScorePoint[] = normalizedEntries
       .filter(({ entry }) => scoreTypeFilters.has('all') || scoreTypeFilters.has(entry.raidType))
       .filter(({ boss }) => scoreBossFilters.has('all') || scoreBossFilters.has(boss))
       .filter(({ armorTypes, entry }) => {
@@ -381,7 +369,6 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
         return armorTypes.some((armorType) => scoreArmorFilters.has(armorType));
       })
       .filter(({ entry }) => (raidResultMetric === 'score' ? typeof entry.score === 'number' && Number.isFinite(entry.score) : typeof entry.rank === 'number' && Number.isFinite(entry.rank)))
-      .sort((a, b) => a.entry.date.localeCompare(b.entry.date))
       .map(({ entry, boss }) => ({
         id: entry.id,
         label: `${entry.raidId} ${boss}`,
@@ -393,7 +380,28 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
         rank: typeof entry.rank === 'number' ? entry.rank : undefined,
         trophy: entry.trophy,
       }));
-  }, [normalizedEntries, raidResultMetric, scoreArmorFilters, scoreBossFilters, scoreTypeFilters]);
+
+    // Raids with no record between the first and last recorded one stay on the axis as gaps.
+    const gaps: ScorePoint[] = [];
+    if (showEmptyResults && recorded.length > 0) {
+      const firstDate = recorded.reduce((min, point) => (point.date < min ? point.date : min), recorded[0].date);
+      const lastDate = recorded.reduce((max, point) => (point.date > max ? point.date : max), recorded[0].date);
+      const recordedKeys = new Set(entries.map((entry) => `${entry.server}:${entry.raidId}`));
+      const servers = new Set(entries.map((entry) => entry.server));
+      for (const raid of raidOptions) {
+        if (raid.type !== 'raid' && raid.type !== 'eraid') continue;
+        if (!servers.has(raid.server) || raid.prediction) continue;
+        if (raid.startDate < firstDate || raid.startDate > lastDate) continue;
+        if (recordedKeys.has(`${raid.server}:${raid.id}`)) continue;
+        if (!scoreTypeFilters.has('all') && !scoreTypeFilters.has(raid.type)) continue;
+        if (!scoreBossFilters.has('all') && !scoreBossFilters.has(raid.boss)) continue;
+        if (raid.type === 'eraid' && !scoreArmorFilters.has('all') && !(raid.armorTypes ?? []).some(({ value }) => scoreArmorFilters.has(value))) continue;
+        gaps.push({ id: `gap:${raid.server}:${raid.id}`, label: `${raid.id} ${raid.boss}`, shortLabel: raid.id, date: raid.startDate, boss: raid.boss, raidType: raid.type });
+      }
+    }
+
+    return [...recorded, ...gaps].sort((a, b) => a.date.localeCompare(b.date));
+  }, [entries, normalizedEntries, raidOptions, raidResultMetric, scoreArmorFilters, scoreBossFilters, scoreTypeFilters, showEmptyResults]);
 
   const [scoreRange, setScoreRange] = useIndexRange(scoreChartData.length);
   const windowedScoreChartData = useMemo(() => scoreChartData.slice(scoreRange[0], scoreRange[1] + 1), [scoreChartData, scoreRange]);
@@ -426,9 +434,8 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
   }, [scoreExtremes, raidResultMetric, t, td, t_ui]);
 
   const jfdChartData = useMemo<ScorePoint[]>(() => {
-    return normalizedEntries
+    const recorded: ScorePoint[] = normalizedEntries
       .filter(({ entry }) => entry.raidType === 'jfd' && typeof entry.score === 'number' && Number.isFinite(entry.score))
-      .sort((a, b) => a.entry.date.localeCompare(b.entry.date))
       .map(({ entry, boss }) => ({
         id: entry.id,
         label: `${entry.raidId} ${boss}`,
@@ -439,7 +446,23 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
         score: entry.score as number,
         trophy: entry.trophy,
       }));
-  }, [normalizedEntries]);
+
+    // Seasons with no record between the first and last recorded one stay on the axis as gaps.
+    const gaps: ScorePoint[] = [];
+    if (showEmptyJfd && recorded.length > 0) {
+      const firstDate = recorded.reduce((min, point) => (point.date < min ? point.date : min), recorded[0].date);
+      const lastDate = recorded.reduce((max, point) => (point.date > max ? point.date : max), recorded[0].date);
+      const recordedKeys = new Set(entries.map((entry) => `${entry.server}:${entry.raidId}`));
+      const servers = new Set(entries.map((entry) => entry.server));
+      for (const raid of raidOptions) {
+        if (raid.type !== 'jfd' || raid.prediction || !servers.has(raid.server)) continue;
+        if (raid.startDate < firstDate || raid.startDate > lastDate) continue;
+        if (recordedKeys.has(`${raid.server}:${raid.id}`)) continue;
+        gaps.push({ id: `gap:${raid.server}:${raid.id}`, label: `${raid.id} ${raid.boss}`, shortLabel: raid.id, date: raid.startDate, boss: raid.boss, raidType: raid.type });
+      }
+    }
+    return [...recorded, ...gaps].sort((a, b) => a.date.localeCompare(b.date));
+  }, [entries, normalizedEntries, raidOptions, showEmptyJfd]);
 
   const [jfdRange, setJfdRange] = useIndexRange(jfdChartData.length);
   const windowedJfdChartData = useMemo(() => jfdChartData.slice(jfdRange[0], jfdRange[1] + 1), [jfdChartData, jfdRange]);
@@ -534,7 +557,7 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
   const restrictionChartData = useMemo<RestrictionPoint[]>(() => {
     const isBossFiltered = restrictionBossFilters.size > 0;
     const isDifficultyFiltered = restrictionDifficultyFilters.size > 0;
-    return normalizedEntries
+    const recorded: RestrictionPoint[] = normalizedEntries
       .filter(({ entry }) => entry.raidType === 'multifloor')
       .filter(({ boss }) => !isBossFiltered || restrictionBossFilters.has(boss))
       .filter(({ entry }) => !isDifficultyFiltered || (entry.difficulty ? restrictionDifficultyFilters.has(entry.difficulty) : false))
@@ -553,9 +576,26 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
           difficulty: entry.difficulty,
         };
       })
-      .filter((point) => point.metricValue > 0)
-      .sort((a, b) => a.date.localeCompare(b.date));
-  }, [normalizedEntries, restrictionBossFilters, restrictionDifficultyFilters, restrictionMetric]);
+      .filter((point) => (point.metricValue ?? 0) > 0);
+
+    // Seasons with no record between the first and last recorded one stay on the axis as gaps.
+    // Schedule items carry no difficulty, so gaps are left out while a difficulty filter is set.
+    const gaps: RestrictionPoint[] = [];
+    if (showEmptyRestriction && !isDifficultyFiltered && recorded.length > 0) {
+      const firstDate = recorded.reduce((min, point) => (point.date < min ? point.date : min), recorded[0].date);
+      const lastDate = recorded.reduce((max, point) => (point.date > max ? point.date : max), recorded[0].date);
+      const recordedKeys = new Set(entries.map((entry) => `${entry.server}:${entry.raidId}`));
+      const servers = new Set(entries.map((entry) => entry.server));
+      for (const raid of raidOptions) {
+        if (raid.type !== 'multifloor' || raid.prediction || !servers.has(raid.server)) continue;
+        if (raid.startDate < firstDate || raid.startDate > lastDate) continue;
+        if (recordedKeys.has(`${raid.server}:${raid.id}`)) continue;
+        if (isBossFiltered && !restrictionBossFilters.has(raid.boss)) continue;
+        gaps.push({ id: `gap:${raid.server}:${raid.id}`, label: `${raid.id} ${raid.boss}`, shortLabel: raid.id, date: raid.startDate, boss: raid.boss });
+      }
+    }
+    return [...recorded, ...gaps].sort((a, b) => a.date.localeCompare(b.date));
+  }, [entries, normalizedEntries, raidOptions, restrictionBossFilters, restrictionDifficultyFilters, restrictionMetric, showEmptyRestriction]);
 
   const [restrictionRange, setRestrictionRange] = useIndexRange(restrictionChartData.length);
   const windowedRestrictionChartData = useMemo(() => restrictionChartData.slice(restrictionRange[0], restrictionRange[1] + 1), [restrictionChartData, restrictionRange]);
@@ -585,33 +625,23 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
         </div>
       </section>
 
+      <RaidClearOverview entries={entries} raidOptions={raidOptions} locale={locale} typeFilter={typeFilter} />
+
       <section className="space-y-4 py-5 first:pt-0">
         <div>
           <h2 className={SECTION_TITLE_CLS}>{t('raids.stats.scoreChart.title')}</h2>
           <p className={SECTION_DESC_CLS}>{t('raids.stats.scoreChart.desc')}</p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ['rank', td('byRank')],
-              ['score', td('byScore')],
-            ] as [RaidResultMetric, string][]
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setRaidResultMetric(value)}
-              className={`rounded border px-3 py-1.5 text-sm ${
-                raidResultMetric === value
-                  ? 'border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900'
-                  : 'border-neutral-300 text-neutral-700 dark:border-neutral-700 dark:text-neutral-200'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <SegmentedToggle
+          options={[
+            { value: 'rank', label: td('byRank') },
+            { value: 'score', label: td('byScore') },
+          ]}
+          value={raidResultMetric}
+          onChange={setRaidResultMetric}
+        />
+        <Switch size="sm" checked={showEmptyResults} onChange={setShowEmptyResults} label={t('raids.stats.scoreChart.showEmpty')} />
 
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm">
@@ -628,7 +658,6 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
               onChange={(next) => setScoreTypeFilters(next.size === 0 ? new Set(['all']) : next)}
               allOption={{ value: 'all', label: t_ui('all') }}
               className="w-40"
-              buttonClassName={FILTER_SELECT_BUTTON_CLS}
             />
           </label>
           {scoreBossOptions.length > 0 && (
@@ -641,7 +670,6 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
                 onChange={(next) => setScoreBossFilters(next.size === 0 ? new Set(['all']) : next)}
                 allOption={{ value: 'all', label: t_ui('all') }}
                 className="w-40"
-                buttonClassName={FILTER_SELECT_BUTTON_CLS}
               />
             </label>
           )}
@@ -650,12 +678,11 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
               <span className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{t('raids.stats.armor')}</span>
               <CheckboxSelect
                 ariaLabel={t('raids.stats.armor')}
-                options={scoreArmorOptions.map((armorType) => ({ value: armorType, label: getFilterLabel(armorType, locale) }))}
+                options={scoreArmorOptions.map((armorType) => ({ value: armorType, label: getFilterLabel(armorType, locale), color: armorColors[armorType] }))}
                 selectedValues={scoreArmorFilters}
                 onChange={(next) => setScoreArmorFilters(next.size === 0 ? new Set(['all']) : next)}
                 allOption={{ value: 'all', label: t_ui('all') }}
                 className="w-40"
-                buttonClassName={FILTER_SELECT_BUTTON_CLS}
               />
             </label>
           )}
@@ -678,7 +705,12 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
           <div className="text-sm text-neutral-500 dark:text-neutral-400">{raidResultMetric === 'score' ? t('raids.stats.scoreChart.emptyScore') : t('raids.stats.scoreChart.emptyRank')}</div>
         ) : (
           <>
-            <IndexRangeSlider length={scoreChartData.length} range={scoreRange} onChange={setScoreRange} formatLabel={(index) => scoreChartData[index]?.date ?? ''} />
+            <IndexRangeSlider
+              length={scoreChartData.length}
+              range={scoreRange}
+              onChange={setScoreRange}
+              formatLabel={(index) => scoreChartData[index] && <RangeLabel date={scoreChartData[index].date} name={scoreChartData[index].label} />}
+            />
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={windowedScoreChartData} margin={{ top: 12, right: 12, bottom: 12, left: 0 }}>
@@ -686,11 +718,13 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
                   <XAxis dataKey="shortLabel" tick={{ fill: '#737373', fontSize: 12 }} interval="preserveStartEnd" minTickGap={18} />
                   <YAxis domain={scoreChartDomain} tick={{ fill: '#737373', fontSize: 12 }} tickFormatter={(value: number) => value.toLocaleString()} reversed={raidResultMetric === 'rank'} />
                   <Tooltip content={({ active, payload }) => <ScoreTooltip active={active} payload={payload} metric={raidResultMetric} />} />
-                  <Line type="monotone" dataKey={raidResultMetric} stroke="#737373" strokeWidth={2} dot={false} activeDot={false} />
+                  {/* The dashed line bridges raids without a record; the solid line drawn over it covers every recorded segment. */}
+                  <Line type="linear" dataKey={raidResultMetric} stroke="#737373" strokeWidth={2} strokeDasharray="4 4" dot={false} activeDot={false} connectNulls isAnimationActive={false} />
+                  <Line type="linear" dataKey={raidResultMetric} stroke="#737373" strokeWidth={2} dot={false} activeDot={false} connectNulls={false} isAnimationActive={false} />
                   <Scatter
                     dataKey={raidResultMetric}
                     shape={(props: { cx?: number; cy?: number; payload?: ScorePoint }) => {
-                      if (typeof props.cx !== 'number' || typeof props.cy !== 'number') return null;
+                      if (typeof props.cx !== 'number' || typeof props.cy !== 'number' || !Number.isFinite(props.cx) || !Number.isFinite(props.cy)) return null;
                       const fill = props.payload?.trophy ? TROPHY_COLOR[props.payload.trophy] : '#737373';
                       const isExtreme = Boolean(scoreExtremes && props.payload && (props.payload.id === scoreExtremes.best.id || props.payload.id === scoreExtremes.worst.id));
                       const radius = isExtreme ? 6 : 4;
@@ -714,11 +748,17 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
           <h2 className={SECTION_TITLE_CLS}>{t('raids.stats.jfdChart.title')}</h2>
           <p className={SECTION_DESC_CLS}>{t('raids.stats.jfdChart.desc')}</p>
         </div>
+        <Switch size="sm" checked={showEmptyJfd} onChange={setShowEmptyJfd} label={t('raids.stats.scoreChart.showEmpty')} />
         {jfdChartData.length === 0 ? (
           <div className="text-sm text-neutral-500 dark:text-neutral-400">{t('raids.stats.jfdChart.empty')}</div>
         ) : (
           <>
-            <IndexRangeSlider length={jfdChartData.length} range={jfdRange} onChange={setJfdRange} formatLabel={(index) => jfdChartData[index]?.date ?? ''} />
+            <IndexRangeSlider
+              length={jfdChartData.length}
+              range={jfdRange}
+              onChange={setJfdRange}
+              formatLabel={(index) => jfdChartData[index] && <RangeLabel date={jfdChartData[index].date} name={jfdChartData[index].label} />}
+            />
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={windowedJfdChartData} margin={{ top: 12, right: 12, bottom: 12, left: 0 }}>
@@ -726,7 +766,16 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
                   <XAxis dataKey="shortLabel" tick={{ fill: '#737373', fontSize: 12 }} interval="preserveStartEnd" minTickGap={18} />
                   <YAxis domain={jfdScoreDomain} tick={{ fill: '#737373', fontSize: 12 }} tickFormatter={(value: number) => value.toLocaleString()} />
                   <Tooltip content={({ active, payload }) => <ScoreTooltip active={active} payload={payload} metric="score" />} />
-                  <Line type="monotone" dataKey="score" stroke="#77e0ff" strokeWidth={2} dot={{ r: 3, fill: '#77e0ff', stroke: '#171717', strokeWidth: 1 }} />
+                  <Line type="linear" dataKey="score" stroke="#77e0ff" strokeWidth={2} strokeDasharray="4 4" dot={false} activeDot={false} connectNulls isAnimationActive={false} />
+                  <Line
+                    type="linear"
+                    dataKey="score"
+                    stroke="#77e0ff"
+                    strokeWidth={2}
+                    dot={{ r: 3, fill: '#77e0ff', stroke: '#171717', strokeWidth: 1 }}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                  />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
@@ -756,32 +805,18 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
             onChange={(next) => setUsageTypeFilters(next.size === 0 ? new Set(['all']) : next)}
             allOption={{ value: 'all', label: t_ui('all') }}
             className="w-40"
-            buttonClassName={FILTER_SELECT_BUTTON_CLS}
           />
         </label>
 
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ['all', td('applyAssist')],
-              ['main_only', tch('ranking.control.rank_normal')],
-              ['assist_only', tch('ranking.control.rank_assist')],
-            ] as [UsageAssistFilter, string][]
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setUsageAssistFilter(value)}
-              className={`rounded border px-3 py-1.5 text-sm ${
-                usageAssistFilter === value
-                  ? 'border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900'
-                  : 'border-neutral-300 text-neutral-700 dark:border-neutral-700 dark:text-neutral-200'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <SegmentedToggle
+          options={[
+            { value: 'all', label: td('applyAssist') },
+            { value: 'main_only', label: tch('ranking.control.rank_normal') },
+            { value: 'assist_only', label: tch('ranking.control.rank_assist') },
+          ]}
+          value={usageAssistFilter}
+          onChange={setUsageAssistFilter}
+        />
 
         {usageRanking.length === 0 ? (
           <div className="text-sm text-neutral-500 dark:text-neutral-400">{t('raids.stats.usageChart.empty')}</div>
@@ -852,27 +887,15 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
           <p className={SECTION_DESC_CLS}>{t('raids.stats.restrictionChart.desc')}</p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ['floor', t('raids.floor')],
-              ['time', t_ui('time')],
-            ] as [RestrictionMetric, string][]
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setRestrictionMetric(value)}
-              className={`rounded border px-3 py-1.5 text-sm ${
-                restrictionMetric === value
-                  ? 'border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900'
-                  : 'border-neutral-300 text-neutral-700 dark:border-neutral-700 dark:text-neutral-200'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <SegmentedToggle
+          options={[
+            { value: 'floor', label: t('raids.floor') },
+            { value: 'time', label: t_ui('time') },
+          ]}
+          value={restrictionMetric}
+          onChange={setRestrictionMetric}
+        />
+        <Switch size="sm" checked={showEmptyRestriction} onChange={setShowEmptyRestriction} disabled={restrictionDifficultyFilters.size > 0} label={t('raids.stats.scoreChart.showEmpty')} />
 
         <FilterCheckboxRow
           label={t('raids.stats.boss')}
@@ -893,7 +916,12 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
           <div className="text-sm text-neutral-500 dark:text-neutral-400">{t('raids.stats.restrictionChart.empty')}</div>
         ) : (
           <>
-            <IndexRangeSlider length={restrictionChartData.length} range={restrictionRange} onChange={setRestrictionRange} formatLabel={(index) => restrictionChartData[index]?.date ?? ''} />
+            <IndexRangeSlider
+              length={restrictionChartData.length}
+              range={restrictionRange}
+              onChange={setRestrictionRange}
+              formatLabel={(index) => restrictionChartData[index] && <RangeLabel date={restrictionChartData[index].date} name={restrictionChartData[index].label} />}
+            />
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={windowedRestrictionChartData} margin={{ top: 12, right: 12, bottom: 12, left: 0 }}>
@@ -905,11 +933,31 @@ export function RaidStatsTab({ entries, raidOptions, students, locale }: RaidSta
                     tickFormatter={(value: number) => (restrictionMetric === 'floor' ? `${value}` : formatSecondsLabel(value))}
                   />
                   <Tooltip content={({ active, payload }) => <RestrictionTooltip active={active} payload={payload} metric={restrictionMetric} />} />
-                  <Line type="monotone" dataKey="metricValue" stroke={restrictionMetric === 'floor' ? '#77e0ff' : '#a3a3a3'} strokeWidth={2} dot={false} activeDot={false} />
+                  <Line
+                    type="linear"
+                    dataKey="metricValue"
+                    stroke={restrictionMetric === 'floor' ? '#77e0ff' : '#a3a3a3'}
+                    strokeWidth={2}
+                    strokeDasharray="4 4"
+                    dot={false}
+                    activeDot={false}
+                    connectNulls
+                    isAnimationActive={false}
+                  />
+                  <Line
+                    type="linear"
+                    dataKey="metricValue"
+                    stroke={restrictionMetric === 'floor' ? '#77e0ff' : '#a3a3a3'}
+                    strokeWidth={2}
+                    dot={false}
+                    activeDot={false}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                  />
                   <Scatter
                     dataKey="metricValue"
                     shape={(props: { cx?: number; cy?: number }) => {
-                      if (typeof props.cx !== 'number' || typeof props.cy !== 'number') return null;
+                      if (typeof props.cx !== 'number' || typeof props.cy !== 'number' || !Number.isFinite(props.cx) || !Number.isFinite(props.cy)) return null;
                       const fill = restrictionMetric === 'floor' ? '#77e0ff' : '#a3a3a3';
                       return <circle cx={props.cx} cy={props.cy} r={4} fill={fill} stroke="#171717" strokeWidth={1} />;
                     }}

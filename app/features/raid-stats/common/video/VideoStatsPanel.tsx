@@ -16,6 +16,7 @@ import { StarRating } from '~/components/student/StarRating';
 import { calculateTimeFromScore } from '~/utils/calculateTimeFromScore';
 import { formatTimeToTimestamp } from '~/utils/time';
 import { parseGrade } from './videoGrade';
+import { Button } from '~/components/ui/Button';
 
 const STUDENT_ROW_STEP = 20;
 const UNKNOWN_KEY = '?';
@@ -200,14 +201,10 @@ export const VideoStatsPanel: React.FC<{
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="flex items-center gap-1 text-sm px-3 py-1 bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 transition-colors"
-        >
+        <Button onClick={() => setOpen((v) => !v)}>
           {open ? <HiChevronDown className="shrink-0" /> : <HiChevronRight className="shrink-0" />}
           {t('mypage:raids.tabs.stats')}
-        </button>
+        </Button>
         <span className="text-xs text-neutral-500 dark:text-neutral-400">
           {`${t('byScore')} ${scoredCount.toLocaleString()}`}
           {noScoreCount > 0 && ` · ${t_ui('none')} ${noScoreCount.toLocaleString()}`}
@@ -271,23 +268,9 @@ export const VideoStatsPanel: React.FC<{
                 </div>
                 <div className="flex gap-2">
                   {studentRows < studentBreakdown.length && (
-                    <button
-                      type="button"
-                      onClick={() => setStudentRows((n) => n + STUDENT_ROW_STEP)}
-                      className="text-xs px-3 py-1 bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 transition-colors"
-                    >
-                      {`${t_ui('loadMore')} (${studentBreakdown.length - studentRows})`}
-                    </button>
+                    <Button onClick={() => setStudentRows((n) => n + STUDENT_ROW_STEP)}>{`${t_ui('loadMore')} (${studentBreakdown.length - studentRows})`}</Button>
                   )}
-                  {studentRows > STUDENT_ROW_STEP && (
-                    <button
-                      type="button"
-                      onClick={() => setStudentRows(STUDENT_ROW_STEP)}
-                      className="text-xs px-3 py-1 bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 transition-colors"
-                    >
-                      {t('composition.click_to_collapse')}
-                    </button>
-                  )}
+                  {studentRows > STUDENT_ROW_STEP && <Button onClick={() => setStudentRows(STUDENT_ROW_STEP)}>{t('composition.click_to_collapse')}</Button>}
                 </div>
               </>
             ) : (

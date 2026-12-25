@@ -3,7 +3,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiChevronDown, FiChevronUp, FiX } from 'react-icons/fi';
 import { StarRating } from '~/components/student/StarRating';
-import { SearchableDropdown } from '~/components/common/SearchableDropdown';
+import { SearchableDropdown } from '~/components/ui/SearchableDropdown';
 import type { StudentConditionBase } from '~/types/raidReport';
 import { createStudentFilter, hasStudentFilter, type StudentFilterState } from './studentFilter';
 
@@ -177,7 +177,7 @@ export function StudentFilterBar({
           </p>
         </div>
         <div className={`flex gap-2 ${inline ? 'flex-col' : 'order-1 flex-wrap items-center'}`}>
-          <div className={`flex shrink-0 ${compact ? 'border border-neutral-200 dark:border-neutral-700' : ''}`}>
+          <div className={`flex shrink-0 overflow-hidden rounded-control ${compact ? 'border border-neutral-200 dark:border-neutral-700' : ''}`}>
             {(['exclude', 'include'] as const).map((mode) => (
               <button
                 key={mode}
@@ -257,7 +257,7 @@ export function StudentFilterBar({
                             onMouseDown={(event) => event.preventDefault()}
                             onClick={() => toggleStarPick(star)}
                             aria-label={starLabel(star)}
-                            className={`flex ${touchHeight} items-center gap-1 border px-1.5 ${selected ? 'border-ba-btn-blue-dark bg-ba-btn-blue/30' : 'border-neutral-300 bg-white dark:border-neutral-600 dark:bg-neutral-900'}`}
+                            className={`flex ${touchHeight} items-center gap-1 rounded-control border px-1.5 ${selected ? 'border-ba-btn-blue-dark bg-ba-btn-blue/30' : 'border-neutral-300 bg-white dark:border-neutral-600 dark:bg-neutral-900'}`}
                           >
                             {renderStar(star, 20)}
                             <span className="font-mono text-xs text-neutral-600 dark:text-neutral-300">{counts?.get(star)}</span>
@@ -269,7 +269,7 @@ export function StudentFilterBar({
                         disabled={picking.stars.length === 0}
                         onMouseDown={(event) => event.preventDefault()}
                         onClick={() => addStudent(id, picking.stars)}
-                        className={`${touchHeight} ml-auto border border-ba-btn-blue bg-ba-btn-blue px-3 text-xs text-neutral-950 disabled:opacity-40`}
+                        className={`${touchHeight} ml-auto rounded-control border border-ba-btn-blue bg-ba-btn-blue px-3 text-xs text-neutral-950 disabled:opacity-40`}
                       >
                         {t_ui('add')}
                       </button>
@@ -279,8 +279,8 @@ export function StudentFilterBar({
               })}
               inputClassName={
                 compact
-                  ? 'w-full border border-neutral-300 bg-white py-1 pl-2 pr-8 text-sm text-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100'
-                  : 'min-h-11 sm:min-h-7 w-full border border-neutral-300 bg-white pl-3 pr-8 text-base sm:text-sm text-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100'
+                  ? 'w-full rounded-control border border-neutral-300 bg-white py-1 pl-2 pr-8 text-sm text-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100'
+                  : 'min-h-11 sm:min-h-7 w-full rounded-control border border-neutral-300 bg-white pl-3 pr-8 text-base sm:text-sm text-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100'
               }
             />
           </div>

@@ -4,6 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { HiOutlineXMark } from 'react-icons/hi2';
 import { FaGithub } from 'react-icons/fa';
 import { useLoaderData } from 'react-router';
+import { Button } from '~/components/ui/Button';
+import { useDialogKeys } from '~/hooks/useDialogKeys';
+import { IconButton } from '~/components/ui/IconButton';
 
 interface BugReportModalProps {
   onClose: () => void;
@@ -22,6 +25,8 @@ export default function BugReportModal({ onClose, issuesURL }: BugReportModalPro
       document.body.style.overflow = 'unset';
     };
   }, []);
+
+  useDialogKeys(true, onClose);
 
   const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -62,9 +67,9 @@ export default function BugReportModal({ onClose, issuesURL }: BugReportModalPro
       <div className="bg-white dark:bg-neutral-900 w-full max-w-lg rounded-lg shadow-lg flex flex-col max-h-[90vh]">
         <div className="flex items-center justify-between px-5 py-3 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
           <h2 className="text-base font-semibold text-neutral-800 dark:text-neutral-100">{t('bugReport.title')}</h2>
-          <button onClick={onClose} className="text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200 transition-colors">
+          <IconButton onClick={onClose} label={t('bugReport.close')} size="md" className="-my-1">
             <HiOutlineXMark className="text-xl" />
-          </button>
+          </IconButton>
         </div>
 
         <div className="p-5 overflow-y-auto">
@@ -72,9 +77,9 @@ export default function BugReportModal({ onClose, issuesURL }: BugReportModalPro
             <div className="text-center py-6">
               <h3 className="text-base font-semibold text-neutral-800 dark:text-neutral-100 mb-2">{t('bugReport.successTitle')}</h3>
               <p className="text-neutral-500 dark:text-neutral-400 text-sm mb-5">{t('bugReport.successDesc')}</p>
-              <button onClick={onClose} className="px-5 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-sm font-medium">
+              <Button onClick={onClose} variant="primary" size="md">
                 {t('bugReport.close')}
-              </button>
+              </Button>
             </div>
           ) : (
             <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
@@ -131,13 +136,9 @@ export default function BugReportModal({ onClose, issuesURL }: BugReportModalPro
 
               {status === 'error' && <p className="text-red-500 text-xs mt-1">{t('bugReport.errorMsg')}</p>}
 
-              <button
-                type="submit"
-                disabled={status === 'submitting'}
-                className="w-full py-2 bg-neutral-800 hover:bg-neutral-900 dark:bg-neutral-100 dark:hover:bg-white text-white dark:text-neutral-900 rounded-md text-sm font-semibold transition-colors disabled:opacity-50 mt-1"
-              >
+              <Button type="submit" disabled={status === 'submitting'} variant="primary" size="md" className="mt-1 w-full">
                 {status === 'submitting' ? t_ui('sending') : t('bugReport.submitBtn')}
-              </button>
+              </Button>
 
               <p className="text-center text-xs text-neutral-400 dark:text-neutral-500 mt-1.5">{t('bugReport.poweredBy')}</p>
             </form>

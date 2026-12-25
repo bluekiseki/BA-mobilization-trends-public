@@ -1,7 +1,7 @@
 // src/routes/EventPage.tsx
 import { useState, useEffect } from 'react';
 import { data, useLoaderData, useParams, type LoaderFunctionArgs } from 'react-router';
-import { EventInfo } from '~/components/common/EventInfo';
+import { EventInfo, formatInTimeZone } from '~/components/common/EventInfo';
 import type { EventData, EventSeason, IconData, StudentData } from '~/types/plannerData';
 // import iconDataInfoModule from "~/data/event/icon_info.json"
 // import iconDataAllModule from "~/data/event/icon_img.json"
@@ -19,6 +19,7 @@ import { EventPlannerLoader } from '~/features/event-planner/components/EventPla
 import { fetchEventWithCatalog } from '~/features/event-planner/logic/fetchEventData';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
+import { getEventPickupStudentIds } from '~/features/home/eventPickups';
 
 const fetchEventSeasonData = async (eventId: number) => {
   try {
@@ -46,6 +47,11 @@ export async function loader({ context, params }: LoaderFunctionArgs) {
     throw new Response('Not Found: Invalid server parameter.', { status: 404 });
   }
 
+  // For the list that moves to another event
+  const pickupStudentIdsByEvent: Record<string, number[]> = Object.fromEntries(
+    Object.entries(eventList).map(([id, d]) => [id, getEventPickupStudentIds('jp', formatInTimeZone(d.OpenTime).getTime(), formatInTimeZone(d.CloseTime).getTime())]),
+  );
+
   const localizedName = getPlannerEventName(eventList, eventId, locale, 'No event information');
   const eventName = `${isRerunEvent(eventId) ? `[${i18n.t('game:rerun')}] ` : ''}${localizedName}`;
 
@@ -57,6 +63,7 @@ export async function loader({ context, params }: LoaderFunctionArgs) {
     description: i18n.t('planner:page.eventDetailDescription', { eventName }),
     canonicalUrl: createLocalizedUrl(locale, `/planner/event/${eventId}`),
     evnetSeasonData,
+    pickupStudentIdsByEvent,
   });
 }
 
@@ -104,7 +111,7 @@ export function headers({}: Route.HeadersArgs) {
 
 export const EventPage = () => {
   const { eventId: eventIdStr } = useParams<{ eventId: string }>(); // Extract event ID from URL
-  const { evnetSeasonData } = useLoaderData<typeof loader>();
+  const { evnetSeasonData, pickupStudentIdsByEvent } = useLoaderData<typeof loader>();
   const eventId = Number(eventIdStr);
   const [eventData, setEventData] = useState<EventData | null>(null);
   const [iconData, setIconData] = useState<IconData | null>(null);
@@ -209,6 +216,7 @@ export const EventPage = () => {
               startTime={evnetSeasonData.EventContentOpenTime}
               endTime={evnetSeasonData.EventContentCloseTime || evnetSeasonData.ExtensionTime}
               eventContentTypeStr={evnetSeasonData.EventContentTypeStr}
+              pickupStudentIdsByEvent={pickupStudentIdsByEvent}
             />
           )}
         </div>

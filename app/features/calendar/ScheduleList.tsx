@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import Tooltip from 'rc-tooltip';
@@ -62,9 +62,11 @@ interface ScheduleListProps {
 const JUMP_GIVE_UP_MS = 5000;
 const SCROLL_TOP_MARGIN_PX = 72;
 
-// Weeks shown at first (current week and the next ones), and how many each earlier/later button adds
+// Weeks shown at first (current week and the next ones), and how many each earlier/later step adds
 const INITIAL_WEEKS = 8;
 const PAGE_WEEKS = 4;
+// How far below the viewport the end of the list may be when the next weeks are added
+const LATER_PREFETCH_MARGIN = '0px 0px 800px 0px';
 
 /** The same color the item's Gantt bar uses (campaign bars are colored by campaign type), as a hex value. */
 function colorOf(item: ScheduleItemV2): string {
@@ -189,11 +191,29 @@ export function ScheduleList({ tracks, server, studentData, dataExtent, ensureRa
     setFromOffset(next);
     void ensureRange(weekStartAt(now, server, next));
   };
-  const showLater = () => {
+  // Later weeks are added while scrolling. One step at a time: the list grows only once its data is in, and a failed
+  // load stops the automatic steps until the button is pressed.
+  const [laterStatus, setLaterStatus] = useState<'idle' | 'loading' | 'failed'>('idle');
+  const laterButtonRef = useRef<HTMLButtonElement>(null);
+  const showLater = useCallback(async () => {
     const next = toOffset + PAGE_WEEKS;
-    setToOffset(next);
-    void ensureRange(weekStartAt(now, server, next + 1));
-  };
+    setLaterStatus('loading');
+    const loaded = await ensureRange(weekStartAt(now, server, next + 1));
+    if (loaded) setToOffset((current) => Math.max(current, next));
+    setLaterStatus(loaded ? 'idle' : 'failed');
+  }, [toOffset, now, server, ensureRange]);
+  useEffect(() => {
+    const button = laterButtonRef.current;
+    if (!button || !canShowLater || laterStatus !== 'idle') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) void showLater();
+      },
+      { rootMargin: LATER_PREFETCH_MARGIN },
+    );
+    observer.observe(button);
+    return () => observer.disconnect();
+  }, [canShowLater, laterStatus, showLater]);
 
   // Jump from the page controls: widen the shown weeks to include the target week, then scroll to it once rendered
   const [pendingScroll, setPendingScroll] = useState<number | null>(null);
@@ -515,7 +535,13 @@ export function ScheduleList({ tracks, server, studentData, dataExtent, ensureRa
         </div>
       </div>
       {canShowLater && (
-        <button type="button" onClick={showLater} className={`${pageButtonClass} border-t border-neutral-200 dark:border-neutral-800`}>
+        <button
+          ref={laterButtonRef}
+          type="button"
+          onClick={() => void showLater()}
+          disabled={laterStatus === 'loading'}
+          className={`${pageButtonClass} border-t border-neutral-200 dark:border-neutral-800`}
+        >
           <FiChevronDown className="h-3.5 w-3.5" />
           {t('calendar:week.later', { n: PAGE_WEEKS })}
         </button>

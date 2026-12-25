@@ -9,14 +9,16 @@ import { useAuthStore } from '~/store/authStore';
 import { AccountSettingsTab } from './AccountSettingsTab';
 import { SettingsSection, settingsAction, settingsRow } from './settingsUi';
 import { issuesURL } from '~/data/livedataServer.json';
-import { Switch } from '~/components/common/Switch';
-import { SegmentedToggle } from '~/components/common/SegmentedToggle';
+import { Switch } from '~/components/ui/Switch';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { useTheme } from './ThemeToggleButton';
 import { LOCALES, useSelectLocale } from './LocaleSwitcher';
 import type { Locale } from '~/utils/i18n/config';
 import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
 import ContactButton from './ContactButton';
 import { EditHistoryPanel } from './EditHistoryPanel';
+import { useDialogKeys } from '~/hooks/useDialogKeys';
+import { IconButton } from '~/components/ui/IconButton';
 
 export type SettingsTab = 'general' | 'history' | 'account';
 
@@ -117,6 +119,7 @@ export function SettingsDialog({ tab, onTabChange, onClose, onOpenBugModal, pres
   const { t } = useTranslation(['ui', 'auth'], { useSuspense: false });
   const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => dialogRef.current?.focus(), []);
+  useDialogKeys(true, onClose);
 
   const signedIn = useAuthStore((s) => !!s.user);
   const tabs: SettingsTab[] = signedIn ? ['general', 'history', 'account'] : ['general', 'history'];
@@ -137,25 +140,13 @@ export function SettingsDialog({ tab, onTabChange, onClose, onOpenBugModal, pres
         aria-label={t('ui:settings')}
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.stopPropagation();
-            onClose();
-          }
-        }}
         className="flex h-160 max-h-[calc(100dvh-1rem)] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-neutral-200 bg-white outline-none dark:border-neutral-700 dark:bg-neutral-900"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-neutral-200 py-1 pr-1.5 pl-3 dark:border-neutral-700">
           <h2 className="text-sm font-semibold text-neutral-900 dark:text-white">{t('ui:settings')}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('ui:close')}
-            title={t('ui:close')}
-            className="flex size-9 items-center justify-center rounded text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white"
-          >
+          <IconButton onClick={onClose} label={t('ui:close')} size="md">
             <HiOutlineXMark className="text-xl" strokeWidth={1.5} />
-          </button>
+          </IconButton>
         </div>
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           <div role="tablist" aria-orientation="vertical" className="flex shrink-0 overflow-x-auto border-b border-neutral-200 md:w-44 md:flex-col md:border-r md:border-b-0 dark:border-neutral-700">

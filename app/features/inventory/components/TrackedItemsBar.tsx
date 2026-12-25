@@ -1,6 +1,7 @@
 // components/planner/resources/TrackedItemsBar.tsx
 import { useRef, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { splitItemKey } from '~/utils/itemType';
 import { getLocalizeEtcName } from '~/utils/locale';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
 import type { TrackingItem } from '~/features/inventory/components/useResourceProjection';
@@ -87,11 +88,10 @@ export function TrackedItemsBar({ trackingItems, selectedItemKey, iconInfos, stu
       return getLocalizeEtcName(trackedItem.iconInfo?.LocalizeEtc, locale) ?? trackedItem.label ?? trackedItem.key;
     }
 
-    const separatorIndex = selectedItemKey.lastIndexOf('_');
-    if (separatorIndex < 0 || !iconInfos) return selectedItemKey;
+    const parts = splitItemKey(selectedItemKey);
+    if (!parts || !iconInfos) return selectedItemKey;
 
-    const type = selectedItemKey.slice(0, separatorIndex);
-    const id = selectedItemKey.slice(separatorIndex + 1);
+    const [type, id] = parts;
     const iconInfo = iconInfos[type as keyof IconInfos]?.[id];
     return (hasLocalizeEtc(iconInfo) ? getLocalizeEtcName(iconInfo.LocalizeEtc, locale) : null) ?? studentsRecord[Number(id)]?.Name ?? selectedItemKey;
   }, [selectedItemKey, trackingItems, iconInfos, studentsRecord, locale]);

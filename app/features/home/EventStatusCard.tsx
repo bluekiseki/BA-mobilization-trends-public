@@ -19,13 +19,13 @@ export const STATUS_BADGE_CLS: Record<RaidStatus | EventStatus, string> = {
 
 export function ServerBadge({ server }: { server: 'JP' | 'GL/KR' }) {
   const cls = server === 'JP' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400';
-  return <span className={`text-[10px] font-black px-1.5 py-0.5 rounded ${cls}`}>{server}</span>;
+  return <span className={`shrink-0 whitespace-nowrap text-[10px] font-black px-1.5 py-0.5 rounded ${cls}`}>{server}</span>;
 }
 
 export function StatusBadge({ status }: { status: RaidStatus | EventStatus }) {
   const { t } = useTranslation('common');
   const label = status === 'upcoming' ? t('status.upcoming') : t('status.live');
-  return <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${STATUS_BADGE_CLS[status]}`}>{label}</span>;
+  return <span className={`shrink-0 whitespace-nowrap text-[10px] font-bold px-1.5 py-0.5 rounded ${STATUS_BADGE_CLS[status]}`}>{label}</span>;
 }
 
 export function EventCard({ event, server, locale }: { event: StatusEvent | null; server: 'JP' | 'GL/KR'; locale: Locale }) {
@@ -34,8 +34,8 @@ export function EventCard({ event, server, locale }: { event: StatusEvent | null
 
   const inner = (
     <>
-      {/* Fixed row height so the icons loading in later do not shift the card */}
-      <div className="flex min-h-5 items-center gap-1.5">
+      {/* The icon group moves to a second line when the card is too narrow for it; the icons have a fixed size, so loading in does not shift the card */}
+      <div className="flex min-h-5 flex-wrap items-center gap-x-1.5 gap-y-1.5">
         <ServerBadge server={server} />
         <StatusBadge status={event.status} />
         {pickupIds.length > 0 && pickupIds.length <= MAX_PICKUP_ICONS && (

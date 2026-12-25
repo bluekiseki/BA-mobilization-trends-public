@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { FiMaximize2, FiX } from 'react-icons/fi';
+import { useDialogKeys } from '~/hooks/useDialogKeys';
+import { IconButton } from '~/components/ui/IconButton';
 
 interface ExpandCardProps {
   title: ReactNode;
@@ -22,18 +24,14 @@ export function ExpandCard({ title, children, className = '', actions, size = 'm
   const expandRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
+  useDialogKeys(open, () => setOpen(false));
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
     closeRef.current?.focus();
     const opener = expandRef.current;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
-      window.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
       opener?.focus();
     };
@@ -45,16 +43,9 @@ export function ExpandCard({ title, children, className = '', actions, size = 'm
         <h2 className={size === 'sm' ? 'text-xs font-semibold text-neutral-600 dark:text-neutral-300' : 'text-base font-bold'}>{title}</h2>
         <div className="ml-auto flex items-center gap-1">
           {actions}
-          <button
-            ref={expandRef}
-            type="button"
-            onClick={() => setOpen(true)}
-            aria-label={t('expand')}
-            title={t('expand')}
-            className="rounded p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-          >
+          <IconButton ref={expandRef} onClick={() => setOpen(true)} label={t('expand')} size="xs">
             <FiMaximize2 size={14} />
-          </button>
+          </IconButton>
         </div>
       </div>
       {children(false)}
@@ -72,15 +63,9 @@ export function ExpandCard({ title, children, className = '', actions, size = 'm
                 <h2 id={titleId} className="text-lg font-bold">
                   {title}
                 </h2>
-                <button
-                  ref={closeRef}
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  aria-label={t('close')}
-                  className="rounded p-1 text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
-                >
+                <IconButton ref={closeRef} onClick={() => setOpen(false)} label={t('close')}>
                   <FiX size={18} />
-                </button>
+                </IconButton>
               </div>
               <div className="overflow-y-auto p-4">{children(true)}</div>
             </div>

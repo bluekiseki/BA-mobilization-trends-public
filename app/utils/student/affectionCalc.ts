@@ -68,7 +68,24 @@ export const getMaxPointsById = (giftToStudents: Record<string, { affectionPoint
   return result;
 };
 
-const isBouquet = (id: string) => [...HighFlowerBouquetItemIds, ...LowFlowerBouquetItemIds].includes(Number(id));
+export const isBouquet = (id: string) => [...HighFlowerBouquetItemIds, ...LowFlowerBouquetItemIds].includes(Number(id));
+
+/** EXP of a student's best normal gift, which a selection box or a crafted gift is worth; 60 when the list has none. */
+export const normalGiftUnitValue = (gifts: readonly CalcGift[]): number => Math.max(0, ...gifts.filter((g) => g.rarity === 2).map((g) => g.affectionPoints)) || 60;
+
+/**
+ * Whether a gift may be spent on crafting: a given gift worth less than half a best normal gift, or a normal gift that is not
+ * given (it adds nothing otherwise; flower bouquets excepted).
+ */
+export const isFodderGift = (gift: { id: string; rarity: number | undefined; given: boolean; points: number }, unitValue: number): boolean =>
+  gift.given ? gift.points * 2 < unitValue : gift.rarity === 2 && !isBouquet(gift.id);
+
+/** Bond rank reached with `totalExp` EXP from rank 1, capped at `cap`. */
+export const rankForTotalExp = (totalExp: number, cap = 100): number => {
+  let rank = 1;
+  while (rank < cap && (cumulativeAffectionExp[rank] ?? Infinity) <= totalExp) rank++;
+  return rank;
+};
 
 export const calculateAffection = (input: AffectionCalcInput): CalculationResult => {
   const { currentLevel, currentExp: curExp, targetLevel, gifts, giftRule, maxPointsById, convertMode, stoneLimit } = input;
@@ -79,8 +96,7 @@ export const calculateAffection = (input: AffectionCalcInput): CalculationResult
     expNeededTotal += affectionExpToNextLevel[i] || 0;
   }
 
-  const bestNormalGift = gifts.filter((g) => g.rarity === 2).reduce((prev, curr) => (curr.affectionPoints > prev.affectionPoints ? curr : prev), { affectionPoints: 0 });
-  const targetUnitValue = bestNormalGift.affectionPoints || 60;
+  const targetUnitValue = normalGiftUnitValue(gifts);
 
   const given = new Map(gifts.map((g) => [g.id, isGivenGift(g, giftRule, maxPointsById)]));
   const inventory = { ...input.inventory };
@@ -98,7 +114,7 @@ export const calculateAffection = (input: AffectionCalcInput): CalculationResult
     // gift. Gifts excluded by the rule contribute nothing, so any normal (SR) gift among them can
     // be converted, except flower bouquets.
     const fodder = gifts
-      .filter((g) => (given.get(g.id) ? g.affectionPoints * 2 < targetUnitValue : g.rarity === 2 && !isBouquet(g.id)))
+      .filter((g) => isFodderGift({ id: g.id, rarity: g.rarity, given: given.get(g.id) === true, points: g.affectionPoints }, targetUnitValue))
       .sort((a, b) => Number(given.get(a.id)) * a.affectionPoints - Number(given.get(b.id)) * b.affectionPoints || a.affectionPoints - b.affectionPoints);
     for (const item of fodder) {
       const isGiven = given.get(item.id) === true;
@@ -118,12 +134,7 @@ export const calculateAffection = (input: AffectionCalcInput): CalculationResult
   const totalExpToTargetLevelStart = cumulativeAffectionExp[targetLevel - 1] || 0;
   const achievableTotalExp = totalExpToCurrentLevelStart + curExp + currentExp;
 
-  let achievableLevel = 1;
-  for (const level of Object.keys(cumulativeAffectionExp).map(Number)) {
-    if (achievableTotalExp >= cumulativeAffectionExp[level]) achievableLevel = level + 1;
-    else break;
-  }
-  if (achievableLevel > 100) achievableLevel = 100;
+  const achievableLevel = rankForTotalExp(achievableTotalExp);
 
   const totalRange = totalExpToTargetLevelStart - totalExpToCurrentLevelStart;
   let percentage = 0;

@@ -1,11 +1,10 @@
 import { EQUIPMENT_ICON_CROP, NAMEPLATE, SUB_FIELDS } from './calibration';
 import { classifyArmor, classifyBullet, classifySquad, classifyTerrain, countStars, findPotentialBadges, isWeaponLocked } from './classify';
 import { classifyEquipmentTypesBatch, LOCKED_TYPE_MIN_SCORE } from './equipment';
-import { crop, fractionBox, reshapeBox, unionBoxes } from './image';
+import { crop, fractionBox, loadImageData, reshapeBox, unionBoxes } from './image';
 import { locateAnchors, locatePanelBorders } from './layout';
 import { matchStudents, narrowByEquipmentRoleWeaponCover, parsePosition, rankByPortrait, uniqueEquipmentMatch } from './match';
 import { recognizeBatch } from './ocr';
-import { loadImageData } from './video';
 import { getSections } from './sections';
 import { parseTier, resolveTier } from './tier';
 import { NO_BADGE_BLUE_FRACTION, readTierBadges, TIER_CNN_MIN_CONFIDENCE } from './tierBadge';
@@ -19,14 +18,18 @@ const digits = (value: string) => {
 };
 const parseSkill = (raw: string): SkillState => ({ raw, max: /MAX/i.test(raw), level: /MAX/i.test(raw) ? null : digits(raw) });
 
-// Skill level caps are fixed by skill type, not per-student (see app/data/growthData.ts:
-// skillLevelUpCredit levels 2-10 for Normal/Passive/Sub, exSkillLevelUpCredit levels 2-5 for EX).
+// The regular skill level caps (see app/data/growthData.ts: skillLevelUpCredit levels 2-10 for Normal/Passive/Sub,
+// exSkillLevelUpCredit levels 2-5 for EX). Some students can raise EX to 6; "MAX" alone does not tell the two apart,
+// so the review row keeps a saved higher level (see buildReviewRows.ts).
 const SKILL_MAX_LEVEL = { ex: 5, normal: 10, passive: 10, sub: 10 } as const;
 const resolveSkillLevel = (key: keyof typeof SKILL_MAX_LEVEL, skill: SkillState): number | null => (skill.max ? SKILL_MAX_LEVEL[key] : skill.level);
 
 // Core extraction, given an already-decoded frame. The video pipeline decodes each raw candidate
 // once (for the dedup signature) and passes that same ImageData straight in here when the
 // candidate turns out to be kept, instead of decoding the blob a second time.
+// Thrown when the frame has no student profile UI, so callers can skip it rather than report a failure.
+export class LayoutNotFoundError extends Error {}
+
 export const extractStudentFromImage = async (
   image: ImageData,
   candidate: CandidateFrame,
@@ -38,7 +41,7 @@ export const extractStudentFromImage = async (
   const startedAt = performance.now();
   const anchors: Anchors | null = fixedLayout?.anchors ?? locateAnchors(image);
   const borders = fixedLayout?.panelBorders ?? locatePanelBorders(image);
-  if (!anchors || !borders) throw new Error(`Student UI layout not found at ${candidate.time.toFixed(1)}s`);
+  if (!anchors || !borders) throw new LayoutNotFoundError(`Student UI layout not found at ${candidate.time.toFixed(1)}s`);
   const layoutAt = performance.now();
   const anchorBox = unionBoxes([
     anchors.damageBadge,

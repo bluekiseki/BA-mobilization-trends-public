@@ -167,7 +167,7 @@
     "dailyPyroxene": "Daily Pyroxene",
     "hardFarming": "Hard Farming",
     "scrimmageCount": "Scrimmage Count",
-    "scrimmageCost": "Scrimmage Enter Cost (AP)",
+    "scrimmageCost": "AP per Scrimmage",
     "otherDailyApConsumption": "Other Daily AP",
     "consumed": "Used",
     "prefarmedAp": "Prefarmed AP",
@@ -231,7 +231,7 @@
     "enhancementStoneNoticeUpcomingTitle": "[Item Retrieval] Based on Slumpia Square {{level}} during a {{multiplier}}x event, the value of a top-tier enhancement stone purchased from the general store with credits is {{ap}} AP each",
     "creditApValueNoticeTitle": "Based on [Retrieve Items] Slumpia Plaza {{level}} during a {{multiplier}}x event: {{credits}} credits per AP (50k credits = {{ap}} AP)",
     "creditApValueNoticeFormula": "Formula: ({{drops}})÷40AP×5×1e3×{{multiplier}} = {{credits}} credits/AP",
-    "shopBenefitTitle": "{{item}} efficiency vs {{multiplier}}× Commission",
+    "shopBenefitTitle": "{{item}} efficiency vs {{multiplier}}× Commissions",
     "shopBenefitItem_credit": "Credits",
     "shopBenefitItem_stone": "Enhancement Stones",
     "shopBenefitItem_report": "Activity Reports",
@@ -370,6 +370,8 @@
     "highAreaFirst": "Prefer areas 9-12",
     "highAreaFirstHint": "Run areas 9-12 first to collect their top-tier ooparts as by-products, then fill any shortfall from the other areas.",
     "material": "Material",
+    "collectible": "Collectibles",
+    "box": "Boxes",
     "furniture": "Furniture",
     "owned": "Owned",
     "totalConsumption": "Total Used",
@@ -654,8 +656,8 @@
       "equipment3": "Eq. 3",
       "acquiredDate": "Acquired Date",
       "useEligma": "Use Eligma",
-      "eligmaPrice": "Eligma Price",
-      "eligmaStock": "Eligma Stock"
+      "eligmaPrice": "Eleph Price",
+      "eligmaStock": "Purchasable Eleph"
     },
     "messages": {
       "deleteConfirm": "Delete this plan?",
@@ -746,7 +748,8 @@
       "schedule": "Schedule",
       "craftingNeeded": "Crafting Needed",
       "lowTierConversion": "Low-Tier Conversion",
-      "toFillDeficit": "To fill the deficit"
+      "toFillDeficit": "To fill the deficit",
+      "statGain": "Bond stats"
     },
     "labels": {
       "current": "Current",
@@ -824,16 +827,59 @@
       "credit": "Credits",
       "time": "Time",
       "hours": "{{hours}}h"
+    },
+    "outfits": {
+      "joint": "Calculate with other outfits",
+      "jointHint": "Shares the owned gifts between this student and the other outfits to fill as much goal EXP as possible.",
+      "allocation": "Gift comparison",
+      "covered": "EXP covered",
+      "section": "Bond stats and Seasonals"
+    },
+    "statPlanner": {
+      "order": "Best path",
+      "orderHint": "The most EXP-efficient path to raise this stat.",
+      "total": "Total",
+      "gain": "Gain",
+      "efficiency": "EXP / stat",
+      "finalGain": "Final stat",
+      "finalGainHelp": "Final stat = (base + equipment + favorite gear + potential + bond + other outfits' bond + Exclusive Weapon) × (1 + % bonuses)\nBase comes from level and stars; % bonuses come from equipment and favorite gear. Growth other than bond uses its targets.\nClick a value to see the formula with that row's numbers.",
+      "before": "Current bond",
+      "after": "This step",
+      "parts": {
+        "base": "Base",
+        "equipment": "Equipment",
+        "gear": "Favorite gear",
+        "potential": "Potential",
+        "engrave": "Deep Consultation",
+        "bond": "Bond",
+        "altBond": "Other outfits' bond",
+        "passive": "Passive",
+        "weapon": "Exclusive Weapon"
+      }
     }
   },
   "potentialTab": {
     "title": "Potential Unlock",
-    "unlockCondition": "(Active when Target Lv.90 & Unique Weapon is equipped)",
-    "lockedMessage": "Potential unlock requires Level 90 and a Unique Weapon.",
-    "reqCurrent": "Current: Requires Student Lv.90 & Unique Weapon",
-    "reqTarget": "Target: Requires Student Lv.90 & Unique Weapon"
+    "unlockCondition": "(Requires target Lv. 90 and an equipped Exclusive Weapon)",
+    "lockedMessage": "Potential unlock requires Level 90 and an Exclusive Weapon.",
+    "reqCurrent": "Current: Requires Student Lv.90 & Exclusive Weapon",
+    "reqTarget": "Target: Requires Student Lv.90 & Exclusive Weapon"
+  },
+  "engraveTab": {
+    "level": "Completed level",
+    "stats": {
+      "healRate": "Healing dealt",
+      "synergyDamage": "Damage of allies with the same attack type",
+      "streetDamage": "Urban damage",
+      "outdoorDamage": "Outdoor damage",
+      "indoorDamage": "Indoor damage",
+      "resistReduction": "Resist damage reduction",
+      "coverReduction": "Damage reduction of summoned cover"
+    }
   },
   "skillsTab": {
+    "exLimitBreakCurrent": "Current: EX Lv.6 requires Deep Consultation level {{level}}.",
+    "exLimitBreakTarget": "Target: EX Lv.6 requires Deep Consultation level {{level}}.",
     "gearNormalHint": "Bond Gear T2 + affection rank 20 upgrades this skill.",
     "setGearGoal": "Set as goal"
   },
@@ -1270,7 +1316,7 @@
         "note1_post": ". For perfect accuracy, using the original spreadsheet is recommended.",
         "note2": "Grand Assault tickets are assumed to have no expiration date.",
         "note3": "Of the Grand Assault rewards, the time-limited 10-pull recruitment ticket is technically granted at 00:00 GMT+9 the next day, but by then a new banner has already opened — if you pull right after that banner opens, you won't be able to use the ticket on it. So this planner assumes only that ticket is acquired at 11:00 GMT+9 on the same day, coinciding with the event's end. Pyroxenes are assumed separately to be acquired on the last day of Grand Assault.",
-        "note4": "Pyroxenes from maintenance, some stories, PvP resets, Momotalks, and achievements are not individually tracked. To balance this, a default extra income of 1,200 Pyroxenes per month is applied.",
+        "note4": "Pyroxenes from maintenance, some stories, PvP resets, MomoTalk, and achievements are not individually tracked. To balance this, a default extra income of 1,200 Pyroxenes per month is applied.",
         "note5": "All Pyroxene consumption and acquisition from events are assumed to occur on the first day of the event.",
         "note6": "Pyroxenes from Total Assault / Grand Assault are assumed to be acquired on the last day of the event.",
         "note7": "Events with existing data use manually extracted yields from the spreadsheet. Events without data default to a yield of 1,800 Pyroxenes.",
@@ -1309,17 +1355,17 @@
         "scheduleLabel": "Schedule List",
         "scheduleCount": "{{count}} items",
         "types": {
-          "towr": "TOWR",
+          "towr": "FRR",
           "jfd": "JFD",
           "etc": "ETC",
           "camp": "CAMP",
-          "elim": "ELIM",
+          "elim": "GA",
           "evt": "EVT",
-          "raid": "RAID"
+          "raid": "TA"
         },
         "campaignTypes": {
           "normal": "Normal",
-          "commission": "Commission"
+          "commission": "Commissions"
         },
         "unit_times": "×",
         "auto_ap_format": "Auto {{count}}×"
@@ -1563,7 +1609,7 @@
         "opportunistic": "Optional"
       },
       "condition": {
-        "label": "Optional: After other recruitments, execute when",
+        "label": "After getting your other targets, pull only if at most",
         "remains_le": "Until Pity ≤",
         "try_pulls": " pulls remain until pity",
         "label_charge": "Optional: try up to",
@@ -1955,6 +2001,18 @@
     "progressDeduplicateRejected": "Excluded {{rejected}} frames without student UI · checking duplicates {{current}}/{{total}}",
     "progressAnalyzingFrame": "Analyzing frame {{current}}/{{total}}",
     "progressAnalyzingImage": "Analyzing screenshot {{current}}/{{total}}",
+    "uploadTitle": "Student profile screenshots or recording videos",
+    "shareHint": "Share the game window, then pause briefly on each student's profile screen before swiping to scan live.",
+    "liveWaiting": "Waiting for a student profile",
+    "liveMoving": "Swiping",
+    "liveSettling": "Hold still",
+    "liveRecognizing": "Recognizing",
+    "liveCaptured": "Captured",
+    "liveQueued": "Queued",
+    "liveUnmatched": "Not recognized",
+    "liveNotStudent": "Not a student profile",
+    "liveCount": "Recognized {{recognized}} · failed {{unmatched}} · queued {{queued}}",
+    "liveLowResolution": "Low capture resolution ({{width}}×{{height}}). Enlarge the game window and share again for better recognition.",
     "resultsTitle": "Recognized Students",
     "resultsCount": "{{count}} students recognized",
     "reviewListLabel": "Recognized student list",
@@ -1970,7 +2028,6 @@
       "excluded": "Excluded",
       "unrecognized": "Not recognized"
     },
-    "confirmShortcutHint": "Shortcut: Shift+Enter",
     "expandList": "Expand list",
     "collapseList": "Collapse list",
     "notRecognized": "Not recognized",
@@ -2078,11 +2135,13 @@
   "inventory": {
     "backToInventory": "Back to Inventory",
     "title": "Inventory",
-    "description": "View all resources at a glance, with expected future income and how much you still need for your growth plans.",
+    "settings": "Inventory settings",
+    "description": "Check and plan the resources you own, and forecast what lies ahead.",
     "sortByType": "Type + ID",
     "toggleAdvancedFilters": "Advanced Filters",
     "targetComparison": "Compare with Goals",
     "onlyOwned": "Show with 1+ Items",
+    "expectedIncomeWithin": "Income ({{period}})",
     "includeExpectedIncome": "Include expected income",
     "includeExpectedIncomeTooltip": "Adds expected income until the end of the known schedule (events, Total Assault, Grand Assault, etc.) to owned amounts when computing difference and shortage. Change income settings in the item details.",
     "selectPlans": "Selected students ({{selected}}/{{total}})",
@@ -2092,6 +2151,7 @@
     "allUsersHeading": "Students Needing This for Growth — All ({{count}})",
     "neededForGrowthLabel": "Needed for Growth",
     "noUsersForGrowth": "No students need this for growth.",
+    "ownedWithIncome": "Owned + income",
     "displayMode": {
       "owned": "Owned",
       "needed": "Goal",
@@ -2108,6 +2168,7 @@
     },
     "helperShowOwned": "Have {{owned}} / Need {{needed}}",
     "uwSummaryTooltip": "Includes weapon-type bonus · all grades summed",
+    "affectionSummaryTooltip": "Gifts shared among the selected students for the most EXP toward their goals · EXP past a goal not counted",
     "autoIncome": {
       "open": "Auto event estimate",
       "title": "Auto event income estimate",
@@ -2177,8 +2238,9 @@
       "auto": "Boosted first (else Normal)",
       "normal": "Normal",
       "hard": "Hard",
-      "credit": "Commission (Credits)",
-      "report": "Commission (Reports)",
+      "credit": "Commissions (Credits)",
+      "report": "Commissions (Reports)",
+      "relay": "Virtual Aptitude Test",
       "none": "Unused"
     },
     "supply": "AP supply",
@@ -2203,6 +2265,12 @@
       "even": "Even split",
       "shortage": "Shortage first"
     },
+    "relayOrder": {
+      "label": "When boosts overlap",
+      "first": "Aptitude Test first",
+      "last": "Normal/Hard first"
+    },
+    "relayHint": "With \"boosted first\", leftover AP goes here while its boost runs. \"Shortage first\" runs the color your goals lack. Expected drops assume the last wave is cleared.",
     "dungeonHint": "Every day's tickets go to the top difficulty. Even split gives each type the same number; shortage first gives the day's tickets to the type with the most drops the goals still lack. The KR server takes each JP drop change from the day the event it came with opens in KR.",
     "tickets": "Tickets {{count}}",
     "ticketsPerDay": "Tickets/day {{count}}"
@@ -2239,6 +2307,7 @@
     "all": "All",
     "uncertain": "Needs review",
     "changed": "Quantity changed",
+    "missing": "Not found in scan",
     "search": "Search items",
     "selectAll": "Select all",
     "current": "Owned",
@@ -2255,7 +2324,7 @@
     "optIn": "Anonymously share images and videos uploaded from now on to improve the scanner.",
     "privacy": "Only original images and videos added after consent are sent to the developers. Screen sharing content is not sent.",
     "contribution": "Help improve the scanner",
-    "liveItems": "Recently recognized items",
+    "liveItems": "Recognized items",
     "waiting": "Waiting to recognize items",
     "item": "Item",
     "failed": "Could not start scanning. Check the file type or screen sharing permission.",

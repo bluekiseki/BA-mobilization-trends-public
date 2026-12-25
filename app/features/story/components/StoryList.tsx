@@ -1,10 +1,10 @@
 import { dateEra, eraAnchors, type Era } from '../logic/eras';
-import { ClearableInput } from '~/components/common/ClearableInput';
+import { ClearableInput } from '~/components/ui/ClearableInput';
 import { mergeByDay } from '../logic/fes';
 import { timelineExtras } from '../logic/timelineExtras';
 import { STORY_SCHEDULES } from '../data/schedules';
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { SegmentedToggle } from '~/components/common/SegmentedToggle';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import { LuFilterX, LuSlidersHorizontal, LuX } from 'react-icons/lu';
 import { useSearchParams } from 'react-router';
@@ -34,6 +34,7 @@ import {
   storyRowIndentClass,
   StoryThumb,
 } from './StorySections';
+import { Select } from '~/components/ui/Select';
 
 interface StoryListProps {
   index: StoryIndex;
@@ -216,7 +217,7 @@ export function StoryList({ index, lang, langQuery, releases, character }: Story
         </div>
       </FilterGroup>
       <FilterGroup label={t.year}>
-        <select value={year ?? ''} onChange={(event) => update({ year: event.target.value })} aria-label={t.year} className={`${storyInputClass} w-full`}>
+        <Select value={year ?? ''} onChange={(event) => update({ year: event.target.value })} aria-label={t.year} size="md" className="w-full">
           <option value="">{t.allYears}</option>
           {year && !years.includes(year) && <option value={year}>{year}</option>}
           {years.map((value) => (
@@ -224,7 +225,7 @@ export function StoryList({ index, lang, langQuery, releases, character }: Story
               {value}
             </option>
           ))}
-        </select>
+        </Select>
       </FilterGroup>
       <FilterGroup label={t.order}>
         <SegmentedToggle

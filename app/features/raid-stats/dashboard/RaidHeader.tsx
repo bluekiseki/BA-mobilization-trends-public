@@ -32,25 +32,27 @@ export default function RaidHeader({ raidInfo, server, isGrandAssault, allData, 
     <header className="w-full">
       <div className=" rounded-xl p-6 text-center">
         <div className="flex justify-center items-center gap-2 mb-6">
-          <span className="inline-block px-3 py-1 text-s font-semibold text-black bg-ba-btn-blue rounded-full">{raidTypeLabel.replace(/Assault/gi, '').trim()}</span>
-          <span className="inline-block px-3 py-0.5 text-s font-semibold text-neutral-800 dark:text-neutral-200 bg-neutral-200 dark:bg-neutral-700 rounded-full">
-            <span className="relative top-1 inline-flex gap-1">
+          <span className="inline-flex h-8 items-center px-3 text-s font-semibold text-black bg-ba-btn-blue rounded-full">{raidTypeLabel.replace(/Assault/gi, '').trim()}</span>
+          <span className="inline-flex h-8 items-center px-3 text-s font-semibold text-neutral-800 dark:text-neutral-200 bg-neutral-200 dark:bg-neutral-700 rounded-full">
+            <span className="inline-flex gap-1">
               {toLocations(raidInfo.Location).map((terrain) => (
                 <TerrainIconGameStyle key={terrain} terrain={terrain as Terrain} size={'1.5em'} />
               ))}
             </span>
           </span>
-          <span className="inline-block px-3 py-1 text-s font-semibold text-neutral-800 dark:text-neutral-200 bg-neutral-200 dark:bg-neutral-700 rounded-full">{getMostDifficultLevel(raidInfo)}</span>
+          <span className="inline-flex h-8 items-center px-3 text-s font-semibold text-neutral-800 dark:text-neutral-200 bg-neutral-200 dark:bg-neutral-700 rounded-full">
+            {getMostDifficultLevel(raidInfo)}
+          </span>
           {/* <span className="inline-block px-3 py-1 text-s font-semibold text-neutral-800 dark:text-neutral-200 bg-neutral-200 dark:bg-neutral-700 rounded-full">
                         {server.toUpperCase()}
                     </span> */}
           {allData && (
-            <span className="hidden sm:inline-block px-3 py-1 text-s font-semibold text-neutral-800 dark:text-neutral-200 bg-neutral-200 dark:bg-neutral-700 rounded-full">
+            <span className="hidden sm:inline-flex h-8 items-center px-3 text-s font-semibold text-neutral-800 dark:text-neutral-200 bg-neutral-200 dark:bg-neutral-700 rounded-full">
               <DownloadButton data={allData} filename={`${raidInfo.Id}-${raidInfo.Boss}-${raidInfo.Type || 'Total'}.csv`} />
             </span>
           )}
 
-          <YouTubeSearchGenerator raidInfo={raidInfo} showType={showType || false} />
+          <YouTubeSearchGenerator raidInfo={raidInfo} showType={showType || false} size="md" />
         </div>
 
         <h1 className="text-4xl font-extrabold text-neutral-900 dark:text-white">

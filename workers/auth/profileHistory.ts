@@ -60,6 +60,24 @@ export async function historyValues(db: Database, profileId: string, at: number)
     .all<Row>();
   return rows.results.map((row) => ({ key: row.key, value: row.value === null ? null : decodeValue(row.value), schemaVersion: row.schema_version }));
 }
+/** Item amounts of every recorded growth plan save, oldest first. Saves that left the amounts unchanged are skipped. */
+export async function historyInventories(db: Database, profileId: string) {
+  const result = await db
+    .prepare(
+      `SELECT recorded_at, json_extract(value, '$.materialInventory') materials, json_extract(value, '$.ownedGifts') gifts,
+         (value IS NULL OR json_type(value) = 'null') cleared
+       FROM profile_history WHERE profile_id = ? AND key = 'growthPlans' ORDER BY recorded_at`,
+    )
+    .bind(profileId)
+    .all<{ recorded_at: number; materials: string | null; gifts: string | null; cleared: number }>();
+  // A null growth-plan value resets both inventories. Older saves can omit both fields without clearing them.
+  const rows = result.results
+    .filter((row) => row.cleared || row.materials !== null || row.gifts !== null)
+    .map((row) => ({ recordedAt: row.recorded_at, materials: row.materials ?? '{}', gifts: row.gifts ?? '{}' }));
+  return rows
+    .filter((row, index) => row.materials !== rows[index - 1]?.materials || row.gifts !== rows[index - 1]?.gifts)
+    .map((row) => ({ recordedAt: row.recordedAt, materialInventory: JSON.parse(row.materials) as unknown, ownedGifts: JSON.parse(row.gifts) as unknown }));
+}
 export interface HistoryWrite {
   key: string;
   value: unknown;

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_DUNGEON_SETTINGS } from '~/utils/dungeonTickets';
-import { getAutoIncomeSettings, readAutoIncomeSettings, setAutoIncomeIncluded, updateAutoIncomeAp, updateAutoIncomeDungeons } from './autoEventIncomeSettings';
+import { chooseAutoIncomeMode, getAutoIncomeSettings, readAutoIncomeSettings, setAutoIncomeIncluded, updateAutoIncomeAp, updateAutoIncomeDungeons } from './autoEventIncomeSettings';
 import { DEFAULT_AUTO_INCOME_AP } from './useAutoEventIncomeStore';
 import { useResourcePlanStore } from './useResourcePlanStore';
 
@@ -49,5 +49,13 @@ describe('settings actions', () => {
     expect(useResourcePlanStore.getState().tempAutoEventIncomeV1).toMatchObject({ includedOn: [1], includedOff: [2] });
     setAutoIncomeIncluded([2], true);
     expect(getAutoIncomeSettings().included).toEqual({ 1: true, 2: true });
+  });
+
+  it('drops earlier exclusions when the user chooses a mode', () => {
+    setAutoIncomeIncluded([1], true);
+    setAutoIncomeIncluded([2, 3], false);
+    chooseAutoIncomeMode('all');
+    expect(getAutoIncomeSettings()).toMatchObject({ mode: 'all', included: { 1: true } });
+    expect(getAutoIncomeSettings().included).toEqual({ 1: true });
   });
 });

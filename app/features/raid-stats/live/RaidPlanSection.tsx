@@ -1,34 +1,41 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useScheduleDay } from '~/utils/displayTime';
 import { useTranslation } from 'react-i18next';
 import { FiChevronDown, FiCopy, FiEdit2, FiExternalLink, FiPlus, FiTrash2, FiTrendingUp, FiX } from 'react-icons/fi';
 import { getDifficultyFromScoreAndBoss } from '~/components/raid/Difficulty';
 import { RaidIndicators } from '~/components/raid/RaidIndicators';
 import { raidArmors } from '~/components/raid/raidArmor';
-import { ConfirmDialog } from '~/components/common/ConfirmDialog';
+import { ConfirmDialog } from '~/components/ui/ConfirmDialog';
 import { ArmorTypeTabs, RaidTeamsEditor } from '~/features/my/raids/RaidTeamsEditor';
 import { buildInitialTeams, getDefaultArmorTypes, getRaidTypeFromId, hasStudents } from '~/features/my/raids/raidTeamUtils';
-import { splitRaidOptionsByArmor } from '~/features/my/raids/raidOptions';
+import { getRaidArmors, splitRaidOptionsByArmor } from '~/features/my/raids/raidOptions';
 import type { RaidOption } from '~/features/my/raids/RaidHistoryTable';
 import { MAX_RAID_PLAN_PARTIES, MAX_RAID_PLANS, useRaidPlanStore, createRaidPlanId } from '~/store/planner/useRaidPlanStore';
 import { useResourcePlanStore } from '~/store/planner/useResourcePlanStore';
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import type { Character } from '~/types/raidReport';
-import type { RaidHistoryStudent, RaidHistoryTeam } from '~/types/raidHistory';
+import type { RaidHistoryStudent, RaidHistoryTeam, RaidType, SuggestedStudentBuild } from '~/types/raidHistory';
 import type { RaidPlan, RaidPlanParty } from '~/types/raidPlan';
 import type { Student, StudentData } from '~/types/plannerData';
 import { cdn } from '~/utils/cdn';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
 import type { PlanCollapse } from '~/components/student/ContentGroupedStudentView';
-import { choiceGroups } from '~/features/raid-stats/common/AddToPartyPlanButton';
+import { choiceOptions } from '~/features/raid-stats/common/AddToPartyPlanButton';
 import { IconSelect } from '~/features/event-planner/components/IconSelect';
+import { SearchableSelect } from '~/components/ui/SearchableSelect';
+import { useRaidModeLabel } from '~/components/raid/RaidOptionContent';
 import { PartyMetaFields, isHttpUrl } from '~/features/raid-stats/common/PartyMetaFields';
-import { Switch } from '~/components/common/Switch';
+import { Switch } from '~/components/ui/Switch';
 import { GrowthLine, PartyGrowthDialog, growingNames } from '~/features/raid-stats/live/PartyGrowthDialog';
 import type { GrowthPlan } from '~/types/growthPlan';
 import { RaidTypeTag } from '~/features/raid-stats/common/RaidTypeTag';
 import { StudentIcon } from '~/components/student/studentIcon';
-import { RAID_PLAN_SERVER_LABEL, buildPartyGrowth, getRaidPlanContentId, getRaidPlanPhase, gmt9Today, type RaidPlanPhase } from '~/utils/raidPlanGoals';
+import { RAID_PLAN_SERVER_LABEL, buildPartyGrowth, getRaidPlanContentId, getRaidPlanPhase, gmt9Today, suggestPartyStudentBuild, type RaidPlanPhase } from '~/utils/raidPlanGoals';
+import { Button } from '~/components/ui/Button';
+import { CheckboxSelect } from '~/components/ui/CheckboxSelect';
+import { armorColors } from '~/components/raid/raidArmor';
+import { type_translation } from '~/components/raid/raidToString';
+import { IconButton } from '~/components/ui/IconButton';
 
 const PLAN_SERVERS = ['kr', 'jp'] as const;
 type PlanServer = (typeof PLAN_SERVERS)[number];
@@ -37,9 +44,6 @@ const PHASE_KEY: Record<RaidPlanPhase, 'phaseUpcoming' | 'phaseOngoing' | 'phase
 
 const ICON_BTN_CLS =
   'flex h-7 w-7 items-center justify-center rounded text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 disabled:opacity-40';
-const BTN_CLS =
-  'h-7 rounded border border-neutral-300 px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800';
-const BTN_PRIMARY_CLS = 'h-7 rounded bg-ba-btn-blue px-2.5 text-xs font-semibold text-neutral-900 hover:bg-ba-btn-blue-dark disabled:opacity-40';
 
 function createParty(teams: RaidHistoryTeam[], label?: string): RaidPlanParty {
   return { id: createRaidPlanId(), label, included: true, teams };
@@ -111,6 +115,7 @@ function PartyEditor({
   option,
   students,
   index,
+  suggestBuild,
   renderNeeds,
 }: {
   plan: RaidPlan;
@@ -118,6 +123,7 @@ function PartyEditor({
   option: RaidOption | undefined;
   students: Record<string, Student>;
   index: number;
+  suggestBuild: (studentId: number) => SuggestedStudentBuild;
   renderNeeds?: (plans: GrowthPlan[], title: string) => ReactNode;
 }) {
   const { t } = useTranslation('mypage');
@@ -200,38 +206,23 @@ function PartyEditor({
             </a>
           )}
           {growth && (
-            <button type="button" title={t('raids.plan.growthCompare')} aria-label={t('raids.plan.growthCompare')} onClick={() => setCompareOpen(true)} className={ICON_BTN_CLS}>
+            <IconButton onClick={() => setCompareOpen(true)} label={t('raids.plan.growthCompare')}>
               <FiTrendingUp aria-hidden size={14} />
-            </button>
+            </IconButton>
           )}
-          <button
-            type="button"
-            title={t('raids.plan.duplicateParty')}
-            aria-label={t('raids.plan.duplicateParty')}
+          <IconButton
             onClick={() => addParty(plan.id, createParty(structuredClone(party.teams), party.label))}
             disabled={plan.parties.length >= MAX_RAID_PLAN_PARTIES}
-            className={ICON_BTN_CLS}
+            label={t('raids.plan.duplicateParty')}
           >
             <FiCopy aria-hidden size={14} />
-          </button>
-          <button
-            type="button"
-            title={t('raids.plan.deleteParty')}
-            aria-label={t('raids.plan.deleteParty')}
-            onClick={() => deleteParty(plan.id, party.id)}
-            className={`${ICON_BTN_CLS} hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400`}
-          >
+          </IconButton>
+          <IconButton onClick={() => deleteParty(plan.id, party.id)} label={t('raids.plan.deleteParty')} variant="danger">
             <FiTrash2 aria-hidden size={14} />
-          </button>
-          <button
-            type="button"
-            aria-label={open ? t_ui('close') : t('gacha.records.edit')}
-            title={open ? t_ui('close') : t('gacha.records.edit')}
-            onClick={() => setOpen((value) => !value)}
-            className={ICON_BTN_CLS}
-          >
+          </IconButton>
+          <IconButton onClick={() => setOpen((value) => !value)} label={open ? t_ui('close') : t('gacha.records.edit')}>
             {open ? <FiX aria-hidden size={14} /> : <FiEdit2 aria-hidden size={14} />}
-          </button>
+          </IconButton>
         </div>
       </div>
       {!open && (
@@ -261,12 +252,20 @@ function PartyEditor({
             onNotesChange={(value) => updateParty(plan.id, party.id, { notes: value })}
           />
           {raidType === 'eraid' && armorTypes.length > 1 && <ArmorTypeTabs armorTypes={armorTypes} value={activeArmorType ?? ''} onChange={setActiveArmorType} />}
-          <RaidTeamsEditor teams={party.teams} onTeamsChange={onTeamsChange} students={students} raidType={raidType} activeArmorType={activeArmorType} compact />
+          <RaidTeamsEditor
+            teams={party.teams}
+            onTeamsChange={onTeamsChange}
+            students={students}
+            raidType={raidType}
+            activeArmorType={activeArmorType}
+            getSuggestedStudentBuild={suggestBuild}
+            compact
+          />
           <GrowthLine growth={growth} onCompare={() => setCompareOpen(true)} />
           <div className="flex justify-end border-t border-neutral-100 pt-2 dark:border-neutral-800">
-            <button type="button" className={BTN_PRIMARY_CLS} onClick={() => setOpen(false)}>
+            <Button variant="primary" onClick={() => setOpen(false)}>
               {t_ui('done')}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -282,8 +281,11 @@ function PlanBlock({
   today,
   resourceServer,
   collapse,
+  suggestBuild,
   renderNeeds,
 }: {
+  /** Default growth of a student picked into one of the plan's parties. */
+  suggestBuild: (studentId: number) => SuggestedStudentBuild;
   renderNeeds?: (plans: GrowthPlan[], title: string) => ReactNode;
   collapse?: PlanCollapse;
   plan: RaidPlan;
@@ -320,9 +322,9 @@ function PlanBlock({
     <div className="space-y-3">
       <div className="flex items-center gap-1 rounded-md bg-neutral-100 px-2 py-2.5 sm:gap-2 dark:bg-neutral-800">
         {collapse && (
-          <button type="button" onClick={collapse.toggle} aria-expanded={!collapse.collapsed} aria-label={t('raids.plan.toggleParty')} title={t('raids.plan.toggleParty')} className={ICON_BTN_CLS}>
+          <IconButton onClick={collapse.toggle} aria-expanded={!collapse.collapsed} label={t('raids.plan.toggleParty')}>
             <FiChevronDown aria-hidden size={22} className={collapse.collapsed ? '-rotate-90' : ''} />
-          </button>
+          </IconButton>
         )}
         <div className={`min-w-0 flex-1 ${dimCls}`}>
           <div className="break-keep text-base font-bold leading-snug" title={title}>
@@ -352,15 +354,9 @@ function PlanBlock({
               aria-label={t('raids.plan.included')}
             />
           </span>
-          <button
-            type="button"
-            title={t('raids.plan.deletePlan')}
-            aria-label={t('raids.plan.deletePlan')}
-            onClick={() => setConfirmDelete(true)}
-            className="flex h-7 w-7 items-center justify-center rounded text-neutral-400 hover:bg-red-50 hover:text-red-600 dark:text-neutral-500 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-          >
+          <IconButton onClick={() => setConfirmDelete(true)} label={t('raids.plan.deletePlan')} variant="danger">
             <FiTrash2 aria-hidden size={14} />
-          </button>
+          </IconButton>
         </div>
       </div>
       {!collapse?.collapsed && serverMismatch && phase !== 'ended' && (
@@ -372,19 +368,19 @@ function PlanBlock({
         <div className={`space-y-3 pl-3 md:pl-8 ${dimCls}`}>
           <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-0 md:-ml-2 md:-mt-2 md:overflow-x-auto md:pb-2 md:pl-2 md:pt-2">
             {plan.parties.map((party, index) => (
-              <PartyEditor key={party.id} plan={plan} party={party} option={scopedOption} students={students} index={index} renderNeeds={renderNeeds} />
+              <PartyEditor key={party.id} plan={plan} party={party} option={scopedOption} students={students} index={index} suggestBuild={suggestBuild} renderNeeds={renderNeeds} />
             ))}
             {/* Beside the parties on wide screens, level with the student icons (the party header above is one icon-button row tall plus a gap); below them on narrow ones */}
-            <button type="button" className={`${BTN_CLS} hidden shrink-0 items-center gap-1 self-start md:ml-4 md:mt-9 md:flex`} onClick={addCandidate} disabled={partiesFull}>
+            <Button className="shrink-0 self-start max-md:hidden md:ml-4 md:mt-9" onClick={addCandidate} disabled={partiesFull}>
               <FiPlus aria-hidden size={14} />
               {t('raids.plan.addParty')}
-            </button>
+            </Button>
           </div>
           {/* Narrow screens only */}
-          <button type="button" className={`${BTN_CLS} flex items-center gap-1 md:hidden`} onClick={addCandidate} disabled={partiesFull}>
+          <Button className="md:hidden" onClick={addCandidate} disabled={partiesFull}>
             <FiPlus aria-hidden size={14} />
             {t('raids.plan.addParty')}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -403,6 +399,9 @@ function PlanBlock({
   );
 }
 
+/** DOM id of a plan's block, so the overview can scroll to it. */
+export const raidPlanAnchorId = (planId: string): string => `raid-plan-${planId}`;
+
 export function useRaidPlanLayout({
   raidOptions,
   locale,
@@ -418,13 +417,18 @@ export function useRaidPlanLayout({
   const day = useScheduleDay();
   const { t } = useTranslation('mypage');
   const { t: t_c } = useTranslation('common');
+  const { t: t_ui } = useTranslation('ui');
   const { t: t_g } = useTranslation('game');
+  const modeLabel = useRaidModeLabel();
   const plans = useRaidPlanStore((s) => s.plans);
   const addPlan = useRaidPlanStore((s) => s.addPlan);
   const resourceServer = useResourcePlanStore((s) => s.server);
   const [students, setStudents] = useState<Record<string, Student>>({});
   const [server, setServer] = useState<PlanServer>(resourceServer);
   const [choiceKey, setChoiceKey] = useState('');
+  // The type and armor filters narrow the plans listed below and, through `matchesOption` and `matchesPlan`, the overview of them
+  const [typeFilter, setTypeFilter] = useState<Set<RaidType | 'all'>>(new Set(['all']));
+  const [armorFilter, setArmorFilter] = useState<Set<string>>(new Set(['all']));
   const today = gmt9Today();
 
   // The student list is only needed once a plan exists
@@ -452,7 +456,22 @@ export function useRaidPlanLayout({
       ),
     [raidOptions, plans, server, today],
   );
-  const selected = available.find((choice) => choice.key === choiceKey) ?? available[0];
+
+  const matchesFilters = useCallback(
+    (type: RaidType, armors: readonly string[]) => (typeFilter.has('all') || typeFilter.has(type)) && (armorFilter.has('all') || armors.some((armor) => armorFilter.has(armor))),
+    [typeFilter, armorFilter],
+  );
+  const matchesOption = useCallback((option: RaidOption) => matchesFilters(option.type, getRaidArmors(option)), [matchesFilters]);
+  const matchesPlan = useCallback(
+    (plan: RaidPlan) => {
+      const option = optionByKey.get(`${plan.server}:${plan.raidId}`);
+      return matchesFilters(getRaidTypeFromId(plan.raidId), plan.armorType ? [plan.armorType] : option ? getRaidArmors(option) : []);
+    },
+    [matchesFilters, optionByKey],
+  );
+  // The picker follows the filters too, so a plan just added is never hidden by them
+  const choices = available.filter((choice) => matchesOption(choice.option));
+  const selected = choices.find((choice) => choice.key === choiceKey) ?? choices[0];
 
   const create = () => {
     if (!selected) return;
@@ -464,6 +483,11 @@ export function useRaidPlanLayout({
       parties: [createParty(buildInitialTeams(undefined, selected.option.type, selected.option))],
     });
   };
+
+  const armorOptions = useMemo(() => {
+    const values = new Set(raidOptions.flatMap(getRaidArmors));
+    return Object.keys(armorColors).filter((armor) => values.has(armor));
+  }, [raidOptions]);
 
   // Plans missing from the schedule (already ended) go last
   const sorted = useMemo(() => {
@@ -493,25 +517,39 @@ export function useRaidPlanLayout({
         return next;
       }),
   });
+  // Runs when a student is picked, so it reads the latest stores instead of subscribing to them
+  const suggestBuild = (plan: RaidPlan, studentId: number) => {
+    const periodOf = (item: RaidPlan) => optionByKey.get(`${item.server}:${item.raidId}`);
+    return suggestPartyStudentBuild(studentId, {
+      server: plan.server,
+      startDate: periodOf(plan)?.startDate,
+      plans: useRaidPlanStore.getState().plans,
+      growthPlans: useGlobalStore.getState().growthPlans,
+      today,
+      periodOf,
+    });
+  };
   const block = (plan: RaidPlan, collapse?: PlanCollapse) => (
-    <PlanBlock
-      key={plan.id}
-      collapse={collapse}
-      plan={plan}
-      option={optionByKey.get(`${plan.server}:${plan.raidId}`)}
-      students={students}
-      today={today}
-      resourceServer={resourceServer}
-      renderNeeds={renderPartyNeeds}
-    />
+    <div key={plan.id} id={raidPlanAnchorId(plan.id)} className="scroll-mt-20">
+      <PlanBlock
+        collapse={collapse}
+        plan={plan}
+        option={optionByKey.get(`${plan.server}:${plan.raidId}`)}
+        students={students}
+        today={today}
+        resourceServer={resourceServer}
+        suggestBuild={(studentId) => suggestBuild(plan, studentId)}
+        renderNeeds={renderPartyNeeds}
+      />
+    </div>
   );
   const renderPlans = (contentId: string, collapse: PlanCollapse) => {
-    const own = sorted.filter((plan) => contentIdOf(plan) === contentId);
+    const own = sorted.filter((plan) => contentIdOf(plan) === contentId && matchesPlan(plan));
     return own.length > 0 ? <div className="space-y-4">{own.map((plan) => block(plan, collapse))}</div> : null;
   };
   const rest = sorted.filter((plan) => {
     const id = contentIdOf(plan);
-    return !(id && contentIds.has(id));
+    return !(id && contentIds.has(id)) && matchesPlan(plan);
   });
 
   const addBar = (
@@ -529,13 +567,50 @@ export function useRaidPlanLayout({
           groups={[{ options: PLAN_SERVERS.map((item) => ({ value: item, label: RAID_PLAN_SERVER_LABEL[item] })) }]}
         />
         {selected ? (
-          <IconSelect className="min-w-0 max-w-full flex-1 max-sm:!static sm:max-w-md" value={selected.key} onChange={setChoiceKey} groups={choiceGroups(available, t_g, t_c('pred'), day)} />
+          <SearchableSelect
+            className="relative min-w-0 max-w-full flex-1 max-sm:static! sm:max-w-md"
+            options={choiceOptions(choices, modeLabel, t_c('pred'), day)}
+            value={selected.key}
+            onSelect={setChoiceKey}
+            inputId="raid-plan-raid"
+            listboxId="raid-plan-raid-list"
+            placeholder={t_g('raid')}
+            noResultsText={t_ui('noResults')}
+          />
         ) : (
           <span className="text-xs text-neutral-500 dark:text-neutral-400">{t('raids.plan.noRaidToAdd')}</span>
         )}
-        <button type="button" className={BTN_PRIMARY_CLS} onClick={create} disabled={!selected || plans.length >= MAX_RAID_PLANS}>
+        <Button variant="primary" onClick={create} disabled={!selected || plans.length >= MAX_RAID_PLANS}>
           {t('raids.plan.addPlan')}
-        </button>
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-sm">
+          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">{t('raids.stats.content')}</span>
+          <CheckboxSelect<RaidType | 'all'>
+            ariaLabel={t('raids.stats.content')}
+            options={(['raid', 'eraid', 'jfd', 'multifloor'] as const).map((type) => ({ value: type, label: t_g(type) }))}
+            selectedValues={typeFilter}
+            onChange={(next) => setTypeFilter(next.size === 0 ? new Set(['all']) : next)}
+            allOption={{ value: 'all', label: t_ui('all') }}
+            className="w-40"
+          />
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">{t('raids.stats.armor')}</span>
+          <CheckboxSelect
+            ariaLabel={t('raids.stats.armor')}
+            options={armorOptions.map((armor) => ({
+              value: armor,
+              label: armor in type_translation ? type_translation[armor as keyof typeof type_translation][getLocaleShortName(locale)] : armor,
+              color: armorColors[armor],
+            }))}
+            selectedValues={armorFilter}
+            onChange={(next) => setArmorFilter(next.size === 0 ? new Set(['all']) : next)}
+            allOption={{ value: 'all', label: t_ui('all') }}
+            className="w-40"
+          />
+        </label>
       </div>
     </div>
   );
@@ -550,5 +625,5 @@ export function useRaidPlanLayout({
       </div>
     ) : null;
 
-  return { addBar, planContentIds, renderPlans, restPlans };
+  return { addBar, planContentIds, renderPlans, restPlans, server, matchesOption, matchesPlan };
 }

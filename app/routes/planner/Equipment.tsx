@@ -11,7 +11,7 @@ import { getInstance } from '~/middleware/i18next';
 import type { Route } from './+types/Equipment';
 import type { CampaignData, EventData, IconData, IconInfos, Student } from '~/types/plannerData';
 import { FaFilter, FaSortAmountUp, FaSortAmountDown, FaPlusCircle, FaLayerGroup, FaSortNumericDown, FaSortAmountDown as FaSortDesc, FaSearch, FaUsers, FaCalculator, FaMap } from 'react-icons/fa';
-import { NumberInput } from '~/components/common/NumberInput';
+import { NumberStepper } from '~/components/ui/NumberStepper';
 import { EquipmentStudentCard } from '~/features/equipment/components/EquipmentStudentCard';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
 import { useTranslation } from 'react-i18next';
@@ -27,12 +27,18 @@ import { BlueprintUsageDetail } from '~/features/equipment/components/BlueprintU
 import { SheetIcon } from '~/components/common/SheetIcon';
 import { cdn } from '~/utils/cdn';
 import { calculateEquipmentSurplus, blueprintIdToType, equipmentTypeToBlueprint, normalizeBluprintToEquipment, type OptimizeResult } from '~/utils/blueprintUtils';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
+import { Tabs } from '~/components/ui/Tabs';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import type { AppHandle } from '~/types/link';
-import { StatCard, MultiplierSeg, PaneHeader } from '~/features/equipment/components/EquipmentPrimitives';
+import { StatCard, PaneHeader } from '~/features/equipment/components/EquipmentPrimitives';
 import { deductWithOwnedBlueprints, planOptimization } from '~/features/equipment/logic/equipmentPlan';
 import { equipmentTypeLabelKey } from '~/features/equipment/equipmentTypeLabels';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
+import { Select } from '~/components/ui/Select';
+import { Button } from '~/components/ui/Button';
+import { IconButton } from '~/components/ui/IconButton';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 export function loader({ context }: LoaderFunctionArgs) {
   const i18n = getInstance(context);
@@ -90,6 +96,8 @@ export const handle: AppHandle = {
 };
 
 // ═══════════════════════════════════════════════════════════════════════════════
+const FARMING_MULTIPLIERS = [1, 2, 3].map((n) => ({ value: n, label: `${n}×` }));
+
 export default function EquipmentPlannerV2() {
   const { title } = useLoaderData<typeof loader>();
   const { t, i18n } = useTranslation('planner');
@@ -415,9 +423,6 @@ export default function EquipmentPlannerV2() {
     surplus: t('equipment.noSurplusGoods'),
   }[summaryTabMode];
 
-  const iconBtn =
-    'flex items-center justify-center w-7 h-7 rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors text-xs';
-
   // ─── RENDER ─────────────────────────────────────────────────────────────────
   return (
     <div className="flex flex-col overflow-hidden" style={{ height: 'calc(100dvh - 3.5rem)' }}>
@@ -450,24 +455,39 @@ export default function EquipmentPlannerV2() {
       </div>
 
       {/* ── PANE TAB BAR ───────────────────────────────────────────────────── */}
-      <div className="lg:hidden shrink-0 flex border-b border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
-        {[
-          { pane: 'input' as const, icon: <FaUsers size={13} />, label: t('equipment.tabInput') },
-          { pane: 'stages' as const, icon: <FaMap size={13} />, label: t('equipment.statStages') },
-          { pane: 'results' as const, icon: <FaCalculator size={13} />, label: t('equipment.tabResults') },
-        ].map(({ pane, icon, label }) => (
-          <button
-            key={pane}
-            onClick={() => setMobilePane(pane)}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-semibold border-b-2 transition-colors ${
-              mobilePane === pane ? 'border-blue-500 text-blue-600 dark:text-blue-400' : 'border-transparent text-neutral-400 dark:text-neutral-500 hover:text-neutral-600 dark:hover:text-neutral-300'
-            }`}
-          >
-            {icon}
-            <span>{label}</span>
-          </button>
-        ))}
-      </div>
+      <Tabs
+        fill
+        size="sm"
+        className="lg:hidden shrink-0 bg-white dark:bg-neutral-900"
+        options={[
+          {
+            value: 'input',
+            label: (
+              <>
+                <FaUsers size={13} /> {t('equipment.tabInput')}
+              </>
+            ),
+          },
+          {
+            value: 'stages',
+            label: (
+              <>
+                <FaMap size={13} /> {t('equipment.statStages')}
+              </>
+            ),
+          },
+          {
+            value: 'results',
+            label: (
+              <>
+                <FaCalculator size={13} /> {t('equipment.tabResults')}
+              </>
+            ),
+          },
+        ]}
+        value={mobilePane}
+        onChange={setMobilePane}
+      />
 
       {/* ── 3-PANE BODY ────────────────────────────────────────────────────── */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
@@ -481,23 +501,19 @@ export default function EquipmentPlannerV2() {
             <PaneHeader>{t_ui('settings')}</PaneHeader>
             <div className="px-3 py-2 grid grid-cols-[72px_1fr] gap-x-2 gap-y-2 text-xs">
               <label className="text-neutral-500 dark:text-neutral-400 flex items-center">{t_ui('source')}</label>
-              <select
-                value={campaignSource}
-                onChange={(e) => setCampaignSource(e.target.value as 'kr' | 'jp')}
-                className="w-full rounded border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 dark:text-neutral-200 text-xs ios-compact-12 py-1 px-2 focus:outline-none focus:ring-1 focus:ring-blue-500"
-              >
+              <Select value={campaignSource} onChange={(e) => setCampaignSource(e.target.value as 'kr' | 'jp')} className="w-full ios-compact-12">
                 <option value="kr">{t('equipment.sourceKR')}</option>
                 <option value="jp">{t_ui('jp')}</option>
-              </select>
+              </Select>
 
               <label className="text-neutral-500 dark:text-neutral-400 flex items-center">{t('equipment.farmingDays')}</label>
-              <NumberInput value={farmingDays} onChange={(v) => setFarmingDays(v || 1)} min={1} max={9999} />
+              <NumberStepper value={farmingDays} onChange={(v) => setFarmingDays(v || 1)} min={1} max={9999} />
 
               <label className="text-neutral-500 dark:text-neutral-400 flex items-center">{t('equipment.sourceLabelNormal')}</label>
-              <MultiplierSeg value={normalMultiplier} onChange={(v) => setMultipliers('normal', v)} />
+              <SegmentedToggle options={FARMING_MULTIPLIERS} value={normalMultiplier} onChange={(v) => setMultipliers('normal', v)} fill />
 
               <label className="text-neutral-500 dark:text-neutral-400 flex items-center">{t('equipment.sourceLabelHard')}</label>
-              <MultiplierSeg value={hardMultiplier} onChange={(v) => setMultipliers('hard', v)} />
+              <SegmentedToggle options={FARMING_MULTIPLIERS} value={hardMultiplier} onChange={(v) => setMultipliers('hard', v)} fill />
             </div>
           </div>
 
@@ -512,20 +528,9 @@ export default function EquipmentPlannerV2() {
                 </span>
               </div>
               <div className="flex gap-1">
-                <button onClick={handleSelectAllPlans} className="text-[10px] px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 hover:bg-blue-200">
-                  {t_ui('selectAll')}
-                </button>
-                {growthPlans.length > 0 && (
-                  <button onClick={handleSelectFocusPlans} className="text-[10px] px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 hover:bg-blue-200">
-                    {t('equipment.selectFocusStudents')}
-                  </button>
-                )}
-                <button
-                  onClick={handleDeselectAllPlans}
-                  className="text-[10px] px-2 py-0.5 rounded bg-neutral-100 dark:bg-neutral-700 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-600"
-                >
-                  {t_ui('deselectAll')}
-                </button>
+                <Button onClick={handleSelectAllPlans}>{t_ui('selectAll')}</Button>
+                {growthPlans.length > 0 && <Button onClick={handleSelectFocusPlans}>{t('equipment.selectFocusStudents')}</Button>}
+                <Button onClick={handleDeselectAllPlans}>{t_ui('deselectAll')}</Button>
               </div>
             </div>
 
@@ -545,14 +550,9 @@ export default function EquipmentPlannerV2() {
                   </button>
                 )}
               </div>
-              <button
-                onClick={() => setShowOnlySelected((p) => !p)}
-                className={`text-[10px] font-semibold px-2 py-1 rounded whitespace-nowrap transition-colors ${
-                  showOnlySelected ? 'bg-blue-500 text-white' : 'bg-neutral-100 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-400'
-                }`}
-              >
+              <ToggleButton onClick={() => setShowOnlySelected((p) => !p)} active={showOnlySelected}>
                 {t('equipment.studentFilterSelected')}
-              </button>
+              </ToggleButton>
             </div>
 
             <div className="overflow-y-auto p-2 max-h-48">
@@ -627,7 +627,7 @@ export default function EquipmentPlannerV2() {
                       <img src={`data:image/webp;base64,${iconData.Equipment[String(equipmentTypeToBlueprint[type])]}`} alt={type} className="w-8 h-8 shrink-0" loading="lazy" />
                     )}
                     <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400 truncate min-w-12">{t_g(equipmentTypeLabelKey[type])}</span>
-                    <CustomNumberInput
+                    <PlainNumberInput
                       value={owned}
                       onChange={(e) => setBlueprint(type, Math.max(0, e || 0))}
                       min={0}
@@ -647,37 +647,36 @@ export default function EquipmentPlannerV2() {
           ${mobilePane !== 'stages' ? 'hidden lg:flex' : 'flex'}`}
         >
           {/* Normal / Hard tab bar */}
-          <div className="shrink-0 flex items-center border-b border-neutral-200 dark:border-neutral-700">
-            {(['Normal', 'Hard'] as const).map((type) => {
+          <Tabs
+            className="shrink-0"
+            options={(['Normal', 'Hard'] as const).map((type) => {
               const count = resolvedStages.filter((s) => s.type === type).length;
-              return (
-                <button
-                  key={type}
-                  onClick={() => setStageFilter(type)}
-                  className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
-                    stageFilter === type
-                      ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                      : 'border-transparent text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300'
-                  }`}
-                >
-                  <span className={`w-1.5 h-1.5 rounded-full ${type === 'Normal' ? 'bg-blue-400' : 'bg-red-400'}`} />
-                  {type}
-                  {count > 0 && <span className="font-mono text-[10px] text-neutral-400 dark:text-neutral-500">{count}</span>}
-                </button>
-              );
+              return {
+                value: type,
+                label: (
+                  <>
+                    <span className={`w-1.5 h-1.5 rounded-full ${type === 'Normal' ? 'bg-blue-400' : 'bg-red-400'}`} />
+                    {type}
+                    {count > 0 && <span className="font-mono text-[10px] text-neutral-400 dark:text-neutral-500">{count}</span>}
+                  </>
+                ),
+              };
             })}
+            value={stageFilter}
+            onChange={setStageFilter}
+          >
             <div className="ml-auto flex items-center gap-1.5 pr-3">
-              <button onClick={() => setIsSortedDesc((p) => !p)} className={iconBtn} title={isSortedDesc ? t('equipment.sortAsc') : t('equipment.sortDesc')}>
+              <IconButton onClick={() => setIsSortedDesc((p) => !p)} label={isSortedDesc ? t('equipment.sortAsc') : t('equipment.sortDesc')} variant="outline">
                 {isSortedDesc ? <FaSortAmountDown size={11} /> : <FaSortAmountUp size={11} />}
-              </button>
-              <button onClick={() => setIsFilterModalOpen(true)} className={`${iconBtn} relative ${itemFilter.size > 0 ? 'border-blue-400 text-blue-500 bg-blue-50 dark:bg-blue-900/30' : ''}`}>
+              </IconButton>
+              <IconButton onClick={() => setIsFilterModalOpen(true)} active={itemFilter.size > 0} label={t('equipment.itemFilter')} variant="outline" className="relative">
                 <FaFilter size={11} />
                 {itemFilter.size > 0 && (
                   <span className="absolute -top-1 -right-1 w-4 h-4 bg-blue-500 text-white rounded-full text-[9px] flex items-center justify-center font-bold">{itemFilter.size}</span>
                 )}
-              </button>
+              </IconButton>
             </div>
-          </div>
+          </Tabs>
 
           {/* Hard: student elephant filter */}
           {stageFilter === 'Hard' && hardElephStudents.length > 0 && (
@@ -710,9 +709,9 @@ export default function EquipmentPlannerV2() {
                 );
               })}
               {hardStudentFilter.size > 0 && (
-                <button onClick={() => setHardStudentFilter(new Set())} className="text-[10px] text-neutral-400 hover:text-red-400 ml-1">
+                <IconButton onClick={() => setHardStudentFilter(new Set())} label={t_ui('delete')} size="xs">
                   ✕
-                </button>
+                </IconButton>
               )}
             </div>
           )}
@@ -800,64 +799,42 @@ export default function EquipmentPlannerV2() {
             </div>
 
             <div className="flex gap-2">
-              <SimRunButton isRunning={isOptimizing} onClick={handleOptimize} className="flex-1 py-2 bg-green-500 hover:bg-green-600 text-white text-xs font-bold rounded-md transition-colors">
+              <SimRunButton isRunning={isOptimizing} onClick={handleOptimize} className="flex-1">
                 {t('equipment.optimize')}
               </SimRunButton>
-              <button
-                onClick={handleResetAll}
-                disabled={isOptimizing}
-                className="flex-1 py-2 bg-red-500 hover:bg-red-600 text-white text-xs font-bold rounded-md transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-              >
+              <Button onClick={handleResetAll} disabled={isOptimizing} variant="danger" size="md" className="flex-1">
                 {t('equipment.resetAllRuns')}
-              </button>
+              </Button>
             </div>
           </div>
 
           {/* Summary tabs */}
           <div className="shrink-0 border-b border-neutral-100 dark:border-neutral-800">
-            <div className="flex items-center gap-0.5 px-2 pt-2 flex-wrap">
-              {[
-                { mode: 'total' as const, label: t('equipment.summaryTabTotal') },
-                { mode: 'farmed' as const, label: t('equipment.summaryTabFarmed') },
-                { mode: 'remaining' as const, label: t('equipment.summaryTabRemaining') },
-                { mode: 'surplus' as const, label: t('equipment.summaryTabSurplus') },
-                ...(Object.keys(blueprintsUsedForDisplay).length > 0 ? [{ mode: 'blueprint' as const, label: t('equipment.summaryTabBlueprint') }] : []),
-              ].map(({ mode, label }) => (
-                <button
-                  key={mode}
-                  onClick={() => setSummaryTabMode(mode)}
-                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-md transition-colors ${
-                    summaryTabMode === mode ? 'bg-blue-500 text-white' : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-              <div className="ml-auto flex items-center gap-1">
-                <button
-                  onClick={() => setSummarySortMode('tier')}
-                  className={`${iconBtn} ${summarySortMode === 'tier' ? 'border-blue-400 text-blue-500 bg-blue-50 dark:bg-blue-900/20' : ''}`}
-                  title={t('equipment.sortByTierOrder')}
-                >
+            <Tabs
+              size="sm"
+              line={false}
+              options={[
+                { value: 'total', label: t('equipment.summaryTabTotal') },
+                { value: 'farmed', label: t('equipment.summaryTabFarmed') },
+                { value: 'remaining', label: t('equipment.summaryTabRemaining') },
+                { value: 'surplus', label: t('equipment.summaryTabSurplus') },
+                ...(Object.keys(blueprintsUsedForDisplay).length > 0 ? [{ value: 'blueprint' as const, label: t('equipment.summaryTabBlueprint') }] : []),
+              ]}
+              value={summaryTabMode}
+              onChange={setSummaryTabMode}
+            >
+              <div className="ml-auto flex items-center gap-1 pr-2">
+                <IconButton onClick={() => setSummarySortMode('tier')} active={summarySortMode === 'tier'} label={t('equipment.sortByTierOrder')} variant="outline">
                   <FaLayerGroup size={10} />
-                </button>
-                <button
-                  onClick={() => setSummarySortMode('id')}
-                  className={`${iconBtn} ${summarySortMode === 'id' ? 'border-blue-400 text-blue-500 bg-blue-50 dark:bg-blue-900/20' : ''}`}
-                  title={t('equipment.sortByIDOrder')}
-                >
+                </IconButton>
+                <IconButton onClick={() => setSummarySortMode('id')} active={summarySortMode === 'id'} label={t('equipment.sortByIDOrder')} variant="outline">
                   <FaSortNumericDown size={10} />
-                </button>
-                <button
-                  onClick={() => setSummarySortMode('amount')}
-                  className={`${iconBtn} ${summarySortMode === 'amount' ? 'border-blue-400 text-blue-500 bg-blue-50 dark:bg-blue-900/20' : ''}`}
-                  title={t('equipment.sortByAmountOrder')}
-                >
+                </IconButton>
+                <IconButton onClick={() => setSummarySortMode('amount')} active={summarySortMode === 'amount'} label={t('equipment.sortByAmountOrder')} variant="outline">
                   <FaSortDesc size={10} />
-                </button>
+                </IconButton>
               </div>
-            </div>
-            <div className="pb-2" />
+            </Tabs>
           </div>
 
           {/* Summary panel */}

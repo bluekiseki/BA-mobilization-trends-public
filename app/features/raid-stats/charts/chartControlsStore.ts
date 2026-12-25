@@ -28,8 +28,6 @@ interface State {
   selectedBossTypes: Set<BossTypeSelect>;
   raidInfo: RaidInfo[];
   combatStyleViewMode: 'separate' | 'combined';
-  /** Whether the 3D view of the charts is open; its button sits above the charts, the view inside the heatmap. */
-  show3d: boolean;
 }
 
 interface Actions {
@@ -44,7 +42,6 @@ interface Actions {
   setSelectedDifficulties: (difficulties: Set<DifficultySelect>) => void;
   setSelectedBossTypes: (types: Set<BossTypeSelect>) => void;
   setCombatStyleViewMode: (mode: 'separate' | 'combined') => void;
-  setShow3d: (open: boolean) => void;
   fetchAndProcessChartData: (server: GameServer, fetchAndProcessWithCache: fetchCacheProcessor<ColumnTable>, locale: Locale, rankLimit?: UsageRankLimit) => Promise<void>;
   getFilteredRaidInfoByDifficulty: () => RaidInfoFiltered[];
   setRaidInfo: (raidInfo: RaidInfo[]) => void;
@@ -69,7 +66,6 @@ const initialState: State = {
   selectedBossTypes: new Set(['All']),
   raidInfo: [],
   combatStyleViewMode: 'combined',
-  show3d: false,
 };
 
 // Monotonic id of the latest chart request; older responses are discarded
@@ -90,7 +86,6 @@ export const useChartControlsStore = create<State & Actions>()(
     setSelectedDifficulties: (difficulties) => set({ selectedDifficulties: difficulties }),
     setSelectedBossTypes: (types) => set({ selectedBossTypes: types }),
     setCombatStyleViewMode: (mode) => set({ combatStyleViewMode: mode }),
-    setShow3d: (open) => set({ show3d: open }),
     handleZSelectionChange: (z) =>
       set((state) => {
         const newSet = new Set(state.selectedZValues);
@@ -168,3 +163,6 @@ export const useChartControlsStore = create<State & Actions>()(
     },
   })),
 );
+
+/** Whether the heatmap has something to draw: data and at least one selected grade. */
+export const useHeatmapReady = () => useChartControlsStore((state) => state.chartDataByZ.size > 0 && state.selectedZValues.size > 0);

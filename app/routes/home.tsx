@@ -21,6 +21,7 @@ import { loginEnabled } from '~/data/livedataServer.json';
 
 import { typecolor, type_translation_sorted } from '~/components/raid/raidToString';
 import { TerrainIconGameStyle, type Terrain } from '~/components/raid/teran';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 
 import { MonthEndResetBanner } from '~/features/home/MonthEndResetBanner';
 import { LoginAvailableBanner } from '~/features/home/LoginAvailableBanner';
@@ -270,21 +271,14 @@ function ToolLinks({ locale, isDark }: { locale: Locale; isDark: boolean }) {
       <div>
         <div className="flex items-center justify-between mb-2">
           <span className="text-sm font-bold uppercase tracking-widest text-neutral-400 dark:text-neutral-500">{tCommon('home.analytics')}</span>
-          <div className="inline-flex bg-neutral-100 dark:bg-neutral-800 p-0.5 rounded-lg border border-neutral-200 dark:border-neutral-700">
-            {(['jp', 'kr'] as const).map((sv) => (
-              <button
-                key={sv}
-                onClick={() => setServer(sv)}
-                className={`px-3 py-1 text-sm font-bold rounded-md transition-all ${
-                  server === sv
-                    ? 'bg-white dark:bg-neutral-600 text-blue-600 dark:text-blue-300 shadow-sm'
-                    : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200'
-                }`}
-              >
-                {sv.toUpperCase()}
-              </button>
-            ))}
-          </div>
+          <SegmentedToggle
+            options={[
+              { value: 'jp', label: 'JP' },
+              { value: 'kr', label: 'KR' },
+            ]}
+            value={server}
+            onChange={setServer}
+          />
         </div>
         <div className="space-y-3">
           {analyticsLinks.map((item) => (
@@ -388,21 +382,14 @@ export default function HomeV2() {
         <section id="schedule" className="scroll-mt-16">
           <div className="flex items-center justify-between mb-6.5">
             <h2 className="text-sm font-bold uppercase tracking-widest text-neutral-400 dark:text-neutral-500">{t('home.schedule')}</h2>
-            <div className="inline-flex bg-neutral-100 dark:bg-neutral-800 p-0.5 rounded-lg border border-neutral-200 dark:border-neutral-700">
-              {(['jp', 'kr'] as GameServer[]).map((s) => (
-                <button
-                  key={s}
-                  onClick={() => setCalendarServer(s)}
-                  className={`px-2.5 py-1 text-sm font-medium rounded-md transition-all ${
-                    calendarServer === s
-                      ? 'bg-white dark:bg-neutral-600 text-blue-600 dark:text-blue-300 shadow-sm'
-                      : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200'
-                  }`}
-                >
-                  {s === 'jp' ? 'JP' : 'GL/KR'}
-                </button>
-              ))}
-            </div>
+            <SegmentedToggle
+              options={[
+                { value: 'jp', label: 'JP' },
+                { value: 'kr', label: 'GL/KR' },
+              ]}
+              value={calendarServer}
+              onChange={setCalendarServer}
+            />
           </div>
           <CalendarWidget key={`${locale}-${calendarServer}`} server={calendarServer} scheduleData={calendarWidgets[calendarServer]} />
         </section>

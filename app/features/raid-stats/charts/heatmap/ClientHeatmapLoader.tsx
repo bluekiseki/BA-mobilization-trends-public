@@ -9,7 +9,8 @@ import ChartDataContainer from './ChartDataContainer';
 import { Open3dButton } from './Open3dButton';
 import type { GameServer, RaidInfo, Student } from '~/types/data';
 import { useTranslation } from 'react-i18next';
-import { useChartControlsStore } from '~/features/raid-stats/charts/chartControlsStore';
+import { useChartControlsStore, useHeatmapReady } from '~/features/raid-stats/charts/chartControlsStore';
+import { useView3d } from '~/features/raid-stats/charts/view3d';
 import { useShallow } from 'zustand/shallow';
 import { cdn } from '~/utils/cdn';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
@@ -33,12 +34,22 @@ const ClientHeatmapLoader = ({ server }: { server: GameServer }) => {
   const { t } = useTranslation('network');
   const currentLocale = i18n.language as Locale;
 
-  const { selectedStudentId, setSelectedStudentId } = useChartControlsStore(
+  const { selectedStudentId, setSelectedStudentId, selectedZValues, setSelectedZValues, availableZValueCounter } = useChartControlsStore(
     useShallow((state) => ({
       selectedStudentId: state.selectedStudentId,
       setSelectedStudentId: state.setSelectedStudentId,
+      selectedZValues: state.selectedZValues,
+      setSelectedZValues: state.setSelectedZValues,
+      availableZValueCounter: state.availableZValueCounter,
     })),
   );
+  const heatmapReady = useHeatmapReady();
+
+  // This page starts without a selected grade, so a direct visit to the 3D path selects them all to have something to draw
+  const { isOpen: is3dOpen } = useView3d();
+  useEffect(() => {
+    if (is3dOpen && selectedZValues.size === 0 && availableZValueCounter.size > 0) setSelectedZValues([...availableZValueCounter.keys()]);
+  }, [is3dOpen, selectedZValues, availableZValueCounter, setSelectedZValues]);
 
   const location = useLocation();
   useEffect(() => {
@@ -75,7 +86,7 @@ const ClientHeatmapLoader = ({ server }: { server: GameServer }) => {
   return (
     <div>
       <div className="mb-2 flex justify-end">
-        <Open3dButton />
+        <Open3dButton ready={heatmapReady} />
       </div>
       <ChartControls students={students} />
       <ChartDataContainer server={server} />

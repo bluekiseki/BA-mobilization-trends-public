@@ -5,6 +5,8 @@ import type { ScanResult, VideoScanResult } from '~/features/scanner/core/types'
 import { makeInstanceKey } from '~/features/scanner/core/types';
 import { replayAt, type ReplayView } from '~/features/scanner/video/replay';
 import { OVERLAY_AMBER, OVERLAY_GREEN, OVERLAY_RED, formatQty, isConfidentVideoCell } from './overlayStyle';
+import { IconButton } from '~/components/ui/IconButton';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 interface Props {
   entry: VideoScanResult;
@@ -301,34 +303,15 @@ export function VideoOverlay({ entry, confirmedItems, activeIdx, onActiveChange,
           {caption.time.toFixed(2)}s · {caption.keyframe === null ? t('noOverlayHere') : `KF ${caption.keyframe + 1}/${replayFrames.length} · ${caption.cells}`}
         </p>
         <div className="flex items-center gap-1 shrink-0">
-          <button
-            onClick={() => jump(-1)}
-            disabled={!hasFrames}
-            title={t('previousKeyframe')}
-            aria-label={t('previousKeyframe')}
-            className="p-1.5 rounded text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200 disabled:opacity-30"
-          >
+          <IconButton onClick={() => jump(-1)} disabled={!hasFrames} label={t('previousKeyframe')}>
             <FaChevronLeft className="text-xs" />
-          </button>
-          <button
-            onClick={() => jump(1)}
-            disabled={!hasFrames}
-            title={t('nextKeyframe')}
-            aria-label={t('nextKeyframe')}
-            className="p-1.5 rounded text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200 disabled:opacity-30"
-          >
+          </IconButton>
+          <IconButton onClick={() => jump(1)} disabled={!hasFrames} label={t('nextKeyframe')}>
             <FaChevronRight className="text-xs" />
-          </button>
-          <button
-            onClick={() => setShowOverlay((v) => !v)}
-            aria-pressed={showOverlay}
-            className={[
-              'px-2 py-0.5 text-xs font-semibold border',
-              showOverlay ? 'border-neutral-500 text-neutral-800 dark:text-neutral-200' : 'border-neutral-300 dark:border-neutral-600 text-neutral-500 dark:text-neutral-400',
-            ].join(' ')}
-          >
+          </IconButton>
+          <ToggleButton onClick={() => setShowOverlay((v) => !v)} active={showOverlay}>
             {t('showOverlay')}
-          </button>
+          </ToggleButton>
         </div>
       </div>
     </div>

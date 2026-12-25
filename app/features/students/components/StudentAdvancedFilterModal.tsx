@@ -1,9 +1,9 @@
 import { CombatTypeIcon } from '~/components/common/CombatTypeIcon';
 import { useTranslation } from 'react-i18next';
-import type { CheckboxSelectOption } from '~/components/common/CheckboxSelect';
-import { FilterModal } from '~/components/common/FilterModal';
-import { ScrollableCheckboxGroup } from '~/components/common/ScrollableCheckboxGroup';
-import { ToggleButton } from '~/components/common/ToggleButton';
+import type { CheckboxSelectOption } from '~/components/ui/CheckboxSelect';
+import { FilterDialog } from '~/components/ui/FilterDialog';
+import { ScrollableCheckboxGroup } from '~/components/ui/ScrollableCheckboxGroup';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 import { getCharacterStarValue } from '~/utils/raid/report';
 import type { Character } from '~/types/raidReport';
 import { type_translation, typecolor } from '~/components/raid/raidToString';
@@ -133,7 +133,7 @@ export function StudentAdvancedFilterModal({ open, onClose, filters, onChange, s
   const hasFilters = filters.goalsOnly || filters.unrecruitedOnly || isSkillFilterActive(filters.skill) || Object.values(filters).some((values) => values instanceof Set && values.size > 0);
 
   return (
-    <FilterModal
+    <FilterDialog
       open={open}
       onClose={onClose}
       title={t_ui('filter')}
@@ -202,6 +202,6 @@ export function StudentAdvancedFilterModal({ open, onClose, filters, onChange, s
           <SkillFilterGroups filter={filters.skill} onChange={(skill) => onChange({ ...filters, skill })} counts={skillOptionCounts} />
         </div>
       </div>
-    </FilterModal>
+    </FilterDialog>
   );
 }

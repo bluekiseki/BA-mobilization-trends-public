@@ -6,7 +6,7 @@ import { FaSpinner, FaTimes, FaChevronRight } from 'react-icons/fa';
 
 import { parseAndGroupBanners, getAllStudents, withPickupFallbackStudents, type SchaleStudent, type BannerPeriod } from '~/utils/gachaData';
 import type { Student } from '~/types/gacha';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import IncomePlannerPanel_v2 from '~/components/gacha/IncomePlannerPanel_v2';
 import type { CustomIncome, PyroLogKey } from '~/utils/pyroxeneCalc';
 import BannerPlanner_v2 from '~/components/gacha/BannerPlanner_v2';
@@ -37,13 +37,14 @@ import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/
 import type { Route } from './+types/Gacha_v2';
 import { cdn } from '~/utils/cdn';
 import { useLocalStorage } from '~/hooks/useLocalStorage';
+import { useIncomeConfig } from '~/hooks/useIncomeConfig';
 import PlannerGuide, { GUIDE_STORAGE_KEY } from '~/components/gacha/PlannerGuide';
 import { useSyncStore } from '~/store/syncStore';
 import { localeLink } from '~/utils/localeLink';
 import type { AppHandle } from '~/types/link';
 import { useGachaResultStore } from '~/store/planner/useGachaResultStore';
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
-import { ConfirmDialog } from '~/components/common/ConfirmDialog';
+import { ConfirmDialog } from '~/components/ui/ConfirmDialog';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
 
 export type { PyroxeneConfig } from '~/utils/pyroxeneCalc';
@@ -313,11 +314,11 @@ export default function GachaMain() {
   const [modeBannerDismissed, setModeBannerDismissed] = useLocalStorage('gacha_mode_banner_dismissed', false);
 
   const [prefs, setPrefs] = useLocalStorage('gacha_prefs_v1', GACHA_PREFS_DEFAULT);
-  const { server, customPercentiles, incomeConfig } = prefs;
+  const { server, customPercentiles } = prefs;
   const setServer = (s: 'KR' | 'JP') => setPrefs((p) => ({ ...p, server: s }));
   const setCustomPercentiles = (v: number[] | ((prev: number[]) => number[])) => setPrefs((p) => ({ ...p, customPercentiles: v instanceof Function ? v(p.customPercentiles) : v }));
-  const setIncomeConfig: React.Dispatch<React.SetStateAction<PyroxeneConfig & { customIncomes?: CustomIncome[] }>> = (v) =>
-    setPrefs((p) => ({ ...p, incomeConfig: v instanceof Function ? v(p.incomeConfig) : v }));
+  // Owned pyroxenes come from the inventory; the other income settings are stored with the planner preferences.
+  const [incomeConfig, setIncomeConfig] = useIncomeConfig(prefs.incomeConfig, (update) => setPrefs((p) => ({ ...p, incomeConfig: update(p.incomeConfig) })));
 
   // ── Draggable divider between the banner column and the settings sidebar (desktop only) ──
   // During a drag the width is written straight to the CSS custom property to avoid re-rendering the

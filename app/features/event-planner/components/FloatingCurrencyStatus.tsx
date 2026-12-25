@@ -10,6 +10,8 @@ import { IoMdClose } from 'react-icons/io';
 import { useTranslation } from 'react-i18next';
 import { FiSearch } from 'react-icons/fi';
 import type { WithNonNullable } from '~/utils/WithNonNullable';
+import { useDialogKeys } from '~/hooks/useDialogKeys';
+import { IconButton } from '~/components/ui/IconButton';
 
 interface FloatingCurrencyStatusProps {
   eventId: number;
@@ -74,6 +76,7 @@ export const FloatingCurrencyStatus = ({
   const dragRef = useRef<{ startX: number; moved: boolean } | null>(null);
 
   const { t } = useTranslation('planner');
+  const { t: t_ui } = useTranslation('ui');
 
   const showItems = getShowItems(eventData, remainingCurrency);
 
@@ -140,6 +143,8 @@ export const FloatingCurrencyStatus = ({
   const hiddenOffset = `calc(100% + 1rem - ${PEEK_WIDTH}px + ${dragX}px)`;
   const transform = isHidden ? `translateX(${hiddenOffset})` : `translateX(${dragX}px)`;
 
+  useDialogKeys(isExpanded, () => setIsExpanded(false));
+
   return (
     <>
       {!isExpanded && (
@@ -167,7 +172,7 @@ export const FloatingCurrencyStatus = ({
               <div className="flex flex-wrap gap-x-3 gap-y-2 justify-center px-2" style={{ maxWidth: '300px' }}>
                 {showItems.map(({ type, id, amount }) => (
                   <div key={`${type}-${id}`} className="flex items-center flex-col gap-0.5" style={{ minWidth: '40px' }}>
-                    <ItemIcon type={type} itemId={String(id)} amount={Math.abs(amount)} size={8} eventData={eventData} iconData={iconData} />
+                    <ItemIcon type={type} itemId={String(id)} amount={Math.abs(amount)} hideAmount size={8} eventData={eventData} iconData={iconData} />
                     <span className={`text-xs font-bold ${amount < 0 ? 'text-red-500 dark:text-red-400' : 'text-neutral-700 dark:text-neutral-200'}`}>{Math.round(amount).toLocaleString()}</span>
                   </div>
                 ))}
@@ -186,13 +191,9 @@ export const FloatingCurrencyStatus = ({
           >
             <div className="flex justify-between items-center p-3 sm:p-4 border-b dark:border-neutral-700 ">
               <h2 className="text-base sm:text-lg font-bold text-neutral-800 dark:text-neutral-100">{t('ui.currencyStatusTitle')}</h2>
-              <button
-                onClick={() => setIsExpanded(false)}
-                className="p-1 text-neutral-500 hover:text-red-500 dark:text-neutral-400 dark:hover:text-red-400 transition-colors rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-700"
-                aria-label="Close"
-              >
+              <IconButton onClick={() => setIsExpanded(false)} label={t_ui('close')} size="md">
                 <IoMdClose size={20} />
-              </button>
+              </IconButton>
             </div>
 
             <div className="grow min-h-0 overflow-y-auto overscroll-contain p-4 md:p-6">

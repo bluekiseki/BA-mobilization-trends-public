@@ -20,9 +20,13 @@ import { BasicStatsTab } from './BasicStatsTab';
 import { SkillsTab } from './SkillsTab';
 import { EquipmentTab } from './EquipmentTab';
 import { PotentialTab } from './PotentialTab';
+import { EngraveTab } from './EngraveTab';
+import { ENGRAVE_EX_LIMIT_BREAK } from '~/data/engraveData';
+import { engraveMaxOf, exMaxLevelOf, lacksExLimitBreak } from '~/utils/student/engrave';
 import { AffectionTab } from './FaverTab';
+import { AltOutfitBonds } from './AltOutfitBonds';
 import StudentSearchDropdown from '~/components/student/StudentSearchDropdown';
-import { MAX_LEVEL, uwMaxLevelMap } from '../../utils/student/const';
+import { getAffectionLimit, MAX_LEVEL, uwMaxLevelMap } from '../../utils/student/const';
 
 // Icons
 import { FiChevronsUp, FiTarget, FiTrash2, FiX, FiSearch, FiChevronsDown, FiHelpCircle, FiInfo, FiPlus } from 'react-icons/fi';
@@ -52,7 +56,10 @@ import {
   type RaidPlanSkills,
 } from '~/utils/raidPlanGoals';
 import { formatSkills } from '~/components/student/StudentGridCard';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { localeLink } from '~/utils/localeLink';
+import { IconButton } from '~/components/ui/IconButton';
+import { Button } from '~/components/ui/Button';
 
 // --- Types ---
 interface StudentGrowthPlanCardProps {
@@ -100,17 +107,15 @@ function FinalGoalDeadlineRowCard({ schedule, contentItems, onChange }: FinalGoa
 
   return (
     <div className="flex items-center gap-1.5">
-      <div className="flex rounded border border-neutral-200 dark:border-neutral-700 overflow-hidden text-[10px] shrink-0">
-        {(['event', 'date'] as const).map((m) => (
-          <button
-            key={m}
-            onClick={() => handleSwitchMode(m)}
-            className={`px-1.5 py-0.5 transition-colors ${mode === m ? 'bg-blue-600 dark:bg-blue-500 text-white' : 'bg-white dark:bg-neutral-900 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800'}`}
-          >
-            {m === 'event' ? tg('resources:elephCard.contentMode') : tg('ui:date')}
-          </button>
-        ))}
-      </div>
+      <SegmentedToggle
+        options={[
+          { value: 'event', label: tg('resources:elephCard.contentMode') },
+          { value: 'date', label: tg('ui:date') },
+        ]}
+        value={mode}
+        onChange={handleSwitchMode}
+        size="xs"
+      />
       {mode === 'event' ? (
         <ContentSelect
           className="min-w-0 flex-1"
@@ -170,22 +175,20 @@ function PendingGoalRowCard({ minStar, maxStar, defaultStar, defaultUw, contentI
             </button>
           ))}
         </div>
-        <button onClick={onCancel} className="text-neutral-300 hover:text-red-500 dark:text-neutral-600 dark:hover:text-red-400 transition-colors shrink-0">
+        <IconButton onClick={onCancel} label={tg('ui:cancel')} variant="danger" size="xs">
           <FiTrash2 size={11} />
-        </button>
+        </IconButton>
       </div>
       <div className="flex items-center gap-1.5">
-        <div className="flex rounded border border-neutral-200 dark:border-neutral-700 overflow-hidden text-[10px] shrink-0">
-          {(['event', 'date'] as const).map((m) => (
-            <button
-              key={m}
-              onClick={() => setMode(m)}
-              className={`px-1.5 py-0.5 transition-colors ${mode === m ? 'bg-blue-600 dark:bg-blue-500 text-white' : 'bg-white dark:bg-neutral-900 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800'}`}
-            >
-              {m === 'event' ? tg('resources:elephCard.contentMode') : tg('ui:date')}
-            </button>
-          ))}
-        </div>
+        <SegmentedToggle
+          options={[
+            { value: 'event', label: tg('resources:elephCard.contentMode') },
+            { value: 'date', label: tg('ui:date') },
+          ]}
+          value={mode}
+          onChange={setMode}
+          size="xs"
+        />
         {mode === 'event' ? (
           <ContentSelect
             className="min-w-0 flex-1"
@@ -243,28 +246,24 @@ function GoalRowCard({ goal, visibleSVs, contentItems, starBtnCls, onUpdate, onR
             </button>
           ))}
         </div>
-        <button onClick={onRemove} className="text-neutral-300 hover:text-red-500 dark:text-neutral-600 dark:hover:text-red-400 transition-colors shrink-0">
+        <IconButton onClick={onRemove} label={tg('ui:delete')} variant="danger" size="xs">
           <FiTrash2 size={11} />
-        </button>
+        </IconButton>
       </div>
       <div className="flex items-center gap-1.5">
-        <div className="flex rounded border border-neutral-200 dark:border-neutral-700 overflow-hidden text-[10px] shrink-0">
-          {(['event', 'date'] as const).map((m) => (
-            <button
-              key={m}
-              onClick={() => {
-                setGoalMode(m);
-                if (m === 'event') onUpdate({ date: undefined });
-                else onUpdate({ contentRef: undefined });
-              }}
-              className={`px-1.5 py-0.5 transition-colors ${
-                goalMode === m ? 'bg-blue-600 dark:bg-blue-500 text-white' : 'bg-white dark:bg-neutral-900 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800'
-              }`}
-            >
-              {m === 'event' ? tg('resources:elephCard.contentMode') : tg('ui:date')}
-            </button>
-          ))}
-        </div>
+        <SegmentedToggle
+          options={[
+            { value: 'event', label: tg('resources:elephCard.contentMode') },
+            { value: 'date', label: tg('ui:date') },
+          ]}
+          value={goalMode}
+          onChange={(m) => {
+            setGoalMode(m);
+            if (m === 'event') onUpdate({ date: undefined });
+            else onUpdate({ contentRef: undefined });
+          }}
+          size="xs"
+        />
         {goalMode === 'event' ? (
           <ContentSelect
             className="min-w-0 flex-1"
@@ -392,7 +391,7 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
           update('target.affection', Math.max(plan.target.affection, 50));
           update('target.gear', 2);
         } else if (section === 'skills') {
-          update('target.ex', 5);
+          update('target.ex', exMaxLevelOf(plan.studentId));
           update('target.normal', 10);
           update('target.passive', 10);
           update('target.sub', 10);
@@ -400,6 +399,8 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
           update('target.equipment', [10, 10, 10]);
         } else if (section === 'potential') {
           update('target.potential', { hp: 25, atk: 25, heal: 25 });
+        } else if (section === 'engrave') {
+          update('target.engrave', engraveMaxOf(plan.studentId));
         } else if (section === 'affection') {
           update('target.affection', Math.max(plan.target.affection, 50));
         }
@@ -421,6 +422,8 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
           update('target.equipment', [...plan.current.equipment]);
         } else if (section === 'potential') {
           update('target.potential', { ...plan.current.potential });
+        } else if (section === 'engrave') {
+          update('target.engrave', plan.current.engrave ?? 0);
         } else if (section === 'affection') {
           update('target.affection', plan.current.affection);
         }
@@ -437,7 +440,7 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
           });
         } else if (section === 'skills') {
           sides.forEach((t) => {
-            update(`${t}.ex`, 5);
+            update(`${t}.ex`, exMaxLevelOf(plan.studentId));
             update(`${t}.normal`, 10);
             update(`${t}.passive`, 10);
             update(`${t}.sub`, 10);
@@ -446,6 +449,8 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
           sides.forEach((t) => update(`${t}.equipment`, [10, 10, 10]));
         } else if (section === 'potential') {
           sides.forEach((t) => update(`${t}.potential`, { hp: 25, atk: 25, heal: 25 }));
+        } else if (section === 'engrave') {
+          sides.forEach((t) => update(`${t}.engrave`, engraveMaxOf(plan.studentId)));
         } else if (section === 'affection') {
           sides.forEach((t) => update(`${t}.affection`, Math.max(plan[t].affection, 50)));
         }
@@ -471,6 +476,8 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
           sides.forEach((t) => update(`${t}.equipment`, [0, 0, 0]));
         } else if (section === 'potential') {
           sides.forEach((t) => update(`${t}.potential`, { hp: 0, atk: 0, heal: 0 }));
+        } else if (section === 'engrave') {
+          sides.forEach((t) => update(`${t}.engrave`, 0));
         } else if (section === 'affection') {
           sides.forEach((t) => update(`${t}.affection`, 1));
         }
@@ -480,7 +487,7 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
 
   const handleGlobalAction = (action: 'min' | 'targetMax' | 'max' | 'reset') => {
     const queue: [string, unknown][] = [];
-    (['stats', 'skills', 'equipment', 'potential', 'affection'] as const).forEach((section) => {
+    (['stats', 'skills', 'equipment', 'potential', 'engrave', 'affection'] as const).forEach((section) => {
       const actions = generateActions(section, queue);
       if (action === 'min') actions.onFullReset();
       if (action === 'targetMax') actions.onTargetMax();
@@ -493,6 +500,9 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
   const UNLOCK_LEVELS = [1, 10, 20];
 
   const warnings = {
+    // Skills: EX level past the normal cap without the deep consultation step that raises it
+    skills: lacksExLimitBreak(plan.target) || lacksExLimitBreak(plan.current),
+
     // Equipment: Case where tier exists but level is insufficient for either (Target OR Current)
     equipment:
       plan.target.equipment.some((tier, i) => {
@@ -517,9 +527,9 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
     skills: same([plan.current.ex, plan.current.normal, plan.current.passive, plan.current.sub], [plan.target.ex, plan.target.normal, plan.target.passive, plan.target.sub]),
     eq: same(plan.current.equipment, plan.target.equipment),
     pot: same(plan.current.potential, plan.target.potential),
+    engrave: same(plan.current.engrave ?? 0, plan.target.engrave ?? 0),
     affection: same(plan.current.affection, plan.target.affection),
   };
-  const formatSkill = (val: number, max: number) => (val === max ? 'M' : val);
   const summaries = {
     stats: {
       // Return JSX instead of a string
@@ -543,8 +553,8 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
       ),
     },
     skills: {
-      cur: currentLocked ? '-' : `${formatSkill(plan.current.ex, 5)}${formatSkill(plan.current.normal, 10)}${formatSkill(plan.current.passive, 10)}${formatSkill(plan.current.sub, 10)}`,
-      tar: `${formatSkill(plan.target.ex, 5)}${formatSkill(plan.target.normal, 10)}${formatSkill(plan.target.passive, 10)}${formatSkill(plan.target.sub, 10)}`,
+      cur: currentLocked ? '-' : formatSkills(plan.current, plan.studentId),
+      tar: formatSkills(plan.target, plan.studentId),
     },
     eq: { cur: currentLocked ? '-' : `T${plan.current.equipment.join('/')}`, tar: `T${plan.target.equipment.join('/')}` },
     pot: {
@@ -598,30 +608,21 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
 
   // The pieces of the card: laid out as one card in the planners, and as a plain page section when embedded
   const recruitToggle = plan.studentId !== null && (
-    <div className="flex items-center overflow-hidden rounded border border-neutral-200 dark:border-neutral-700 divide-x divide-neutral-200 dark:divide-neutral-700 text-[10px] font-bold">
-      {([true, false] as const).map((recruited) => (
-        <button
-          key={String(recruited)}
-          type="button"
-          aria-pressed={currentLocked !== recruited}
-          onClick={() => handleRecruitedChange(recruited)}
-          className={`px-2 py-0.5 transition-colors ${currentLocked !== recruited ? 'bg-blue-600 text-white dark:bg-blue-500' : 'bg-white text-neutral-500 hover:bg-neutral-100 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-700'}`}
-        >
-          {recruited ? t('growthCard.recruited') : t('growthCard.unrecruited')}
-        </button>
-      ))}
-    </div>
+    <SegmentedToggle
+      options={[
+        { value: true, label: t('growthCard.recruited') },
+        { value: false, label: t('growthCard.unrecruited') },
+      ]}
+      value={!currentLocked}
+      onChange={handleRecruitedChange}
+      size="xs"
+    />
   );
   const formSwitch = alternateFormId !== undefined && displayStudentInfo && (
-    <button
-      type="button"
-      onClick={() => setDisplayFormId(alternateFormId)}
-      aria-label={t('growthCard.switchCombatStyle', { name: allStudents[alternateFormId]?.Name ?? '' })}
-      className="mt-2 inline-flex items-center gap-1.5 rounded border border-neutral-200 bg-white px-2 py-1 text-[11px] text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
-    >
+    <Button onClick={() => setDisplayFormId(alternateFormId)} aria-label={t('growthCard.switchCombatStyle', { name: allStudents[alternateFormId]?.Name ?? '' })} className="mt-2">
       <span>{t('growthCard.switchForm')}</span>
       <SheetIcon sheet="student" id={alternateFormId} alt="" className="h-5 w-5 rounded-full" />
-    </button>
+    </Button>
   );
   const notes = (
     <>
@@ -724,6 +725,8 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
             targetSummary={summaries.skills.tar}
             unchanged={unchanged.skills}
             {...generateActions('skills')}
+            isWarning={warnings.skills}
+            warningText={t('skillsTab.exLimitBreakTarget', { level: ENGRAVE_EX_LIMIT_BREAK })}
           >
             <SkillsTab
               plan={plan}
@@ -765,6 +768,18 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
           </GrowthAccordion>
 
           <GrowthAccordion
+            title={t('game:engrave')}
+            isOpen={!!openSections.engrave}
+            onToggle={() => toggleSection('engrave')}
+            currentSummary={currentLocked ? '-' : (plan.current.engrave ?? 0)}
+            targetSummary={plan.target.engrave ?? 0}
+            unchanged={unchanged.engrave}
+            {...generateActions('engrave')}
+          >
+            <EngraveTab plan={plan} studentInfo={studentInfo} iconData={iconData} eventData={eventData} currentLocked={currentLocked} currentReadOnly={currentReadOnly} />
+          </GrowthAccordion>
+
+          <GrowthAccordion
             title={t('game:affection')}
             isOpen={!!openSections.affection}
             onToggle={() => toggleSection('affection')}
@@ -784,6 +799,19 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
                 currentLocked={currentLocked}
                 currentReadOnly={currentReadOnly}
                 compactCraftNodes
+                showStatGain={false}
+                affectionLimit={getAffectionLimit(plan.target.star, plan.target.uw)}
+                outfitBonds={(giftOptions) => (
+                  <AltOutfitBonds
+                    plan={plan}
+                    allStudents={allStudents}
+                    eventData={eventData}
+                    iconData={iconData}
+                    giftOptions={giftOptions}
+                    currentReadOnly={currentReadOnly}
+                    onSelfChange={(field, value) => handlePlanChange(field, value, true)}
+                  />
+                )}
               />
             ) : (
               <div className="p-6 text-center text-xs text-neutral-400">Loading Affection Data...</div>
@@ -834,7 +862,7 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
                           {/* The highest star among the intermediate goals, to tell at a glance how far they go */}
                           <StarRating n={Math.max(...[...goals, ...planGoals].map((goal) => getStarValue(goal.targetStar, goal.targetUw)))} size={16} />
                           {highestEquipment && <span>{`T${highestEquipment.join('/')}`}</span>}
-                          {highestSkills && <span>{formatSkills(highestSkills)}</span>}
+                          {highestSkills && <span>{formatSkills(highestSkills, plan.studentId)}</span>}
                         </>
                       )}
                     </span>
@@ -1066,9 +1094,9 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
             className="inline-flex items-center gap-1.5 bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 border border-neutral-200 dark:border-neutral-700 px-2.5 py-1 rounded-full text-[11px] shadow-sm"
           >
             <span className="truncate max-w-30">{sortedEvents.find((e) => e.id === id)?.name || id}</span>
-            <button onClick={() => toggleEventInclusion(plan.uuid, id)} className="text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full p-0.5 transition-colors">
+            <IconButton onClick={() => toggleEventInclusion(plan.uuid, id)} label={t_ui('close')} size="xs">
               <FiX size={10} />
-            </button>
+            </IconButton>
           </span>
         ))}
       </div>
@@ -1110,20 +1138,21 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
           ) : (
             <div className="flex items-center gap-2">
               {/* Delete Button (Yellow/Amber) */}
-              <button
+              <IconButton
                 onClick={() => {
                   // if (confirm(t('common.confirmRemove')))
                   removePlan(plan.uuid);
                 }}
-                className="w-5 h-5 rounded-full bg-[#FF5F57] hover:bg-[#FF5F57]/80 flex items-center justify-center text-white transition-colors "
-                title={t('common.remove')}
+                label={t('common.remove')}
+                variant="danger"
+                size="xs"
               >
                 <FiTrash2 size={11} strokeWidth={2.5} />
-              </button>
+              </IconButton>
               {/* Close Button (Red) */}
-              <button onClick={onClose} className="w-5 h-5 rounded-full bg-[#FEBC2E] hover:bg-[#FEBC2E]/80 flex items-center justify-center text-[#926600] transition-colors " title={t_ui('close')}>
+              <IconButton onClick={onClose} label={t_ui('close')} size="xs">
                 <FiX size={11} strokeWidth={2.5} />
-              </button>
+              </IconButton>
             </div>
           )}
 

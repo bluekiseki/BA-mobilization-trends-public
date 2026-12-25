@@ -19,7 +19,7 @@ const formatAp = (ap: number, locale: string) => ap.toLocaleString(locale, { max
  */
 export function ItemDropList({ rows, pending, getTitle }: { rows: EventItemSources[]; pending: boolean; getTitle: (item: ScheduleItemV2) => string }) {
   const monthDay = useScheduleMonthDay();
-  const { t, i18n } = useTranslation(['planner', 'game']);
+  const { t, i18n } = useTranslation(['planner', 'game', 'ui']);
   const { t: t_ui } = useTranslation('ui');
   const kindText = (kind: ItemSourceKind) => {
     const name = renderSourceLabel(kind.label, t, (key) => key);
@@ -27,8 +27,11 @@ export function ItemDropList({ rows, pending, getTitle }: { rows: EventItemSourc
     const { minApPerUnit: min, repeatApPerUnit: repeat } = kind;
     if (min !== null) {
       // A range when the early runs are clearly cheaper than the endless repeat.
-      const range = repeat !== null && repeat > min * 1.01 ? `${formatAp(min, i18n.language)}~${formatAp(repeat, i18n.language)}` : formatAp(repeat ?? min, i18n.language);
-      parts.push(t('ui.resourceEfficiencyApPerItem', { ap: `${kind.isApproximated ? '≈' : ''}${range}` }));
+      const low = formatAp(min, i18n.language);
+      const high = formatAp(repeat ?? min, i18n.language);
+      const range = repeat !== null && repeat > min * 1.01 && low !== high ? `${low}~${high}` : high;
+      // Credits and the like cost so little AP each that the rate reads 0, which says nothing.
+      if (high !== '0') parts.push(t('ui.resourceEfficiencyApPerItem', { ap: `${kind.isApproximated ? '≈' : ''}${range}` }));
     }
     if (kind.fixedAmount > 0) parts.push(`${t('ui.resourceEfficiencyOneTimeTag')} ×${kind.fixedAmount.toLocaleString(i18n.language, { maximumFractionDigits: 1 })}`);
     return [name, ...parts].join(' ');

@@ -4,10 +4,13 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FaChevronLeft, FaChevronRight, FaSortAmountDown, FaSortAmountUp, FaTimes } from 'react-icons/fa';
 import { RiHeartLine } from 'react-icons/ri';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { GiftAffectionGroups } from '~/components/student/GiftStudentSheet';
 import { type GiftStudentEntry } from '~/utils/student/giftStudents';
 import { StudentAvatar } from '~/features/inventory/components/StudentAvatar';
+import { useDialogKeys } from '~/hooks/useDialogKeys';
+import { IconButton } from '~/components/ui/IconButton';
+import { roundTo } from '~/utils/formatAmount';
 
 interface PerStudentNeed {
   studentId: number;
@@ -26,9 +29,14 @@ interface QuantityEditSheetProps {
   itemKey: string; // identity of the currently-shown item — used to know when to re-focus the input
   label: string;
   description?: string;
-  helperText?: string;
   icon: React.ReactNode;
   value: number;
+  /** What the selected plans need in total. */
+  needed: number;
+  /** Everything expected to come in over the planning period; null while it is not known. */
+  expectedIncome: number | null;
+  /** Names the income together with its period. */
+  incomeLabel: string;
   onChange: (value: number) => void;
   onClose: () => void;
   onPrev?: () => void;
@@ -53,16 +61,27 @@ interface QuantityEditSheetProps {
   expandedLabel?: string;
   expanded?: boolean;
   onExpandChange?: (expanded: boolean) => void;
+  /** Desktop docked width in px (the default for the sheet's content); the left edge can be dragged to change it. */
+  widthPx: number;
+  onWidthChange: (widthPx: number) => void;
+  /** A dialog is open on top: its clicks and Esc belong to it, so they do not close the sheet. */
+  covered?: boolean;
 }
+
+/** Smallest docked sidebar width in px, and the strip of the window kept free so its drag edge stays reachable. */
+const MIN_SHEET_WIDTH = 288;
+const SHEET_EDGE_GAP = 80;
 
 // Mobile: bottom sheet; Desktop: docked sidebar. Buttons navigate between items.
 export function QuantityEditSheet({
   itemKey,
   label,
   description,
-  helperText,
   icon,
   value,
+  needed,
+  expectedIncome,
+  incomeLabel,
   onChange,
   onClose,
   onPrev,
@@ -78,6 +97,9 @@ export function QuantityEditSheet({
   expandedLabel,
   expanded = false,
   onExpandChange,
+  widthPx,
+  onWidthChange,
+  covered = false,
 }: QuantityEditSheetProps) {
   const { t } = useTranslation('planner');
   const { t: t_ui } = useTranslation('ui');
@@ -101,6 +123,33 @@ export function QuantityEditSheet({
     return sortReversed ? sorted.reverse() : sorted;
   }, [perStudentNeeds, sortBy, sortReversed]);
   const panelRef = useRef<HTMLDivElement>(null);
+  const [resizing, setResizing] = useState(false);
+
+  // Drag the left edge of the docked sidebar to resize it. The width is measured from the right edge of the window and
+  // written straight to the --sheet-w variable (one write per frame, no React render); it is committed on release.
+  const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setResizing(true);
+    let width = widthPx;
+    let frame = 0;
+    const onMove = (ev: PointerEvent) => {
+      width = Math.round(Math.min(Math.max(window.innerWidth - ev.clientX, MIN_SHEET_WIDTH), window.innerWidth - SHEET_EDGE_GAP));
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        document.documentElement.style.setProperty('--sheet-w', `${width}px`);
+      });
+    };
+    const onUp = () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setResizing(false);
+      onWidthChange(width);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
 
   useEffect(() => {
     document.getElementById(inputId)?.focus();
@@ -111,24 +160,21 @@ export function QuantityEditSheet({
   // different resource item still just switches editingKey (that click's own handler runs right
   // after this one), it doesn't get stuck closed.
   useEffect(() => {
-    if (expanded) return;
+    if (expanded || covered) return;
     const onPointerDown = (e: MouseEvent) => {
+      // Tooltips opened from the sheet render outside of it.
+      if (e.target instanceof Element && e.target.closest('.rc-tooltip')) return;
       if (panelRef.current && !panelRef.current.contains(e.target as Node)) onClose();
     };
     document.addEventListener('mousedown', onPointerDown);
     return () => document.removeEventListener('mousedown', onPointerDown);
-  }, [expanded, onClose]);
+  }, [expanded, covered, onClose]);
 
   // Esc closes the sheet from anywhere — focus may sit on the grid while browsing items.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (expanded) onExpandChange?.(false);
-      else onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, expanded, onExpandChange]);
+  useDialogKeys(!covered, () => {
+    if (expanded) onExpandChange?.(false);
+    else onClose();
+  });
 
   if (expanded && expandedContent) {
     return (
@@ -148,9 +194,9 @@ export function QuantityEditSheet({
             <div className="min-w-0 flex-1 text-sm font-medium text-neutral-800 dark:text-neutral-100 truncate" title={label}>
               {label}
             </div>
-            <button onClick={onClose} className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 shrink-0" aria-label={t_ui('close')}>
+            <IconButton onClick={onClose} label={t_ui('close')}>
               <FaTimes size={14} />
-            </button>
+            </IconButton>
           </div>
           <div className="flex-1 overflow-y-auto">{expandedContent}</div>
         </div>
@@ -164,59 +210,63 @@ export function QuantityEditSheet({
       <div className="absolute inset-x-0 bottom-0 sm:inset-x-auto sm:right-0 sm:top-14 sm:bottom-0 flex items-end sm:items-stretch justify-center sm:justify-end">
         <div
           ref={panelRef}
-          className={`relative w-full ${
-            projectionSection ? 'sm:w-104' : 'sm:w-80'
-          } transition-[width] duration-200 sm:h-full min-h-[80vh] sm:min-h-0 max-h-[85vh] sm:max-h-none bg-white/90 dark:bg-neutral-900/90 backdrop-blur-sm border-t sm:border-l border-neutral-200 dark:border-neutral-700 rounded-t-xl sm:rounded-none pointer-events-auto flex flex-col`}
+          className={`relative w-full sm:w-(--sheet-w) ${resizing ? '' : 'transition-[width] duration-200'} sm:h-full min-h-[80vh] sm:min-h-0 max-h-[85vh] sm:max-h-none bg-white dark:bg-neutral-900 border-t sm:border-l border-neutral-200 dark:border-neutral-700 rounded-t-xl sm:rounded-none pointer-events-auto flex flex-col`}
         >
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            onPointerDown={startResize}
+            className={`absolute inset-y-0 left-0 z-10 hidden w-1.5 -translate-x-1/2 cursor-col-resize touch-none sm:block hover:bg-blue-400/40 ${resizing ? 'bg-blue-400/40' : ''}`}
+          />
           <div className="p-4 pb-0 shrink-0">
-            <div className="flex items-center gap-3 mb-3">
+            <div className="flex items-center gap-3 mb-2">
               <div className="shrink-0">{icon}</div>
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium text-neutral-800 dark:text-neutral-100 truncate" title={label}>
-                  {label}
-                </div>
-                {helperText && <div className="text-xs text-neutral-400 dark:text-neutral-500">{helperText}</div>}
+              <div className="flex-1 min-w-0 text-sm font-semibold text-neutral-900 dark:text-neutral-100 truncate" title={label}>
+                {label}
               </div>
-              <button onClick={onClose} className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 shrink-0" aria-label={t_ui('close')}>
-                <FaTimes size={14} />
-              </button>
+              <div className="flex shrink-0 items-center">
+                <IconButton onClick={onPrev} disabled={!onPrev} label={t_ui('previous')} size="md">
+                  <FaChevronLeft size={12} />
+                </IconButton>
+                <IconButton onClick={onNext} label={t_ui('next')} size="md">
+                  <FaChevronRight size={12} />
+                </IconButton>
+                <IconButton onClick={onClose} label={t_ui('close')} size="md">
+                  <FaTimes size={14} />
+                </IconButton>
+              </div>
             </div>
 
             {description && <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-3 leading-relaxed">{description}</p>}
 
             <div className="flex items-center gap-2">
-              <button
-                onClick={() => onChange(Math.max(0, value - 1))}
-                className="w-9 h-9 shrink-0 rounded border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800"
-              >
+              <IconButton onClick={() => onChange(Math.max(0, value - 1))} label="-1" variant="outline" size="md">
                 −
-              </button>
-              <CustomNumberInput
+              </IconButton>
+              <PlainNumberInput
                 id={inputId}
                 value={value}
                 min={0}
                 onChange={(v) => onChange(v ?? 0)}
-                className="flex-1 h-9 text-center text-base rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-100 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                aria-label={t('inventory.displayMode.owned')}
+                className="min-w-0 flex-1 h-8 text-center text-base rounded-control border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-1 focus:ring-blue-400"
               />
-              <button
-                onClick={() => onChange(value + 1)}
-                className="w-9 h-9 shrink-0 rounded border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800"
-              >
+              <IconButton onClick={() => onChange(value + 1)} label="+1" variant="outline" size="md">
                 +
-              </button>
+              </IconButton>
             </div>
 
-            <div className="flex items-center justify-between mt-3 pb-3 border-b border-neutral-100 dark:border-neutral-800">
-              <button
-                onClick={onPrev}
-                disabled={!onPrev}
-                className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400 disabled:opacity-30 px-2 py-1.5 rounded border border-neutral-200 dark:border-neutral-700"
-              >
-                <FaChevronLeft size={10} /> {t_ui('previous')}
-              </button>
-              <button onClick={onNext} className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400 px-2 py-1.5 rounded border border-neutral-200 dark:border-neutral-700">
-                {t_ui('next')} <FaChevronRight size={10} />
-              </button>
+            <div className="mt-3 grid grid-cols-2 gap-x-3 border-b border-neutral-200 pb-3 text-[11px] text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
+              <div>
+                {t('equipment.summaryTabTotal')}
+                <div className="text-sm font-bold tabular-nums text-neutral-900 dark:text-neutral-100">{Math.ceil(needed).toLocaleString()}</div>
+              </div>
+              <div>
+                {incomeLabel}
+                <div className="text-sm font-bold tabular-nums text-neutral-900 dark:text-neutral-100">
+                  {expectedIncome === null ? '–' : `+${roundTo(expectedIncome, expectedIncome < 10 ? 1 : 0).toLocaleString()}`}
+                </div>
+              </div>
             </div>
           </div>
 
@@ -255,15 +305,9 @@ export function QuantityEditSheet({
                             {text}
                           </button>
                         ))}
-                        <button
-                          type="button"
-                          onClick={() => setSortReversed((v) => !v)}
-                          title={sortReversed ? t('ui.sortOrderDesc') : t('ui.sortOrderAsc')}
-                          aria-label={sortReversed ? t('ui.sortOrderDesc') : t('ui.sortOrderAsc')}
-                          className="text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200"
-                        >
+                        <IconButton onClick={() => setSortReversed((v) => !v)} label={sortReversed ? t('ui.sortOrderDesc') : t('ui.sortOrderAsc')} size="xs">
                           {sortReversed ? <FaSortAmountUp className="h-3 w-3" /> : <FaSortAmountDown className="h-3 w-3" />}
-                        </button>
+                        </IconButton>
                       </div>
                     )}
                   </div>
@@ -290,8 +334,8 @@ export function QuantityEditSheet({
                             {/* The dated steps keep their date and event in one column and the amounts in the next, line for line */}
                             {s.dated && s.dated.length > 0 && (
                               <td className="py-1.5 pr-3 text-right text-neutral-400 dark:text-neutral-500 whitespace-nowrap">
-                                {s.dated.map((step) => (
-                                  <div key={step.date}>
+                                {s.dated.map((step, index) => (
+                                  <div key={index}>
                                     {step.date}
                                     {step.label ? ` ${step.label}` : ''}
                                   </div>
@@ -300,8 +344,8 @@ export function QuantityEditSheet({
                               </td>
                             )}
                             <td colSpan={s.dated && s.dated.length > 0 ? 1 : 2} className="py-1.5 text-right font-mono text-neutral-500 dark:text-neutral-400 whitespace-nowrap">
-                              {s.dated?.map((step) => (
-                                <div key={step.date}>{step.amount.toLocaleString()}</div>
+                              {s.dated?.map((step, index) => (
+                                <div key={index}>{step.amount.toLocaleString()}</div>
                               ))}
                               {(restOf(s) > 0 || !s.dated?.length) && <div>{Math.max(restOf(s), 0).toLocaleString()}</div>}
                             </td>

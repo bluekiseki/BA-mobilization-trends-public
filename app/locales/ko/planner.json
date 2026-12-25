@@ -370,6 +370,8 @@
     "highAreaFirst": "9~12 지역 우선",
     "highAreaFirstHint": "9~12 지역을 먼저 돌려 부산물로 나오는 최상급 오파츠를 챙기고, 부족한 만큼만 나머지 지역으로 채웁니다.",
     "material": "재료",
+    "collectible": "수집품",
+    "box": "상자",
     "furniture": "가구",
     "owned": "보유량",
     "totalConsumption": "총 소모",
@@ -654,8 +656,8 @@
       "equipment3": "장비 3",
       "acquiredDate": "획득일",
       "useEligma": "엘리그마 사용",
-      "eligmaPrice": "엘리그마 가격",
-      "eligmaStock": "엘리그마 재고"
+      "eligmaPrice": "엘레프 단가",
+      "eligmaStock": "엘레프 구매 가능 수량"
     },
     "messages": {
       "deleteConfirm": "이 계획을 삭제하시겠습니까?",
@@ -746,7 +748,8 @@
       "schedule": "스케줄",
       "craftingNeeded": "필요 제조 횟수",
       "lowTierConversion": "하위 재료 변환",
-      "toFillDeficit": "부족분을 채우려면"
+      "toFillDeficit": "부족분을 채우려면",
+      "statGain": "인연 스탯"
     },
     "labels": {
       "current": "현재 레벨",
@@ -824,6 +827,35 @@
       "credit": "크레딧",
       "time": "소요 시간",
       "hours": "{{hours}}시간"
+    },
+    "outfits": {
+      "joint": "다른 의상과 함께 계산",
+      "jointHint": "보유 선물을 이 학생과 다른 의상에 나눠 목표까지 채우는 경험치가 최대가 되도록 배분합니다.",
+      "allocation": "선물 비교",
+      "covered": "채운 경험치",
+      "section": "인연 스탯과 의상"
+    },
+    "statPlanner": {
+      "order": "효율 경로",
+      "orderHint": "경험치 대비 스탯을 가장 효율적으로 올리는 경로입니다.",
+      "total": "누적 스탯",
+      "gain": "증가",
+      "efficiency": "효율",
+      "finalGain": "최종 증가",
+      "finalGainHelp": "최종 스탯 = (기본 + 장비 + 애용품 + 능력개방 + 인연 + 다른 의상 인연 + 고유무기) × (1 + % 보너스)\n기본은 레벨과 성급, % 보너스는 장비·애용품의 % 수치입니다. 인연 외의 성장은 목표값으로 계산합니다.\n각 값을 누르면 그 줄의 숫자로 된 식이 보입니다.",
+      "before": "현재 인연",
+      "after": "이 단계",
+      "parts": {
+        "base": "기본",
+        "equipment": "장비",
+        "gear": "애용품",
+        "potential": "능력개방",
+        "engrave": "심층상담",
+        "bond": "인연",
+        "altBond": "다른 의상 인연",
+        "passive": "패시브",
+        "weapon": "고유무기"
+      }
     }
   },
   "potentialTab": {
@@ -833,7 +865,21 @@
     "reqCurrent": "현재: 학생 Lv.90 및 고유무기 장착 필요",
     "reqTarget": "목표: 학생 Lv.90 및 고유무기 장착 필요"
   },
+  "engraveTab": {
+    "level": "완료 단계",
+    "stats": {
+      "healRate": "주는 회복효과 강화율",
+      "synergyDamage": "동일 공격타입 아군 대미지량",
+      "streetDamage": "시가전 대미지량",
+      "outdoorDamage": "야외전 대미지량",
+      "indoorDamage": "실내전 대미지량",
+      "resistReduction": "받는 반감 대미지 경감",
+      "coverReduction": "소환한 엄폐물의 받는 대미지 경감"
+    }
+  },
   "skillsTab": {
+    "exLimitBreakCurrent": "현재: EX Lv.6은 심층상담 {{level}}단계를 완료해야 올릴 수 있습니다.",
+    "exLimitBreakTarget": "목표: EX Lv.6은 심층상담 {{level}}단계를 완료해야 올릴 수 있습니다.",
     "gearNormalHint": "애용품 T2 + 호감도 랭크 20이 이 스킬을 강화합니다.",
     "setGearGoal": "목표로 설정"
   },
@@ -870,9 +916,9 @@
     "affectionRank": "인연 랭크:",
     "growthOptionsTitle": "성장 옵션",
     "useEligmaForRankUp": "★ 랭크 해방에 엘리그마 사용",
-    "currentElephPrice": "현재 엘리그마 가격:",
-    "purchasableEleph": "구매 가능 엘리그마:",
-    "ownedEleph": "보유 엘리그마",
+    "currentElephPrice": "현재 엘레프 단가:",
+    "purchasableEleph": "구매 가능 엘레프:",
+    "ownedEleph": "보유 엘레프",
     "affectionWarning": "현재 성급의 인연 랭크 최대치는 {{limit}}입니다.",
     "uwLevel": "고유무기 레벨",
     "gearReqAffection": "호감도 랭크 {{rank}}+ 필요"
@@ -1090,7 +1136,7 @@
     "selectFocusStudents": "관심 학생 선택",
     "ownedEquipment": "보유 장비",
     "universalBlueprint": "만능 설계도",
-    "elephStudents": "엘리그마:",
+    "elephStudents": "엘레프:",
     "hardModeAggressive": "하드 탐욕적",
     "hardModeOptimized": "하드 우선",
     "hardModeManual": "수동",
@@ -1262,7 +1308,7 @@
       "feat3_title": "결과 예측",
       "feat3_desc": "설정한 전략을 바탕으로 시뮬레이션을 돌려 성공 확률과 파산 위험을 분석합니다.",
       "feat4_title": "결과 확인",
-      "feat4_desc": "타임라인 차트에서 잔액 추이를 확인하고, 학생 카드를 클릭하면 엘리프 분포를 볼 수 있습니다.",
+      "feat4_desc": "타임라인 차트에서 잔액 추이를 확인하고, 학생 카드를 클릭하면 엘레프 분포를 볼 수 있습니다.",
       "notes": {
         "title": "참고사항 및 가정",
         "note1_pre": "본 웹페이지는 BETA 버전이며, 다음의 ",
@@ -1270,7 +1316,7 @@
         "note1_post": "를 참조하여 제작되었습니다. 아직 불안정한 부분이 있을 수 있으므로 저 스프레드시트 사용을 권장합니다.",
         "note2": "대결전 티켓은 유효기간이 무제한이라고 가정합니다.",
         "note3": "대결전 보상 중 기간제 10연차 모집 티켓은 GMT+9 기준 익일 0시에 지급되는 것이 맞으나, 그 시점에는 이미 신규 모집이 열린 후라 해당 모집을 열린 직후에 돌린다면 그 모집에 사용하지 못하는 문제가 있습니다. 이에 본 플래너에서는 해당 티켓만 대결전 종료와 동시에 GMT+9 기준 당일 11:00에 획득한다고 가정합니다. 청휘석 보상은 이와 별개로 대결전의 마지막 날에 획득한다고 가정합니다.",
-        "note4": "점검 보상, 일부 스토리, 전술대항전 초기화, 모모톡, 도전과제 등으로 얻는 청휘석은 반영되지 않습니다. 대신 실제 수급량과 엇비슷하게 맞추기 위해 기본적으로 '월 1,200개'의 추가 수급이 있다고 가정합니다.",
+        "note4": "점검 보상, 일부 스토리, 전술 대회 초기화, 모모톡, 도전과제 등으로 얻는 청휘석은 반영되지 않습니다. 대신 실제 수급량과 엇비슷하게 맞추기 위해 기본적으로 '월 1,200개'의 추가 수급이 있다고 가정합니다.",
         "note5": "모든 이벤트의 청휘석 소모 및 획득은 이벤트 첫날에 이루어진다고 가정합니다.",
         "note6": "총력전 및 대결전의 청휘석 획득은 해당 기간의 마지막 날에 이루어진다고 가정합니다.",
         "note7": "수급 데이터가 있는 이벤트는 1회당 수급량(스프레드시트 수동 추출)이 반영되어 있으며, 데이터가 없는 이벤트는 1,800개를 기본값으로 반영합니다.",
@@ -1338,7 +1384,7 @@
         "items": {
           "mission": "일일/주간 미션",
           "arona": "아로나 출석 보너스",
-          "pvp": "전술대회 (PvP)",
+          "pvp": "전술 대회 (PvP)",
           "monthly": "청휘석 패키지",
           "raid_elim": "총력전/대결전",
           "mainstory": "메인스토리",
@@ -1358,7 +1404,7 @@
         "monthly_card": "월간 청휘석 패키지",
         "half_monthly_card": "하프 월간 청휘석 패키지",
         "extra_placeholder": "추가",
-        "pvp_ranking": "전술대항전 순위",
+        "pvp_ranking": "전술 대회 순위",
         "pvp_rank_format": "In {{rank}}위 ({{amount}}/일)",
         "raid_rank": {
           "platinum": "플래티넘",
@@ -1496,16 +1542,16 @@
         "no_data": "데이터가 없습니다."
       },
       "student_stats": {
-        "title": "학생별 획득 및 엘리프 예측",
+        "title": "학생별 획득 및 엘레프 예측",
         "rate_obtain": "획득률",
-        "avg_eleph": "평균 엘리프",
+        "avg_eleph": "평균 엘레프",
         "collapse": "접기 ▲",
         "expand": "분포 보기 ▼"
       },
       "search_placeholder": "이름으로 검색...",
       "non_pickup_badge": "비모집",
       "rate_obtain_label": "획득률",
-      "eleph_distribution_label": "엘리프 획득 분포",
+      "eleph_distribution_label": "엘레프 획득 분포",
       "probability_unit": "확률",
       "median_label": "P50 중앙값",
       "pessimistic_label": "P90 비관",
@@ -2053,6 +2099,18 @@
     "progressDeduplicateRejected": "학생 화면이 아닌 프레임 {{rejected}}개 제외 · 중복 검사 {{current}}/{{total}}",
     "progressAnalyzingFrame": "프레임 분석 {{current}}/{{total}}",
     "progressAnalyzingImage": "스크린샷 분석 {{current}}/{{total}}",
+    "uploadTitle": "학생 프로필 스크린샷 또는 녹화 영상",
+    "shareHint": "게임 창을 공유한 뒤 학생 프로필 화면에서 학생마다 잠시 멈췄다가 넘기면 실시간으로 인식합니다.",
+    "liveWaiting": "학생 프로필 화면 대기 중",
+    "liveMoving": "넘기는 중",
+    "liveSettling": "화면 고정 확인 중",
+    "liveRecognizing": "인식 중",
+    "liveCaptured": "캡처 완료",
+    "liveQueued": "대기",
+    "liveUnmatched": "인식 실패",
+    "liveNotStudent": "학생 프로필 화면이 아님",
+    "liveCount": "인식 {{recognized}}명 · 실패 {{unmatched}}건 · 대기 {{queued}}장",
+    "liveLowResolution": "캡처 해상도가 낮습니다 ({{width}}×{{height}}). 게임 창을 키운 뒤 다시 공유하면 인식이 잘 됩니다.",
     "resultsTitle": "인식된 학생",
     "resultsCount": "{{count}}명 인식됨",
     "reviewListLabel": "인식된 학생 목록",
@@ -2068,7 +2126,6 @@
       "excluded": "제외됨",
       "unrecognized": "인식되지 않음"
     },
-    "confirmShortcutHint": "단축키: Shift+Enter",
     "expandList": "목록 펼치기",
     "collapseList": "목록 접기",
     "notRecognized": "인식되지 않음",
@@ -2078,11 +2135,13 @@
   "inventory": {
     "backToInventory": "인벤토리로 돌아가기",
     "title": "인벤토리",
-    "description": "보유 중인 모든 재화를 한눈에 보고, 앞으로의 재화 수급 예상과 성장 계획 대비 부족량을 확인하세요.",
+    "settings": "인벤토리 설정",
+    "description": "보유 중인 재화를 확인하고 계획하며, 미래를 예측합니다.",
     "sortByType": "유형+ID",
     "toggleAdvancedFilters": "고급 필터",
     "targetComparison": "목표 대비 표시",
     "onlyOwned": "1개 이상 표시",
+    "expectedIncomeWithin": "수급 예상 ({{period}})",
     "includeExpectedIncome": "예정 수입 포함",
     "includeExpectedIncomeTooltip": "보유량에 미래시 끝까지의 예정 수입(이벤트·총력전·대결전 등)을 더해 차이·부족량을 계산합니다. 수입 설정은 아이템 상세에서 바꿀 수 있습니다.",
     "selectPlans": "관심 학생 ({{selected}}/{{total}})",
@@ -2092,6 +2151,7 @@
     "allUsersHeading": "성장에 필요한 학생 — 전체 ({{count}})",
     "neededForGrowthLabel": "성장에 필요한 학생",
     "noUsersForGrowth": "이 재화가 성장에 필요한 학생이 없습니다.",
+    "ownedWithIncome": "보유+예정",
     "displayMode": {
       "owned": "보유량",
       "needed": "목표량",
@@ -2108,6 +2168,7 @@
     },
     "helperShowOwned": "보유 {{owned}} / 필요 {{needed}}",
     "uwSummaryTooltip": "무기 유형 보너스 포함 · 모든 등급 합산",
+    "affectionSummaryTooltip": "선택한 학생들에게 목표까지 채우는 경험치가 최대가 되도록 선물 배분 · 목표 초과분 제외",
     "autoIncome": {
       "open": "이벤트 자동 계산",
       "title": "이벤트 수입 자동 계산",
@@ -2119,7 +2180,7 @@
       "bonus": "보너스: 육성 계획에 있는 학생 + 이벤트 시작 전에 열리는 배너에서 가챠 계획에 넣은 학생 (뽑을 확률과 관계없이 포함)",
       "premiumGift": "고급 선물",
       "pyroRefills": "청휘석 충전",
-      "defaultsNote": "청휘석 충전·전술대항전 횟수는 이벤트가 열리는 주의 수급 예상 주간 설정을 따르며, 위 값은 기본값입니다.",
+      "defaultsNote": "청휘석 충전·전술 대회 횟수는 이벤트가 열리는 주의 수급 예상 주간 설정을 따르며, 위 값은 기본값입니다.",
       "fixedOnlyNote": "상점만: 체크한 상점 아이템을 가장 적은 AP로 사고 빠집니다. 남은 AP는 캠페인 2배에 쓰는 것으로 봅니다.",
       "strategyNote": "배포 학생이 있는 이벤트는 반복 파밍, 나머지는 상점만이 기본 전략입니다. 반복 파밍의 목표 재화는 이벤트 플래너와 같은 기본값(학생 엘레프 → 엘리그마 → 학생)입니다.",
       "boughtOut": "구매 완료",
@@ -2179,13 +2240,14 @@
       "hard": "하드",
       "credit": "특별의뢰 크레딧",
       "report": "특별의뢰 보고서",
+      "relay": "가상적성시험",
       "none": "사용 안 함"
     },
     "supply": "AP 공급",
     "eventAp": "이벤트",
     "shortfall": "AP {{ap}} 부족",
     "carry": "AP {{ap}} 남음",
-    "pvpBuy": "전술대항전 AP 구매",
+    "pvpBuy": "전술 대회 AP 구매",
     "coins": "획득 {{income}} · 사용 {{spend}}",
     "noIncome": "이 주에 예상되는 수입이 없습니다.",
     "weekNote": "주는 점검일부터 시작합니다. 오늘 AP는 현재 시각부터 남은 시간에 비례해 추정합니다. 이벤트 AP를 먼저 빼고 남은 AP로 파밍하며, 부족분은 다음 주로 넘어갑니다. 캠페인 2·3배를 반영합니다.",
@@ -2202,6 +2264,12 @@
       "even": "균등 배분",
       "shortage": "부족한 것 우선"
     },
+    "relayOrder": {
+      "label": "2배가 겹칠 때",
+      "first": "가상적성시험 우선",
+      "last": "노멀·하드 우선"
+    },
+    "relayHint": "‘2배 우선’에서 가상적성시험 2배 기간에 남은 AP를 씁니다. 부족한 것 우선은 목표에 모자란 심층상담 재료의 색상을 먼저 돕니다. 마지막 웨이브까지 클리어한 기댓값입니다.",
     "dungeonHint": "매일 티켓을 최고 난이도에 모두 씁니다. 균등 배분은 종류마다 같은 수로 나누고, 부족한 것 우선은 목표에 모자란 드롭이 가장 많은 종류에 그날 티켓을 몰아줍니다. 한국 서버는 일본 서버에서 바뀐 드롭을 그때 열린 이벤트가 한국에 열리는 날부터 반영합니다.",
     "tickets": "티켓 {{count}}장",
     "ticketsPerDay": "티켓 하루 {{count}}장"
@@ -2238,6 +2306,7 @@
     "all": "전체",
     "uncertain": "확인 필요",
     "changed": "수량 변경",
+    "missing": "스캔에서 못 찾음",
     "search": "아이템 검색",
     "selectAll": "전체 선택",
     "current": "보유",
@@ -2254,7 +2323,7 @@
     "optIn": "이후 업로드하는 사진·영상을 스캐너 개선을 위해 익명으로 공유합니다.",
     "privacy": "동의한 뒤 추가한 사진·영상 원본만 개발자에게 전송합니다. 화면 공유 내용은 전송하지 않습니다.",
     "contribution": "스캐너 개선 참여",
-    "liveItems": "최근 인식한 아이템",
+    "liveItems": "인식된 아이템",
     "waiting": "아이템 인식 대기 중",
     "item": "아이템",
     "failed": "스캔을 시작할 수 없습니다. 파일 형식이나 화면 공유 권한 확인이 필요합니다.",

@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { data, Link, useLocation, useSearchParams, type LoaderFunctionArgs } from 'react-router';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { ClientOnly } from '~/components/common/ClientOnly';
 import { createLinkHreflang, createMetaDescriptor } from '~/components/shell/head';
 import { getInstance } from '~/middleware/i18next';

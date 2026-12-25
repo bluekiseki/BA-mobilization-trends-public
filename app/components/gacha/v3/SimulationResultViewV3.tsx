@@ -1,7 +1,7 @@
 // app/components/gacha/SimulationResultViewV3.tsx
 import { useScheduleMonthDay } from '~/utils/displayTime';
 import { useState } from 'react';
-import { ClearableInput } from '~/components/common/ClearableInput';
+import { ClearableInput } from '~/components/ui/ClearableInput';
 import { useTranslation } from 'react-i18next';
 import { BarChart, Bar, ComposedChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import { FaSearch, FaChevronDown } from 'react-icons/fa';

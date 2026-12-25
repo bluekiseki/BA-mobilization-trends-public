@@ -10,6 +10,9 @@ import type { ArenaRecord, ArenaRole, ArenaTeam } from '~/features/my/arena/type
 import { isEmptyQuery, matchesQuery, type ArenaQuery } from '~/features/my/arena/scan/records';
 import { useArenaHistoryStore } from '~/features/my/arena/useArenaHistoryStore';
 import { ArenaTeamRow, RoleIcon, StudentPortrait, TeamHeader, wonRowTint } from './ArenaTeamRow';
+import { IconButton } from '~/components/ui/IconButton';
+import { Button } from '~/components/ui/Button';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 interface Props {
   query: ArenaQuery;
@@ -18,9 +21,6 @@ interface Props {
   // Search with one team of a battle: which side it was on and my role in that battle.
   onUseTeam: (team: ArenaTeam, side: 'me' | 'opponent', battle: ArenaRole) => void;
 }
-
-const BUTTON = 'inline-flex items-center gap-2 rounded border px-3 py-1.5 text-sm font-semibold transition-colors';
-const BUTTON_IDLE = 'border-neutral-300 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800';
 
 // Saved battles of the selected season, newest first, narrowed by the same query as the opponent search.
 export function ArenaHistory({ query, students, locale, onUseTeam }: Props) {
@@ -99,8 +99,7 @@ export function ArenaHistory({ query, students, locale, onUseTeam }: Props) {
         <span className="text-sm text-neutral-500">{filtering ? `${filtered.length} / ${records.length}` : records.length}</span>
         <div className="ml-auto flex gap-2">
           <input ref={importInputRef} type="file" accept="application/json,.json" onChange={(event) => void handleImportInputChange(event)} className="hidden" />
-          <button
-            type="button"
+          <Button
             onClick={() => importInputRef.current?.click()}
             onDragOver={(event) => {
               event.preventDefault();
@@ -113,25 +112,26 @@ export function ArenaHistory({ query, students, locale, onUseTeam }: Props) {
               const file = event.dataTransfer.files?.[0];
               if (file) void importJsonFile(file);
             }}
-            className={`${BUTTON} ${isDragActive ? 'border-blue-400 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-900/20 dark:text-blue-300' : BUTTON_IDLE}`}
+            size="md"
+            variant={isDragActive ? 'primary' : 'secondary'}
             aria-label="Import JSON"
             title="Import JSON (replaces this season's records)"
           >
             <HiOutlineArrowUpTray className="h-4 w-4" />
             <span className="hidden sm:inline">Import</span>
-          </button>
-          <button type="button" onClick={exportJson} className={`${BUTTON} ${BUTTON_IDLE}`} aria-label="Export JSON" title="Export JSON">
+          </Button>
+          <Button onClick={exportJson} size="md" aria-label="Export JSON" title="Export JSON">
             <HiOutlineArrowDownTray className="h-4 w-4" />
             <span className="hidden sm:inline">Export</span>
-          </button>
+          </Button>
         </div>
       </div>
       <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex gap-1.5" role="group" aria-label="Period">
           {PERIODS.map((p) => (
-            <button key={p} type="button" aria-pressed={period === p} onClick={() => setPeriod(p)} className={chipClass(period === p)}>
+            <ToggleButton key={p} onClick={() => setPeriod(p)} active={period === p}>
               {p === 'all' ? 'All' : `${PERIOD_DAYS[p]}d`}
-            </button>
+            </ToggleButton>
           ))}
         </div>
         {filtered.length > 0 && (
@@ -184,9 +184,6 @@ const PERIODS: Period[] = ['all', '7d', '30d'];
 const PERIOD_DAYS: Record<Exclude<Period, 'all'>, number> = { '7d': 7, '30d': 30 };
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const chipClass = (active: boolean) =>
-  `border px-1.5 py-0.5 text-xs disabled:cursor-not-allowed disabled:opacity-40 ${active ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300' : 'border-neutral-300 text-neutral-500 hover:border-neutral-500 dark:border-neutral-700 dark:text-neutral-400'}`;
-
 // Column caption with its own filters on that column's team: whose team it is and whether it won.
 function ColumnFilter({
   role,
@@ -199,7 +196,6 @@ function ColumnFilter({
   lockedSide: ColumnFilterState['side'];
   onChange: (v: ColumnFilterState) => void;
 }) {
-  const chip = chipClass;
   // A side that cannot match the search panel's battle role; an already active chip stays clickable so it can be cleared.
   const sideBlocked = (side: 'me' | 'opponent') => lockedSide !== 'any' && lockedSide !== side && value.side !== side;
   // Clicking the active chip again clears it back to "any".
@@ -209,19 +205,19 @@ function ColumnFilter({
       <span className="mr-1 flex items-center gap-1.5 text-sm font-semibold text-neutral-700 dark:text-neutral-200">
         <RoleIcon role={role} /> {role === 'attack' ? 'Attack' : 'Defense'}
       </span>
-      <button type="button" aria-pressed={value.side === 'me'} disabled={sideBlocked('me')} onClick={() => toggle('side', 'me')} className={chip(value.side === 'me')}>
+      <ToggleButton disabled={sideBlocked('me')} onClick={() => toggle('side', 'me')} active={value.side === 'me'}>
         ME
-      </button>
-      <button type="button" aria-pressed={value.side === 'opponent'} disabled={sideBlocked('opponent')} onClick={() => toggle('side', 'opponent')} className={chip(value.side === 'opponent')}>
+      </ToggleButton>
+      <ToggleButton disabled={sideBlocked('opponent')} onClick={() => toggle('side', 'opponent')} active={value.side === 'opponent'}>
         Opponent
-      </button>
+      </ToggleButton>
       <span className="mx-0.5 h-4 w-px bg-neutral-300 dark:bg-neutral-700" />
-      <button type="button" aria-pressed={value.result === 'win'} onClick={() => toggle('result', 'win')} className={chip(value.result === 'win')}>
+      <ToggleButton onClick={() => toggle('result', 'win')} active={value.result === 'win'}>
         WIN
-      </button>
-      <button type="button" aria-pressed={value.result === 'lose'} onClick={() => toggle('result', 'lose')} className={chip(value.result === 'lose')}>
+      </ToggleButton>
+      <ToggleButton onClick={() => toggle('result', 'lose')} active={value.result === 'lose'}>
         LOSE
-      </button>
+      </ToggleButton>
     </div>
   );
 }
@@ -283,9 +279,9 @@ function RecordRow({
         })}
         <div className="flex items-start justify-between gap-2 sm:flex-col sm:items-end">
           <span className="text-xs tabular-nums text-neutral-500">{date}</span>
-          <button type="button" onClick={onDelete} aria-label="Delete" className="p-1 text-neutral-400 hover:text-red-600 dark:hover:text-red-400">
+          <IconButton onClick={onDelete} label="Delete" variant="danger" size="xs">
             <HiOutlineTrash className="h-4 w-4" />
-          </button>
+          </IconButton>
         </div>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import type { RpcMessage } from '../core/workerRpc';
 import type { PreviewFrame, VideoDecoderKind, VideoLogLevel, VideoScanOutput } from './types';
 
 export type WorkerRequest =
@@ -13,10 +14,4 @@ export type WorkerEvent =
   | { id: number; event: 'progress'; percent: number; step: string; decoder?: VideoDecoderKind }
   | { id: number; event: 'preview'; frame: PreviewFrame };
 
-export interface WorkerError {
-  message: string;
-  name: string;
-  code?: string;
-}
-
-export type WorkerResponse = WorkerEvent | { id: number; result: VideoScanOutput | null } | { id: number; error: WorkerError };
+export type WorkerResponse = RpcMessage<WorkerEvent, VideoScanOutput | null>;

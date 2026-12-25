@@ -10,6 +10,7 @@ import {
 } from 'react-icons/fi';
 import { IoSync } from 'react-icons/io5'; // Sync
 import { useTranslation } from 'react-i18next';
+import { IconButton } from '~/components/ui/IconButton';
 
 interface GrowthAccordionProps {
   title: string;
@@ -46,8 +47,6 @@ export const GrowthAccordion = ({
   children,
 }: GrowthAccordionProps) => {
   const { t } = useTranslation('planner');
-
-  const actionBtnClass = 'p-1 rounded text-neutral-400 hover:text-neutral-700 dark:text-neutral-300 dark:hover:text-neutral-200 hover:bg-neutral-200/50 dark:hover:bg-neutral-700 transition-all';
 
   return (
     <div className="border-b border-neutral-200 dark:border-neutral-700 last:border-0">
@@ -90,25 +89,21 @@ export const GrowthAccordion = ({
         {onTargetMax && onResetTarget && onFullMax && onFullReset && (
           <div className="flex items-center gap-1 ml-2 shrink-0">
             {/* Same order as the card header buttons: goal max, min, goal reset, all max */}
-            <button
-              onClick={onTargetMax}
-              title={t('growthCard.tooltipMaxTargets', 'Goal Max')}
-              className={`${actionBtnClass} text-blue-400/80 dark:text-blue-500/80 hover:bg-blue-50 dark:hover:bg-blue-900/20`}
-            >
+            <IconButton onClick={onTargetMax} label={t('growthCard.tooltipMaxTargets', 'Goal Max')} size="xs">
               <FiTarget size={15} />
-            </button>
+            </IconButton>
 
-            <button onClick={onFullReset} title={t('growthCard.tooltipMinAll', 'Min All')} className={`${actionBtnClass} hover:text-red-500 dark:hover:text-red-400`}>
+            <IconButton onClick={onFullReset} label={t('growthCard.tooltipMinAll', 'Min All')} size="xs">
               <FiChevronsDown size={15} />
-            </button>
+            </IconButton>
 
-            <button onClick={onResetTarget} title={t('growthCard.tooltipResetTargets', 'Sync')} className={`${actionBtnClass} hover:text-blue-500 dark:hover:text-blue-400`}>
+            <IconButton onClick={onResetTarget} label={t('growthCard.tooltipResetTargets', 'Sync')} size="xs">
               <IoSync size={15} />
-            </button>
+            </IconButton>
 
-            <button onClick={onFullMax} title={t('growthCard.tooltipMaxAll', 'All Max')} className={`${actionBtnClass} text-red-400/80 dark:text-red-500/80 hover:bg-red-50 dark:hover:bg-red-900/20`}>
+            <IconButton onClick={onFullMax} label={t('growthCard.tooltipMaxAll', 'All Max')} size="xs">
               <FiChevronsUp size={15} />
-            </button>
+            </IconButton>
           </div>
         )}
       </div>

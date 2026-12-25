@@ -4,19 +4,18 @@ import { localDateOf } from '~/features/inventory/logic/plannerDate';
 import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
 import { useIsHydrated } from '~/hooks/useIsHydrated';
 import { useTranslation } from 'react-i18next';
-import { FaInfoCircle } from 'react-icons/fa';
 import { FaChevronDown, FaChevronUp, FaGear } from 'react-icons/fa6';
-import Tooltip from 'rc-tooltip';
-import 'rc-tooltip/assets/bootstrap.css';
+import { InfoTip } from '~/components/ui/InfoTip';
 import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
-import { getItemTypeFromKey, type ItemType } from '~/utils/itemType';
+import { getItemTypeFromKey, splitItemKey, type ItemType } from '~/utils/itemType';
+import { IconImage } from '~/components/item/IconImage';
 import type { EventData, IconInfos } from '~/types/plannerData';
 import { useAutoIncomeSettings } from '~/store/planner/autoEventIncomeSettings';
 import { useAutoEventIncomeStore } from '~/store/planner/useAutoEventIncomeStore';
 import { useResourcePlanStore } from '~/store/planner/useResourcePlanStore';
 import { calcFungibleOwnedByKey } from '~/features/inventory/logic/inventoryView';
 import { LEFTOVER_DESTS, type FixedLeftoverDest, type LeftoverDest } from '~/features/inventory/logic/supplyOutlook';
-import { NUMBER_CLASS, PVP_REFILLS, SELECT_CLASS, clampInt } from '~/features/inventory/components/AutoIncomeApFields';
+import { NUMBER_CLASS, PVP_REFILLS, clampInt } from '~/features/inventory/components/AutoIncomeApFields';
 import { INCOME_KIND_LABEL_KEYS } from '~/components/item/MaterialItemTable';
 import { JFD_COIN_KEY, jfdCoinLevel, TIER_TROPHY, TROPHY_TIER, type RaidDetailConfig } from '~/data/raidCoinData';
 import { JfdCoinSelect } from '~/features/inventory/components/JfdCoinSelect';
@@ -24,6 +23,9 @@ import { TierPicker, useRankedTiers, type RankedKind, type Tier } from '~/featur
 import type { OutlookSource, OutlookSourceKind, OutlookWeekRow, SupplyOutlook } from '~/hooks/useSupplyOutlook';
 import type { DungeonKind, DungeonMode } from '~/utils/dungeonTickets';
 import { HiddenItemsTile } from './HiddenItemsTile';
+import { Select } from '~/components/ui/Select';
+import { IconButton } from '~/components/ui/IconButton';
+import { Button } from '~/components/ui/Button';
 
 const isRankedKind = (kind: OutlookSourceKind): kind is RankedKind => kind === 'raid' || kind === 'eraid';
 const sameConfig = (a: RaidDetailConfig, b: RaidDetailConfig) => a.killDifficulty === b.killDifficulty && a.trophy === b.trophy && a.m360 === b.m360 && a.m400 === b.m400;
@@ -46,10 +48,11 @@ const BOOST_LABEL_KEYS = {
   Commission: 'calendar:campaign.commission',
   Bounty: 'calendar:campaign.bounty',
   Scrimmage: 'calendar:campaign.scrimmage',
+  TacticalRelay: 'game:tacticalRelay',
 } as const;
 const TACTICAL_COIN_KEY = 'Item_8';
 // The campaign boost that multiplies each leftover AP destination's drops.
-const DEST_BOOST: Record<FixedLeftoverDest, string | null> = { normal: 'Normal', hard: 'Hard', credit: 'Commission', report: 'Commission', none: null };
+const DEST_BOOST: Record<FixedLeftoverDest, string | null> = { normal: 'Normal', hard: 'Hard', credit: 'Commission', report: 'Commission', relay: 'TacticalRelay', none: null };
 const ICON_SIZE = 8;
 
 const fmt = (value: number) => Math.round(value).toLocaleString();
@@ -62,14 +65,14 @@ type ItemIconRenderer = (key: string, size: number, amount: number | string) => 
  * and 'hard' (beyond every clear) may split the week, e.g. "Credit ×3 6,000 AP · Normal 4,543 AP". Also names the
  * farming income elsewhere on the page.
  */
-export function farmingName(row: OutlookWeekRow, t: ReturnType<typeof useTranslation>['t']): string {
+export function farmingName(row: OutlookWeekRow, kind: 'farming' | 'relay', t: ReturnType<typeof useTranslation>['t']): string {
   const destLabel = (dest: LeftoverDest) => t(`planner:outlook.dest.${dest}`);
   const farmPart = (dest: FixedLeftoverDest, ap: number) => {
     const boost = row.boosts.find((candidate) => candidate.type === DEST_BOOST[dest]);
     return `${destLabel(dest)}${boost ? `×${boost.multiplier}` : ''} ${fmt(ap)} AP`;
   };
-  if (row.settings.dest !== 'auto' && row.settings.dest !== 'hard') return farmPart(row.settings.dest, row.ledger.farmAp);
-  const parts = Object.entries(row.farm.apByDest ?? {}).filter(([, ap]) => ap > 0);
+  if (row.settings.dest !== 'auto' && row.settings.dest !== 'hard' && row.settings.dest !== 'relay') return farmPart(row.settings.dest, row.ledger.farmAp);
+  const parts = Object.entries(row.farm.apByDest ?? {}).filter(([dest, ap]) => ap > 0 && (dest === 'relay') === (kind === 'relay'));
   return parts.length > 0 ? parts.map(([dest, ap]) => farmPart(dest as FixedLeftoverDest, ap)).join(' · ') : `${destLabel('auto')} ${fmt(row.ledger.farmAp)} AP`;
 }
 
@@ -81,7 +84,7 @@ function dungeonName(row: OutlookWeekRow, kind: DungeonKind, mode: DungeonMode, 
 
 /** Name of an income source the outlook makes itself (campaign farming, bounties, scrimmages); empty for the others. */
 export function outlookSourceName(source: OutlookSource, row: OutlookWeekRow, dungeonModes: Record<DungeonKind, DungeonMode>, t: ReturnType<typeof useTranslation>['t']): string {
-  if (source.kind === 'farming') return farmingName(row, t);
+  if (source.kind === 'farming' || source.kind === 'relay') return farmingName(row, source.kind, t);
   if (source.kind === 'bounty' || source.kind === 'scrimmage') return dungeonName(row, source.kind, dungeonModes[source.kind], t);
   return source.name;
 }
@@ -183,7 +186,7 @@ export function SupplyOutlookPanel({
         .filter(([key, amount]) => amount > 0 && itemName(key) !== key && isVisible(key))
         .map(([key, amount]) => {
           const type = getItemTypeFromKey(key, iconInfos);
-          const [kind, id] = [key.slice(0, key.lastIndexOf('_')), key.slice(key.lastIndexOf('_') + 1)];
+          const [kind, id] = splitItemKey(key) ?? [key, ''];
           const rarity = (iconInfos as Record<string, Record<string, { Rarity?: number }> | undefined> | null)?.[kind]?.[id]?.Rarity ?? 0;
           // Elephs, R and up ooparts, top-tier BDs and notes, equipment, the rest, then the bulk: basic ooparts, credits, booster tickets.
           const group = isEleph(key)
@@ -227,19 +230,11 @@ export function SupplyOutlookPanel({
   return (
     <div className="@container flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          className="flex items-center gap-1 rounded border border-neutral-200 px-2 py-1 text-neutral-600 hover:border-neutral-400 dark:border-neutral-700 dark:text-neutral-300"
-        >
+        <Button onClick={onOpenSettings}>
           <FaGear size={10} />
-          {t('ui:history.detailFields.incomeConfig')}
-        </button>
-        <Tooltip placement="top" trigger={['hover', 'click']} overlay={<span className="block max-w-xs text-[11px] leading-relaxed">{t('outlook.weekNote')}</span>}>
-          <span aria-label={t('outlook.weekNote')} className="inline-flex cursor-pointer items-center text-neutral-400 hover:text-neutral-600 dark:text-neutral-500 dark:hover:text-neutral-300">
-            <FaInfoCircle size={12} />
-          </span>
-        </Tooltip>
+          {t('planner:inventory.settings')}
+        </Button>
+        <InfoTip text={t('outlook.weekNote')} />
         {outlook.pending > 0 && <span className="text-neutral-500 dark:text-neutral-400">{t('button.simRunning')}</span>}
       </div>
       {/* A week per block: its date on the left (above on phones), then one line per content. */}
@@ -262,16 +257,9 @@ export function SupplyOutlookPanel({
                   <span className="font-semibold tabular-nums">
                     {shortDate(week.start)}~{shortDate(week.end)}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => toggleSettings(week.start)}
-                    aria-expanded={open}
-                    aria-label={t('ui:settings')}
-                    title={t('ui:settings')}
-                    className={`p-1 hover:text-blue-600 dark:hover:text-blue-400 ${open ? 'text-blue-600 dark:text-blue-400' : 'text-neutral-300 dark:text-neutral-600'}`}
-                  >
+                  <IconButton onClick={() => toggleSettings(week.start)} aria-expanded={open} active={open} label={t('ui:settings')} size="xs">
                     <FaGear size={10} />
-                  </button>
+                  </IconButton>
                 </span>
                 {row.boosts.length > 0 && (
                   <span className="text-[11px] text-green-700 dark:text-green-400">
@@ -297,23 +285,23 @@ export function SupplyOutlookPanel({
                       </label>
                       <label className="flex items-center gap-1.5">
                         {t('outlook.pvpBuy')}
-                        <select value={settings.pvpRefills} onChange={(e) => updateWeek(week.start, { pvpRefills: Number(e.target.value) })} className={SELECT_CLASS}>
+                        <Select value={settings.pvpRefills} onChange={(e) => updateWeek(week.start, { pvpRefills: Number(e.target.value) })}>
                           {PVP_REFILLS.map((count) => (
                             <option key={count} value={count}>
                               {count}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </label>
                       <label className="flex items-center gap-1.5">
                         {t('outlook.defaultDest')}
-                        <select value={settings.dest} onChange={(e) => updateWeek(week.start, { dest: e.target.value as LeftoverDest })} className={SELECT_CLASS}>
+                        <Select value={settings.dest} onChange={(e) => updateWeek(week.start, { dest: e.target.value as LeftoverDest })}>
                           {LEFTOVER_DESTS.map((dest) => (
                             <option key={dest} value={dest}>
                               {destLabel(dest)}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </label>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums text-neutral-500 dark:text-neutral-400">
@@ -352,15 +340,9 @@ export function SupplyOutlookPanel({
                             {name}
                           </span>
                           {isEventKind(source.kind) && (
-                            <button
-                              type="button"
-                              onClick={() => onOpenEvent(source.id)}
-                              aria-label={`${name} ${t('ui:settings')}`}
-                              title={t('ui:settings')}
-                              className="shrink-0 p-1 text-neutral-400 hover:text-blue-600 dark:text-neutral-500 dark:hover:text-blue-400"
-                            >
+                            <IconButton onClick={() => onOpenEvent(source.id)} title={t('ui:settings')} label={`${name} ${t('ui:settings')}`} size="xs">
                               <FaGear size={10} />
-                            </button>
+                            </IconButton>
                           )}
                           {isRankedKind(source.kind) && (
                             <TierPicker
@@ -395,7 +377,6 @@ export function SupplyOutlookPanel({
                                 setRowOpen(null);
                               }}
                               ariaLabel={`${kindLabel(source.kind)} ${t('resources:income.coinsPerRun')}`}
-                              className={SELECT_CLASS}
                             />
                           )}
                           {source.kind === 'multifloor' && rowOpen !== rowKey && (
@@ -444,8 +425,8 @@ export function SupplyOutlookPanel({
                             className="flex min-h-7 shrink-0 items-center rounded px-1 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                           >
                             {/* Pictures only: which items, not how many; the amounts open on click. */}
-                            {/* Overlap pictures when the panel is narrow. */}
-                            <span className="mr-1.5 flex items-center @min-[50rem]:gap-0.5">
+                            {/* Pictures overlap: slightly on a wide panel, closely on a narrow one. */}
+                            <span className="mr-1.5 flex items-center">
                               {/* Everyday items (credits, stones) only show when nothing else would. */}
                               {(preview.some(({ obvious }) => !obvious) ? preview.filter(({ obvious }) => !obvious) : preview)
                                 .flatMap(({ key }) => {
@@ -454,12 +435,12 @@ export function SupplyOutlookPanel({
                                 })
                                 .slice(0, STACK_ITEMS)
                                 .map(({ key, src }, index) => (
-                                  <img
+                                  <span
                                     key={key}
-                                    src={src}
-                                    alt=""
-                                    className={`h-5 w-5 object-contain @min-[50rem]:h-6 @min-[50rem]:w-6 ${index > 0 ? '-ml-3.5 @min-[50rem]:ml-0' : ''} ${index >= STACK_ITEMS_PHONE ? 'hidden @min-[50rem]:block' : ''}`}
-                                  />
+                                    className={`flex h-5 w-5 items-center @min-[50rem]:h-6 @min-[50rem]:w-6 ${index > 0 ? '-ml-3.5 @min-[50rem]:-ml-2' : ''} ${index >= STACK_ITEMS_PHONE ? '@max-[50rem]:hidden' : ''}`}
+                                  >
+                                    <IconImage value={src} className="w-full" />
+                                  </span>
                                 ))}
                             </span>
                             <span className="tabular-nums text-neutral-400 dark:text-neutral-500">

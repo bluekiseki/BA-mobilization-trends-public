@@ -3,14 +3,14 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import HelpTooltip from 'rc-tooltip';
 import { HiChevronDown, HiOutlineQuestionMarkCircle } from 'react-icons/hi2';
 import { ItemIcon } from '../../../components/item/Icon';
-import { NumberInput } from '../../../components/common/NumberInput';
+import { NumberStepper } from '~/components/ui/NumberStepper';
 import type { EventData, IconData, IconInfo, Stage, StudentData } from '~/types/plannerData';
 import { useEventSettings } from '~/features/event-planner/useSettingsStore';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { useTranslation } from 'react-i18next';
 import type { Locale } from '~/utils/i18n/config';
 import { getLocalizeEtcName } from '../../../utils/locale';
-import { CustomCheckbox } from '../../../components/common/CustomCheckbox';
+import { Checkbox } from '~/components/ui/Checkbox';
 import { getCurrentTierPrice } from '../logic/shopTieredCost';
 import { purchaseAllCounts } from '../logic/shopPurchaseAll';
 import { getShopItemType } from '~/utils/itemType';
@@ -35,6 +35,10 @@ import {
 } from '../logic/shopBenefit';
 import { formatCompactNumber } from '~/utils/formatCompactNumber';
 import { applyRepeatableEventBonus } from '~/features/event-planner/logic/eventBonus';
+import { Button } from '~/components/ui/Button';
+import { Tabs } from '~/components/ui/Tabs';
+import { Select } from '~/components/ui/Select';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 interface ShopPlannerProps {
   eventId: number;
@@ -491,19 +495,20 @@ export const ShopPlanner = ({ eventId, shop, eventData, iconData, allStages, tot
           </label>
 
           <div className="flex items-center gap-2">
-            <button onClick={handlePurchaseAllItems} className="bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white font-bold text-xs py-1 px-3 rounded-lg">
+            <Button onClick={handlePurchaseAllItems} variant="primary">
               {t('button.purchaseAllItems')}
-            </button>
-            <button onClick={handleResetAllPurchases} className="bg-red-500 hover:bg-red-600 dark:bg-red-600 dark:hover:bg-red-700 text-white font-bold text-xs py-1 px-3 rounded-lg">
+            </Button>
+            <Button onClick={handleResetAllPurchases} variant="danger">
               {t('button.resetAll')}
-            </button>
+            </Button>
           </div>
         </div>
       </div>
 
       {/*Tab navigation UI */}
-      <div className="flex flex-wrap border-b-2 border-neutral-200 dark:border-neutral-700 mb-4 pb-4">
-        {shopCategories.map(([categoryId]) => {
+      <Tabs
+        className="mb-4"
+        options={shopCategories.map(([categoryId]) => {
           const shopInfo = eventData.shop_info?.find((info) => info.CategoryType.toString() === categoryId);
           const currencyId = shopInfo?.CostParcelId?.[0];
 
@@ -512,28 +517,23 @@ export const ShopPlanner = ({ eventId, shop, eventData, iconData, allStages, tot
               getLocalizeEtcName(eventData.icons.Item[currencyId]?.LocalizeEtc, 'ja') ||
               getLocalizeEtcName(eventData.icons.Currency[currencyId].LocalizeEtc, locale)
             : `Shop ${categoryId}`;
-          return (
-            <button
-              key={categoryId}
-              onClick={() => setActiveTab(categoryId)}
-              className={`flex items-center space-x-2 px-3 pt-4 text-sm font-semibold border-b-2 -mb-0.5 ${
-                activeTab === categoryId
-                  ? 'border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400'
-                  : 'border-transparent text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200'
-              }`}
-            >
-              <span>
+          return {
+            value: categoryId,
+            label: (
+              <>
                 <img
                   src={`data:image/webp;base64,${iconData.Item[currencyId?.toString() ?? ''] || iconData.Currency[currencyId?.toString() ?? '']}`}
                   alt={currencyName || undefined}
                   className="w-6 h-6 object-cover rounded-full"
                 />
-              </span>
-              <span>{currencyName}</span>
-            </button>
-          );
+                {currencyName}
+              </>
+            ),
+          };
         })}
-      </div>
+        value={activeTab}
+        onChange={setActiveTab}
+      />
 
       {apConversion && apConversion.rows.length > 0 && (
         <section data-component-name="ShopPlanner_apbanner" className="mb-3 border-b border-neutral-200 dark:border-neutral-700 text-xs text-neutral-700 dark:text-neutral-300">
@@ -642,30 +642,21 @@ export const ShopPlanner = ({ eventId, shop, eventData, iconData, allStages, tot
                   <div className="flex items-center gap-1">
                     <span>{t('ui.shopBenefitMultiplier')}</span>
                     {COMMISSION_MULTIPLIER_CHOICES.map((choice) => (
-                      <button
-                        key={choice}
-                        type="button"
-                        onClick={() => setMultiplierChoice(choice === commissionMultiplier ? null : choice)}
-                        className={`rounded border px-1.5 py-0.5 ${multiplier === choice ? 'border-amber-500 bg-amber-100 dark:bg-amber-800/60' : 'border-neutral-300 dark:border-neutral-600'}`}
-                      >
+                      <ToggleButton key={choice} onClick={() => setMultiplierChoice(choice === commissionMultiplier ? null : choice)} active={multiplier === choice} tone="yellow">
                         {t('ui.shopBenefitMultiplierValue', { n: choice })}
-                      </button>
+                      </ToggleButton>
                     ))}
                   </div>
                   {COMMISSION_AREAS.filter((area) => COMMISSION_STAGES.some((stage) => stage.area === area && apConversion.hasCommissionItem[stage.id])).map((area) => (
                     <label key={area} className="flex items-center gap-1">
                       <span>{t(`ui.shopBenefitArea_${area}`)}</span>
-                      <select
-                        value={stageChoices[area] ?? DEFAULT_COMMISSION_LEVEL}
-                        onChange={(event) => setStageChoices((previous) => ({ ...previous, [area]: event.target.value }))}
-                        className="rounded border border-neutral-300 bg-white px-1 py-0.5 dark:border-neutral-600 dark:bg-neutral-900"
-                      >
+                      <Select value={stageChoices[area] ?? DEFAULT_COMMISSION_LEVEL} onChange={(event) => setStageChoices((previous) => ({ ...previous, [area]: event.target.value }))} size="xs">
                         {COMMISSION_STAGES.filter((stage) => stage.area === area).map((stage) => (
                           <option key={stage.id} value={stage.level}>
                             {stage.level}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </label>
                   ))}
                 </div>
@@ -724,11 +715,11 @@ export const ShopPlanner = ({ eventId, shop, eventData, iconData, allStages, tot
                           className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] font-semibold transition-colors
                           ${isDisabled ? 'bg-neutral-200 dark:bg-neutral-800 text-neutral-400 dark:text-neutral-600 cursor-not-allowed' : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-neutral-700 cursor-pointer'}`}
                         >
-                          <CustomCheckbox
+                          <Checkbox
                             state={state}
                             disabled={isDisabled}
                             // OnChange only causes click events.
-                            // Checked status changes are handled by useEffect inside CustomCheckbox seeing 'state' prop.
+                            // Checked status changes are handled by useEffect inside Checkbox seeing 'state' prop.
                             onChange={() => {
                               if (!isDisabled) {
                                 handleToggleTypeSelection(btn.type, categoryId, state);
@@ -745,16 +736,11 @@ export const ShopPlanner = ({ eventId, shop, eventData, iconData, allStages, tot
                 </div>
 
                 <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
-                  <button
-                    onClick={() => handleSelectAllInCategory(categoryId)}
-                    className="whitespace-nowrap bg-ba-btn-blue hover:bg-ba-btn-blue-dark text-neutral-900 font-bold text-xs py-1 px-2 rounded-md"
-                  >
+                  <Button onClick={() => handleSelectAllInCategory(categoryId)} variant="primary">
                     {' '}
                     {t('button.purchaseCurrentTab')}
-                  </button>
-                  <button onClick={() => handleResetCategory(categoryId)} className="whitespace-nowrap bg-ba-btn-gray hover:bg-neutral-300 text-neutral-900 font-bold text-xs py-1 px-2 rounded-md">
-                    {t('button.resetCurrentTab')}
-                  </button>
+                  </Button>
+                  <Button onClick={() => handleResetCategory(categoryId)}>{t('button.resetCurrentTab')}</Button>
                 </div>
               </div>
 
@@ -834,7 +820,7 @@ export const ShopPlanner = ({ eventId, shop, eventData, iconData, allStages, tot
                             <div className="mt-2 space-y-1 text-xs">
                               <div>
                                 <label className="text-[10px] text-neutral-500 dark:text-neutral-400 font-semibold">{t_ui('owned')}</label>
-                                <NumberInput
+                                <NumberStepper
                                   value={alreadyPurchased}
                                   onChange={(val) => handleAlreadyPurchasedChange(item.Id, val, item.PurchaseCountLimit)}
                                   min={0}
@@ -844,7 +830,7 @@ export const ShopPlanner = ({ eventId, shop, eventData, iconData, allStages, tot
                               </div>
                               <div>
                                 <label className="text-[10px] text-neutral-500 dark:text-neutral-400 font-semibold">{t('ui.purchase')}</label>
-                                <NumberInput
+                                <NumberStepper
                                   value={currentPurchase}
                                   onChange={(val) => handlePurchaseChange(item.Id, val, remainingLimit)}
                                   min={0}

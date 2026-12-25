@@ -8,8 +8,8 @@ describe('column groups', () => {
     expect(cleanColumnGroups('etc')).toEqual([]);
   });
   it('spans every column when nothing is hidden and fewer when groups are', () => {
-    expect(shownColumnSpan([])).toBe(31);
-    expect(shownColumnSpan(['basicCurrent', 'etc'])).toBe(20);
+    expect(shownColumnSpan([])).toBe(39);
+    expect(shownColumnSpan(['basicCurrent', 'etc'])).toBe(28);
   });
   it('toggles a group and keeps table order', () => {
     const hidden = toggleColumnGroup(toggleColumnGroup([], 'etc'), 'basicCurrent');

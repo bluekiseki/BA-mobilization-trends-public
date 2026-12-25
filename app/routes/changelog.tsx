@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { getInstance } from '~/middleware/i18next';
 import type { Locale } from '~/utils/i18n/config';
 import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/components/shell/head';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { ChangelogEntries, ChangelogFeedback } from '~/features/notices/Changelog';
 import { sortChangelog, type ChangelogEntryData } from '~/utils/changelog';
 import changelogJson from '~/data/changelog.json';

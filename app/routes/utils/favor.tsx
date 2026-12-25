@@ -10,12 +10,13 @@ import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
 import { cdn } from '~/utils/cdn';
 import { getInstance } from '~/middleware/i18next';
 import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/components/shell/head';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { localeLink } from '~/utils/localeLink';
 import { getGiftAffectionList } from '~/utils/student/giftAffectionList';
 
 // Components
 import { AffectionTab } from '~/components/student/FaverTab';
+import { AltOutfitBonds } from '~/components/student/AltOutfitBonds';
 import { CurrentLockToggle } from '~/components/student/CurrentLockToggle';
 import { useCurrentLockStore } from '~/store/planner/useCurrentLockStore';
 import StudentSearchDropdown from '~/components/student/StudentSearchDropdown';
@@ -25,6 +26,7 @@ import type { EventData, IconData, Student } from '~/types/plannerData';
 import type { Route } from './+types/favor';
 import type { AppHandle } from '~/types/link';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
+import { Button } from '~/components/ui/Button';
 
 const BULLET_TYPE_COLORS: Record<string, string> = {
   Explosion: '#b62915',
@@ -270,17 +272,29 @@ export const FavorPlannerPage = () => {
               // The same device-wide lock as the growth plans (the owned gifts and the current rank are the same data), placed by
               // the reset it guards. It also locks the current level on the left.
               giftActions={<CurrentLockToggle />}
+              // The other outfits' bond ranks live in the calculator only, without star grade caps
+              showStatGain={false}
+              outfitBonds={(giftOptions) => (
+                <AltOutfitBonds
+                  key={selectedStudentId}
+                  standalone
+                  plan={{ ...localPlan, studentId: selectedStudentId } as GrowthPlan}
+                  allStudents={allStudents}
+                  eventData={{ icons: iconInfoData } as EventData}
+                  iconData={iconData}
+                  giftOptions={giftOptions}
+                  currentReadOnly={currentReadOnly}
+                  onSelfChange={handlePlanChange}
+                />
+              )}
             />
 
             {/* Open in Planner Button */}
             <div className="mt-6 flex justify-end">
-              <button
-                onClick={handleGoToPlanner}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded bg-ba-btn-blue dark:bg-ba-btn-blue-dark text-neutral-900 dark:text-neutral-900 transition-opacity hover:opacity-80 cursor-pointer"
-              >
+              <Button onClick={handleGoToPlanner} variant="primary">
                 <span>{t('ui.openInPlanner', 'Open in Planner')}</span>
                 <FaExternalLinkAlt className="text-xs" />
-              </button>
+              </Button>
             </div>
           </div>
         </>

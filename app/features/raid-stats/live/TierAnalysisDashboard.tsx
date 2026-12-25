@@ -21,6 +21,7 @@ import React from 'react';
 import { useChartDensity } from './useChartDensity';
 import { createSharedState } from './sharedState';
 import { BossTabButton, tabTrackClass } from './bossTabs';
+import { Tabs } from '~/components/ui/Tabs';
 
 interface TierAnalysisDashboardProps {
   readonly isRaid: boolean;
@@ -334,19 +335,7 @@ const TierAnalysisSingle: FC<TierAnalysisDashboardProps> = ({ isRaid, timelineDa
       {!compact && (
         <div className="flex flex-col gap-4 mb-4">
           {/* A pinned tab (expanded single chart) has no tab bar but keeps the filters */}
-          {tab === undefined && (
-            <nav className="flex flex-wrap gap-2 border-b border-neutral-200 dark:border-neutral-700 pb-3">
-              {TABS.map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`px-3 py-1.5 text-sm font-semibold rounded-md transition-colors ${activeTab === tab.id ? 'bg-blue-600 text-white' : 'bg-neutral-100 dark:bg-neutral-700 hover:bg-neutral-200 dark:hover:bg-neutral-600'}`}
-                >
-                  {tab.name}
-                </button>
-              ))}
-            </nav>
-          )}
+          {tab === undefined && <Tabs options={TABS.map((tab) => ({ value: tab.id, label: tab.name }))} value={activeTab} onChange={setActiveTab} />}
 
           {/* Components: Range Slider & Difficulty Selector */}
           <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-lg border border-neutral-200 dark:border-neutral-700 p-3">

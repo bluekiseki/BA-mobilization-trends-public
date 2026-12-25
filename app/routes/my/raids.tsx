@@ -8,7 +8,7 @@ import { RaidHistoryFormModal } from '~/features/my/raids/RaidHistoryFormModal';
 import { RaidHistoryTable } from '~/features/my/raids/RaidHistoryTable';
 import { RaidStatsTab } from '~/features/my/raids/RaidStatsTab';
 import { buildRaidOptions } from '~/features/my/raids/raidOptions';
-import { CheckboxSelect, type CheckboxSelectOption } from '~/components/common/CheckboxSelect';
+import { CheckboxSelect, type CheckboxSelectOption } from '~/components/ui/CheckboxSelect';
 import { useAuthStore } from '~/store/authStore';
 import { useRaidHistoryStore } from '~/store/planner/useRaidHistoryStore';
 import type { RaidHistoryEntry, RaidHistoryServer, RaidType } from '~/types/raidHistory';
@@ -22,10 +22,13 @@ import { localeLink } from '~/utils/localeLink';
 import { downloadFile } from '~/utils/downloadFile';
 import { RAID_HISTORY_EXPORT_VERSION } from '~/features/my/common/historyJsonExchange';
 import { ProfileDataSchemas } from '~/schemas/profileDataValidation';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { HistoryExternalEditPromptButton } from '~/features/my/common/HistoryExternalEditPromptButton';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
 import type { AppHandle } from '~/types/link';
+import { Button } from '~/components/ui/Button';
+import { Tabs } from '~/components/ui/Tabs';
+import { Select } from '~/components/ui/Select';
 
 type RaidHistorySort = 'date_desc' | 'date_asc' | 'added_desc' | 'added_asc';
 
@@ -178,8 +181,7 @@ export default function MyRaidHistoryPage() {
 
       <div className="flex flex-wrap gap-2">
         <input ref={importInputRef} type="file" accept="application/json,.json" onChange={(event) => void handleImportInputChange(event)} className="hidden" />
-        <button
-          type="button"
+        <Button
           onClick={handleImportButtonClick}
           onDragOver={(event) => {
             event.preventDefault();
@@ -192,39 +194,30 @@ export default function MyRaidHistoryPage() {
             const file = event.dataTransfer.files?.[0];
             if (file) void importJsonFile(file);
           }}
-          className={`inline-flex items-center gap-2 rounded border px-3 py-2 text-sm font-semibold transition-colors ${
-            isDragActive
-              ? 'border-blue-400 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-900/20 dark:text-blue-300'
-              : 'border-neutral-300 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800'
-          }`}
+          variant={isDragActive ? 'primary' : 'secondary'}
+          size="md"
           aria-label={t('raids.action.import')}
           title={t('raids.action.import')}
         >
           <HiOutlineArrowUpTray className="h-4 w-4" />
           <span className="hidden sm:inline">{t('raids.action.import')}</span>
-        </button>
-        <button
-          type="button"
-          onClick={exportJson}
-          className="inline-flex items-center gap-2 rounded border border-neutral-300 px-3 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
-          aria-label={t('raids.action.export')}
-          title={t('raids.action.export')}
-        >
+        </Button>
+        <Button onClick={exportJson} size="md" aria-label={t('raids.action.export')} title={t('raids.action.export')}>
           <HiOutlineArrowDownTray className="h-4 w-4" />
           <span className="hidden sm:inline">{t('raids.action.export')}</span>
-        </button>
+        </Button>
         <HistoryExternalEditPromptButton kind="raids" />
-        <button
-          type="button"
+        <Button
           onClick={() => {
             setEditingEntry(undefined);
             setIsModalOpen(true);
           }}
-          className="inline-flex items-center gap-2 rounded bg-ba-btn-blue px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-ba-btn-blue-dark"
+          variant="primary"
+          size="md"
         >
           <HiOutlinePlus className="h-4 w-4" />
           {t('raids.action.addRecord')}
-        </button>
+        </Button>
       </div>
 
       {importMessage && (
@@ -251,45 +244,28 @@ export default function MyRaidHistoryPage() {
       )}
 
       <>
-        <div className="flex border-b border-neutral-200 dark:border-neutral-800">
-          {(
-            [
-              ['records', t('raids.tabs.records')],
-              ['stats', t('raids.tabs.stats')],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setActiveTab(value)}
-              className={`px-4 py-3 text-sm font-semibold transition-colors ${
-                activeTab === value
-                  ? 'border-b-2 border-neutral-950 text-neutral-950 dark:border-neutral-50 dark:text-neutral-50'
-                  : 'border-b-2 border-transparent text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          options={[
+            { value: 'records', label: t('raids.tabs.records') },
+            { value: 'stats', label: t('raids.tabs.stats') },
+          ]}
+          value={activeTab}
+          onChange={setActiveTab}
+        />
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="text-sm text-neutral-600 dark:text-neutral-300">{t('raids.filters.showing', { visible: filteredEntries.length, total: entries.length })}</div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-2 text-sm">
               <span className="font-medium text-neutral-700 dark:text-neutral-300">{t_ui('server')}</span>
-              <select
-                value={serverFilter}
-                onChange={(event) => setServerFilter(event.currentTarget.value as RaidHistoryServer | 'all')}
-                className="rounded border border-neutral-300 bg-white px-3 py-2 text-sm ios-compact-14 dark:border-neutral-700 dark:bg-neutral-900"
-              >
+              <Select value={serverFilter} onChange={(event) => setServerFilter(event.currentTarget.value as RaidHistoryServer | 'all')} size="md" className="ios-compact-14">
                 <option value="all">All</option>
                 {serverOptions.map((server) => (
                   <option key={server.value} value={server.value}>
                     {server.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="flex items-center gap-2 text-sm">
               <span className="font-medium text-neutral-700 dark:text-neutral-300">{t('raids.stats.content')}</span>
@@ -307,22 +283,17 @@ export default function MyRaidHistoryPage() {
                 onChange={(next) => setTypeFilter(next.size === 0 ? new Set(['all']) : next)}
                 allOption={{ value: 'all', label: t_ui('all') }}
                 className="w-32"
-                buttonClassName="flex w-full items-center justify-between gap-2 rounded border border-neutral-300 bg-white px-3 py-2 text-left text-sm text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
               />
             </label>
             {activeTab === 'records' && (
               <label className="flex items-center gap-2 text-sm">
                 <span className="font-medium text-neutral-700 dark:text-neutral-300">{t('raids.filters.sort')}</span>
-                <select
-                  value={sortOrder}
-                  onChange={(event) => setSortOrder(event.currentTarget.value as RaidHistorySort)}
-                  className="rounded border border-neutral-300 bg-white px-3 py-2 text-sm ios-compact-14 dark:border-neutral-700 dark:bg-neutral-900"
-                >
+                <Select value={sortOrder} onChange={(event) => setSortOrder(event.currentTarget.value as RaidHistorySort)} size="md" className="ios-compact-14">
                   <option value="date_desc">{t('raids.filters.sortByDateDesc')}</option>
                   <option value="date_asc">{t('raids.filters.sortByDateAsc')}</option>
                   <option value="added_desc">{t('raids.filters.sortByAddedDesc')}</option>
                   <option value="added_asc">{t('raids.filters.sortByAddedAsc')}</option>
-                </select>
+                </Select>
               </label>
             )}
           </div>
@@ -343,7 +314,7 @@ export default function MyRaidHistoryPage() {
             />
           </div>
         ) : (
-          <RaidStatsTab entries={filteredEntries} raidOptions={raidOptions} students={students} locale={locale} />
+          <RaidStatsTab entries={filteredEntries} typeFilter={typeFilter} raidOptions={raidOptions} students={students} locale={locale} />
         )}
       </>
 

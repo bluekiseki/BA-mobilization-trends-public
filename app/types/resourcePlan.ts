@@ -66,6 +66,10 @@ export const tempAutoEventIncomeV1Schema = z.looseObject({
   defaultLeftover: z.enum(['auto', 'none', 'normal', 'hard', 'credit', 'report']).optional(),
   bounty: dungeonModeSchema.optional(),
   scrimmage: dungeonModeSchema.optional(),
+  /** Virtual Aptitude Test: how its runs split over the colors, the difficulty, and whether its boost goes before the others. */
+  relay: dungeonModeSchema.optional(),
+  relayDifficulty: z.number().optional(),
+  relayFirst: z.boolean().optional(),
   ap: z
     .looseObject({
       cafeRank: z.number(),
@@ -117,6 +121,8 @@ export const resourcePlanDataSchema = z.object({
   bountyDifficulty: z.number().optional(),
   scrimmageDifficulty: z.number().optional(),
   tempAutoEventIncomeV1: tempAutoEventIncomeV1Schema.optional(),
+  /** Gifts the inventory's affection goals may use, as the affection tab's rule: all, preferred only, or only to the students they suit most. */
+  giftRule: z.enum(['all', 'preferred', 'maxOnly']).optional(),
 });
 
 export type ResourcePlanData = z.infer<typeof resourcePlanDataSchema>;

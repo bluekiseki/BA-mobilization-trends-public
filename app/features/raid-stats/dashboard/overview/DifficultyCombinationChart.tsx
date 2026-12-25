@@ -24,9 +24,13 @@ import type { PlayerAnalysisData } from './types';
 import { useERaidAnalysis } from '~/features/raid-stats/dashboard/useERaidAnalysis';
 import type { TierName } from '~/features/raid-stats/dashboard/types/eraidAnalysis';
 import { type_translation_tab } from '~/components/raid/raidToString';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
 import { placeBesidePointer } from '~/features/raid-stats/common/tooltipPlacement';
 import { ChartTooltipCard } from '../ChartTooltipCard';
+import { Select } from '~/components/ui/Select';
+import { Button } from '~/components/ui/Button';
+import { IconButton } from '~/components/ui/IconButton';
 
 // Same hue family as the score bracket the combination belongs to; combinations inside one bracket alternate lighter/darker.
 const SHADE_STEPS = [0, 0.22, -0.22, 0.4, -0.4, 0.55, -0.55];
@@ -379,36 +383,28 @@ export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, 
           <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
             <div className="flex flex-col gap-1">
               <span className="text-xs font-bold">{t('groupingCriteria')}</span>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => {
-                    setDonutFilter((p) => ({ ...p, grouping: 'bracket' }));
-                    setSelectedCombination(null);
-                    setBracketContext(null);
-                  }}
-                  className={`h-7 px-2 text-xs rounded ${donutFilter.grouping === 'bracket' ? 'bg-blue-500 text-white' : 'bg-neutral-200 dark:bg-neutral-700'}`}
-                >
-                  {t('scoreCutBracket')}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={donutFilter.grouping === 'actual'}
-                  onClick={() => showActual()}
-                  className={`h-7 px-2 text-xs rounded ${donutFilter.grouping === 'actual' ? 'bg-blue-500 text-white' : 'bg-neutral-200 dark:bg-neutral-700'}`}
-                >
-                  {t('actualCombination')}
-                </button>
-              </div>
+              <SegmentedToggle
+                options={[
+                  { value: 'bracket', label: t('scoreCutBracket') },
+                  { value: 'actual', label: t('actualCombination') },
+                ]}
+                value={donutFilter.grouping}
+                onChange={(grouping) => {
+                  if (grouping === 'actual') return showActual();
+                  setDonutFilter((p) => ({ ...p, grouping }));
+                  setSelectedCombination(null);
+                  setBracketContext(null);
+                }}
+              />
             </div>
             <label className="flex flex-col gap-1">
               <span className="text-xs font-bold">Tier</span>
-              <select
+              <Select
                 value={donutFilter.selectedTier ?? ''}
                 onChange={(e) => {
                   setDonutFilter((p) => ({ ...p, selectedTier: e.target.value || null }));
                   setSelectedCombination(null);
                 }}
-                className="h-7 px-2 text-xs rounded bg-neutral-200 dark:bg-neutral-700"
               >
                 <option value="">{t('actualStats.all')}</option>
                 {TIER_ORDER.map((tier) => (
@@ -416,18 +412,17 @@ export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, 
                     {tier}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             {donutFilter.grouping === 'actual' && (
               <label className="flex flex-col gap-1">
                 <span className="text-xs font-bold">{t_game('difficulty')}</span>
-                <select
+                <Select
                   value={bracketContext ?? ''}
                   onChange={(e) => {
                     setBracketContext(e.target.value || null);
                     setSelectedCombination(null);
                   }}
-                  className="h-7 px-2 text-xs rounded bg-neutral-200 dark:bg-neutral-700"
                 >
                   <option value="">{t('actualStats.all')}</option>
                   {presentBracketNames.map((name) => (
@@ -435,20 +430,20 @@ export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, 
                       {name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             )}
             {(donutFilter.selectedTier || bracketContext || selectedCombination) && (
-              <button
+              <Button
                 onClick={() => {
                   setDonutFilter((p) => ({ ...p, selectedTier: null }));
                   setBracketContext(null);
                   setSelectedCombination(null);
                 }}
-                className="h-7 px-2 text-xs whitespace-nowrap ml-auto bg-neutral-300 dark:bg-neutral-600 rounded"
+                className="ml-auto whitespace-nowrap"
               >
                 {t('viewAll')}
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -559,7 +554,7 @@ export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, 
                 disabled={donutFilter.grouping === 'actual' && !analysis.data?.combinations.some((combo) => combo.combination === item.name)}
                 aria-pressed={donutFilter.grouping === 'actual' ? selectedCombination === item.name : undefined}
                 onClick={() => (donutFilter.grouping === 'actual' ? chooseCombination(item.name) : showActual(item.name))}
-                className={`p-1 px-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-xs flex items-center gap-2 ${selectedCombination === item.name ? 'ring-2 ring-blue-500' : ''}`}
+                className={`p-1 px-1.5 rounded-control bg-neutral-100 dark:bg-neutral-800 text-xs flex items-center gap-2 ${selectedCombination === item.name ? 'ring-2 ring-blue-500' : ''}`}
               >
                 <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
                 <span className="font-semibold">{item.name}</span>
@@ -567,31 +562,24 @@ export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, 
               </button>
             ))}
             {donutFilter.grouping === 'actual' && actualGroups.length > LEGEND_PREVIEW && (
-              <button type="button" onClick={() => setLegendExpanded((value) => !value)} aria-expanded={legendExpanded} className="p-1 px-1.5 rounded-lg bg-neutral-200 dark:bg-neutral-700 text-xs">
+              <button
+                type="button"
+                onClick={() => setLegendExpanded((value) => !value)}
+                aria-expanded={legendExpanded}
+                className="p-1 px-1.5 rounded-control bg-neutral-200 dark:bg-neutral-700 text-xs"
+              >
                 {legendExpanded ? t('actualStats.less') : t('actualStats.more', { count: actualGroups.length - LEGEND_PREVIEW })}
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setLegendView('table')}
-              title={t('actualStats.viewTable')}
-              aria-label={t('actualStats.viewTable')}
-              className="p-1 px-1.5 rounded-lg bg-neutral-200 dark:bg-neutral-700 text-xs flex items-center"
-            >
+            <IconButton onClick={() => setLegendView('table')} label={t('actualStats.viewTable')} variant="outline">
               <HiTableCells />
-            </button>
+            </IconButton>
           </div>
         ) : (
           <div className="space-y-2">
-            <button
-              type="button"
-              onClick={() => setLegendView('chips')}
-              title={t('actualStats.viewChips')}
-              aria-label={t('actualStats.viewChips')}
-              className="h-7 w-7 flex items-center justify-center rounded bg-neutral-200 dark:bg-neutral-700"
-            >
+            <IconButton onClick={() => setLegendView('chips')} label={t('actualStats.viewChips')} variant="outline">
               <HiSquares2X2 />
-            </button>
+            </IconButton>
             <div className="max-h-96 overflow-auto">
               <table className="w-full text-xs">
                 <thead className="sticky top-0 z-10 text-left text-neutral-500 dark:text-neutral-400 bg-neutral-50 dark:bg-neutral-900">

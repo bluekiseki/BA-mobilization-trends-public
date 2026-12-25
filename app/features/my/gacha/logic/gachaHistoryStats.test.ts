@@ -103,9 +103,116 @@ describe('calculateGachaHistoryStats', () => {
     };
     const stats = calculateGachaHistoryStats([entry], new Map([['GL:test', mixedBanner]]));
     expect(stats.goalCount).toBe(2);
-    // Both pities are ~1 pull away on their own counter → expected total ≈ 2, far below the ~200 a shared
-    // counter would produce.
-    expect(stats.goals?.expected).toBeLessThan(10);
+    // Both pities are 1 pull away on their own counter → one 10-pull batch each, far below the ~200 a
+    // shared counter would produce.
+    expect(stats.goals?.expected).toBe(20);
+  });
+
+  it('simulates in 10-pull batches when the recorded count is a multiple of 10', () => {
+    // Starting charge 25 → hard pity lands on pull 175, which is recorded as 180 in 10-pull batches.
+    const entry: GachaHistoryEntry = {
+      id: 'batch',
+      bannerId: 'GL:test',
+      server: 'GL',
+      date: '2026-01-01',
+      pullCount: 180,
+      initialCharge: 25,
+      results: [{ id: 'g', studentId: 1, isFirstAcquisition: true, isPickup: true, countTowardGoal: true, source: 'hard_pity' }],
+    };
+    // Typing the same 180 into the goal pull count must not change the result.
+    for (const record of [entry, { ...entry, pullCount: 200, goalPullCount: 180 }]) {
+      const goals = calculateGachaHistoryStats([record], new Map([['GL:test', banner]]), 10_000).goals;
+      // Some runs also end at hard pity, so 180 is not worse than every simulated run.
+      expect(goals?.topPercentMin).toBeGreaterThan(75);
+      expect(goals?.topPercentMin).toBeLessThan(95);
+      expect(goals?.topPercentMax).toBeGreaterThan(99);
+    }
+  });
+
+  it('meets every goal by point exchange at the latest on a legacy banner', () => {
+    const entry: GachaHistoryEntry = {
+      ...makeEntry(),
+      pullCount: 200,
+      results: [{ id: 'g', studentId: 1, isFirstAcquisition: true, isPickup: true, countTowardGoal: true, source: 'point_exchange' }],
+    };
+    const goals = calculateGachaHistoryStats([entry], new Map([['GL:test', { ...banner, useChargeSystem: false }]]), 10_000).goals;
+    expect(goals?.points.at(-1)?.value).toBe(200);
+    // 0.993^190 of the runs reach the exchange.
+    expect(goals?.topPercentMin).toBeGreaterThan(71);
+    expect(goals?.topPercentMin).toBeLessThan(76);
+    expect(goals?.topPercentMax).toBe(99.9);
+  });
+
+  it('ends only the last target on the exact pull', () => {
+    // Both counters are one pull away from hard pity: a full batch for the first target, one pull for the second.
+    const mixedBanner: BannerPeriod = { ...banner, pickupStudents: [banner.pickupStudents[0], { ...banner.pickupStudents[0], id: 2, isLimited: false }] };
+    const entry: GachaHistoryEntry = {
+      ...makeEntry(),
+      pullCount: 20,
+      goalPullCount: 11,
+      initialCharge: 199,
+      initialChargeLimited: 199,
+      results: [1, 2].map((studentId) => ({ id: `r${studentId}`, studentId, isFirstAcquisition: true, isPickup: true, countTowardGoal: true, source: 'hard_pity' as const })),
+    };
+    expect(calculateGachaHistoryStats([entry], new Map([['GL:test', mixedBanner]]), 1_000).goals?.expected).toBe(11);
+  });
+
+  describe('charge carried between records', () => {
+    // Both records are one pull away from hard pity as recorded, so starting from the recorded charge takes one batch.
+    const record = (id: string, date: string, extra: Partial<GachaHistoryEntry> = {}): GachaHistoryEntry => ({
+      id,
+      bannerId: 'GL:test',
+      server: 'GL',
+      date,
+      pullCount: 10,
+      initialCharge: 199,
+      results: [{ id: 'g', studentId: 1, isFirstAcquisition: true, isPickup: true, countTowardGoal: true, source: 'hard_pity' }],
+      ...extra,
+    });
+    const expectedPulls = (entries: GachaHistoryEntry[]) =>
+      calculateGachaHistoryStats(
+        entries,
+        new Map([
+          ['GL:test', banner],
+          ['JP:test', banner],
+          ['GL:normal', { ...banner, pickupStudents: [{ ...banner.pickupStudents[0], isLimited: false }] }],
+        ]),
+        10_000,
+      ).goals?.expected;
+
+    it('uses the recorded charge for the first record only and carries on from the simulated charge', () => {
+      // Listed newest first: the date decides which record is the first. The second one starts from the 9 pulls
+      // left in the first batch (or fewer), not from 199, and takes about 90 pulls.
+      const expected = expectedPulls([record('b', '2026-01-02', { initialCharge: 199 }), record('a', '2026-01-01')]);
+      expect(expected).toBeGreaterThan(95);
+      expect(expected).toBeLessThan(105);
+    });
+
+    it('keeps normal, limited and each server on their own counters', () => {
+      expect(expectedPulls([record('a', '2026-01-01'), record('b', '2026-01-02', { bannerId: 'JP:test', server: 'JP' }), record('c', '2026-01-03', { bannerId: 'GL:normal' })])).toBe(30);
+    });
+
+    it('starts from the recorded charge again after pulls the statistics leave out', () => {
+      const failed = record('failed', '2026-01-02', { pullCount: 190, results: [] });
+      expect(expectedPulls([record('a', '2026-01-01'), failed, record('b', '2026-01-03')])).toBe(20);
+      expect(expectedPulls([record('a', '2026-01-01', { pullCount: 200, goalPullCount: 10 }), record('b', '2026-01-03')])).toBe(20);
+    });
+  });
+
+  it('simulates pull by pull when the recorded count is an exact pull number', () => {
+    const entry: GachaHistoryEntry = {
+      id: 'exact',
+      bannerId: 'GL:test',
+      server: 'GL',
+      date: '2026-01-01',
+      pullCount: 180,
+      goalPullCount: 175,
+      initialCharge: 25,
+      results: [{ id: 'g', studentId: 1, isFirstAcquisition: true, isPickup: true, countTowardGoal: true, source: 'hard_pity' }],
+    };
+    const goals = calculateGachaHistoryStats([entry], new Map([['GL:test', banner]]), 10_000).goals;
+    expect(goals?.actual).toBe(175);
+    expect(goals?.topPercentMin).toBeGreaterThan(75);
   });
 });
 

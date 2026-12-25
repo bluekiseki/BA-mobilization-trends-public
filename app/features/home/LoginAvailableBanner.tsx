@@ -5,6 +5,7 @@ import { LuX } from 'react-icons/lu';
 import { HiOutlineUserCircle } from 'react-icons/hi2';
 import { localeLink } from '~/utils/localeLink';
 import type { Locale } from '~/utils/i18n/config';
+import { IconButton } from '~/components/ui/IconButton';
 
 const STORAGE_KEY = 'login-available-banner-dismissed-v1';
 
@@ -31,9 +32,9 @@ export function LoginAvailableBanner({ locale }: { locale: Locale }) {
         <Link to={localeLink(locale, '/signup')} onClick={dismiss} className="shrink-0 text-sm text-blue-600 dark:text-blue-400 hover:underline">
           {t_auth('common.signUp')}
         </Link>
-        <button onClick={dismiss} className="shrink-0 p-1 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 transition-colors" aria-label={t_ui('close')}>
+        <IconButton onClick={dismiss} label={t_ui('close')} size="xs">
           <LuX size={14} />
-        </button>
+        </IconButton>
       </div>
     </div>
   );

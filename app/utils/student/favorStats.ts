@@ -11,3 +11,16 @@ export function getFavorStatAt(values: number[][], rank: number): number[] {
   }
   return total;
 }
+
+/** The flat stat gain of moving from one bond rank to another, summed per stat name (e.g. "AttackPower"). Percentage-type stats are skipped. */
+export function getFavorStatGain(types: readonly string[], values: number[][], from: number, to: number): Record<string, number> {
+  const before = getFavorStatAt(values, from);
+  const after = getFavorStatAt(values, to);
+  const gain: Record<string, number> = {};
+  types.forEach((type, index) => {
+    const [name = '', kind] = type.split('_');
+    if (kind === 'Coefficient') return;
+    gain[name] = (gain[name] ?? 0) + (after[index] ?? 0) - (before[index] ?? 0);
+  });
+  return gain;
+}

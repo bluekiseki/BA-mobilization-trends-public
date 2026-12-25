@@ -77,7 +77,7 @@ export function StudentPlanStats({ plan, fields }: { plan: GrowthPlan | undefine
           {affection && <StatChange label={<FaHeart className="inline text-pink-400" size={8} />} current={plan.current.affection} target={plan.target.affection} targetOnly={targetOnly} />}
         </div>
       )}
-      {skills && <StatChange current={formatSkills(plan.current)} target={formatSkills(plan.target)} targetOnly={targetOnly} />}
+      {skills && <StatChange current={formatSkills(plan.current, plan.studentId)} target={formatSkills(plan.target, plan.studentId)} targetOnly={targetOnly} />}
       {equipment && <StatChange className="text-[9px]" current={plan.current.equipment} target={plan.target.equipment} labelFn={formatEquip} targetOnly={targetOnly} />}
     </div>
   );

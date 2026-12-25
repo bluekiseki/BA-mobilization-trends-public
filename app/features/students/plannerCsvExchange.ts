@@ -1,3 +1,5 @@
+import { MAX_POTENTIAL, POTENTIAL_STATS } from './spreadsheet/statPath';
+import { engraveMaxOf, exMaxLevelOf } from '~/utils/student/engrave';
 import type { GrowthPlan } from '~/store/planner/useGlobalStore';
 
 interface StudentInfo {
@@ -77,6 +79,15 @@ const HEADER_IDS = [
   'eligmaStock',
   // Appended last so CSVs exported before this column existed still import (missing column = recruited)
   'recruited',
+  // Appended later, for the same reason
+  'currentPotentialHp',
+  'currentPotentialAtk',
+  'currentPotentialHeal',
+  'targetPotentialHp',
+  'targetPotentialAtk',
+  'targetPotentialHeal',
+  'currentEngrave',
+  'targetEngrave',
 ] as const;
 
 export interface CsvMetadata {
@@ -152,6 +163,10 @@ export function plansToCsv(growthPlans: GrowthPlan[], allStudents: CsvStudentDat
         safeStr(plan.eligmaInfo?.price),
         safeStr(plan.eligmaInfo?.stock),
         plan.recruited === false ? 'no' : 'yes',
+        // Potential, deep consultation
+        ...[plan.current, plan.target].flatMap((side) => POTENTIAL_STATS.map((stat) => safeStr(side.potential[stat]))),
+        safeStr(plan.current.engrave ?? 0),
+        safeStr(plan.target.engrave ?? 0),
       ];
 
       return row;
@@ -355,7 +370,7 @@ export function csvToPlans(csvContent: string, existingPlans: GrowthPlan[], allS
 
     // Skills (Current)
     const skillFields: Array<{ headerId: string; field: keyof typeof plan.current; max: number }> = [
-      { headerId: 'currentEx', field: 'ex', max: 5 },
+      { headerId: 'currentEx', field: 'ex', max: exMaxLevelOf(plan.studentId) },
       { headerId: 'currentNormal', field: 'normal', max: 10 },
       { headerId: 'currentPassive', field: 'passive', max: 10 },
       { headerId: 'currentSub', field: 'sub', max: 10 },
@@ -369,7 +384,7 @@ export function csvToPlans(csvContent: string, existingPlans: GrowthPlan[], allS
 
     // Skills (Target)
     const targetSkillFields: Array<{ headerId: string; field: keyof typeof plan.target; max: number }> = [
-      { headerId: 'targetEx', field: 'ex', max: 5 },
+      { headerId: 'targetEx', field: 'ex', max: exMaxLevelOf(plan.studentId) },
       { headerId: 'targetNormal', field: 'normal', max: 10 },
       { headerId: 'targetPassive', field: 'passive', max: 10 },
       { headerId: 'targetSub', field: 'sub', max: 10 },
@@ -402,6 +417,19 @@ export function csvToPlans(csvContent: string, existingPlans: GrowthPlan[], allS
 
     const targetGear = parseInt(getCell('targetGear'));
     if (!isNaN(targetGear)) plan.target.gear = Math.max(0, targetGear);
+
+    // Potential, deep consultation
+    for (const section of ['current', 'target'] as const) {
+      const potential = { ...plan[section].potential };
+      for (const stat of POTENTIAL_STATS) {
+        const val = parseInt(getCell(`${section}Potential${stat[0].toUpperCase()}${stat.slice(1)}`));
+        if (!isNaN(val)) potential[stat] = Math.max(0, Math.min(MAX_POTENTIAL, val));
+      }
+      plan[section].potential = potential;
+      const engrave = parseInt(getCell(`${section}Engrave`));
+      // The field is optional: 0 is not written into a plan without it
+      if (!isNaN(engrave) && (engrave > 0 || plan[section].engrave !== undefined)) plan[section].engrave = Math.max(0, Math.min(engraveMaxOf(plan.studentId), engrave));
+    }
 
     // Others
     const acquiredDate = getCell('acquiredDate').trim();

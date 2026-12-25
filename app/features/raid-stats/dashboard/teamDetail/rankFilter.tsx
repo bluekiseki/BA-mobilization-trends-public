@@ -2,7 +2,9 @@ import { useEffect, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RaidInfo } from '~/types/data';
 import { difficultyInfo } from '~/components/raid/Difficulty';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
+import { Button } from '~/components/ui/Button';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 export interface RankRange {
   id: string;
@@ -120,21 +122,17 @@ export const RankFilter: React.FC<RankFilterProps> = ({ currentMin, currentMax, 
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-neutral-400 text-xs font-bold uppercase w-12 shrink-0">Start</span>
         {minOptions.map((opt) => (
-          <button
+          <ToggleButton
             key={`min-${opt.value}`}
             onClick={() => handleMinClick(opt.value)}
             // React immediately by using minRankInput (local value) instead of currentMin (parent value) as the styling criterion
             disabled={opt.value > maxRankInput}
-            className={`px-3 py-1.5 text-xs font-medium transition-all shadow-sm border
-                            ${
-                              minRankInput === opt.value
-                                ? 'bg-ba-btn-yellow text-black border-ba-btn-yellow ring-2 ring-yellow-200/50'
-                                : 'bg-neutral-50 text-neutral-600 border-neutral-200 hover:bg-neutral-100 dark:bg-neutral-800 dark:text-neutral-300 dark:border-neutral-700 dark:hover:bg-neutral-700 disabled:opacity-30 disabled:cursor-not-allowed'
-                            }`}
+            active={minRankInput === opt.value}
+            tone="yellow"
           >
             {opt.value.toLocaleString()}
-            {opt.label && <span className="ml-1 opacity-70 font-normal">({opt.label})</span>}
-          </button>
+            {opt.label && <span className="opacity-70 font-normal">({opt.label})</span>}
+          </ToggleButton>
         ))}
       </div>
 
@@ -142,27 +140,17 @@ export const RankFilter: React.FC<RankFilterProps> = ({ currentMin, currentMax, 
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-neutral-400 text-xs font-bold uppercase w-12 shrink-0">End</span>
         {maxOptions.map((opt) => (
-          <button
-            key={`max-${opt.value}`}
-            onClick={() => handleMaxClick(opt.value)}
-            disabled={opt.value < minRankInput}
-            className={`px-3 py-1.5 text-xs font-medium transition-all shadow-sm border
-                            ${
-                              maxRankInput === opt.value
-                                ? 'bg-ba-btn-yellow text-black border-ba-btn-yellow ring-2 ring-yellow-200/50'
-                                : 'bg-neutral-50 text-neutral-600 border-neutral-200 hover:bg-neutral-100 dark:bg-neutral-800 dark:text-neutral-300 dark:border-neutral-700 dark:hover:bg-neutral-700 disabled:opacity-30 disabled:cursor-not-allowed'
-                            }`}
-          >
+          <ToggleButton key={`max-${opt.value}`} onClick={() => handleMaxClick(opt.value)} disabled={opt.value < minRankInput} active={maxRankInput === opt.value} tone="yellow">
             {opt.value.toLocaleString()}
-            {opt.label && <span className="ml-1 opacity-70 font-normal">({opt.label})</span>}
-          </button>
+            {opt.label && <span className="opacity-70 font-normal">({opt.label})</span>}
+          </ToggleButton>
         ))}
       </div>
 
       {/* Row 3: Inputs & Confirm */}
       <div className="flex items-center gap-3 mt-2 pt-2 border-t border-neutral-100 dark:border-neutral-800">
-        <div className="flex items-center bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-600 overflow-hidden focus-within:ring-2 focus-within:ring-blue-400 transition-shadow shadow-sm">
-          <CustomNumberInput
+        <div className="flex items-center bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-600 overflow-hidden focus-within:ring-2 focus-within:ring-blue-400 transition-shadow rounded-control shadow-control">
+          <PlainNumberInput
             // type="number"
             value={minRankInput}
             onChange={(e) => setMinRankInput(Number(e))}
@@ -170,7 +158,7 @@ export const RankFilter: React.FC<RankFilterProps> = ({ currentMin, currentMax, 
             placeholder="Min"
           />
           <div className="w-px h-5 bg-neutral-300 dark:bg-neutral-600"></div>
-          <CustomNumberInput
+          <PlainNumberInput
             // type="number"
             value={maxRankInput}
             onChange={(e) => setMaxRankInput(Number(e))}
@@ -179,9 +167,9 @@ export const RankFilter: React.FC<RankFilterProps> = ({ currentMin, currentMax, 
           />
         </div>
 
-        <button onClick={handleInputConfirm} className="bg-ba-btn-blue hover:bg-sky-500 active:bg-sky-600 text-black px-5 py-2 text-sm font-bold transition-colors shadow-sm">
+        <Button onClick={handleInputConfirm} variant="primary" size="md" className="self-stretch">
           {t_ui('confirm')}
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import type { WithNonNullable } from '~/utils/WithNonNullable';
 import { maxEndRound } from '../logic/maxEndRound';
 import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
+import { PlanSettingsBox } from '~/features/event-planner/components/PlanSettingsBox';
 
 /** Sort reward entries by item priority, then by amount (descending) within the same priority. */
 const sortRewardEntries = (rewards: Record<string, number>, eventData: EventData): [string, number][] =>
@@ -62,30 +63,24 @@ export const BoxGachaPlanner = ({ eventId, eventData, iconData, remainingCurrenc
     <>
       <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100">{t('title')}</h2>
       <div className="mt-4 space-y-4">
-        <div className="p-3 bg-yellow-50 dark:bg-yellow-900/40 rounded-lg">
-          <h3 className="font-bold text-sm mb-2 dark:text-yellow-200">{t('planSettingsBoxRange')}</h3>
-          <div className="flex items-center gap-2">
-            <input
-              type="number"
-              min="1"
-              className="w-full p-2 text-lg rounded border text-center dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
-              value={startBox || ''}
-              onChange={(e) => setStartBox(parseInt(e.target.value) || 1)}
-            />
-            <span className="shrink-0 dark:text-neutral-300">{t('fromBox')}</span>
-            <input
-              type="number"
-              min={startBox}
-              className="w-full p-2 text-lg rounded border text-center dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
-              value={finalTotalBoxes || ''}
-              onChange={(e) => setFinalTotalBoxes(parseInt(e.target.value) || 0)}
-            />
-            <span className="shrink-0 dark:text-neutral-300">{t('toBox')}</span>
-            <button onClick={handleSetMaxBoxes} className="bg-yellow-500 hover:bg-yellow-600 text-white font-bold px-4 py-2 rounded-lg shrink-0" title={t('setMaxBoxesTooltip')}>
-              {t_ui('setToMax')}
-            </button>
-          </div>
-        </div>
+        <PlanSettingsBox title={t('planSettingsBoxRange')} onMax={handleSetMaxBoxes} maxTitle={t('setMaxBoxesTooltip')}>
+          <input
+            type="number"
+            min="1"
+            className="w-full min-w-0 p-2 text-lg rounded border bg-white text-center dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
+            value={startBox || ''}
+            onChange={(e) => setStartBox(parseInt(e.target.value) || 1)}
+          />
+          <span className="shrink-0 dark:text-neutral-300">{t('fromBox')}</span>
+          <input
+            type="number"
+            min={startBox}
+            className="w-full min-w-0 p-2 text-lg rounded border bg-white text-center dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
+            value={finalTotalBoxes || ''}
+            onChange={(e) => setFinalTotalBoxes(parseInt(e.target.value) || 0)}
+          />
+          <span className="shrink-0 dark:text-neutral-300">{t('toBox')}</span>
+        </PlanSettingsBox>
 
         {boxContents &&
           (() => {

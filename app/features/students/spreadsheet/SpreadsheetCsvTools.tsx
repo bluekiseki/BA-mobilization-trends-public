@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { MdCheckCircle, MdError, MdDownload, MdUpload } from 'react-icons/md';
 import type { GrowthPlan } from '~/store/planner/useGlobalStore';
 import { plansToCsv, csvToPlans, downloadCsv, type CsvMetadata, type CsvStudentData } from '~/features/students/plannerCsvExchange';
+import { POTENTIAL_STATS } from './statPath';
+import { Button } from '~/components/ui/Button';
 
 interface Props {
   growthPlans: GrowthPlan[];
@@ -71,6 +73,10 @@ export function SpreadsheetCsvTools({ growthPlans, allStudents, setGrowthPlans }
         t('spreadsheet.headerField.eligmaPrice') || 'Eligma Price',
         t('spreadsheet.headerField.eligmaStock') || 'Eligma Stock',
         t('growthCard.recruited') || 'Recruited',
+        // Potential (current, target), deep consultation (current, target)
+        ...[0, 1].flatMap(() => POTENTIAL_STATS.map((stat) => `${t_g('potential')} ${t_g(stat)}`)),
+        t_g('engrave'),
+        t_g('engrave'),
       ];
 
       // Prepare translated metadata
@@ -136,14 +142,10 @@ export function SpreadsheetCsvTools({ growthPlans, allStudents, setGrowthPlans }
     <div className="space-y-1.5">
       <p className="text-xs text-neutral-500 dark:text-neutral-400">{t('dataExchange.csvTip')}</p>
       <div className="flex items-center gap-2">
-        <button
-          onClick={handleExport}
-          className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 bg-blue-500 dark:bg-blue-600 text-white hover:bg-blue-600 dark:hover:bg-blue-700 rounded transition-colors"
-          title={t('dataExchange.csvExportTooltip') || 'Export spreadsheet as CSV for Excel editing'}
-        >
+        <Button onClick={handleExport} variant="primary" title={t('dataExchange.csvExportTooltip') || 'Export spreadsheet as CSV for Excel editing'}>
           <MdDownload size={14} />
           {t('ui.exportCsv') || 'Export CSV'}
-        </button>
+        </Button>
 
         <div
           onDragOver={handleDragOver}

@@ -10,6 +10,8 @@ import { CombatStylePortrait } from '~/components/student/CombatStylePortrait';
 import type { EventData, IconData, StudentData } from '~/types/plannerData';
 import type { TotalBonusMap } from '~/features/event-planner/types';
 import type { WithNonNullable } from '~/utils/WithNonNullable';
+import { Button } from '~/components/ui/Button';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 interface BonusSelectorProps {
   eventId: number;
@@ -246,44 +248,23 @@ export const BonusSelector = ({ eventId, eventData, iconData, allStudents, total
           <div className="border-l border-neutral-300 dark:border-neutral-600 h-9 mx-1"></div>
 
           {/* 3. Split View Toggle */}
-          <button
-            onClick={() => setIsSplitView((v) => !v)}
-            className={`font-bold text-xs py-1 px-3 rounded-md transition-all hover:scale-105 active:scale-95 h-9 ${
-              isSplitView
-                ? 'bg-indigo-500 hover:bg-indigo-600 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white'
-                : 'bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-700 dark:hover:bg-neutral-600 text-neutral-700 dark:text-neutral-300'
-            }`}
-          >
+          <ToggleButton onClick={() => setIsSplitView((v) => !v)} active={isSplitView} className="self-stretch">
             {t('button.splitView')}
-          </button>
+          </ToggleButton>
 
           {/* Visual Separator */}
           <div className="border-l border-neutral-300 dark:border-neutral-600 h-9 mx-1"></div>
 
           {/* 4. Action Buttons */}
-          <button
-            onClick={handleSelectAll}
-            className="bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 text-white font-bold text-xs py-1 px-3 rounded-md transition-all hover:scale-105 active:scale-95 h-9"
-          >
+          <Button onClick={handleSelectAll} variant="primary" className="self-stretch">
             {t_ui('selectAll')}
-          </button>
-          <button
-            onClick={handleSelectFromMyPool}
-            disabled={!growthPlans.length}
-            className={`font-bold text-xs py-1 px-3 rounded-md transition-all h-9 ${
-              growthPlans.length
-                ? 'bg-purple-500 hover:bg-purple-600 dark:bg-purple-600 dark:hover:bg-purple-700 text-white hover:scale-105 active:scale-95'
-                : 'bg-neutral-300 dark:bg-neutral-600 text-neutral-500 dark:text-neutral-400 cursor-not-allowed opacity-50'
-            }`}
-          >
+          </Button>
+          <Button onClick={handleSelectFromMyPool} disabled={!growthPlans.length} className="self-stretch">
             {t('button.selectFromMyPool')}
-          </button>
-          <button
-            onClick={handleDeselectAll}
-            className="bg-neutral-400 hover:bg-neutral-500 dark:bg-neutral-600 dark:hover:bg-neutral-700 text-white font-bold text-xs py-1 px-3 rounded-md transition-all hover:scale-105 active:scale-95 h-9"
-          >
+          </Button>
+          <Button onClick={handleDeselectAll} className="self-stretch">
             {t_ui('deselectAll')}
-          </button>
+          </Button>
         </div>
       </div>
 

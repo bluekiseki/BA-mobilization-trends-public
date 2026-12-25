@@ -10,6 +10,8 @@ import ItemPurchasePanel from '~/features/inventory/components/ItemPurchasePanel
 import type { PurchasePanelEntry } from '~/features/inventory/types';
 import type { CampaignData, CampaignStage, IconInfos } from '~/types/plannerData';
 import type { StageFarmingPlan } from '~/types/resourcePlan';
+import { IconButton } from '~/components/ui/IconButton';
+import { Kbd } from '~/components/ui/Kbd';
 
 interface ScheduleFilter {
   event: boolean;
@@ -100,7 +102,7 @@ export function ScheduleSection({
   iconInfoData,
 }: ScheduleSectionProps) {
   const { t: t_resources } = useTranslation('resources');
-  const { t: t_common } = useTranslation();
+  const { t: t_game } = useTranslation('game');
   const hasPanelContent = selectedItemKey && (availableStages.length > 0 || panelEntryList.length > 0);
   const activeDateForPanel = selectedPurchaseDate ?? selectedRangeMin ?? selectedRangeMax ?? '';
   const visibleMonthCount = VISIBLE_MONTHS;
@@ -109,12 +111,12 @@ export function ScheduleSection({
   const visibleWindowLabel = useMemo(() => formatMonthWindow(visibleStartDate, visibleMonthCount), [visibleStartDate, visibleMonthCount]);
   const filterItems = useMemo(
     () => [
-      { key: 'campaign' as const, label: t_common('campaign') },
-      { key: 'raid' as const, label: t_common('raidAndEraid') },
-      { key: 'multifloor' as const, label: t_common('multifloor') },
-      { key: 'event' as const, label: t_common('event') },
+      { key: 'campaign' as const, label: t_game('campaign') },
+      { key: 'raid' as const, label: t_game('raidAndEraid') },
+      { key: 'multifloor' as const, label: t_game('multifloor') },
+      { key: 'event' as const, label: t_game('event') },
     ],
-    [t_common],
+    [t_game],
   );
 
   useEffect(() => {
@@ -188,15 +190,9 @@ export function ScheduleSection({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <h2 className="text-xs font-bold uppercase tracking-[0.18em] text-neutral-500 dark:text-neutral-400">{t_resources('schedule.title')}</h2>
             <div className="flex items-center gap-1">
-              <button
-                type="button"
-                disabled={visibleMonthOffset === 0}
-                onClick={() => setVisibleMonthOffset((current) => Math.max(0, current - 1))}
-                className="inline-flex h-6 w-6 items-center justify-center text-neutral-500 transition-colors hover:text-neutral-800 disabled:cursor-not-allowed disabled:text-neutral-300 dark:text-neutral-400 dark:hover:text-neutral-100 dark:disabled:text-neutral-600"
-                aria-label={t_resources('schedule.previousMonth')}
-              >
+              <IconButton disabled={visibleMonthOffset === 0} onClick={() => setVisibleMonthOffset((current) => Math.max(0, current - 1))} label={t_resources('schedule.previousMonth')} size="xs">
                 <FiChevronLeft size={16} />
-              </button>
+              </IconButton>
               <button
                 type="button"
                 onClick={() => setVisibleMonthOffset(0)}
@@ -206,14 +202,9 @@ export function ScheduleSection({
               >
                 {visibleWindowLabel}
               </button>
-              <button
-                type="button"
-                onClick={() => setVisibleMonthOffset((current) => current + 1)}
-                className="inline-flex h-6 w-6 items-center justify-center text-neutral-500 transition-colors hover:text-neutral-800 disabled:cursor-not-allowed disabled:text-neutral-300 dark:text-neutral-400 dark:hover:text-neutral-100 dark:disabled:text-neutral-600"
-                aria-label={t_resources('schedule.nextMonth')}
-              >
+              <IconButton onClick={() => setVisibleMonthOffset((current) => current + 1)} label={t_resources('schedule.nextMonth')} size="xs">
                 <FiChevronRight size={16} />
-              </button>
+              </IconButton>
             </div>
           </div>
 
@@ -244,7 +235,7 @@ export function ScheduleSection({
             <Trans
               i18nKey="resources:schedule.dragHint"
               components={{
-                kbd: <kbd className="px-1 py-0.5 bg-neutral-200 dark:bg-neutral-700 border border-neutral-300 dark:border-neutral-600 rounded text-[0.8em] font-mono" />,
+                kbd: <Kbd />,
                 br: <br />,
               }}
             />

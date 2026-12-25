@@ -1,12 +1,16 @@
 {
   "raid": "總力戰",
   "eraid": "大決戰",
+  "raidShort": "總力戰",
+  "eraidShort": "大決戰",
   "raidAndEraid": "總力戰·大決戰",
   "campaign": "戰役",
   "multifloor": "制約解除決戰",
-  "fest": "祭典",
+  "fest": "慶典",
   "limited": "限時",
   "jfd": "綜合戰術考試",
+  "jfdShort": "考試",
+  "multifloorShort": "爬塔",
   "jfds": {
     "shooting": "射擊考試",
     "defense": "防御考試",
@@ -16,17 +20,59 @@
   "tacticalRelay": "虛擬適性測驗",
   "tacticalChallenge": "戰術大賽",
   "expertPermit": "精通證書",
-  "event": "事件",
+  "event": "活動",
   "schedule": "日程",
   "difficulty": "難度",
   "boss_armor_type": "Boss 防禦類型",
+  "combatType": {
+    "LightArmor": {
+      "full": "輕型護甲",
+      "short": "輕型"
+    },
+    "HeavyArmor": {
+      "full": "重型裝甲",
+      "short": "重型"
+    },
+    "Unarmed": {
+      "full": "特殊裝甲",
+      "short": "特殊"
+    },
+    "ElasticArmor": {
+      "full": "彈性裝甲",
+      "short": "彈性"
+    },
+    "CompositeArmor": {
+      "full": "Composite",
+      "short": "Composite"
+    },
+    "Explosion": {
+      "full": "爆炸"
+    },
+    "Pierce": {
+      "full": "貫通"
+    },
+    "Mystic": {
+      "full": "神祕"
+    },
+    "Sonic": {
+      "full": "振動"
+    },
+    "Chemical": {
+      "full": "分解"
+    }
+  },
+  "terrain": {
+    "Outdoor": "室外",
+    "Indoor": "室內",
+    "Street": "市區"
+  },
   "difficulties": {
-    "lunatic": "瘋狂",
-    "torment": "折磨",
-    "insane": "瘋癲",
-    "extreme": "極限",
-    "hardcore": "鐵血",
-    "veryhard": "很難",
+    "lunatic": "Lunatic",
+    "torment": "Torment",
+    "insane": "Insane",
+    "extreme": "Extreme",
+    "hardcore": "Hardcore",
+    "veryhard": "Very Hard",
     "hard": "Hard",
     "normal": "Normal"
   },
@@ -38,7 +84,7 @@
     "sub": "支援"
   },
   "story": "劇情",
-  "rerun": "重播",
+  "rerun": "復刻",
   "tactic_role": "角色",
   "tactic_roles": {
     "all": "全部",
@@ -77,22 +123,23 @@
   "equipment": "裝備",
   "skills": "技能",
   "potential": "潛力解鎖",
+  "engrave": "深層諮商",
   "affection": "好感度等級",
   "affectionShort": "好感度",
-  "eleph": "艾列夫",
-  "eligma": "神名文字",
+  "eleph": "神名文字",
+  "eligma": "神名文字碎片",
   "pyroxene": "青輝石",
   "report": "報告書",
   "gift": "禮物",
   "trophy": "獎盃",
-  "credit": "信用點",
+  "credit": "信用貨幣",
   "coin": "硬幣",
   "equipEnh": "強化石",
-  "opart": "奧帕茨",
-  "pyro_unit": "琥珀晶",
+  "opart": "歐帕茲",
+  "pyro_unit": "青輝石",
   "limitedShort": "限時",
   "difficultyShort": "難度",
   "recruitNormal": "常駐",
-  "recruitArchive": "資料庫",
+  "recruitArchive": "檔案招募",
   "recruitWelfare": "配布"
 }

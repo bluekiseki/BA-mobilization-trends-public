@@ -91,6 +91,7 @@
       "empty": "계획한 일정이 없습니다.",
       "addFromRecord": "편성 계획에 추가",
       "addToServer": "{{server}} 서버 육성 계획에 추가",
+      "copyParty": "파티 복사",
       "toggleParty": "펼치기/접기",
       "addedToServer": "{{server}} 서버 육성 계획에 추가했습니다",
       "selectTeams": "추가할 파티",
@@ -116,6 +117,20 @@
       "nextParty": "다음 파티 이동"
     },
     "stats": {
+      "overview": {
+        "title": "클리어 현황",
+        "typeFilter": "유형",
+        "yearFilter": "연도",
+        "allTypes": "전체 유형",
+        "allYears": "전체 연도",
+        "cleared": "{{done}}/{{total}} 클리어",
+        "unrecorded": "기록 없음",
+        "breakdown": "클리어 세부 내역",
+        "coins": "{{coins}}코인",
+        "showMore": "{{count}}개 더 보기",
+        "showLess": "접기",
+        "played": "기록 있음"
+      },
       "totalRecords": "저장 기록",
       "uniqueStudents": "등장 학생 수",
       "assistCount": "조력자 대여 횟수",
@@ -138,7 +153,8 @@
         "title": "총력전 / 대결전 결과 추이",
         "desc": "점수와 등수를 전환해서 보고, 트로피는 점 색상으로 구분합니다.",
         "emptyScore": "선택한 조건에 맞는 점수 기록이 없습니다.",
-        "emptyRank": "선택한 조건에 맞는 등수 기록이 없습니다."
+        "emptyRank": "선택한 조건에 맞는 등수 기록이 없습니다.",
+        "showEmpty": "기록 없는 회차도 표시"
       },
       "jfdChart": {
         "title": "종합전술시험 점수 추이",

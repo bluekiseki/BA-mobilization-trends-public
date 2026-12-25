@@ -1,5 +1,17 @@
 // The column groups of the growth table that the reader can hide, in table order, with the number of columns each spans
-export const COLUMN_GROUPS = ['basicCurrent', 'basicTarget', 'skillsCurrent', 'skillsTarget', 'equipmentCurrent', 'equipmentTarget', 'etc'] as const;
+export const COLUMN_GROUPS = [
+  'basicCurrent',
+  'basicTarget',
+  'skillsCurrent',
+  'skillsTarget',
+  'equipmentCurrent',
+  'equipmentTarget',
+  'potentialCurrent',
+  'potentialTarget',
+  'engraveCurrent',
+  'engraveTarget',
+  'etc',
+] as const;
 export type ColumnGroup = (typeof COLUMN_GROUPS)[number];
 
 export const COLUMN_GROUP_SPANS: Record<ColumnGroup, number> = {
@@ -10,6 +22,10 @@ export const COLUMN_GROUP_SPANS: Record<ColumnGroup, number> = {
   skillsTarget: 4,
   equipmentCurrent: 4,
   equipmentTarget: 4,
+  potentialCurrent: 3,
+  potentialTarget: 3,
+  engraveCurrent: 1,
+  engraveTarget: 1,
   etc: 5,
 };
 

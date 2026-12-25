@@ -2,7 +2,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { cdn } from '~/utils/cdn';
 import type { CampaignData, IconInfos } from '~/types/plannerData';
-import { buildWeeks, campaignMultiplierByDate, farmLeftoverAp, hardStageOffers, pvpRefillCoins, runApLedger, spreadEventAp, type FarmContext } from './supplyOutlook';
+import { buildWeeks, campaignMultiplierByDate, farmLeftoverAp, hardStageOffers, pvpRefillCoins, runApLedger, spreadEventAp, type FarmContext, type RelayFarm } from './supplyOutlook';
+import { TACTICAL_RELAY_STAGES } from '~/data/tacticalRelayDrops';
+import { stagesOn } from '~/utils/dungeonFarming';
 
 vi.hoisted(() => vi.stubEnv('VITE_USE_CDN', 'true'));
 
@@ -139,5 +141,34 @@ describe('spreadEventAp', () => {
 
   it('splits evenly when the days give no AP', () => {
     expect(spreadEventAp(300, ['2026-12-01', '2026-12-02', '2026-12-03'], {})).toEqual({ '2026-12-01': 100, '2026-12-02': 100, '2026-12-03': 100 });
+  });
+});
+
+describe('Virtual Aptitude Test farming', () => {
+  const relay = (patch: Partial<RelayFarm> = {}): RelayFarm => ({
+    from: '',
+    stages: stagesOn([{ from: '', stages: TACTICAL_RELAY_STAGES }], '2026-12-01', 3),
+    mode: 'even',
+    first: true,
+    shortage: {},
+    ...patch,
+  });
+  const both = { Normal: { '2026-12-01': 2 }, TacticalRelay: { '2026-12-01': 2 } };
+
+  it('goes before or after a Normal boost of the same size as set', () => {
+    expect(farmLeftoverAp('auto', day, { ...ctx(both), relay: relay() }).apByDest).toEqual({ relay: 1000 });
+    expect(farmLeftoverAp('auto', day, { ...ctx(both), relay: relay({ first: false }) }).apByDest).toEqual({ normal: 1000 });
+    expect(farmLeftoverAp('auto', day, { ...ctx(both), relay: relay({ mode: 'off' }) }).apByDest).toEqual({ normal: 1000 });
+  });
+
+  it('runs the color the goals lack and doubles its drops', () => {
+    const { drops, relayDrops } = farmLeftoverAp('auto', day, { ...ctx(both), relay: relay({ mode: 'shortage', shortage: { Item_10010002: 5000 } }) });
+    expect(relayDrops?.Item_10010002).toBeCloseTo((1000 / 20) * 10.97 * 2);
+    expect(relayDrops?.Item_10010001).toBeUndefined();
+    expect(drops).toEqual({});
+  });
+
+  it('leaves the days before it opens to Normal', () => {
+    expect(farmLeftoverAp('relay', day, { ...ctx(), relay: relay({ from: '2027-04-06' }) }).apByDest).toEqual({ relay: 0, normal: 1000 });
   });
 });

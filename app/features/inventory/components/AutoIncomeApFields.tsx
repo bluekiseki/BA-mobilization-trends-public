@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { setAutoIncomeHighAreaFirst, updateAutoIncomeAp, useAutoIncomeSettings } from '~/store/planner/autoEventIncomeSettings';
+import { Select } from '~/components/ui/Select';
 
-export const SELECT_CLASS = 'h-7 rounded border border-neutral-300 dark:border-neutral-600 bg-transparent dark:bg-neutral-800 px-1 text-xs text-neutral-900 dark:text-neutral-100';
-export const NUMBER_CLASS = `${SELECT_CLASS} w-14 text-right`;
+export const NUMBER_CLASS = 'h-7 w-14 rounded border border-neutral-300 bg-white px-1 text-right text-xs text-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100';
 export const PVP_REFILLS = [0, 1, 2, 3, 4];
 const CAFE_RANKS = [6, 7, 8, 9, 10];
 
@@ -16,20 +16,20 @@ export function AutoIncomeApFields() {
     <>
       <label className="flex items-center gap-1.5" title={t('label.highAreaFirstHint')}>
         {t('ui.resourceEfficiencyAreaLabel')}
-        <select value={highAreaFirst ? 'high' : 'all'} onChange={(e) => setAutoIncomeHighAreaFirst(e.target.value === 'high')} className={SELECT_CLASS}>
+        <Select value={highAreaFirst ? 'high' : 'all'} onChange={(e) => setAutoIncomeHighAreaFirst(e.target.value === 'high')}>
           <option value="all">{t('label.allAreasFirst')}</option>
           <option value="high">{t('label.highAreaFirst')}</option>
-        </select>
+        </Select>
       </label>
       <label className="flex items-center gap-1.5">
         {t('ui.cafeRank')}
-        <select value={ap.cafeRank} onChange={(e) => updateAutoIncomeAp({ cafeRank: Number(e.target.value) })} className={SELECT_CLASS}>
+        <Select value={ap.cafeRank} onChange={(e) => updateAutoIncomeAp({ cafeRank: Number(e.target.value) })}>
           {CAFE_RANKS.map((rank) => (
             <option key={rank} value={rank}>
               Lv.{rank}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className="flex items-center gap-1.5">
         {t('label.dailyPyroRefills')}
@@ -37,13 +37,13 @@ export function AutoIncomeApFields() {
       </label>
       <label className="flex items-center gap-1.5">
         {t('game:tacticalChallenge')} (x90 AP)
-        <select value={ap.pvpRefills} onChange={(e) => updateAutoIncomeAp({ pvpRefills: Number(e.target.value) })} className={SELECT_CLASS}>
+        <Select value={ap.pvpRefills} onChange={(e) => updateAutoIncomeAp({ pvpRefills: Number(e.target.value) })}>
           {PVP_REFILLS.map((count) => (
             <option key={count} value={count}>
               {count}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className="flex items-center gap-1.5">
         {t('ui.hardFarming')} (x-20 AP)

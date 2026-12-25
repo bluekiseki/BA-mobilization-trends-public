@@ -16,7 +16,7 @@
     "students": "엘레프·엘리그마 필요량 예측",
     "studentsShort": "목표"
   },
-  "incomeTabHint": "위에서 추적할 자원을 선택하여 수입, 구매 및 농장 계획을 구성하세요.",
+  "incomeTabHint": "위에서 자원을 선택하고 수급량과 구매·파밍 계획을 설정하세요.",
   "planStatus": {
     "summary": "{{atRisk}}개 위험 · {{covered}}개 엘리그마 필요 · {{onTrack}}개 정상",
     "summaryWithDeadline": "{{atRisk}}개 위험 · {{covered}}개 엘리그마 필요 · {{onTrack}}개 정상 · {{noDeadline}}개 기한 없음",
@@ -31,7 +31,7 @@
     "eligmaShort": "{{amount}} 엘리그마 부족",
     "eligmaLeft": "{{amount}} 엘리그마 남음",
     "resourceRisks": "자원 위험",
-    "tacticalCoin": "전술 도전 코인",
+    "tacticalCoin": "전술 대회 코인",
     "apPurchaseDays_one": "{{count}}일 동안 AP 구매",
     "apPurchaseDays_other": "{{count}}일 동안 AP 구매",
     "apPlanGains": "AP 계획 수입",
@@ -69,7 +69,7 @@
     "weeklyMax": "주간 최대",
     "dailyMode": "일일",
     "weeklyIncome": "주간 수입",
-    "permitsPerWeek": "허가/주",
+    "permitsPerWeek": "숙련 증서/주",
     "dailyInputHint": "일일 입력: 아래 일정 달력을 사용하여 일일 금액을 입력하세요.",
     "defaultMaxFloor": "제약해제결전 도달 단계 (모든 시즌)",
     "noMfPeriods": "일정에 능력 개방 WB 기간이 없습니다."
@@ -118,7 +118,7 @@
     "noEventDataPre": "이벤트 수입 연계 없음.",
     "goToEventPlanner": "이벤트 플래너에서 설정",
     "noEventDataPost": "하면 이벤트 보상이 포함됩니다.",
-    "coinShopNote": "코인 상점, 전문가 허가 구매 및 하드 스테이지 운영은 아래 일정 섹션에서 설정됩니다."
+    "coinShopNote": "코인·숙련 증서 상점 구매와 하드 스테이지 주회는 아래 일정에서 설정할 수 있습니다."
   },
   "schedule": {
     "title": "지출 일정",
@@ -128,10 +128,10 @@
     "dragHint": "날짜 셀을 가로로 드래그하거나, 일정 바를 눌러 범위를 선택할 수 있습니다. 드래그는 가로 방향으로 먼저 움직여야 인식됩니다.<br/><kbd>←</kbd> / <kbd>→</kbd> 키 또는 화면 버튼으로 달을 전환하세요.<br/>월간 상점 구매는 달마다 선택 범위 중 가장 이른 날에 기록됩니다."
   },
   "stageFarming": {
-    "runsPerDay": "운영/일",
+    "runsPerDay": "일일 주회 횟수",
     "remove": "제거",
-    "runsScheduled_one": "{{count}}회 운영 예약됨",
-    "runsScheduled_other": "{{count}}회 운영 예약됨"
+    "runsScheduled_one": "{{count}}회 주회 예정",
+    "runsScheduled_other": "{{count}}회 주회 예정"
   },
   "purchasePanel": {
     "shopNotOpen": "상점이 아직 열려있지 않음 · {{date}}부터 사용 가능",
@@ -142,11 +142,13 @@
     "raidBoss": "총력전 {{boss}}",
     "eraidBoss": "대결전 {{boss}}",
     "mfBoss": "제약해제결전 {{boss}}",
-    "jfdSeason": "종합 전술 시험 S{{season}}",
+    "jfdSeason": "종합전술시험 S{{season}}",
     "shopRefresh": "상점 갱신 ×{{count}}",
     "purchaseFrom": "{{item}} 교환",
-    "growthSpendStudent": "{{students}} - {{item}} 목표 달성 지출",
+    "growthSpendStudent": "{{students}} - {{item}}",
     "growthSpendEleph": "{{item}} 목표 달성 지출",
+    "growthSpendElephEligma": "목표 달성 지출 (필요 {{needed}} · 부족 {{shortfall}} → 엘리그마 {{eligma}})",
+    "growthSpendElephShort": "목표 달성 지출 (필요 {{needed}} · 부족 {{shortfall}})",
     "growthSpendDefault": "성장 지출",
     "elephGoalReached": "{{studentName}} - 엘레프 (목표 도달)",
     "goalLabel": "(목표)",

@@ -1,5 +1,5 @@
 import * as ort from 'onnxruntime-web';
-import { imageDataToCanvas } from './image';
+import { imageDataToCanvas, offscreen2d } from './image';
 import { cdn } from '~/utils/cdn';
 
 let sessionPromise: Promise<ort.InferenceSession> | null = null;
@@ -32,11 +32,7 @@ const MIN_BATCH_WIDTH = 192;
 
 const resize = (image: ImageData, width: number, height = 48): ImageData => {
   const source = imageDataToCanvas(image);
-  const target = document.createElement('canvas');
-  target.width = width;
-  target.height = height;
-  const context = target.getContext('2d', { willReadFrequently: true });
-  if (!context) throw new Error('2D canvas context not available');
+  const context = offscreen2d(width, height, { willReadFrequently: true });
   context.drawImage(source, 0, 0, width, height);
   return context.getImageData(0, 0, width, height);
 };

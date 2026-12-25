@@ -153,60 +153,133 @@ function buildHistogram(samples: number[], actual: number, lowerIsBetter: boolea
 const PICKUP_RATE = 0.007;
 const MAX_GOAL_SIM_PULLS = 20_000;
 
-/** Recruit-charge goal sim for one counter (normal or limited): pulls until `targetCount` pickups land. */
-function simulateChargeGoal(targetCount: number, initialCharge: number, rng: () => number): number {
-  if (targetCount === 0) return 0;
+/** Target students of a record, each counted once. */
+function goalStudentIds(entry: GachaHistoryEntry): Set<number> {
+  return new Set(entry.results.filter((result) => result.countTowardGoal).map((result) => result.studentId));
+}
+
+/** The goal pull count of a record: the pull the goal was met at, or the whole recruitment when that was left empty. */
+function recordedGoalPulls(entry: GachaHistoryEntry): number {
+  return entry.goalPullCount ?? entry.pullCount;
+}
+
+/** Recruitment runs in 10-pull batches; a record without any multiple of 10 was made with single pulls. */
+function pullBatchSize(entry: GachaHistoryEntry): number {
+  return entry.pullCount % 10 === 0 || recordedGoalPulls(entry) % 10 === 0 ? 10 : 1;
+}
+
+/**
+ * Whether the goal pull count is the exact pull (175) and not the batch it was in (180). Only the last target
+ * ends there: the batches of the earlier ones were pulled to the end.
+ */
+function endsOnExactPull(entry: GachaHistoryEntry): boolean {
+  return recordedGoalPulls(entry) % 10 !== 0;
+}
+
+/** One stretch of goal pulls in the simulation. `counter` is null on a legacy spark-point banner. */
+interface GoalStep {
+  targetCount: number;
+  batchSize: number;
+  /** The run stops on the pull that meets the last target instead of finishing its batch. */
+  endsOnExactPull: boolean;
+  /** Recruit-charge counter the pulls build: normal and limited are separate, and so is each server. */
+  counter: string | null;
+  /** Charge to start from; null carries on with the charge the simulated run has left on the counter. */
+  startCharge: number | null;
+}
+
+/**
+ * Recruit-charge goal sim for one counter: pulls until `targetCount` pickups land, starting from and updating
+ * the counter in `charges`. Targets are pulled for in whole batches; the pulls left after a pickup still build charge.
+ */
+function simulateChargeGoal(step: GoalStep, counter: string, charges: Map<string, number>, rng: () => number): number {
   let pulls = 0;
   let acquired = 0;
-  let charge = initialCharge;
-  while (acquired < targetCount && pulls < MAX_GOAL_SIM_PULLS) {
-    pulls += 1;
-    charge += 1;
-    if (charge === 200 || (charge === 100 && rng() < 0.5)) {
-      acquired += 1;
-      charge = 0;
-      continue;
+  let charge = step.startCharge ?? charges.get(counter) ?? 0;
+  while (acquired < step.targetCount && pulls < MAX_GOAL_SIM_PULLS) {
+    let hit = false;
+    for (let index = 0; index < step.batchSize; index++) {
+      charge += 1;
+      // Pull 100 is a guaranteed 3-star with even odds; its other half is never the pickup.
+      if (charge === 200 || rng() < (charge === 100 ? 0.5 : PICKUP_RATE)) {
+        hit = true;
+        charge = 0;
+        if (step.endsOnExactPull && acquired + 1 === step.targetCount) {
+          charges.set(counter, charge);
+          return pulls + index + 1;
+        }
+      }
     }
-    if (rng() < PICKUP_RATE) {
-      acquired += 1;
-      charge = 0;
+    pulls += step.batchSize;
+    if (hit) acquired += 1;
+  }
+  charges.set(counter, charge);
+  return pulls;
+}
+
+/** Legacy spark-point goal sim: one exchange per 200 pulls, plus natural pickups, in whole batches. */
+function simulatePointGoal({ targetCount, batchSize, endsOnExactPull }: GoalStep, rng: () => number): number {
+  let pulls = 0;
+  let acquired = 0;
+  while (acquired + Math.floor(pulls / 200) < targetCount && pulls < MAX_GOAL_SIM_PULLS) {
+    let hit = false;
+    for (let index = 0; index < batchSize; index++) {
+      if (rng() >= PICKUP_RATE) continue;
+      hit = true;
+      if (endsOnExactPull && acquired + 1 + Math.floor(pulls / 200) >= targetCount) return pulls + index + 1;
     }
+    pulls += batchSize;
+    if (hit) acquired += 1;
   }
   return pulls;
 }
 
-/** Legacy spark-point goal sim: a guaranteed pickup every 200 pulls, plus natural pickups. */
-function simulatePointGoal(targetCount: number, rng: () => number): number {
-  if (targetCount === 0) return 0;
-  let pulls = 0;
-  let acquired = 0;
-  while (acquired < targetCount && pulls < MAX_GOAL_SIM_PULLS) {
-    pulls += 1;
-    if (pulls % 200 === 0) {
-      acquired += 1;
+/**
+ * Turns the records into the steps every simulated run goes through, in date order. The first record on a
+ * recruit-charge counter starts from its recorded charge and later ones carry on from the run's own charge.
+ * Pulls the goal statistics leave out (a record without a goal, or pulls after the goal) are not simulated,
+ * so the next record on that counter starts from its recorded charge again.
+ */
+function buildGoalSteps(entries: GachaHistoryEntry[], banners: Map<string, BannerPeriod>): GoalStep[] {
+  const steps: GoalStep[] = [];
+  const linkedCounters = new Set<string>();
+  for (const entry of entries.slice().sort((left, right) => left.date.localeCompare(right.date))) {
+    const banner = banners.get(entry.bannerId);
+    if (!banner) continue;
+    const goalIds = goalStudentIds(entry);
+    const batchSize = pullBatchSize(entry);
+    if (!banner.useChargeSystem) {
+      if (goalIds.size > 0) steps.push({ targetCount: goalIds.size, batchSize, endsOnExactPull: endsOnExactPull(entry), counter: null, startCharge: null });
       continue;
     }
-    if (rng() < PICKUP_RATE) acquired += 1;
+
+    const hasNormalPickup = banner.pickupStudents.some((student) => !student.isLimited);
+    const limitedTargetCount = banner.pickupStudents.filter((student) => student.isLimited && goalIds.has(student.id)).length;
+    const hasLeftOutPulls = goalIds.size === 0 || recordedGoalPulls(entry) < entry.pullCount;
+    // When the banner has no normal-recruitment pickup, the single initialCharge field is the limited counter.
+    for (const { isLimited, recordedCharge } of [
+      { isLimited: false, recordedCharge: entry.initialCharge },
+      { isLimited: true, recordedCharge: hasNormalPickup ? entry.initialChargeLimited : entry.initialCharge },
+    ]) {
+      const pickups = banner.pickupStudents.filter((student) => student.isLimited === isLimited);
+      if (pickups.length === 0) continue;
+      const counter = `${entry.server}:${isLimited ? 'limited' : 'normal'}`;
+      const targetCount = pickups.filter((student) => goalIds.has(student.id)).length;
+      if (targetCount > 0) {
+        const isLastStep = isLimited || limitedTargetCount === 0;
+        steps.push({ targetCount, batchSize, endsOnExactPull: isLastStep && endsOnExactPull(entry), counter, startCharge: linkedCounters.has(counter) ? null : (recordedCharge ?? 0) });
+        linkedCounters.add(counter);
+      }
+      if (hasLeftOutPulls) linkedCounters.delete(counter);
+    }
   }
-  return pulls;
+  return steps;
 }
 
-function simulateGoalPulls(entry: GachaHistoryEntry, banner: BannerPeriod, goalIds: number[], rng: () => number): number {
-  if (goalIds.length === 0) return 0;
-  if (!banner.useChargeSystem) return simulatePointGoal(goalIds.length, rng);
-
-  // On a banner running a normal and a limited pickup concurrently, each pickup's "recruit charge" is a
-  // separate counter — simulate the two sides independently from their own starting charge.
-  const limitedPickupIds = new Set(banner.pickupStudents.filter((s) => s.isLimited).map((s) => s.id));
-  const hasNormalPickup = banner.pickupStudents.some((s) => !s.isLimited);
-  const normalGoalCount = goalIds.filter((id) => !limitedPickupIds.has(id)).length;
-  const limitedGoalCount = goalIds.length - normalGoalCount;
-
-  // When the banner has no normal-recruitment pickup, the single initialCharge field is the limited counter.
-  const normalInitial = hasNormalPickup ? (entry.initialCharge ?? 0) : 0;
-  const limitedInitial = hasNormalPickup ? (entry.initialChargeLimited ?? 0) : (entry.initialCharge ?? 0);
-
-  return simulateChargeGoal(normalGoalCount, normalInitial, rng) + simulateChargeGoal(limitedGoalCount, limitedInitial, rng);
+/** Total pulls of one simulated run through all steps. */
+function simulateGoalSteps(steps: GoalStep[], rng: () => number): number {
+  const charges = new Map<string, number>();
+  return steps.reduce((sum, step) => sum + (step.counter === null ? simulatePointGoal(step, rng) : simulateChargeGoal(step, step.counter, charges, rng)), 0);
 }
 
 export function calculateGachaHistoryStats(
@@ -224,7 +297,6 @@ export function calculateGachaHistoryStats(
   let halfPityPickupCount = 0;
   let actualGoalPulls = 0;
   let goalCount = 0;
-  const goalEntries: Array<{ entry: GachaHistoryEntry; banner: BannerPeriod; goalIds: number[] }> = [];
 
   for (const entry of entries) {
     const banner = banners.get(entry.bannerId);
@@ -241,11 +313,10 @@ export function calculateGachaHistoryStats(
     halfPityCount += halfPityResults.length;
     halfPityPickupCount += halfPityResults.filter((result) => result.isPickup).length;
 
-    const goals = new Set(entry.results.filter((result) => result.countTowardGoal).map((result) => result.studentId));
+    const goals = goalStudentIds(entry);
     if (goals.size > 0) {
-      actualGoalPulls += entry.goalPullCount ?? entry.pullCount;
+      actualGoalPulls += recordedGoalPulls(entry);
       goalCount += goals.size;
-      goalEntries.push({ entry, banner, goalIds: [...goals] });
     }
   }
 
@@ -280,10 +351,11 @@ export function calculateGachaHistoryStats(
   });
 
   const goalSamples: number[] = [];
-  if (goalEntries.length > 0) {
+  const goalSteps = buildGoalSteps(entries, banners);
+  if (goalSteps.length > 0) {
     for (let sampleIndex = 0; sampleIndex < simulationCount; sampleIndex++) {
       const rng = createRng(0x9e3779b9 ^ sampleIndex);
-      goalSamples.push(goalEntries.reduce((sum, item) => sum + simulateGoalPulls(item.entry, item.banner, item.goalIds, rng), 0));
+      goalSamples.push(simulateGoalSteps(goalSteps, rng));
       if (onProgress && (sampleIndex + 1) % PROGRESS_STEP === 0 && sampleIndex + 1 < simulationCount) onProgress(sampleIndex + 1, statsFor(goalSamples));
     }
   }

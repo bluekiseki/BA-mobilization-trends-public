@@ -13,6 +13,7 @@ import { groupMaterialNeeds, FUNGIBLE_POOLS, computeSubPoolXp, compactSubPool } 
 import { localeLink } from '~/utils/localeLink';
 import type { UwXpResult } from '~/utils/uwMaterialXp';
 import type { EventData, IconData, IconInfos } from '~/types/plannerData';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 
 // The shortfall is shown in full with thousands separators, not abbreviated like the icon amount
 const formatFull = (n: number): string => Math.round(n).toLocaleString('en-US');
@@ -39,6 +40,7 @@ export const CATEGORY_I18N: Record<string, string> = {
   equipEnh: 'game:equipEnh',
   uwGrowth: 'game:uniqueWeapon',
   potential: 'game:potential',
+  engrave: 'game:engrave',
   opart: 'game:opart',
   tacticalBD: 'label.tacticalBD',
   techNote: 'label.techNote',
@@ -321,7 +323,7 @@ const NeedsItem = memo(function NeedsItem({ itemKey, amount, materialInventory, 
 
 export const MaterialNeedsSection = ({ calculatedNeeds, eventData, iconData, title, uwSummary, incomeByKey }: MaterialNeedsSectionProps) => {
   const materialInventory = useGlobalStore((state) => state.materialInventory);
-  const { t, i18n } = useTranslation(['planner', 'common']);
+  const { t, i18n } = useTranslation(['planner', 'common', 'game']);
   const { t: tUi } = useTranslation('ui');
   const location = useLocation();
 
@@ -333,7 +335,17 @@ export const MaterialNeedsSection = ({ calculatedNeeds, eventData, iconData, tit
   const rows = useMemo(() => buildMaterialRows({ needs: calculatedNeeds, inventory: materialInventory, incomeByKey }), [calculatedNeeds, materialInventory, incomeByKey]);
 
   const groups = useMemo(() => groupMaterialNeeds(calculatedNeeds), [calculatedNeeds]);
-  // Fungible pools (reports etc.) render as carry-up totals and never use the amber state.
+  // The table lists the same categories as the grid, each in item order.
+  const rowGroups = useMemo(() => {
+    const tStr = t as (key: string) => string;
+    return groups
+      .map(({ categoryKey, items }) => {
+        const keys = new Set(items.map(({ key }) => key));
+        return { key: categoryKey, label: tStr(CATEGORY_I18N[categoryKey] ?? categoryKey), rows: rows.filter((row) => keys.has(row.key)) };
+      })
+      .filter((group) => group.rows.length > 0);
+  }, [groups, rows, t]);
+  // Fungible pools (reports etc.) render as carry-up totals in the grid and never use the amber state there.
   const hasCovered = useMemo(
     () =>
       !!incomeByKey &&
@@ -351,48 +363,27 @@ export const MaterialNeedsSection = ({ calculatedNeeds, eventData, iconData, tit
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <h3 className="font-bold dark:text-neutral-200">{sectionTitle}</h3>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex shrink-0 whitespace-nowrap text-xs rounded border border-neutral-400 dark:border-neutral-600 overflow-hidden">
-            {(
-              [
-                ['grid', t('materialTable.view.grid')],
-                ['table', tUi('table')],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setView(value)}
-                aria-pressed={view === value}
-                className={`px-2 py-1 transition-colors ${
-                  view === value ? 'bg-neutral-200 dark:bg-neutral-700 text-neutral-800 dark:text-neutral-100' : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className={`flex shrink-0 whitespace-nowrap text-xs rounded border border-neutral-400 dark:border-neutral-600 overflow-hidden ${view === 'table' ? 'hidden' : ''}`}>
-            {(
-              [
-                ['id', t('inventory.sortByType')],
-                ['rarity', t('ui.sortByRarity')],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setSortBy(value)}
-                aria-pressed={sortBy === value}
-                className={`px-2 py-1 transition-colors ${
-                  sortBy === value
-                    ? 'bg-neutral-200 dark:bg-neutral-700 text-neutral-800 dark:text-neutral-100'
-                    : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <SegmentedToggle
+            options={[
+              { value: 'grid', label: t('materialTable.view.grid') },
+              { value: 'table', label: tUi('table') },
+            ]}
+            value={view}
+            onChange={setView}
+            size="xs"
+          />
+          {view !== 'table' && (
+            <SegmentedToggle
+              options={[
+                { value: 'id', label: t('inventory.sortByType') },
+                { value: 'rarity', label: t('ui.sortByRarity') },
+              ]}
+              value={sortBy}
+              onChange={setSortBy}
+              size="xs"
+            />
+          )}
+          {view === 'table' && <MaterialLevelToggle value={level} onChange={setLevel} className="whitespace-nowrap" />}
           <Link
             to={inventoryLink}
             className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs px-2 py-1 rounded border transition-colors text-neutral-500 dark:text-neutral-400 border-neutral-400 dark:border-neutral-600 hover:border-blue-400 dark:hover:border-blue-500"
@@ -404,14 +395,7 @@ export const MaterialNeedsSection = ({ calculatedNeeds, eventData, iconData, tit
       </div>
 
       {view === 'table' ? (
-        <div className="space-y-2">
-          <MaterialLevelToggle value={level} onChange={setLevel} className="ml-auto w-fit" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 overflow-y-auto max-h-144">
-            {rows.map((row) => (
-              <MaterialItemTable key={row.key} row={row} eventData={eventData} iconData={iconData} locale={locale} level={level} />
-            ))}
-          </div>
-        </div>
+        <MaterialItemTable groups={rowGroups} eventData={eventData} iconData={iconData} locale={locale} level={level} />
       ) : (
         <div className="overflow-y-auto max-h-72 p-3 bg-neutral-100 dark:bg-neutral-800/50 rounded-lg space-y-2">
           <NeedsGrid
@@ -429,7 +413,7 @@ export const MaterialNeedsSection = ({ calculatedNeeds, eventData, iconData, tit
           />
         </div>
       )}
-      {hasCovered && <p className="text-xs text-neutral-400 dark:text-neutral-500">{t('itemOutlook.legendCovered')}</p>}
+      {(view === 'table' ? rows.some((row) => row.covered) : hasCovered) && <p className="text-xs text-neutral-400 dark:text-neutral-500">{t('itemOutlook.legendCovered')}</p>}
     </div>
   );
 };

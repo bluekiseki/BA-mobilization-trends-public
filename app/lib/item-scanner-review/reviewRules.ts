@@ -1,4 +1,4 @@
-import type { ItemDetection } from '~/lib/item-scanner-v2';
+import type { CurrencyDetection, ItemDetection } from '~/lib/item-scanner-v2';
 
 export function isReliableReviewDetection(detection: Pick<ItemDetection, 'iconKey' | 'quantity' | 'uncertain'>): boolean {
   return Boolean(detection.iconKey) && !detection.uncertain && detection.quantity !== null;
@@ -16,6 +16,17 @@ export function resolveRepeatedQuantity(values: readonly number[]): number {
     .sort((a, b) => a - b);
   const middle = Math.floor(candidates.length / 2);
   return candidates.length % 2 === 1 ? candidates[middle] : Math.max(candidates[middle - 1], candidates[middle]);
+}
+
+/** One amount per currency over all scanned files: the last reliable reading, or the last doubtful one when none is reliable. */
+export function resolveCurrencies(scans: readonly { currencies: readonly CurrencyDetection[] }[]): CurrencyDetection[] {
+  const chosen = new Map<CurrencyDetection['key'], CurrencyDetection>();
+  for (const { currencies } of scans) {
+    for (const currency of currencies) {
+      if (!currency.uncertain || (chosen.get(currency.key)?.uncertain ?? true)) chosen.set(currency.key, currency);
+    }
+  }
+  return [...chosen.values()];
 }
 
 export interface ProvisionalQuantity {

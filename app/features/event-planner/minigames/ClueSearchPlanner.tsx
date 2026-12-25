@@ -9,11 +9,13 @@ import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 
 import { useTranslation } from 'react-i18next';
 import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
+import { Tabs } from '~/components/ui/Tabs';
 import { type ClueSearchConfig, defaultClueSearchConfig } from '~/types/minigame/clueSearch';
 import { getClueSearchCostModel, searchesForFragments } from '~/features/event-planner/logic/clueSearch';
 import { getItemName } from '../../../utils/locale';
 import type { Locale } from '~/utils/i18n/config';
+import { Button } from '~/components/ui/Button';
 
 export type { ClueSearchConfig };
 export { defaultClueSearchConfig };
@@ -286,17 +288,7 @@ const ClueSearchPlannerContent = ({
 
       <div className="mt-4 space-y-4">
         {/* Tab Navigation */}
-        <div className="flex border-b border-neutral-200 dark:border-neutral-700">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 ${activeTab === tab.id ? 'border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400' : 'border-transparent text-neutral-500 dark:text-neutral-400 hover:border-neutral-300 dark:hover:border-neutral-600'}`}
-            >
-              {tab.name}
-            </button>
-          ))}
-        </div>
+        <Tabs options={tabs.map((tab) => ({ value: tab.id, label: tab.name }))} value={activeTab} onChange={setActiveTab} />
 
         {isSearchGuide && searchModel ? (
           <div className="text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
@@ -514,7 +506,7 @@ const ClueSearchPlannerContent = ({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="dark:text-neutral-300">{t('startRound')}</label>
-                  <CustomNumberInput
+                  <PlainNumberInput
                     min={1}
                     value={config.startRound}
                     onChange={(e) => handleChange('startRound', Number(e))}
@@ -523,7 +515,7 @@ const ClueSearchPlannerContent = ({
                 </div>
                 <div>
                   <label className="dark:text-neutral-300">{t('endRound')}</label>
-                  <CustomNumberInput
+                  <PlainNumberInput
                     min={config.startRound}
                     value={config.endRound}
                     onChange={(e) => handleChange('endRound', Number(e))}
@@ -553,13 +545,9 @@ const ClueSearchPlannerContent = ({
                 <div className="flex items-center justify-between">
                   <h3 className="font-bold text-base dark:text-neutral-200">{t_ui('calculationResult')}</h3>
                   {!searchModel && hasShopClues && (
-                    <button
-                      onClick={handleAutoBuyFromShop}
-                      className="bg-yellow-500 hover:bg-yellow-600 dark:bg-yellow-600 dark:hover:bg-yellow-700 text-white font-bold text-xs py-1.5 px-3 rounded-lg"
-                      title={t('autoBuyTooltip')}
-                    >
+                    <Button onClick={handleAutoBuyFromShop} variant="apply" title={t('autoBuyTooltip')}>
                       {t('autoBuy')}
-                    </button>
+                    </Button>
                   )}
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

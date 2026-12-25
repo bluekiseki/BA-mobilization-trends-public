@@ -16,7 +16,7 @@ import { getInstance } from '~/middleware/i18next';
 import { MaterialNeedsSection } from '~/components/student/MaterialNeedsSection';
 import { StudentGrowthPlanCard } from '~/components/student/StudentGrowthPlanCard';
 import { createLinkHreflang, createMetaDescriptor } from '~/components/shell/head';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { StudentGridCard } from '~/components/student/StudentGridCard';
 import { FaCopy, FaFilter, FaRegSquareCheck } from 'react-icons/fa6';
 
@@ -37,6 +37,7 @@ import { useExpectedIncome } from '~/hooks/useExpectedIncome';
 import { addSkillOptionCounts, countActiveSkillFilterGroups, createSkillFilter, createSkillOptionCounts, matchesSkillFilter } from '~/features/students/skillFilter/skillFilter';
 import { StudentAdvancedFilterModal, type StudentAdvancedFilters } from '~/features/students/components/StudentAdvancedFilterModal';
 import { CombatStylePortrait } from '~/components/student/CombatStylePortrait';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { getCombatStyleGroupRosterIds, getCombatStylePlanGroupId, getCombatStyleRepresentativeId, isCombatStyleFormOne } from '~/utils/combatStyle';
 import { filterAndSortPlans, getBaseUnplannedStudents, listUnplannedStudents, type StudentSortOrder } from '~/features/students/logic/studentList';
 import { PROGRESS_FILTER_FIELDS, type ProgressFilterKey, STATIC_FILTER_FIELDS, type FilterableStudent, type StaticFilterKey, hasGrowthGoal } from '~/features/students/logic/studentFilterFields';
@@ -545,24 +546,36 @@ export const StudentPlannerPage = () => {
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <div className="flex items-center bg-neutral-100 dark:bg-neutral-700 rounded overflow-hidden divide-x divide-neutral-200 dark:divide-neutral-600">
-                    {(
-                      [
-                        ['card', <FaTh size={12} />, t_students('planViews.cards')],
-                        ['table', <FaTable size={12} />, t_ui('table')],
-                        ['content', <FaList size={12} />, t_students('planViews.content')],
-                      ] as const
-                    ).map(([mode, icon, label]) => (
-                      <button
-                        key={mode}
-                        onClick={() => setViewMode(mode)}
-                        className={`flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 transition-colors whitespace-nowrap ${viewMode === mode ? 'bg-blue-600 dark:bg-blue-500 text-white' : 'text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-neutral-600'}`}
-                      >
-                        {icon}
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                  <SegmentedToggle
+                    options={[
+                      {
+                        value: 'card',
+                        label: (
+                          <>
+                            <FaTh size={12} /> {t_students('planViews.cards')}
+                          </>
+                        ),
+                      },
+                      {
+                        value: 'table',
+                        label: (
+                          <>
+                            <FaTable size={12} /> {t_ui('table')}
+                          </>
+                        ),
+                      },
+                      {
+                        value: 'content',
+                        label: (
+                          <>
+                            <FaList size={12} /> {t_students('planViews.content')}
+                          </>
+                        ),
+                      },
+                    ]}
+                    value={viewMode}
+                    onChange={setViewMode}
+                  />
                   <button
                     onClick={() => setIsSummaryExpanded(!isSummaryExpanded)}
                     className="flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200 bg-neutral-100 dark:bg-neutral-700 hover:bg-neutral-200 px-2.5 py-1.5 rounded transition-colors whitespace-nowrap"

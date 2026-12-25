@@ -18,10 +18,11 @@ import type { EventData, IconData, StudentData } from '~/types/plannerData';
 import { GiftStudentSheet, getPreferenceIcon, type GiftEntry } from './GiftStudentSheet';
 import { buildGiftToStudentsMap, type GiftStudentEntry } from '../../utils/student/giftStudents';
 import { CraftNodeRecommendations } from './CraftNodeRecommendations';
+import { BondStatGain } from './BondStatGain';
 
 import { ItemIcon } from '../item/Icon';
-import { CustomNumberInput } from '~/components/common/CustomInput';
-import { NumberInput } from '../common/NumberInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
+import { NumberStepper } from '~/components/ui/NumberStepper';
 import { isPreferredGift } from '../../utils/student/giftAffectionList';
 import { CRAFT_CREDIT_COST, CRAFT_HOURS, CRAFT_STONE_COST, CRAFT_STONE_ITEM_KEY } from '../../utils/student/const';
 import { formatCompactNumber } from '~/utils/formatCompactNumber';
@@ -29,8 +30,12 @@ import { getItemName } from '~/utils/locale';
 import { SELECTION_BOX_ID, calculateAffection, getMaxPointsById, isGivenGift, type ConvertMode, type GiftRule } from '../../utils/student/affectionCalc';
 import { useLocation } from 'react-router';
 import { localeLink } from '~/utils/localeLink';
-import { ConfirmDialog } from '~/components/common/ConfirmDialog';
+import { getCombatStylePlanGroupId } from '~/utils/combatStyle';
+import { ConfirmDialog } from '~/components/ui/ConfirmDialog';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import type { Locale } from '~/utils/i18n/config';
+import { Button } from '~/components/ui/Button';
+import { Kbd } from '~/components/ui/Kbd';
 
 // --- Types ---
 
@@ -49,6 +54,20 @@ interface AffectionTabProps {
   compactCraftNodes?: boolean;
   /** Extra buttons after the scanner and reset buttons of the owned gifts, e.g. the lock toggle on the standalone page */
   giftActions?: ReactNode;
+  /** Shown under the level controls, given the tab's gift options; the student planner passes the bond ranks of the character's other outfits here. */
+  outfitBonds?: (options: AffectionGiftOptions) => ReactNode;
+  /** Shows the stats the bond rank adds; off where `outfitBonds` already shows them with the other outfits included. */
+  showStatGain?: boolean;
+  /** Highest bond rank at the target star grade; a warning shows under a target above it */
+  affectionLimit?: number;
+}
+
+/** The calculation options of the tab, for views that hand the same gifts out another way. */
+export interface AffectionGiftOptions {
+  giftRule: GiftRule;
+  maxPointsById: Record<string, number>;
+  convertMode: ConvertMode;
+  stoneLimit: number | null;
 }
 
 // --- Sub-components ---
@@ -131,33 +150,8 @@ const GiftCounter = ({ value, onChange, readOnly, label }: { value: number; onCh
   readOnly ? (
     <LockedValue className="flex h-7 items-center justify-center text-xs font-bold tabular-nums text-neutral-700 dark:text-neutral-200">{value}</LockedValue>
   ) : (
-    <NumberInput compact value={value} onChange={onChange} min={0} max={9999} aria-label={label} />
+    <NumberStepper compact value={value} onChange={onChange} min={0} max={9999} aria-label={label} />
   );
-
-// --- Segmented control (one row of mutually exclusive buttons) ---
-
-// `fill` stretches it across a phone's width, with equal buttons; from sm up it keeps its natural width
-const SegmentedControl = <T extends string>({ value, onChange, options, fill = false }: { value: T; onChange: (value: T) => void; options: { value: T; label: string }[]; fill?: boolean }) => (
-  <div
-    className={`${fill ? 'flex flex-1 sm:inline-flex sm:flex-none' : 'inline-flex shrink-0'} overflow-hidden rounded border border-neutral-200 divide-x divide-neutral-200 dark:border-neutral-700 dark:divide-neutral-700`}
-  >
-    {options.map((option) => (
-      <button
-        key={option.value}
-        type="button"
-        aria-pressed={value === option.value}
-        onClick={() => onChange(option.value)}
-        className={`h-7 px-2.5 text-xs transition-colors ${fill ? 'flex-1 sm:flex-none' : ''} ${
-          value === option.value
-            ? 'bg-neutral-800 font-bold text-white dark:bg-neutral-100 dark:text-neutral-900'
-            : 'bg-white text-neutral-600 hover:bg-neutral-50 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
-        }`}
-      >
-        {option.label}
-      </button>
-    ))}
-  </div>
-);
 
 // --- Main Component ---
 
@@ -172,6 +166,9 @@ export const AffectionTab = ({
   currentReadOnly = false,
   giftActions,
   compactCraftNodes = false,
+  outfitBonds,
+  showStatGain = true,
+  affectionLimit,
 }: AffectionTabProps) => {
   const { t, i18n } = useTranslation('planner');
   const { t: t_ui } = useTranslation('ui');
@@ -296,6 +293,14 @@ export const AffectionTab = ({
               </div>
             </div>
 
+            {/* Stats the bond rank adds from the current to the target rank */}
+            {showStatGain && allStudents && plan.studentId !== null && (
+              <div className="flex flex-col gap-1 border-t border-neutral-200 pt-2.5 dark:border-neutral-700">
+                <p className="text-[10px] text-neutral-400">{t('affectionTab.result.statGain')}</p>
+                <BondStatGain raw={allStudents[String(getCombatStylePlanGroupId(plan.studentId))]} from={plan.current.affection} to={plan.target.affection} />
+              </div>
+            )}
+
             {/* Means to supplement deficit (only when deficit exists) */}
             {result.status === 'deficit' && (
               <div className="flex flex-col gap-1.5 border-t border-neutral-200 dark:border-neutral-700 pt-2.5">
@@ -414,6 +419,10 @@ export const AffectionTab = ({
                   onChange={(e) => handlePlanChange('target.affection', Number(e.target.value), true)}
                   className="w-full h-1 mt-1 bg-blue-100 rounded-lg appearance-none cursor-pointer dark:bg-blue-900/30 accent-blue-500"
                 />
+                {/* Only a target above the star grade's cap is worth a line; the star grade itself is on screen */}
+                {affectionLimit !== undefined && plan.target.affection > affectionLimit && (
+                  <p className="mt-1 text-[10px] leading-3 font-medium text-amber-600 dark:text-amber-400">{t('basicStatsTab.affectionWarning', { limit: affectionLimit })}</p>
+                )}
               </div>
             </div>
 
@@ -447,6 +456,7 @@ export const AffectionTab = ({
               </div>
             )}
           </div>
+          {outfitBonds?.({ giftRule, maxPointsById, convertMode, stoneLimit })}
         </div>
 
         {/* --- RIGHT: Inventory --- */}
@@ -460,39 +470,22 @@ export const AffectionTab = ({
             </label>
             <div className="ml-auto flex items-center gap-1.5">
               {/* Scanning is a deliberate step, so it stays available under the lock, which only guards against slips */}
-              <button
-                type="button"
-                onClick={() => window.location.assign(itemScannerLink)}
-                title={t('page.description.itemScanner')}
-                aria-label={t('itemScanner.title')}
-                className="flex h-7 min-w-7 items-center justify-center gap-1 rounded border border-neutral-200 bg-white px-1.5 text-xs sm:px-2 text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-neutral-900 disabled:pointer-events-none disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-              >
+              <Button onClick={() => window.location.assign(itemScannerLink)} title={t('page.description.itemScanner')} aria-label={t('itemScanner.title')}>
                 <RiCharacterRecognitionLine size={13} aria-hidden />
                 <span className="hidden sm:inline">{t('itemScanner.title')}</span>
-              </button>
+              </Button>
               {currentReadOnly ? (
                 <LockedValue>
-                  <button
-                    type="button"
-                    disabled
-                    aria-label={t_ui('reset')}
-                    className="flex h-7 min-w-7 items-center justify-center gap-1 rounded border border-neutral-200 bg-white px-1.5 text-xs sm:px-2 text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-neutral-900 disabled:pointer-events-none disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                  >
+                  <Button disabled aria-label={t_ui('reset')}>
                     <FiRotateCcw size={12} aria-hidden />
                     <span className="hidden sm:inline">{t_ui('reset')}</span>
-                  </button>
+                  </Button>
                 </LockedValue>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(true)}
-                  aria-label={t_ui('reset')}
-                  title={t_ui('reset')}
-                  className="flex h-7 min-w-7 items-center justify-center gap-1 rounded border border-neutral-200 bg-white px-1.5 text-xs sm:px-2 text-neutral-600 transition-colors hover:bg-neutral-50 disabled:pointer-events-none disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 hover:text-red-600 dark:hover:text-red-400"
-                >
+                <Button onClick={() => setConfirmReset(true)} aria-label={t_ui('reset')} title={t_ui('reset')}>
                   <FiRotateCcw size={12} aria-hidden />
                   <span className="hidden sm:inline">{t_ui('reset')}</span>
-                </button>
+                </Button>
               )}
               {giftActions}
             </div>
@@ -517,7 +510,7 @@ export const AffectionTab = ({
                 <div className="contents">
                   <span className="text-xs text-neutral-500 sm:leading-7 dark:text-neutral-400">{t('affectionTab.rules.giftRule')}</span>
                   <div className="flex items-center gap-1">
-                    <SegmentedControl fill value={giftRule} onChange={setGiftRule} options={giftRuleOptions} />
+                    <SegmentedToggle options={giftRuleOptions} value={giftRule} onChange={setGiftRule} fill className="sm:w-fit" />
                     {/* Always shown, so picking an option never shifts the buttons */}
                     <Tooltip placement="top" trigger={['hover', 'click']} overlay={<span className="text-xs">{t('affectionTab.rules.maxOnlyHelp')}</span>}>
                       <button
@@ -533,7 +526,7 @@ export const AffectionTab = ({
                 <div className="contents">
                   <span className="mt-2 text-xs text-neutral-500 sm:mt-0 sm:leading-7 dark:text-neutral-400">{t('affectionTab.actions.craftingFill')}</span>
                   <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
-                    <SegmentedControl fill value={convertMode} onChange={setConvertMode} options={convertOptions} />
+                    <SegmentedToggle options={convertOptions} value={convertMode} onChange={setConvertMode} fill className="sm:w-fit" />
                     {simulateCrafting && (
                       <div className="flex items-center gap-2">
                         <span className="flex min-w-0 items-center gap-1 text-xs text-neutral-500">
@@ -542,7 +535,7 @@ export const AffectionTab = ({
                             {stoneName}
                           </span>
                         </span>
-                        <SegmentedControl
+                        <SegmentedToggle
                           value={stoneMode}
                           onChange={setStoneMode}
                           options={[
@@ -552,7 +545,7 @@ export const AffectionTab = ({
                         />
                         {stoneMode === 'owned' && currentReadOnly && <LockedValue className="text-sm font-bold tabular-nums">{ownedStones.toLocaleString()}</LockedValue>}
                         {stoneMode === 'owned' && !currentReadOnly && (
-                          <CustomNumberInput
+                          <PlainNumberInput
                             value={ownedStones}
                             onChange={(val) => updateMaterialInventory(CRAFT_STONE_ITEM_KEY, val ?? 0)}
                             min={0}
@@ -608,7 +601,7 @@ export const AffectionTab = ({
               <Trans
                 i18nKey="planner:common.tabNavTip"
                 components={{
-                  kbd: <kbd className="px-1 py-0.5 bg-neutral-200 dark:bg-neutral-700 border border-neutral-300 dark:border-neutral-600 rounded text-[0.8em] font-mono" />,
+                  kbd: <Kbd />,
                 }}
               />
             </span>

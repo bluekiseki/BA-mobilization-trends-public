@@ -16,6 +16,7 @@ import type { WithNonNullable } from '~/utils/WithNonNullable';
 import { findPrecomputed, fortuneGachaSim, simKey } from '~/features/event-planner/sim/simDefs';
 import { cachedSim, useSimBundle, useSimSource, type SimMode } from '~/features/event-planner/sim/cachedSim';
 import { PrecomputedSwitch, usePrecomputedSwitch } from '../components/PrecomputedSwitch';
+import { PlanSettingsBox } from '~/features/event-planner/components/PlanSettingsBox';
 
 export type { FortuneGachaAvgRates };
 
@@ -126,12 +127,7 @@ export const FortuneGachaPlanner = ({ eventId, eventData, iconData, remainingCur
               onChange={(e) => setSimRuns(parseInt(e.target.value) || 10000)}
               className="w-full p-2 rounded border dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200 disabled:text-neutral-400 dark:disabled:text-neutral-500"
             />
-            <SimRunButton
-              isRunning={isRunning}
-              onClick={() => handleRunSimulation('local')}
-              disabled={precomputedSwitch.on}
-              className="bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg shrink-0"
-            >
+            <SimRunButton isRunning={isRunning} onClick={() => handleRunSimulation('local')} disabled={precomputedSwitch.on} className="shrink-0 self-stretch">
               {t_ui('run')}
             </SimRunButton>
           </div>
@@ -158,25 +154,16 @@ export const FortuneGachaPlanner = ({ eventId, eventData, iconData, remainingCur
           )}
         </div>
 
-        <div className="py-3 space-y-2">
-          <h3 className="font-bold text-sm dark:text-neutral-200">{t('planTotalPulls')}</h3>
-          <div className="flex items-center gap-2">
+        <div className="py-3">
+          <PlanSettingsBox title={t('planTotalPulls')} onMax={handleSetMaxPulls} maxDisabled={!avgRates} maxTitle={!avgRates ? t('runAvgCalcFirst') : t('setMaxPullsTooltip')}>
             <input
               type="number"
               value={finalPulls || ''}
               onChange={(e) => setFinalPulls(parseInt(e.target.value) || 0)}
-              className="w-full p-2 text-lg rounded border dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
+              className="w-full min-w-0 p-2 text-lg rounded border bg-white dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200"
               placeholder={t('totalPullsPlaceholder')}
             />
-            <button
-              onClick={handleSetMaxPulls}
-              className="bg-yellow-500 hover:bg-yellow-600 text-white font-bold px-4 py-2 rounded-lg shrink-0 disabled:bg-neutral-400 dark:disabled:bg-neutral-600"
-              disabled={!avgRates}
-              title={!avgRates ? t('runAvgCalcFirst') : t('setMaxPullsTooltip')}
-            >
-              {t_ui('setToMax')}
-            </button>
-          </div>
+          </PlanSettingsBox>
         </div>
 
         {/* Probability Table */}

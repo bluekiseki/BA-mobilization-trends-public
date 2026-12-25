@@ -2,7 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { scanItemMedia, type ItemScanOutput, type ItemScanProgress as EngineProgress, type LiveOverlay } from './index';
 import type { ItemDecoderInfo } from './decoderInfo';
 import { calculateVideoEstimate, cumulativeElapsedMs } from './scanMetrics';
+import { emptyLiveGrid, mergeLiveGrid, type LiveCell, type LiveGrid } from './liveGrid';
 import { uploadScannerSource } from '../../features/scanner/core/r2Upload.client';
+
+export type { LiveCell } from './liveGrid';
+export { liveCellKey } from './liveGrid';
 
 export type ScanQueueStatus = 'queued' | 'scanning' | 'done' | 'error' | 'stopped';
 
@@ -60,8 +64,11 @@ export function useItemScanController() {
   const [error, setError] = useState<string | null>(null);
   const [videoSpeed, setVideoSpeed] = useState<number | null>(null);
   const [shareStream, setShareStream] = useState<MediaStream | null>(null);
-  const [liveItems, setLiveItems] = useState<ItemScanOutput['items']>([]);
+  const [liveItems, setLiveItems] = useState<LiveCell[]>([]);
+  /** Keys of the cells visible in the latest live frame, so the preview can follow the scroll. */
+  const [liveVisibleKeys, setLiveVisibleKeys] = useState<readonly string[]>([]);
   const [liveOverlay, setLiveOverlay] = useState<LiveOverlay | null>(null);
+  const liveGridRef = useRef<LiveGrid>(emptyLiveGrid);
   const queueRef = useRef<ScanQueueItem[]>([]);
   const sourcesRef = useRef<ScanSource[]>([]);
   const runningRef = useRef(false);
@@ -87,6 +94,8 @@ export function useItemScanController() {
     if (aliveRef.current) setIsSharing(false);
     if (aliveRef.current) setShareStream(null);
     if (aliveRef.current) setLiveItems([]);
+    liveGridRef.current = emptyLiveGrid;
+    if (aliveRef.current) setLiveVisibleKeys([]);
     if (aliveRef.current) setLiveOverlay(null);
   }, []);
 
@@ -134,7 +143,10 @@ export function useItemScanController() {
               onLiveItems: isMediaStream(sourceItem.source)
                 ? (items, overlay) => {
                     if (aliveRef.current) {
-                      setLiveItems(items);
+                      const merged = mergeLiveGrid(liveGridRef.current, items);
+                      liveGridRef.current = merged.grid;
+                      setLiveItems(merged.grid.cells);
+                      if (items.length > 0) setLiveVisibleKeys(merged.visibleKeys);
                       setLiveOverlay(overlay);
                     }
                   }
@@ -200,6 +212,8 @@ export function useItemScanController() {
             if (aliveRef.current) {
               setShareStream(null);
               setLiveItems([]);
+              liveGridRef.current = emptyLiveGrid;
+              setLiveVisibleKeys([]);
               setLiveOverlay(null);
             }
           }
@@ -252,6 +266,8 @@ export function useItemScanController() {
       setIsSharing(true);
       setShareStream(stream);
       setLiveItems([]);
+      liveGridRef.current = emptyLiveGrid;
+      setLiveVisibleKeys([]);
       setLiveOverlay(null);
       stream.getTracks().forEach((track) => {
         track.addEventListener(
@@ -263,6 +279,8 @@ export function useItemScanController() {
                 setIsSharing(false);
                 setShareStream(null);
                 setLiveItems([]);
+                liveGridRef.current = emptyLiveGrid;
+                setLiveVisibleKeys([]);
                 setLiveOverlay(null);
               }
             }
@@ -331,6 +349,7 @@ export function useItemScanController() {
     isSharing,
     shareStream,
     liveItems,
+    liveVisibleKeys,
     liveOverlay,
     error,
     addFiles,

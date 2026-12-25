@@ -267,7 +267,9 @@ export class VideoRecognition {
   private readonly iconThreshold: number;
   private readonly quantityThreshold: number;
   private readonly timingSink?: VideoTimingSink;
-  private readonly previewCache = new WeakMap<StoredCrop, VideoRecognitionResult>();
+  /** Last live preview per tracker id, with the crop it was read from. */
+  private readonly previewCache = new Map<number, { crop: StoredCrop; preview: VideoRecognitionResult }>();
+  private readonly previewsInFlight = new Map<number, StoredCrop>();
 
   constructor(readIcon: IconRecognizer, readQuantity: QuantityRecognizer, iconThreshold: number, quantityThreshold = 0.994, timingSink?: VideoTimingSink) {
     this.readIcon = readIcon;
@@ -324,47 +326,124 @@ export class VideoRecognition {
     const results = this.assembleResults(readQuantity);
     this.finishedResults = results;
     this.items.clear();
+    this.previewCache.clear();
+    this.previewsInFlight.clear();
     return results.map(copyResult);
   }
 
-  snapshot(limit = 24): VideoRecognitionResult[] {
+  /**
+   * Live previews of the most recent cells. New reads stop once `budgetMs` is spent so a scroll that reveals many cells
+   * cannot stall the main thread; unread cells show their previous preview (or nothing) and are read on a later call.
+   */
+  snapshot(limit = 24, budgetMs = Number.POSITIVE_INFINITY): VideoRecognitionResult[] {
     if (this.finishedResults) return this.finishedResults.map(copyResult);
-    return [...this.items.values()]
-      .map((item) => ({ item, crop: item.crops.reduce<StoredCrop | undefined>((latest, crop) => (!latest || crop.frameIndex > latest.frameIndex ? crop : latest), undefined) }))
-      .sort((left, right) => (right.crop?.frameIndex ?? -1) - (left.crop?.frameIndex ?? -1))
+    const deadline = performance.now() + budgetMs;
+    const latestOf = (crops: StoredCrop[]) => crops.reduce<StoredCrop | undefined>((latest, crop) => (!latest || crop.frameIndex > latest.frameIndex ? crop : latest), undefined);
+    const recent = [...this.items.values()]
+      .map((item) => ({ item, latest: latestOf(item.crops), crop: latestOf(item.crops.filter((crop) => !crop.cell.partial && !crop.cell.empty)) }))
+      .sort((left, right) => (right.latest?.frameIndex ?? -1) - (left.latest?.frameIndex ?? -1))
+      .slice(0, limit);
+    // Cells without any preview are read first, so newly revealed items appear before unresolved ones are retried.
+    const readOrder = [...recent].sort((left, right) => Number(this.previewCache.has(left.item.id)) - Number(this.previewCache.has(right.item.id)));
+    const previews = new Map<number, VideoRecognitionResult>();
+    for (const { item, crop } of readOrder) {
+      const preview = this.previewOf(item, crop, deadline);
+      if (preview) previews.set(item.id, preview);
+    }
+    return recent.flatMap(({ item }) => {
+      const preview = previews.get(item.id);
+      return preview ? [preview] : [];
+    });
+  }
+
+  /** Reads (or reuses) the live preview of one cell; a cell that is only partly on screen is never read. */
+  private previewOf(item: TrackedItem, crop: StoredCrop | undefined, deadline: number): VideoRecognitionResult | null {
+    const cached = this.previewCache.get(item.id);
+    if (!crop) return cached?.preview ?? null;
+    // Live previews run on the main thread every few frames: re-read a cell only when its last preview was unresolved
+    // and a different crop has arrived. A resolved cell keeps its reading until finish() reads every stored crop.
+    if (cached && (cached.crop === crop || (!cached.preview.iconUnresolved && !cached.preview.quantityUnresolved))) {
+      cached.preview.row = item.row;
+      cached.preview.col = item.col;
+      return cached.preview;
+    }
+    if (performance.now() >= deadline) return cached?.preview ?? null;
+    return this.storePreview(item, crop, this.readIcon(crop.image, crop.cell), this.readQuantity(crop.image, crop.cell));
+  }
+
+  private storePreview(item: TrackedItem, crop: StoredCrop, icon: IconRecognition, quantity: QuantityRecognition): VideoRecognitionResult {
+    const preview = {
+      id: item.id,
+      row: item.row,
+      col: item.col,
+      icon: icon.icon,
+      iconConfidence: normalizedConfidence(icon.confidence),
+      text: quantity.text,
+      quantityConfidence: normalizedConfidence(quantity.confidence),
+      iconAttempts: 1,
+      quantityAttempts: 1,
+      sourceFrameIndices: [crop.frameIndex],
+      iconSourceFrameIndices: [crop.frameIndex],
+      quantitySourceFrameIndices: [crop.frameIndex],
+      iconUnresolved: icon.icon === null || normalizedConfidence(icon.confidence) < this.iconThreshold,
+      quantityUnresolved: quantity.text === null || normalizedConfidence(quantity.confidence) < this.quantityThreshold,
+      selectedIconFrameIndex: crop.frameIndex,
+      selectedQuantityFrameIndex: crop.frameIndex,
+      iconScore: icon.score,
+      iconMargin: icon.margin,
+      selectedIconCrop: crop.image,
+      selectedIconCell: crop.cell,
+      selectedQuantityCrop: crop.image,
+      selectedQuantityCell: crop.cell,
+    } satisfies VideoRecognitionResult;
+    this.previewCache.set(item.id, { crop, preview });
+    return preview;
+  }
+
+  /** True when the cell's preview should be (re)read from `crop`: none yet, or unresolved and a different crop arrived. */
+  private needsPreview(item: TrackedItem, crop: StoredCrop): boolean {
+    const cached = this.previewCache.get(item.id);
+    return !cached || (cached.crop !== crop && (cached.preview.iconUnresolved || cached.preview.quantityUnresolved));
+  }
+
+  /**
+   * Crops whose live preview should be read elsewhere (a worker), most recent cells first and unread cells before retries.
+   * Each returned cell is marked in flight until `applyPreview` or `cancelPreviews`; read results are then used by
+   * `snapshot(limit, 0)`, which reads nothing itself.
+   */
+  previewRequests(limit = 24, maxRequests = 8): { id: number; image: RgbaImage; cell: VideoCell }[] {
+    if (this.finishedResults) return [];
+    const requests: { id: number; image: RgbaImage; cell: VideoCell }[] = [];
+    const recent = [...this.items.values()]
+      .map((item) => ({ item, latest: Math.max(-1, ...item.crops.map((crop) => crop.frameIndex)) }))
+      .sort((left, right) => right.latest - left.latest)
       .slice(0, limit)
-      .flatMap(({ item, crop }) => {
-        if (!crop) return [];
-        const cached = this.previewCache.get(crop);
-        if (cached) return [cached];
-        const icon = this.readIcon(crop.image, crop.cell);
-        const quantity = this.readQuantity(crop.image, crop.cell);
-        const preview = {
-          id: item.id,
-          row: item.row,
-          col: item.col,
-          icon: icon.icon,
-          iconConfidence: normalizedConfidence(icon.confidence),
-          text: quantity.text,
-          quantityConfidence: normalizedConfidence(quantity.confidence),
-          iconAttempts: 1,
-          quantityAttempts: 1,
-          sourceFrameIndices: [crop.frameIndex],
-          iconSourceFrameIndices: [crop.frameIndex],
-          quantitySourceFrameIndices: [crop.frameIndex],
-          iconUnresolved: icon.icon === null || normalizedConfidence(icon.confidence) < this.iconThreshold,
-          quantityUnresolved: quantity.text === null || normalizedConfidence(quantity.confidence) < this.quantityThreshold,
-          selectedIconFrameIndex: crop.frameIndex,
-          selectedQuantityFrameIndex: crop.frameIndex,
-          iconScore: icon.score,
-          selectedIconCrop: crop.image,
-          selectedIconCell: crop.cell,
-          selectedQuantityCrop: crop.image,
-          selectedQuantityCell: crop.cell,
-        } satisfies VideoRecognitionResult;
-        this.previewCache.set(crop, preview);
-        return [preview];
-      });
+      .sort((left, right) => Number(this.previewCache.has(left.item.id)) - Number(this.previewCache.has(right.item.id)));
+    for (const { item } of recent) {
+      if (requests.length >= maxRequests) break;
+      if (this.previewsInFlight.has(item.id)) continue;
+      const crop = item.crops
+        .filter((entry) => !entry.cell.partial && !entry.cell.empty)
+        .reduce<StoredCrop | undefined>((latest, entry) => (!latest || entry.frameIndex > latest.frameIndex ? entry : latest), undefined);
+      if (!crop || !this.needsPreview(item, crop)) continue;
+      this.previewsInFlight.set(item.id, crop);
+      requests.push({ id: item.id, image: crop.image, cell: crop.cell });
+    }
+    return requests;
+  }
+
+  /** Stores a preview read elsewhere for a cell returned by `previewRequests`. */
+  applyPreview(id: number, icon: IconRecognition, quantity: QuantityRecognition): void {
+    const crop = this.previewsInFlight.get(id);
+    this.previewsInFlight.delete(id);
+    const item = this.items.get(id);
+    if (!crop || !item || this.finishedResults) return;
+    this.storePreview(item, crop, icon, quantity);
+  }
+
+  /** Forgets every in-flight preview read (the reader failed); those cells are requested again. */
+  cancelPreviews(): void {
+    this.previewsInFlight.clear();
   }
 
   private assembleResults(readQuantity: QuantityRecognizer): VideoRecognitionResult[] {

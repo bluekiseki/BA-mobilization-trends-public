@@ -1,4 +1,4 @@
-import { SegmentedToggle } from '~/components/common/SegmentedToggle';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { useScheduleDay } from '~/utils/displayTime';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';

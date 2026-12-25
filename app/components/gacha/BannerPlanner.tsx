@@ -7,7 +7,7 @@ import 'rc-tooltip/assets/bootstrap.css';
 import type { BannerStrategy, StudentStrategyConfig } from '~/types/gacha';
 import type { BannerPeriod } from '~/utils/gachaData';
 import { resolveMaxPull } from '~/utils/gachaEngine';
-import { CustomNumberInput } from '../common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { SheetIcon } from '../common/SheetIcon';
 
 interface Props {
@@ -246,7 +246,7 @@ export default function BannerPlanner({ banners, strategies, onUpdateStrategy, o
                               {isTargeting && (
                                 <Tooltip placement="top" overlay={<span className="text-xs">{t('priority.tooltip')}</span>}>
                                   <div className="flex flex-col items-center gap-0.5">
-                                    <CustomNumberInput
+                                    <PlainNumberInput
                                       min={1}
                                       max={20}
                                       className="w-full text-center border border-neutral-300 dark:border-neutral-600 rounded text-xs font-bold bg-transparent"

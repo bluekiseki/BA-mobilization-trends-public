@@ -14,6 +14,8 @@ import type { SelectedNodeInfo } from './NodeDetailPanel';
 import type { NetworkFilters, NetworkNode, SeasonItem } from './types';
 import { DEFAULT_FILTERS } from './types';
 import type { Locale } from '~/utils/i18n/config';
+import { Tabs } from '~/components/ui/Tabs';
+import { IconButton } from '~/components/ui/IconButton';
 
 interface StudentNetworkGraphProps {
   studentId?: number;
@@ -500,30 +502,25 @@ export function StudentNetworkGraph({
               sidebarOpen ? '' : 'hidden md:block',
             ].join(' ')}
           >
-            <div className="flex border-b border-neutral-200 dark:border-neutral-800 shrink-0">
-              {SIDEBAR_TABS.map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setSidebarTab(tab.id)}
-                  className={[
-                    'flex-1 py-2 text-sm transition-colors relative',
-                    sidebarTab === tab.id
-                      ? 'text-neutral-900 dark:text-neutral-100 font-semibold border-b-2 border-neutral-700 dark:border-neutral-300'
-                      : 'text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300',
-                  ].join(' ')}
-                >
-                  {tab.label}
-                  {tab.id === 'detail' && selectedNode && <span className="absolute top-1.5 right-1 w-1.5 h-1.5 rounded-full bg-blue-500" />}
-                </button>
-              ))}
-              <button
-                onClick={() => setSidebarOpen(false)}
-                className="md:hidden w-8 shrink-0 flex items-center justify-center text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 text-base"
-                aria-label={t_ui('close')}
-              >
+            <Tabs
+              fill
+              className="shrink-0"
+              options={SIDEBAR_TABS.map((tab) => ({
+                value: tab.id,
+                label: (
+                  <span className="relative">
+                    {tab.label}
+                    {tab.id === 'detail' && selectedNode && <span className="absolute -right-2 top-0 h-1.5 w-1.5 rounded-full bg-blue-500" />}
+                  </span>
+                ),
+              }))}
+              value={sidebarTab}
+              onChange={setSidebarTab}
+            >
+              <IconButton onClick={() => setSidebarOpen(false)} label={t_ui('close')} className="md:hidden">
                 &times;
-              </button>
-            </div>
+              </IconButton>
+            </Tabs>
 
             <div className="flex-1 overflow-y-auto overflow-x-hidden">
               <div className={sidebarTab === 'filter' ? '' : 'hidden'}>

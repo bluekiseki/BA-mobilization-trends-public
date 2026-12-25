@@ -1,4 +1,4 @@
-import { SearchableDropdown } from '~/components/common/SearchableDropdown';
+import { SearchableDropdown } from '~/components/ui/SearchableDropdown';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +7,7 @@ import { customBannerSchema, maxCustomBannersPerRegion, virtualIdStart, type Cus
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
 import type { Locale } from '~/utils/i18n/config';
 import type { BannerPeriod, SchaleStudent, Student } from '~/utils/gachaData';
-import { ConfirmDialog } from '~/components/common/ConfirmDialog';
+import { ConfirmDialog } from '~/components/ui/ConfirmDialog';
 import { addDays, overlaps, virtualRecruitType } from './customBanners';
 
 interface Props {

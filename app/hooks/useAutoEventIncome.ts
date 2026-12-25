@@ -5,15 +5,21 @@ import { type AutoIncomeMode, resolveAutoIncomeProgress, resolveAutoIncomeSettin
 import { useEventPlanStore } from '~/store/planner/useEventPlanStore';
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import { useResourcePlanStore } from '~/store/planner/useResourcePlanStore';
-import { useLocalStorage } from '~/hooks/useLocalStorage';
-import { virtualIdStart, type CustomBanners } from '~/schemas/customBanners';
+import { useGachaPlannedPulls } from '~/hooks/useGachaPlannedPulls';
 import { gmt9Date, scheduleMs } from '~/features/inventory/logic/plannerDate';
 import { allocateAutoEventAp, buildOutlookApDays, endDateOf, eventRefillRange, plannedEventApRemaining, remainingEventDays, savedPlanAp, type RefillRange } from '~/features/inventory/logic/outlookAp';
-import type { BannerStrategy } from '~/types/gacha';
 import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
 import { isUpcoming, scheduleEventId, sortIncomes, type IncomeByKey } from '~/utils/itemOutlook';
 import type { EventIncomeWorkerJob, EventIncomeWorkerRequest, EventIncomeWorkerResponse, EventItemSourcesJob } from '~/workers/eventIncome.worker';
 import EventIncomeWorker from '~/workers/eventIncome.worker?worker';
+import eventList from '~/data/jp/eventList.json';
+import { isPublicPlannerEvent } from '~/utils/eventList';
+
+/** The schedule item's event id, or null when it has no event planner (Planable false) and so no event data to model. */
+function plannerEventId(item: ScheduleItemV2): number | null {
+  const eventId = scheduleEventId(item);
+  return eventId !== null && isPublicPlannerEvent(eventList, eventId) ? eventId : null;
+}
 
 export type AutoIncomeStatus = { state: 'pending' } | { state: 'done'; result: AutoIncomeResult } | { state: 'error'; error: string };
 
@@ -65,12 +71,16 @@ function getWorker(): Worker | null {
     return null;
   }
   worker.onmessage = ({ data }: MessageEvent<EventIncomeWorkerResponse>) => {
+    // A list posted again while results are on their way makes the worker repeat jobs; a repeated result changes nothing.
     if (data.key.startsWith(SOURCES_KEY_PREFIX)) {
+      if (sourceResults.get(data.key)) return;
       sourceResults.set(data.key, data.status === 'sources' ? data.result : null);
       notify();
       return;
     }
     if (data.status === 'sources') return;
+    const known = results.get(data.key)?.state;
+    if (known === 'done' || known === data.status) return;
     results.set(data.key, data.status === 'done' ? { state: 'done', result: data.result } : { state: 'error', error: data.error });
     for (const key of results.keys()) {
       if (results.size <= MAX_RESULTS) break;
@@ -105,9 +115,17 @@ function postWantedSources(evenEmpty = false) {
   getWorker()?.postMessage({ type: 'sources', jobs: [...jobs.values()] } satisfies EventIncomeWorkerRequest);
 }
 
+// Each notification renders the whole page synchronously, and the worker can send dozens of results in a row. Rendering
+// once per result starves React's other updates until it throws "Maximum update depth exceeded", so results are grouped.
+const NOTIFY_DELAY_MS = 50;
+let notifyTimer: ReturnType<typeof setTimeout> | null = null;
+
 function notify() {
-  version++;
-  for (const listener of listeners) listener();
+  notifyTimer ??= setTimeout(() => {
+    notifyTimer = null;
+    version++;
+    for (const listener of listeners) listener();
+  }, NOTIFY_DELAY_MS);
 }
 
 // A failed job (e.g. a network error, which the worker does not cache) is cleared after a growing delay, so the hooks
@@ -126,33 +144,6 @@ function scheduleRetry(key: string) {
   }, RETRY_DELAYS_MS[attempt]);
 }
 
-/** Gacha-planned banners as [KST start day, student ids]: active banners and their students not set to skip. Saved
- *  strategies are keyed `${server}_${bannerType}_${roster}_${startMs}` (see the gacha planner); custom banners are keyed
- *  `custom:${GL|JP}:${id}` and take their start day from the saved custom banner definition. */
-function plannedPulls(strategies: Readonly<Record<string, BannerStrategy>>, customBanners: CustomBanners, server: 'kr' | 'jp'): [string, string[]][] {
-  const prefix = `${server.toUpperCase()}_`;
-  const customPrefix = `custom:${server === 'jp' ? 'JP' : 'GL'}:`;
-  const customStart = new Map((customBanners[server === 'jp' ? 'JP' : 'GL'] ?? []).map((banner) => [banner.id, banner.startDate]));
-  return Object.entries(strategies).flatMap(([key, strategy]) => {
-    const isCustom = key.startsWith(customPrefix);
-    if ((!isCustom && !key.startsWith(prefix)) || !strategy.isActive) return [];
-    // Virtual (custom) pickups have no growth plan, so they never count toward the bonus.
-    const ids = Object.values(strategy.studentConfigs).flatMap((config) => (config.mode === 'skip' || config.studentId >= virtualIdStart ? [] : [String(config.studentId)]));
-    if (ids.length === 0) return [];
-    if (isCustom) {
-      const day = customStart.get(key.slice(customPrefix.length));
-      return day ? [[day, ids] as [string, string[]]] : [];
-    }
-    const startMs = Number(key.slice(key.lastIndexOf('_') + 1));
-    if (!Number.isFinite(startMs)) return [];
-    // The gacha planner makes the start ms by reading the pickup's KST wall time ("2026-12-01 11:00") in the viewer's
-    // timezone, so the local calendar day of that ms gives back the KST day.
-    const at = new Date(startMs);
-    const day = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
-    return [[day, ids] as [string, string[]]];
-  });
-}
-
 /** Students the event bonus counts: everyone with a growth plan, plus students planned in the gacha on a banner opening by the event's start. */
 function bonusStudentIds(planStudentIds: readonly string[], pulls: readonly [string, string[]][], eventStart: string): string[] {
   const ids = new Set(planStudentIds);
@@ -167,10 +158,7 @@ function useAutoIncomeJobFor(today: string): (item: ScheduleItemV2, eventId: num
   const byEvent = useAutoEventIncomeStore((s) => s.byEvent);
   const growthPlans = useGlobalStore((s) => s.growthPlans);
   const server = useResourcePlanStore((s) => s.server);
-  const [strategies] = useLocalStorage<Record<string, BannerStrategy>>('gacha_strategies_v3', {});
-  const [gachaPrefs] = useLocalStorage<{ customBanners?: CustomBanners }>('gacha_prefs_v1', {});
-  const customBanners = gachaPrefs.customBanners;
-  const pulls = useMemo(() => plannedPulls(strategies, customBanners ?? {}, server), [strategies, customBanners, server]);
+  const pulls = useGachaPlannedPulls(server);
   const planStudentIds = useMemo(() => [...new Set(growthPlans.flatMap((plan) => (plan.studentId == null ? [] : [String(plan.studentId)])))], [growthPlans]);
   return useCallback(
     (item, eventId) => {
@@ -198,8 +186,8 @@ interface UseAutoEventIncomeOptions {
 }
 
 /**
- * Upcoming events estimated with the resource efficiency model in a worker while the trial is on: the picked events
- * without a saved plan, or every picked event in the "all" mode. `income` lists each finished event's yield on its start date.
+ * Upcoming events estimated with the resource efficiency model in a worker while the trial is on: every event the user
+ * has not left out, where the "unplanned" mode also leaves out those with a saved plan unless picked. `income` lists each finished event's yield on its start date.
  */
 export function useAutoEventIncome({ events, today, now, getTitle }: UseAutoEventIncomeOptions): { mode: AutoIncomeMode; rows: AutoIncomeRow[]; income: IncomeByKey } {
   const { mode, included, ap } = useAutoIncomeSettings();
@@ -219,13 +207,13 @@ export function useAutoEventIncome({ events, today, now, getTitle }: UseAutoEven
   const candidates = useMemo(
     () =>
       events.flatMap((item) => {
-        const eventId = scheduleEventId(item);
+        const eventId = plannerEventId(item);
         if (eventId === null || !isUpcoming(item, today)) return [];
         if (now !== undefined && item.endTime && scheduleMs(item.endTime) <= now) return [];
-        // Events with a saved plan keep using the plan's own result unless picked for the estimate. The "all" mode picks
-        // them by default; with the estimate off every plan counts, whatever is still picked.
+        // Events are picked by default while an estimate mode is on, except that "unplanned" leaves those with a saved
+        // plan on the plan's own result; with the estimate off every plan counts, whatever is still picked.
         const hasPlan = !!eventPlans[String(eventId)]?.cachedTotalItems?.gained;
-        const isIncluded = included[eventId] ?? (mode === 'all' && hasPlan);
+        const isIncluded = included[eventId] ?? (mode === 'all' || (mode === 'unplanned' && !hasPlan));
         const planned = hasPlan && (mode === 'off' || !isIncluded);
         const cached = eventPlans[String(eventId)]?.cachedTotalItems;
         const plannedAp = planned ? plannedEventApRemaining(item, today, savedPlanAp(cached), now) : 0;
@@ -345,7 +333,7 @@ export function useEventItemSources(itemKey: string | null, events: ScheduleItem
       itemKey === null
         ? []
         : events.flatMap((item) => {
-            const eventId = scheduleEventId(item);
+            const eventId = plannerEventId(item);
             if (eventId === null || !isUpcoming(item, today)) return [];
             const job = jobFor(item, eventId);
             return [{ item, eventId, key: `${SOURCES_KEY_PREFIX}${JSON.stringify([job, itemKey])}`, job }];

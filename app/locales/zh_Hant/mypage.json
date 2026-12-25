@@ -7,7 +7,7 @@
   },
   "raids": {
     "title": "我的通關紀錄",
-    "description": "儲存總力戰、大決戰、聯合戰術考試、制約解除決戰的通關紀錄。",
+    "description": "儲存總力戰、大決戰、綜合戰術考試、制約解除決戰的通關紀錄。",
     "noGuide": "未參考攻略通關",
     "floor": "層數",
     "notes": "備註",
@@ -91,6 +91,7 @@
       "empty": "尚未規劃任何日程。",
       "addFromRecord": "加入隊伍計畫",
       "addToServer": "加入{{server}}伺服器養成計畫",
+      "copyParty": "複製隊伍",
       "toggleParty": "展開/收合",
       "addedToServer": "已加入{{server}}伺服器養成計畫",
       "selectTeams": "要加入的隊伍",
@@ -116,6 +117,20 @@
       "nextParty": "移至下一隊伍"
     },
     "stats": {
+      "overview": {
+        "title": "通關概況",
+        "typeFilter": "類型",
+        "yearFilter": "年份",
+        "allTypes": "所有類型",
+        "allYears": "所有年份",
+        "cleared": "已通關 {{done}}/{{total}}",
+        "unrecorded": "無紀錄",
+        "breakdown": "通關明細",
+        "coins": "{{coins}} 枚硬幣",
+        "showMore": "再顯示 {{count}} 筆",
+        "showLess": "收合",
+        "played": "已有紀錄"
+      },
       "totalRecords": "紀錄數",
       "uniqueStudents": "登場學生數",
       "assistCount": "助戰借用次數",
@@ -138,12 +153,13 @@
         "title": "總力戰 / 大決戰 結果趨勢",
         "desc": "切換分數與名次查看，獎盃以點的顏色區分。",
         "emptyScore": "沒有符合條件的分數紀錄。",
-        "emptyRank": "沒有符合條件的名次紀錄。"
+        "emptyRank": "沒有符合條件的名次紀錄。",
+        "showEmpty": "也顯示沒有紀錄的期數"
       },
       "jfdChart": {
-        "title": "聯合戰術考試分數趨勢",
-        "desc": "聯合戰術考試以獨立圖表呈現。",
-        "empty": "沒有聯合戰術考試紀錄。"
+        "title": "綜合戰術考試分數趨勢",
+        "desc": "綜合戰術考試以獨立圖表呈現。",
+        "empty": "沒有綜合戰術考試紀錄。"
       },
       "usageChart": {
         "title": "最常同行的學生",
@@ -169,7 +185,7 @@
       "pointExchange": "招募點數兌換"
     },
     "bannerType": {
-      "chargeSystem": "招募堆疊",
+      "chargeSystem": "招募積分",
       "pointSystem": "招募點數"
     },
     "tabs": {
@@ -186,7 +202,7 @@
       "totalPulls": "總招募次數",
       "recordedBanners": "已記錄招募",
       "threeStarAcquired": "3★ 招募",
-      "pickupAcquired": "精選招募",
+      "pickupAcquired": "特選招募",
       "newRecruits": "其中新招募 {{n}}名",
       "pickupShareOfThreeStar": "佔 3★ {{percent}}%"
     },
@@ -215,9 +231,9 @@
       "goalTicketsTitle": "消耗的招募次數",
       "goalTicketsSubtitle": "目標 {{n}}名",
       "goalTicketsDescription": "僅計算已達成目標的招募。若記錄中填寫了「達成目標次數」，則只計算到該次數為止（之後為刻意保底等額外抽取的次數不計入）。",
-      "halfPityTitle": "半保底精選",
+      "halfPityTitle": "半保底抽中特選學生",
       "halfPitySubtitle": "{{hit}} / {{total}} · 二項分布",
-      "halfPityDescription": "以每次半保底 50% 的精選機率計算。"
+      "halfPityDescription": "每次半保底抽中特選學生的機率以 50% 計算。"
     },
     "form": {
       "addTitle": "新增招募紀錄",
@@ -226,9 +242,9 @@
       "bannerSearchPlaceholder": "以學生名稱或日期搜尋",
       "goalPullCountLabel": "達成目標次數",
       "goalPullCountPlaceholder": "未填時為總招募次數",
-      "initialChargeLabel": "起始招募堆疊",
-      "initialChargeNormalLabel": "起始招募堆疊（常駐）",
-      "initialChargeLimitedLabel": "起始招募堆疊（限定）",
+      "initialChargeLabel": "起始積分",
+      "initialChargeNormalLabel": "起始招募積分",
+      "initialChargeLimitedLabel": "起始特別積分",
       "resultsHeading": "3★ 招募結果",
       "selectBannerFirst": "請先選擇招募。",
       "unknownStudent": "學生 #{{id}}",
@@ -236,13 +252,13 @@
       "errorNoBanner": "請選擇招募。",
       "errorPullCount": "總招募次數必須為 1 以上的整數。",
       "errorGoalPullCount": "達成目標次數必須為 1 以上、不超過總招募次數的整數。",
-      "errorInitialCharge": "起始招募堆疊必須介於 0 至 199 之間。",
+      "errorInitialCharge": "起始積分必須介於 0 到 199 點之間。",
       "errorGuaranteed": "保證結果數超過總招募次數。",
       "errorDuplicateFirst": "同一位學生的首次招募只能記錄一次。",
-      "errorPickupNotInBanner": "精選只能選擇本次招募中的學生。",
+      "errorPickupNotInBanner": "只能選擇本次招募的特選學生。",
       "errorGoalNotInBanner": "目標學生只能選擇本次招募中的學生。",
-      "errorPickupMustBeGoal": "以精選招募的學生必須列入目標學生。",
-      "errorNoPointExchange": "招募堆疊方式無法記錄招募點數兌換。",
+      "errorPickupMustBeGoal": "抽到的特選學生必須列入目標學生。",
+      "errorNoPointExchange": "採用招募積分制的卡池無法記錄招募點數兌換。",
       "errorNoPity": "傳統招募點數方式無法記錄半保底／保底。"
     }
   }

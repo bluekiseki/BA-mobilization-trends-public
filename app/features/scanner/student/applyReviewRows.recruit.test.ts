@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StudentReviewRow } from './reviewTypes';
-import type { StudentCurrent } from './types';
+import type { StudentCurrent, StudentResult } from './types';
 
 // The persist middleware needs a Storage; the node test environment has none
 const memory = new Map<string, string>();
@@ -12,6 +12,7 @@ vi.stubGlobal('localStorage', {
 
 const { useGlobalStore } = await import('~/store/planner/useGlobalStore');
 const { applyReviewRows } = await import('./applyReviewRows');
+const { mergeReviewRow } = await import('./buildReviewRows');
 
 const scanned = (): StudentCurrent => ({
   level: 55,
@@ -65,4 +66,19 @@ describe('applyReviewRows with unrecruited plans', () => {
     expect(plan.recruited).toBe(false);
     expect(plan.current.level).toBe(1);
   });
+});
+
+describe('a scanned EX "MAX"', () => {
+  beforeEach(() => useGlobalStore.setState({ growthPlans: [] }));
+
+  const scannedEx = (savedEx: number, max: boolean, ex: number) => {
+    const uuid = useGlobalStore.getState().addPlanForStudent(10010);
+    useGlobalStore.getState().updatePlan(uuid, 'current.ex', savedEx);
+    const result = { student: { id: 10010, name: 'A', confidence: 1 }, current: { ...scanned(), ex }, raw: { skills: { ex: { raw: '', max, level: null } } } } as StudentResult;
+    return mergeReviewRow([], result, {}).rows[0].recognized.ex;
+  };
+
+  it('keeps a saved level above the regular cap', () => expect(scannedEx(6, true, 5)).toBe(6));
+  it('reads as the regular cap otherwise', () => expect(scannedEx(3, true, 5)).toBe(5));
+  it('leaves a level read as a number alone', () => expect(scannedEx(6, false, 3)).toBe(3));
 });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Switch } from '~/components/common/Switch';
+import { Switch } from '~/components/ui/Switch';
 import type { SimSourceInfo } from '~/features/event-planner/sim/cachedSim';
 
 interface PrecomputedSwitchProps {

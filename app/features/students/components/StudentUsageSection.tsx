@@ -1,4 +1,4 @@
-import { SegmentedToggle } from '~/components/common/SegmentedToggle';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/shallow';
@@ -6,7 +6,7 @@ import ChartControls from '~/features/raid-stats/charts/heatmap/ChartControls';
 import ChartDataContainer from '~/features/raid-stats/charts/heatmap/ChartDataContainer';
 import { Open3dButton } from '~/features/raid-stats/charts/heatmap/Open3dButton';
 import { StudentNetworkGraphClient } from '~/features/raid-stats/charts/network/StudentNetworkGraphClient';
-import { useChartControlsStore } from '~/features/raid-stats/charts/chartControlsStore';
+import { useChartControlsStore, useHeatmapReady } from '~/features/raid-stats/charts/chartControlsStore';
 import { useDataCache } from '~/hooks/cache';
 import { cdn } from '~/utils/cdn';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
@@ -122,6 +122,7 @@ export function StudentUsageSection({ studentId, jpHighlight, platinumRanks }: {
   const { t } = useTranslation('students');
   const [server, setServer] = useState<UsageServer>('jp');
   const [rankSelection, setRankSelection] = useState<UsageRankSelection>('platinum');
+  const heatmapReady = useHeatmapReady();
   const rankLimit = rankSelection === 'platinum' ? (platinumRanks?.[server] ?? null) : rankSelection;
   // Kept stable so the memoized chart controls do not re-render on every render of this section
   const rankFilter = useMemo(() => ({ value: rankSelection, onChange: setRankSelection }), [rankSelection]);
@@ -131,7 +132,7 @@ export function StudentUsageSection({ studentId, jpHighlight, platinumRanks }: {
       <div className="space-y-3 py-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SegmentedToggle options={SERVERS.map((value) => ({ value, label: value.toUpperCase() }))} value={server} onChange={setServer} />
-          <Open3dButton />
+          <Open3dButton ready={heatmapReady} />
         </div>
         {server === 'kr' && <p className="text-sm text-amber-600 dark:text-amber-400">{t('usageKrStopped')}</p>}
         <UsageBody key={server} studentId={studentId} server={server} rankFilter={rankFilter} rankLimit={rankLimit} />

@@ -80,8 +80,18 @@ export function preprocessDeepwideQuantity(image: RgbaImage, cell: Box, output: 
   return true;
 }
 
+/** The bare network: fill `input()` with one 96×32 sample, then `run()` returns softmax probabilities, 48 steps of 13 symbols. */
+export interface DeepwideNetwork {
+  input: () => Float32Array;
+  run: () => Float32Array;
+}
+
+export const DEEPWIDE_INPUT_WIDTH = INPUT_WIDTH;
+export const DEEPWIDE_INPUT_HEIGHT = INPUT_HEIGHT;
+export const DEEPWIDE_OUTPUT_STEPS = OUTPUT_STEPS;
+
 /** Loads the separate H32/W96 e32 network; this never consumes the V2 WASM ABI. */
-export async function createDeepwideQuantityReader(bytes: Uint8Array): Promise<QuantityRecognizer> {
+export async function createDeepwideNetwork(bytes: Uint8Array): Promise<DeepwideNetwork> {
   const instance = await WebAssembly.instantiate(await WebAssembly.compile(new Uint8Array(bytes)), {});
   const exports = instance.exports as DeepwideWasmExports;
   const inputPointer = exports.get_input();
@@ -90,27 +100,43 @@ export async function createDeepwideQuantityReader(bytes: Uint8Array): Promise<Q
   let memoryBuffer = exports.memory.buffer;
   let input = new Float32Array(memoryBuffer, inputPointer, INPUT_WIDTH * INPUT_HEIGHT);
   let output = new Float32Array(memoryBuffer, outputPointer, OUTPUT_STEPS * SYMBOLS);
+  const refreshViews = (): void => {
+    if (exports.memory.buffer === memoryBuffer) return;
+    memoryBuffer = exports.memory.buffer;
+    input = new Float32Array(memoryBuffer, inputPointer, INPUT_WIDTH * INPUT_HEIGHT);
+    output = new Float32Array(memoryBuffer, outputPointer, OUTPUT_STEPS * SYMBOLS);
+  };
 
-  return (image: RgbaImage, cell: Box): { text: string | null; confidence: number } => {
-    if (exports.memory.buffer !== memoryBuffer) {
-      memoryBuffer = exports.memory.buffer;
-      input = new Float32Array(memoryBuffer, inputPointer, INPUT_WIDTH * INPUT_HEIGHT);
-      output = new Float32Array(memoryBuffer, outputPointer, OUTPUT_STEPS * SYMBOLS);
-    }
-    if (!preprocessDeepwideQuantity(image, cell, input)) return { text: null, confidence: 0 };
-    exports.forward();
-    for (let time = 0; time < OUTPUT_STEPS; time++) {
-      const offset = time * SYMBOLS;
-      let maximum = Number.NEGATIVE_INFINITY;
-      for (let symbol = 0; symbol < SYMBOLS; symbol++) maximum = Math.max(maximum, output[offset + symbol]);
-      let total = 0;
-      for (let symbol = 0; symbol < SYMBOLS; symbol++) {
-        const probability = Math.exp(output[offset + symbol] - maximum);
-        probabilities[offset + symbol] = probability;
-        total += probability;
+  return {
+    input: () => {
+      refreshViews();
+      return input;
+    },
+    run: () => {
+      exports.forward();
+      refreshViews();
+      for (let time = 0; time < OUTPUT_STEPS; time++) {
+        const offset = time * SYMBOLS;
+        let maximum = Number.NEGATIVE_INFINITY;
+        for (let symbol = 0; symbol < SYMBOLS; symbol++) maximum = Math.max(maximum, output[offset + symbol]);
+        let total = 0;
+        for (let symbol = 0; symbol < SYMBOLS; symbol++) {
+          const probability = Math.exp(output[offset + symbol] - maximum);
+          probabilities[offset + symbol] = probability;
+          total += probability;
+        }
+        for (let symbol = 0; symbol < SYMBOLS; symbol++) probabilities[offset + symbol] /= total;
       }
-      for (let symbol = 0; symbol < SYMBOLS; symbol++) probabilities[offset + symbol] /= total;
-    }
-    return decodeQuantityCtc(probabilities, OUTPUT_STEPS, true);
+      return probabilities;
+    },
+  };
+}
+
+/** Reads the "x123" quantity of an item cell. */
+export async function createDeepwideQuantityReader(bytes: Uint8Array): Promise<QuantityRecognizer> {
+  const network = await createDeepwideNetwork(bytes);
+  return (image: RgbaImage, cell: Box): { text: string | null; confidence: number } => {
+    if (!preprocessDeepwideQuantity(image, cell, network.input())) return { text: null, confidence: 0 };
+    return decodeQuantityCtc(network.run(), OUTPUT_STEPS, true);
   };
 }

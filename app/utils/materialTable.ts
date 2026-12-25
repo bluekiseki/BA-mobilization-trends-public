@@ -1,7 +1,10 @@
 import { isCoveredByIncome, type IncomeByKey, type IncomeKind, type ItemIncome } from '~/utils/itemOutlook';
 
 /** Display order of the income sources inside a material table. */
-export const INCOME_KIND_ORDER: readonly IncomeKind[] = ['event', 'eventAuto', 'raid', 'eraid', 'jfd', 'multifloor', 'coinShop', 'farming', 'bounty', 'scrimmage'];
+export const INCOME_KIND_ORDER: readonly IncomeKind[] = ['event', 'eventAuto', 'raid', 'eraid', 'jfd', 'multifloor', 'coinShop', 'farming', 'bounty', 'scrimmage', 'relay'];
+
+/** Whole numbers, keeping one decimal only for small amounts where it matters. */
+export const formatNumber = (value: number) => (Math.abs(value) >= 10 || Number.isInteger(value) ? Math.round(value) : Math.round(value * 10) / 10).toLocaleString();
 
 export interface MaterialSourceGroup {
   kind: IncomeKind;

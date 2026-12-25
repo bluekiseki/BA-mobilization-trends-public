@@ -1,5 +1,5 @@
 import { SheetIcon } from '~/components/common/SheetIcon';
-import { Switch } from '~/components/common/Switch';
+import { Switch } from '~/components/ui/Switch';
 import React from 'react';
 import type { Student } from '~/types/data';
 import { AutoplayIcon, PLAY_ORDERS, PLAYBACK_MODES, RepeatIcon, StopIcon, type PlaybackMode, type PlayOrder } from '~/features/jukebox/jukeboxMetadata';

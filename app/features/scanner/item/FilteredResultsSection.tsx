@@ -6,6 +6,8 @@ import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import type { ComparisonRow } from '~/features/scanner/core/types';
 import { ComparisonTable } from './ComparisonTable';
 import { ApplySuccessDialog } from '~/features/scanner/core/ApplySuccessDialog';
+import { Button } from '~/components/ui/Button';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 interface Props {
   rows: ComparisonRow[];
@@ -30,6 +32,7 @@ export function FilteredResultsSection({ rows, finalOverrides, returnTo, onEditF
     equipEnh: t('categoryEquipEnh'),
     uwGrowth: t('categoryUwGrowth'),
     potential: t('categoryPotential'),
+    engrave: t_g('engrave'),
     opart: t_g('opart'),
     tacticalBD: t('categoryTacticalBD'),
     techNote: t('categoryTechNote'),
@@ -97,15 +100,9 @@ export function FilteredResultsSection({ rows, finalOverrides, returnTo, onEditF
       {/* Category filter tags */}
       <div className="flex flex-wrap items-center gap-1 mb-2 sm:gap-1.5 sm:mb-3">
         <span className="text-xs text-neutral-500 mr-0.5">{t_ui('filter')}</span>
-        <button
-          onClick={() => setActiveCats(null)}
-          className={[
-            'rounded px-2 py-0.5 text-xs font-medium transition-colors',
-            !isFiltered ? 'bg-neutral-300 text-neutral-900' : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-300 dark:hover:bg-neutral-600',
-          ].join(' ')}
-        >
+        <ToggleButton onClick={() => setActiveCats(null)} active={!isFiltered}>
           {t_ui('all')}
-        </button>
+        </ToggleButton>
         {allGroups.map((g) => {
           const rowMap = new Map(rows.map((r) => [r.inventoryKey, r]));
           const count = g.items.filter(({ key }) => {
@@ -115,34 +112,21 @@ export function FilteredResultsSection({ rows, finalOverrides, returnTo, onEditF
           if (count === 0) return null;
           const active = activeCats === null || activeCats.has(g.categoryKey);
           return (
-            <button
-              key={g.categoryKey}
-              onClick={() => toggleCat(g.categoryKey)}
-              className={[
-                'rounded px-2 py-0.5 text-xs font-medium transition-colors',
-                active
-                  ? 'bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-200 hover:bg-blue-200 dark:hover:bg-blue-800/60 border border-blue-400/50 dark:border-blue-700/50'
-                  : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500 hover:bg-neutral-200 dark:hover:bg-neutral-700 border border-neutral-200 dark:border-neutral-700',
-              ].join(' ')}
-            >
+            <ToggleButton key={g.categoryKey} onClick={() => toggleCat(g.categoryKey)} active={active}>
               {CATEGORY_LABELS[g.categoryKey] ?? g.categoryKey}
               <span className={`ml-1 ${active ? 'text-blue-600 dark:text-blue-400' : 'text-neutral-500 dark:text-neutral-600'}`}>{count}</span>
-            </button>
+            </ToggleButton>
           );
         })}
       </div>
 
       {/* Apply bar */}
       <div className="flex items-center gap-2 mb-3">
-        <button
-          onClick={applyFiltered}
-          disabled={applyableCount === 0}
-          className="flex items-center gap-1.5 bg-ba-btn-blue px-3 py-1.5 text-sm font-semibold text-neutral-900 transition-colors hover:bg-ba-btn-blue-dark disabled:cursor-not-allowed disabled:opacity-40"
-        >
+        <Button onClick={applyFiltered} disabled={applyableCount === 0} variant="primary" size="md">
           <FaCheck className="text-xs" />
           {t('applyButton', { count: applyableCount, plural: applyableCount !== 1 ? 's' : '' })}
           {isFiltered && activeCats && activeCats.size === 1 && <span className="font-normal opacity-80">· {CATEGORY_LABELS[[...activeCats][0]] ?? [...activeCats][0]}</span>}
-        </button>
+        </Button>
       </div>
 
       <ComparisonTable rows={filteredRows} finalOverrides={finalOverrides} onEditFinal={onEditFinal} />

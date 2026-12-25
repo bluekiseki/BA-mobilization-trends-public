@@ -11,8 +11,11 @@ import { SpreadsheetHeader } from './SpreadsheetHeader';
 import { SpreadsheetTableRow } from './SpreadsheetTableRow';
 import { ColumnGroupTable } from './ColumnGroupTable';
 import { compareRows, type Row } from './spreadsheetSort';
+import { POTENTIAL_STATS } from './statPath';
 import { MdKeyboard, MdExpandMore, MdChevronRight, MdWarning, MdSave, MdClose } from 'react-icons/md';
 import { getCombatStylePlanGroupId, getCombatStyleRepresentativeId, isCombatStyleFormOne } from '~/utils/combatStyle';
+import { Button } from '~/components/ui/Button';
+import { Kbd } from '~/components/ui/Kbd';
 
 interface Props {
   allStudents: StudentData;
@@ -272,13 +275,16 @@ export function StudentSpreadsheetView({ allStudents, searchTerm, showOnlySelect
   const hGroup = 'text-xs font-bold text-center px-1 py-1 border-r border-b border-neutral-200 dark:border-neutral-700 whitespace-nowrap';
   const hField = 'text-xs font-medium text-center px-0.5 py-0.5 border-r border-b border-neutral-200 dark:border-neutral-700 whitespace-nowrap';
   const td = 'border-r border-b border-neutral-100 dark:border-neutral-800 text-center p-0';
-  const inp =
-    'w-12 text-xs text-center bg-transparent border-0 focus:ring-1 focus:ring-blue-400 focus:outline-none rounded py-0.5 dark:text-neutral-200 disabled:text-neutral-300 dark:disabled:text-neutral-600';
+  const inpBase =
+    'text-xs text-center bg-transparent border-0 focus:ring-1 focus:ring-blue-400 focus:outline-none rounded py-0.5 dark:text-neutral-200 disabled:text-neutral-300 dark:disabled:text-neutral-600';
+  const inp = `w-12 ${inpBase}`;
+  // Two-digit columns
+  const inpNarrow = `w-8 ${inpBase}`;
   // The rank cells only draw the star icon and a chevron
   const sel = 'text-xs bg-transparent border-0 focus:ring-1 focus:ring-blue-400 rounded dark:text-neutral-200 cursor-pointer py-0.5 w-[44px]';
 
   const L = { add: 0, sel: 40, icon: 80, name: 112, school: 232 };
-  const hClass = { td, inp, sel, L };
+  const hClass = { td, inp, inpNarrow, sel, L };
 
   return (
     <div className="w-full space-y-2">
@@ -292,7 +298,7 @@ export function StudentSpreadsheetView({ allStudents, searchTerm, showOnlySelect
       {hasPendingChanges && (
         <div className="flex items-center gap-2 px-3 py-2 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 text-orange-800 dark:text-orange-200 rounded">
           <span className="min-w-0 text-sm font-semibold">{t('messages.unsavedChanges')}</span>
-          <button
+          <Button
             onClick={() =>
               saveDraft((plans) => {
                 pushUndo(growthPlans);
@@ -300,15 +306,16 @@ export function StudentSpreadsheetView({ allStudents, searchTerm, showOnlySelect
                 draftClear();
               })
             }
-            className="ml-auto shrink-0 whitespace-nowrap px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white text-xs rounded font-semibold flex items-center gap-1"
+            variant="primary"
+            className="ml-auto shrink-0"
           >
             <MdSave size={14} />
             {t_ui('save')}
-          </button>
-          <button onClick={() => discardDraft()} className="shrink-0 whitespace-nowrap px-3 py-1 bg-neutral-400 hover:bg-neutral-500 text-white text-xs rounded font-semibold flex items-center gap-1">
+          </Button>
+          <Button onClick={() => discardDraft()} className="shrink-0">
             <MdClose size={14} />
             {t_ui('cancel')}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -321,39 +328,39 @@ export function StudentSpreadsheetView({ allStudents, searchTerm, showOnlySelect
         {showKeyboardShortcuts && (
           <div className="mt-3 space-y-1.5 text-blue-700 dark:text-blue-300">
             <div className="flex items-start gap-2">
-              <kbd className="px-1.5 py-0.5 bg-white dark:bg-neutral-800 border border-current rounded text-xs min-w-fit">Ctrl/Cmd+D</kbd>
+              <Kbd>Ctrl/Cmd+D</Kbd>
               <span>{t('messages.shortcutCopyAbove')}</span>
             </div>
             <div className="flex items-start gap-2">
-              <kbd className="px-1.5 py-0.5 bg-white dark:bg-neutral-800 border border-current rounded text-xs min-w-fit">Enter</kbd>
+              <Kbd>Enter</Kbd>
               <span>{t('messages.shortcutNextRow')}</span>
             </div>
             <div className="flex items-start gap-2">
-              <kbd className="px-1.5 py-0.5 bg-white dark:bg-neutral-800 border border-current rounded text-xs min-w-fit">↑↓←→</kbd>
+              <Kbd>↑↓←→</Kbd>
               <span>{t('messages.shortcutArrow')}</span>
             </div>
             <div className="flex items-start gap-2">
-              <kbd className="px-1.5 py-0.5 bg-white dark:bg-neutral-800 border border-current rounded text-xs min-w-fit">Tab</kbd>
+              <Kbd>Tab</Kbd>
               <span>{t('messages.shortcutNextCell')}</span>
             </div>
             <div className="flex items-start gap-2">
-              <kbd className="px-1.5 py-0.5 bg-white dark:bg-neutral-800 border border-current rounded text-xs min-w-fit">Shift+Tab</kbd>
+              <Kbd>Shift+Tab</Kbd>
               <span>{t('messages.shortcutPrevCell')}</span>
             </div>
             <div className="flex items-start gap-2">
-              <kbd className="px-1.5 py-0.5 bg-white dark:bg-neutral-800 border border-current rounded text-xs min-w-fit">M</kbd>
+              <Kbd>M</Kbd>
               <span>{t('messages.shortcutSetMax')}</span>
             </div>
             <div className="flex items-start gap-2">
-              <kbd className="px-1.5 py-0.5 bg-white dark:bg-neutral-800 border border-current rounded text-xs min-w-fit">Ctrl/⌘+Z</kbd>
+              <Kbd>Ctrl/⌘+Z</Kbd>
               <span>{t('messages.shortcutUndo')}</span>
             </div>
             <div className="flex items-start gap-2">
-              <kbd className="px-1.5 py-0.5 bg-white dark:bg-neutral-800 border border-current rounded text-xs min-w-fit">Ctrl/⌘+Shift+Z</kbd>
+              <Kbd>Ctrl/⌘+Shift+Z</Kbd>
               <span>{t('messages.shortcutRedo')}</span>
             </div>
             <div className="flex items-start gap-2">
-              <kbd className="px-1.5 py-0.5 bg-white dark:bg-neutral-800 border border-current rounded text-xs min-w-fit">Ctrl/⌘+S</kbd>
+              <Kbd>Ctrl/⌘+S</Kbd>
               <span>{t('messages.shortcutSave')}</span>
             </div>
           </div>
@@ -366,6 +373,12 @@ export function StudentSpreadsheetView({ allStudents, searchTerm, showOnlySelect
           {sortStack
             .map((s) => {
               const sortLabels: Record<string, string> = {
+                ...Object.fromEntries<string>(
+                  (['current', 'target'] as const).flatMap((side): [string, string][] => [
+                    ...POTENTIAL_STATS.map((stat): [string, string] => [`${side}.potential.${stat}`, `${t_ui(side)} ${t_g('potential')} ${t_g(stat)}`]),
+                    [`${side}.engrave`, `${t_ui(side)} ${t_g('engrave')}`],
+                  ]),
+                ),
                 hasPlan: t('sortLabels.hasPlan'),
                 isSelected: t('sortLabels.isSelected'),
                 school: t_g('school'),
@@ -396,9 +409,9 @@ export function StudentSpreadsheetView({ allStudents, searchTerm, showOnlySelect
               return `${sortLabels[s.field] || s.field} ${s.direction === 'asc' ? '↑' : '↓'}`;
             })
             .join(' > ')}
-          <button onClick={() => setSortStack([])} className="ml-3 text-xs px-2 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 dark:hover:bg-blue-600">
+          <Button onClick={() => setSortStack([])} variant="primary" className="ml-3">
             {t_ui('reset')}
-          </button>
+          </Button>
         </div>
       )}
 

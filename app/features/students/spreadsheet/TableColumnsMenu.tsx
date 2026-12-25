@@ -32,6 +32,8 @@ export function TableColumnsMenu() {
         ['basicCurrent', t('planner:spreadsheet.headerGroup.basicStats')],
         ['skillsCurrent', t('game:skills')],
         ['equipmentCurrent', t('game:equipment')],
+        ['potentialCurrent', t('game:potential')],
+        ['engraveCurrent', t('game:engrave')],
       ],
     },
     {
@@ -40,6 +42,8 @@ export function TableColumnsMenu() {
         ['basicTarget', t('planner:spreadsheet.headerGroup.basicStats')],
         ['skillsTarget', t('game:skills')],
         ['equipmentTarget', t('game:equipment')],
+        ['potentialTarget', t('game:potential')],
+        ['engraveTarget', t('game:engrave')],
       ],
     },
   ];

@@ -89,7 +89,7 @@
   "recruitFest": "Fes",
   "recruitRerun": "復刻",
   "recruitNone": "{{server}}伺服器沒有招募紀錄。",
-  "recruitNote": "僅顯示時程資料中記錄的精選招募。之後是否加入常駐或選擇券，無法從此資料得知。",
+  "recruitNote": "僅顯示時程表中有記錄的特選招募。無法據此判斷學生之後是否會加入常駐池或自選券。",
   "recruitEventNone": "{{server}}伺服器沒有舉辦過活動。",
   "recruitEventNote": "參加活動即可招募的學生。",
   "recruitStatus": {
@@ -157,6 +157,9 @@
     "dimUnrecruited": "淡化未招募"
   },
   "planViews": {
+    "planOverview": "編成計畫概況",
+    "unplanned": "未編隊",
+    "partyCount": "{{count}}隊",
     "contentMatrix": "各內容目標表",
     "cards": "卡片",
     "content": "依內容",

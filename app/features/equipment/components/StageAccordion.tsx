@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { EventData, IconData } from '~/types/plannerData';
-import { NumberInput } from '../../../components/common/NumberInput';
+import { NumberStepper } from '~/components/ui/NumberStepper';
 import { EquipmentItemIcon } from '../../../components/common/equipmentCommon';
 import type { ResolvedStage } from '../../../types/resolvedStage';
 import { blueprintIdToType } from '~/utils/blueprintUtils';
@@ -158,7 +158,7 @@ export const StageAccordion: React.FC<StageAccordionProps> = ({
                       {runs > 0 ? `×${runs}` : '—'}
                     </span>
                     <div className="w-16 shrink-0">
-                      <NumberInput value={runs} onChange={(val) => onRunCountChange(stage.id, val || 0)} min={0} max={maxRuns} narrowButtonType="plus_only" />
+                      <NumberStepper value={runs} onChange={(val) => onRunCountChange(stage.id, val || 0)} min={0} max={maxRuns} narrowButtonType="plus_only" />
                     </div>
                   </div>
                 );

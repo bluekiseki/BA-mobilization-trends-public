@@ -3,7 +3,7 @@ import { Fragment, type FC, type ReactNode, useMemo, useState } from 'react';
 import type { LastData, LastERaidData, LastRaidData } from '~/features/raid-stats/live/livetype';
 import type { GameServer, RaidInfo } from '~/types/data';
 import type { ReportEntry, ReportEntryRank, ReportStudentData } from '~/types/raidReport';
-import { FadeScroll } from '~/components/common/FadeScroll';
+import { FadeScroll } from '~/components/ui/FadeScroll';
 import { CompactRankRow } from '~/features/raid-stats/live/CompactRankRow';
 import { TotalRankingList } from '~/features/raid-stats/live/TotalRankingList';
 import { RankingList } from '~/features/raid-stats/live/RankingList';

@@ -7,7 +7,7 @@ import 'rc-tooltip/assets/bootstrap.css';
 import { PVP_REWARDS, type CustomIncome } from '~/utils/pyroxeneCalc';
 import type { PlannerSchedule, PyroxeneConfig, ManualTicketBatchInput } from '~/utils/pyroxeneCalc';
 import { getEraidTicketExpiry } from '~/utils/gachaRules';
-import { CustomNumberInput } from '../common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 
 interface Props {
   /** Simple-mode display: hides the auto-consume-policy toggle, unclaimed momotalk input, and
@@ -149,7 +149,7 @@ export default function IncomeSettingsPanel_v2({ simple = false, config, setConf
         {/* Owned Pyroxenes */}
         <label className="flex items-center justify-between gap-3 py-2.5">
           <RowLabel icon={pyroxeneIcon ? <GameImg src={pyroxeneIcon} /> : <FaGem size={15} />}>{t('settings.current_resources')}</RowLabel>
-          <CustomNumberInput
+          <PlainNumberInput
             value={config.currentPyroxene}
             onChange={(val) => set({ currentPyroxene: Math.max(0, val || 0) })}
             className="w-28 rounded-md border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 px-2 py-1.5 text-sm font-semibold text-neutral-900 dark:text-neutral-100 focus:ring-2 focus:ring-ba-btn-blue"
@@ -168,7 +168,7 @@ export default function IncomeSettingsPanel_v2({ simple = false, config, setConf
           <div className="flex flex-wrap items-center gap-1.5">
             <label className="flex items-center gap-1.5">
               <span className="shrink-0 text-xs font-medium text-neutral-500 dark:text-neutral-400">{t('settings.ticket1')}</span>
-              <CustomNumberInput
+              <PlainNumberInput
                 min={0}
                 aria-label={t('settings.ticket1')}
                 className="h-8 w-12 rounded-md border border-neutral-200 bg-neutral-50 px-1.5 text-sm tabular-nums text-neutral-800 focus:border-ba-btn-blue focus:ring-1 focus:ring-ba-btn-blue dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
@@ -179,7 +179,7 @@ export default function IncomeSettingsPanel_v2({ simple = false, config, setConf
             </label>
             <label className="flex items-center gap-1.5">
               <span className="shrink-0 text-xs font-medium text-neutral-500 dark:text-neutral-400">{t('settings.ticket10')}</span>
-              <CustomNumberInput
+              <PlainNumberInput
                 min={0}
                 aria-label={t('settings.ticket10')}
                 className="h-8 w-12 rounded-md border border-neutral-200 bg-neutral-50 px-1.5 text-sm tabular-nums text-neutral-800 focus:border-ba-btn-blue focus:ring-1 focus:ring-ba-btn-blue dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
@@ -330,7 +330,7 @@ export default function IncomeSettingsPanel_v2({ simple = false, config, setConf
             </Tooltip>
           </RowLabel>
           <span className="flex items-center gap-1.5">
-            <CustomNumberInput
+            <PlainNumberInput
               value={config.monthlyExtraGem || 0}
               onChange={(val) => set({ monthlyExtraGem: Math.max(0, val || 0) })}
               className="w-24 rounded-md border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 px-2 py-1.5 text-sm font-semibold text-neutral-900 dark:text-neutral-100 focus:ring-2 focus:ring-ba-btn-blue"
@@ -421,7 +421,7 @@ export default function IncomeSettingsPanel_v2({ simple = false, config, setConf
           <label className="flex items-center justify-between gap-3 py-2.5">
             <RowLabel icon={pyroxeneIcon ? <GameImg src={pyroxeneIcon} /> : <FaGem size={15} />}>{t('settings.unclaimed_momotalk')}</RowLabel>
             <span className="flex items-center gap-1.5">
-              <CustomNumberInput
+              <PlainNumberInput
                 value={config.momotalkCount || 0}
                 onChange={(val) => set({ momotalkCount: Math.max(0, val || 0) })}
                 className="w-20 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-1.5 text-sm font-semibold dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
@@ -474,7 +474,7 @@ export default function IncomeSettingsPanel_v2({ simple = false, config, setConf
               {/* Row 2: amount + add button (right-aligned) */}
               <div className="flex items-stretch">
                 <div className="flex-1 px-2.5 py-1.5 text-[10px] text-neutral-300 dark:text-neutral-700 flex items-center select-none">{t('settings.custom_income_amount')}</div>
-                <CustomNumberInput
+                <PlainNumberInput
                   min={-Infinity}
                   max={Infinity}
                   className="w-28 px-2.5 py-2 bg-transparent text-neutral-700 dark:text-neutral-300 placeholder:text-neutral-300 dark:placeholder:text-neutral-600 outline-none text-right focus:bg-neutral-50 dark:focus:bg-neutral-800/60 transition-colors border-l border-neutral-200 dark:border-neutral-700 tabular-nums"

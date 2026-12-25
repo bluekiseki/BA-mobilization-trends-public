@@ -16,6 +16,9 @@ import { useResourcePlanStore } from '~/store/planner/useResourcePlanStore';
 import type { StudentTargetGoal } from '~/types/resourcePlan';
 import { changedGearOf, type PlanTargetGoal } from '~/utils/raidPlanGoals';
 import type { ContentItem } from '~/types/plannerData';
+import { toStarValue } from '~/utils/student/starValue';
+import { IconButton } from '~/components/ui/IconButton';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 
 interface Props {
   studentId: number;
@@ -36,10 +39,6 @@ interface Props {
 // Linear star-value progression: 1★-5★, then UE1-UE4 (n=6 skipped — no clean game state)
 const ALL_STAR_VALUES = [1, 2, 3, 4, 5, 7, 8, 9, 10] as const;
 
-function toStarValue(star: number, uw: number): number {
-  return uw === 0 ? star : uw + 6;
-}
-
 function fromStarValue(n: number): { star: number; uw: number } {
   return n <= 5 ? { star: n, uw: 0 } : { star: 5, uw: n - 6 };
 }
@@ -49,9 +48,6 @@ function fromStarValue(n: number): { star: number; uw: number } {
 const SELECT_CLS =
   'flex-1 min-w-0 px-1.5 py-0.5 text-[11px] rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-100 focus:outline-none focus:border-blue-400';
 const DATE_CLS = SELECT_CLS;
-const MODE_BTN_BASE = 'px-1.5 py-0.5 transition-colors';
-const MODE_BTN_ACTIVE = 'bg-blue-600 dark:bg-blue-500 text-white';
-const MODE_BTN_IDLE = 'bg-white dark:bg-neutral-900 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800';
 const STAR_BTN_ACTIVE = 'p-0.5 rounded transition-colors bg-neutral-200 dark:bg-neutral-700 ring-1 ring-amber-400 dark:ring-amber-500';
 const STAR_BTN_IDLE = 'p-0.5 rounded transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800';
 
@@ -64,13 +60,15 @@ function ModeToggle({ mode, onChange }: { mode: 'event' | 'date'; onChange: (m: 
   const { t } = useTranslation('resources');
   const { t: t_ui } = useTranslation('ui');
   return (
-    <div className="flex rounded border border-neutral-200 dark:border-neutral-700 overflow-hidden text-[10px] shrink-0">
-      {(['event', 'date'] as const).map((m) => (
-        <button key={m} onClick={() => onChange(m)} className={`${MODE_BTN_BASE} ${mode === m ? MODE_BTN_ACTIVE : MODE_BTN_IDLE}`}>
-          {m === 'event' ? t('elephCard.contentMode') : t_ui('date')}
-        </button>
-      ))}
-    </div>
+    <SegmentedToggle
+      size="xs"
+      options={[
+        { value: 'event', label: t('elephCard.contentMode') },
+        { value: 'date', label: t_ui('date') },
+      ]}
+      value={mode}
+      onChange={onChange}
+    />
   );
 }
 
@@ -78,13 +76,15 @@ function ModeToggle({ mode, onChange }: { mode: 'event' | 'date'; onChange: (m: 
 function TimingToggle({ timing, onChange }: { timing: 'start' | 'end'; onChange: (v: 'start' | 'end') => void }) {
   const { t } = useTranslation('resources');
   return (
-    <div className="flex rounded border border-neutral-200 dark:border-neutral-700 overflow-hidden text-[10px] shrink-0">
-      {(['start', 'end'] as const).map((v) => (
-        <button key={v} onClick={() => onChange(v)} className={`${MODE_BTN_BASE} ${timing === v ? MODE_BTN_ACTIVE : MODE_BTN_IDLE}`}>
-          {v === 'start' ? t('elephCard.timingStart') : t('elephCard.timingEnd')}
-        </button>
-      ))}
-    </div>
+    <SegmentedToggle
+      size="xs"
+      options={[
+        { value: 'start', label: t('elephCard.timingStart') },
+        { value: 'end', label: t('elephCard.timingEnd') },
+      ]}
+      value={timing}
+      onChange={onChange}
+    />
   );
 }
 
@@ -126,6 +126,7 @@ interface GoalRowProps {
 
 function GoalRow({ goal, minStar, maxStar, contentItems, onUpdate, onRemove }: GoalRowProps) {
   const { t } = useTranslation('resources');
+  const { t: t_ui } = useTranslation('ui');
   const goalSV = toStarValue(goal.targetStar, goal.targetUw);
   const visibleValues = ALL_STAR_VALUES.filter((n) => n >= minStar && n <= maxStar);
   const [mode, setMode] = useState<'event' | 'date'>(() => (goal.contentRef ? 'event' : 'date'));
@@ -155,9 +156,9 @@ function GoalRow({ goal, minStar, maxStar, contentItems, onUpdate, onRemove }: G
             </button>
           ))}
         </div>
-        <button onClick={onRemove} className="text-neutral-300 hover:text-red-500 dark:text-neutral-600 dark:hover:text-red-400 transition-colors shrink-0">
+        <IconButton onClick={onRemove} label={t_ui('delete')} variant="danger" size="xs">
           <FaTrash size={11} />
-        </button>
+        </IconButton>
       </div>
 
       {/* Deadline */}
@@ -187,6 +188,7 @@ interface PendingGoalRowProps {
 
 function PendingGoalRow({ minStar, maxStar, defaultStar, defaultUw, contentItems, onAdd, onCancel }: PendingGoalRowProps) {
   const { t } = useTranslation('resources');
+  const { t: t_ui } = useTranslation('ui');
   const [star, setStar] = useState(defaultStar);
   const [uw, setUw] = useState(defaultUw);
   const [mode, setMode] = useState<'event' | 'date'>('event');
@@ -220,9 +222,9 @@ function PendingGoalRow({ minStar, maxStar, defaultStar, defaultUw, contentItems
             </button>
           ))}
         </div>
-        <button onClick={onCancel} className="text-neutral-300 hover:text-red-500 dark:text-neutral-600 dark:hover:text-red-400 transition-colors shrink-0">
+        <IconButton onClick={onCancel} label={t_ui('cancel')} variant="danger" size="xs">
           <FaTrash size={11} />
-        </button>
+        </IconButton>
       </div>
 
       {/* Deadline */}

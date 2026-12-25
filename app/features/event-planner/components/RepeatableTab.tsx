@@ -5,13 +5,15 @@ import type { Locale } from '~/utils/i18n/config';
 import type { EventData, IconData, Mission, Stage } from '~/types/plannerData';
 import Tooltip from 'rc-tooltip';
 import 'rc-tooltip/assets/bootstrap.css';
-import { CustomNumberInput } from '../../../components/common/CustomInput';
-import { CustomCheckbox } from '../../../components/common/CustomCheckbox';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
+import { Checkbox } from '~/components/ui/Checkbox';
 import { ItemIcon } from '../../../components/item/Icon';
 import type { StagePrio } from '~/types/eventPlan';
 import type { JSX } from 'react';
 import type { WithNonNullable } from '~/utils/WithNonNullable';
 import { applyRepeatableEventBonus } from '~/features/event-planner/logic/eventBonus';
+import { Button, buttonClass } from '~/components/ui/Button';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 interface RepeatableTabProps {
   farmingStages: (Stage & { type: 'stage' | 'story' | 'challenge' })[];
@@ -61,45 +63,29 @@ export const RepeatableTab = ({
   const { t: t_ui } = useTranslation('ui');
   const locale = i18n.language as Locale;
 
-  const prioButtonInfo: Record<StagePrio, { text: string; className: string }> = {
-    include: { text: t('common.include'), className: 'bg-green-500 hover:bg-green-600' },
-    priority: { text: t('common.priority'), className: 'bg-blue-500 hover:bg-blue-600' },
-    exclude: { text: t('common.exclude'), className: 'bg-neutral-400 hover:bg-neutral-500' },
-  };
+  const prioText: Record<StagePrio, string> = { include: t('common.include'), priority: t('common.priority'), exclude: t('common.exclude') };
 
-  // Whether every stage whose trailing number falls in [start, end] is already excluded.
-  const isRangeFullyExcluded = (start: number, end: number) => {
+  // How many of the stages whose trailing number falls in [start, end] are excluded: all, some or none.
+  const rangeExcludedState = (start: number, end: number) => {
     const targetStages = farmingStages.filter((s) => {
       const m = s.Name.match(/(\d+)$/);
       if (!m) return false;
       const num = parseInt(m[1], 10);
       return num >= start && num <= end;
     });
-    return targetStages.length > 0 && targetStages.every((s) => (stagePrio[s.Id] || 'include') === 'exclude');
+    const excludedCount = targetStages.filter((s) => stagePrio[s.Id] === 'exclude').length;
+    if (excludedCount === 0) return 'unchecked';
+    return excludedCount === targetStages.length ? 'checked' : 'indeterminate';
   };
-
-  // Mirrors prioButtonInfo's include/exclude colors so the batch button reads the same as the per-stage ones.
-  const quickExcludeButtonClassName = (fullyExcluded: boolean) =>
-    fullyExcluded ? 'bg-neutral-400 hover:bg-neutral-500 text-white font-bold py-1 px-2 rounded-md text-xs' : 'bg-green-500 hover:bg-green-600 text-white font-bold py-1 px-2 rounded-md text-xs';
 
   return (
     <>
-      <div className="flex flex-wrap justify-between items-center gap-2 mb-2">
+      <div className="flex flex-wrap justify-between items-center gap-2 my-2">
         {/* Left: Display toggle options */}
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => setMinimizeRepeatableInfo(!minimizeRepeatableInfo)}
-            className="text-sm font-semibold text-purple-600 hover:text-purple-800 dark:text-purple-400 dark:hover:text-purple-300"
-          >
-            {minimizeRepeatableInfo ? t_c('viewMore') : t_c('viewSimple')}
-          </button>
+          <Button onClick={() => setMinimizeRepeatableInfo(!minimizeRepeatableInfo)}>{minimizeRepeatableInfo ? t_c('viewMore') : t_c('viewSimple')}</Button>
           {!minimizeRepeatableInfo && (
-            <>
-              <span className="text-neutral-300 dark:text-neutral-600 mx-1">|</span>
-              <button onClick={() => setShowOneTimeRewards(!showOneTimeRewards)} className="text-sm font-semibold text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300">
-                {showOneTimeRewards ? t('button.hideOneTimeRewards') : t('button.showOneTimeRewards')}
-              </button>
-            </>
+            <Button onClick={() => setShowOneTimeRewards(!showOneTimeRewards)}>{showOneTimeRewards ? t('button.hideOneTimeRewards') : t('button.showOneTimeRewards')}</Button>
           )}
         </div>
 
@@ -107,22 +93,22 @@ export const RepeatableTab = ({
         <div className="flex flex-wrap items-center gap-2 justify-end">
           <div className="flex items-center gap-2" role="group">
             <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 mr-1">{t('button.quickExclude')}</span>
-            <button onClick={() => handleBatchTogglePrio(1, 4)} className={quickExcludeButtonClassName(isRangeFullyExcluded(1, 4))}>
-              1-4
-            </button>
-            <button onClick={() => handleBatchTogglePrio(5, 8)} className={quickExcludeButtonClassName(isRangeFullyExcluded(5, 8))}>
-              5-8
-            </button>
-            <button onClick={() => handleBatchTogglePrio(9, 12)} className={quickExcludeButtonClassName(isRangeFullyExcluded(9, 12))}>
-              9-12
-            </button>
+            {[
+              [1, 4],
+              [5, 8],
+              [9, 12],
+            ].map(([start, end]) => (
+              <label key={start} className={`cursor-pointer ${buttonClass()}`}>
+                <Checkbox state={rangeExcludedState(start, end)} onChange={() => handleBatchTogglePrio(start, end)} />
+                <span className="select-none">
+                  {start}-{end}
+                </span>
+              </label>
+            ))}
           </div>
           <div className="h-4 border-l border-neutral-300 dark:border-neutral-600 mx-1"></div>
-          <label
-            className="flex items-center gap-2 bg-sky-500 hover:bg-sky-600 dark:bg-sky-600 dark:hover:bg-sky-700 text-white font-bold py-1 px-3 rounded-md text-sm cursor-pointer"
-            data-component-name="FarmingPlanner_f1"
-          >
-            <CustomCheckbox state={allFirstClearsState} onChange={handleToggleAllFirstClears} />
+          <label className={`cursor-pointer ${buttonClass()}`} data-component-name="FarmingPlanner_f1">
+            <Checkbox state={allFirstClearsState} onChange={handleToggleAllFirstClears} />
             <span className="select-none">{t('button.setAllFirstClear')}</span>
           </label>
         </div>
@@ -131,7 +117,6 @@ export const RepeatableTab = ({
       <div className="divide-y dark:divide-neutral-600">
         {farmingStages.map((s) => {
           const currentPrio = stagePrio[s.Id] || 'include';
-          const btnInfo = prioButtonInfo[currentPrio];
           const repeatableRewards = s.EventContentStageReward.filter((r) => ['Event', 'Default', 'Rare'].includes(r.RewardTagStr));
           const associatedMissions = missionsByStageId.get(s.Id);
 
@@ -199,19 +184,17 @@ export const RepeatableTab = ({
 
                 {/* Controls */}
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <button onClick={() => handleStagePrioChange(s.Id)} className={`w-12 text-white font-bold py-1 rounded-md text-xs ${btnInfo.className}`}>
-                    {btnInfo.text}
-                  </button>
-                  <CustomNumberInput
+                  <ToggleButton active={currentPrio !== 'exclude'} onClick={() => handleStagePrioChange(s.Id)} className="w-14">
+                    {prioText[currentPrio]}
+                  </ToggleButton>
+                  <PlainNumberInput
                     min={0}
                     value={runCounts[s.Id] || 0}
                     onChange={(e) => handleRunCountChange(s.Id, e || 0)}
                     placeholder={t_ui('count')}
                     className="w-14 py-1 text-base scale-[0.75] rounded bg-neutral-100 dark:bg-neutral-700 text-center border dark:border-neutral-600 dark:text-neutral-200"
                   />
-                  <button onClick={() => handleSetMaxRuns(s.Id)} className="bg-sky-500 hover:bg-sky-600 dark:bg-sky-600 dark:hover:bg-sky-700 text-white font-bold px-2 py-1 rounded-md text-xs">
-                    M
-                  </button>
+                  <Button onClick={() => handleSetMaxRuns(s.Id)}>M</Button>
                 </div>
               </div>
             );
@@ -401,19 +384,17 @@ export const RepeatableTab = ({
 
                 {/* Control button */}
                 <div className="flex items-center gap-1.5 shrink-0 w-full sm:w-48 justify-end">
-                  <button onClick={() => handleStagePrioChange(s.Id)} className={`w-12 text-white font-bold py-1 rounded-md text-xs ${btnInfo.className}`}>
-                    {btnInfo.text}
-                  </button>
-                  <CustomNumberInput
+                  <ToggleButton active={currentPrio !== 'exclude'} onClick={() => handleStagePrioChange(s.Id)} className="w-14">
+                    {prioText[currentPrio]}
+                  </ToggleButton>
+                  <PlainNumberInput
                     min={0}
                     value={runCounts[s.Id] || 0}
                     onChange={(e) => handleRunCountChange(s.Id, e || 0)}
                     placeholder={t_ui('count')}
                     className="grow sm:grow-0 w-14 py-1 text-base scale-[0.75] rounded bg-neutral-100 dark:bg-neutral-700 text-center border dark:border-neutral-600 dark:text-neutral-200"
                   />
-                  <button onClick={() => handleSetMaxRuns(s.Id)} className="bg-sky-500 hover:bg-sky-600 dark:bg-sky-600 dark:hover:bg-sky-700 text-white font-bold px-2.5 py-1 rounded-md text-xs">
-                    MAX
-                  </button>
+                  <Button onClick={() => handleSetMaxRuns(s.Id)}>MAX</Button>
                 </div>
               </div>
             </div>

@@ -3,9 +3,9 @@ import { classifyBatch } from '../core/classifier.client';
 import { readQuantities } from '../item/ocr.client';
 import { loadAllModels, isModelsLoaded, getRequestedProviders } from '../item/modelLoader.client';
 import { scanVideoFile } from './decode';
-import { UseCompatDecoderError } from './errors';
 import { InventoryVideoScanner, type VideoScanDeps } from './scanner';
 import type { VideoScanNotifier } from './types';
+import { createSerialQueue, toErrorEnvelope } from '../core/workerRpc';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 
 // Load worker-local models because ORT sessions cannot be shared across threads.
@@ -14,7 +14,7 @@ const deps: VideoScanDeps = { detect: detectCells, classify: (source, boxes, onM
 
 let cancelled = false;
 let compatScanner: InventoryVideoScanner | null = null;
-let queue: Promise<void> = Promise.resolve();
+const enqueue = createSerialQueue();
 
 const send = (message: WorkerResponse, transfer: Transferable[] = []): void => {
   self.postMessage(message, { transfer });
@@ -76,8 +76,7 @@ async function handle(data: WorkerRequest): Promise<void> {
       send({ id: data.id, result });
     }
   } catch (error) {
-    const err = error instanceof Error ? error : new Error(String(error));
-    send({ id: data.id, error: { message: err.message, name: err.name, code: error instanceof UseCompatDecoderError ? error.code : (error as { code?: string }).code } });
+    send({ id: data.id, error: toErrorEnvelope(error) });
   }
 }
 
@@ -88,5 +87,5 @@ self.addEventListener('message', (e: MessageEvent<WorkerRequest>) => {
     return;
   }
   // Strictly sequential: compat frames and compat-finish run one at a time in arrival order. `handle` never rejects.
-  queue = queue.then(() => handle(e.data));
+  enqueue(() => handle(e.data));
 });

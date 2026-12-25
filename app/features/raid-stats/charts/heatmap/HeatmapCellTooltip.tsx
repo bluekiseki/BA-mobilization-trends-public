@@ -37,13 +37,15 @@ interface HeatmapCellTooltipProps {
 
 interface HeatmapBarTooltipProps {
   bar: HeatmapBarSelection;
-  title: string;
+  title: ReactNode;
   /** Shown beside the title, e.g. a raid's highest difficulty */
   difficulties?: readonly DifficultyName[];
   /** True when the bar values are percentages; false when they are fielding counts. */
   percentUnit: boolean;
   totalLabel: string;
   values: { grade: number; value: number }[];
+  /** Decimals of the values when they are fielding counts */
+  countDigits?: number;
   /** Fieldings per grade, shown beside percentage subtotals */
   fieldings?: { grade: number; count: number }[];
 }
@@ -121,12 +123,21 @@ export function HeatmapCellTooltip({ cell, ...props }: HeatmapCellTooltipProps) 
 }
 
 /** Bar totals by grade without positioning, shared by the floating tooltip and the 3D view. */
-export function HeatmapBarTooltipContent({ activeGrade, title, difficulties = [], percentUnit, totalLabel, values, fieldings }: Omit<HeatmapBarTooltipProps, 'bar'> & { activeGrade?: number }) {
+export function HeatmapBarTooltipContent({
+  activeGrade,
+  title,
+  difficulties = [],
+  percentUnit,
+  totalLabel,
+  values,
+  countDigits = 1,
+  fieldings,
+}: Omit<HeatmapBarTooltipProps, 'bar'> & { activeGrade?: number }) {
   const { t, i18n } = useTranslation('charts', { keyPrefix: 'heatmap.draw' });
   const { t: tGrades } = useTranslation('students', { keyPrefix: 'usageSummary' });
   // Same precision as the grade rows, so the subtotals add up visibly
   const percent = new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 3 });
-  const count = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 });
+  const count = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: countDigits });
   const total = values.reduce((sum, { value }) => sum + value, 0);
   const format = (value: number) => (percentUnit ? percent.format(value / 100) : `${count.format(value)}${t('unit.absolute')}`);
   const sum = (items: readonly { grade: number; value: number }[], keep: (grade: number) => boolean) => items.reduce((acc, { grade, value }) => acc + (keep(grade) ? value : 0), 0);

@@ -2,13 +2,16 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation, Trans } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { RiCharacterRecognitionLine, RiKeyboardLine } from 'react-icons/ri';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { equipmentBlueprintId, equipmentId } from '~/data/growthData';
 import { getTierFromEquipmentId } from '~/utils/blueprintUtils';
 import type { IconData } from '~/types/plannerData';
 import { EquipmentItemIcon } from '../../../components/common/equipmentCommon';
+import { EMPTY_EVENT_SEASON } from '~/utils/emptyEventSeason';
 import { localeLink } from '~/utils/localeLink';
 import type { Locale } from '~/utils/i18n/config';
+import { Button } from '~/components/ui/Button';
+import { Kbd } from '~/components/ui/Kbd';
 
 const CATEGORIES = ['Hat', 'Gloves', 'Shoes', 'Bag', 'Badge', 'Hairpin', 'Charm', 'Watch', 'Necklace'] as const;
 const CAT_SHORT: Record<string, string> = {
@@ -78,17 +81,16 @@ export const EquipmentInventoryMatrix: React.FC<EquipmentInventoryMatrixProps> =
   return (
     <div>
       <div className="flex justify-between items-center px-3 py-1 gap-2">
-        <button
+        <Button
           onClick={() => {
             // Full document load: the item scanner is cross-origin isolated (see utils/isolatedRoutes.ts).
             window.location.assign(itemScannerLink);
           }}
-          className="text-[10px] px-2.5 py-1 rounded border border-neutral-300 dark:border-neutral-600 text-neutral-500 dark:text-neutral-400 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-300 transition-colors flex items-center gap-1"
           title="Scan inventory screenshots to auto-input equipment materials"
         >
           <RiCharacterRecognitionLine size={10} />
           Auto-input
-        </button>
+        </Button>
         {hasAnyInventory && (
           <button onClick={onClearAll} className="text-[10px] text-red-400 hover:text-red-500 dark:text-red-500 dark:hover:text-red-400 transition-colors">
             {t_ui('reset')}
@@ -122,7 +124,7 @@ export const EquipmentInventoryMatrix: React.FC<EquipmentInventoryMatrixProps> =
                         imageOnly
                         iconData={iconData}
                         eventData={{
-                          season: { Name: '', EventContentOpenTime: '', EventContentCloseTime: '', ExtensionTime: '', EventContentTypeStr: [] },
+                          season: EMPTY_EVENT_SEASON,
                           icons: { Equipment: {}, Item: {}, Currency: {}, Furniture: {}, Emblem: {}, GachaGroup: {} },
                         }}
                         amount={''}
@@ -143,7 +145,7 @@ export const EquipmentInventoryMatrix: React.FC<EquipmentInventoryMatrixProps> =
 
                     return (
                       <td key={tier} className="py-0.5 px-0.5">
-                        <CustomNumberInput
+                        <PlainNumberInput
                           // type="number"
                           min={0}
                           value={owned}
@@ -206,7 +208,7 @@ export const EquipmentInventoryMatrix: React.FC<EquipmentInventoryMatrixProps> =
             <Trans
               i18nKey="planner:common.tabAndArrowNavTip"
               components={{
-                kbd: <kbd className="px-1 py-0.5 bg-neutral-200 dark:bg-neutral-700 border border-neutral-300 dark:border-neutral-600 rounded text-[0.8em] font-mono" />,
+                kbd: <Kbd />,
               }}
             />
           </span>

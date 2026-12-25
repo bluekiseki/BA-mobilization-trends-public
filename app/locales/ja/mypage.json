@@ -7,7 +7,7 @@
   },
   "raids": {
     "title": "クリア記録",
-    "description": "総力戦、大決戦、総合戦術試験、制約解除決戦のクリア記録を保存します。",
+    "description": "総力戦、大決戦、合同火力演習、制約解除決戦のクリア記録を保存します。",
     "noGuide": "攻略なしでクリア",
     "floor": "層",
     "notes": "メモ",
@@ -72,7 +72,7 @@
     },
     "plan": {
       "title": "パーティ計画",
-      "hint": "今後の総力戦・大決戦などで使う候補パーティを事前に記録します。含めたパーティの生徒の星と専用武器ランクが目標スケジュールに自動で反映されます。",
+      "hint": "今後の総力戦・大決戦などで使う候補パーティを事前に記録します。含めたパーティの生徒の星と固有武器ランクが目標スケジュールに自動で反映されます。",
       "addPlan": "計画を追加",
       "selectRaid": "日程を選択",
       "noRaidToAdd": "追加できる日程がありません。",
@@ -91,6 +91,7 @@
       "empty": "計画した日程はありません。",
       "addFromRecord": "パーティ計画に追加",
       "addToServer": "{{server}}サーバー育成計画に追加",
+      "copyParty": "パーティをコピー",
       "toggleParty": "開く/閉じる",
       "addedToServer": "{{server}}サーバー育成計画に追加しました",
       "selectTeams": "追加するパーティ",
@@ -116,6 +117,20 @@
       "nextParty": "次のパーティへ"
     },
     "stats": {
+      "overview": {
+        "title": "クリア状況",
+        "typeFilter": "種類",
+        "yearFilter": "年",
+        "allTypes": "すべての種類",
+        "allYears": "すべての年",
+        "cleared": "{{done}}/{{total}} クリア",
+        "unrecorded": "記録なし",
+        "breakdown": "クリア内訳",
+        "coins": "{{coins}}コイン",
+        "showMore": "あと{{count}}件を表示",
+        "showLess": "折りたたむ",
+        "played": "記録あり"
+      },
       "totalRecords": "保存記録",
       "uniqueStudents": "登場生徒数",
       "assistCount": "助っ人レンタル回数",
@@ -138,12 +153,13 @@
         "title": "総力戦 / 大決戦 結果推移",
         "desc": "スコアとランクを切り替えて確認し、トロフィーは点の色で区別します。",
         "emptyScore": "選択した条件に合うスコア記録がありません。",
-        "emptyRank": "選択した条件に合うランク記録がありません。"
+        "emptyRank": "選択した条件に合うランク記録がありません。",
+        "showEmpty": "記録のない回も表示"
       },
       "jfdChart": {
-        "title": "総合戦術試験 スコア推移",
-        "desc": "総合戦術試験は別グラフで確認します。",
-        "empty": "総合戦術試験の記録がありません。"
+        "title": "合同火力演習 スコア推移",
+        "desc": "合同火力演習は別グラフで確認します。",
+        "empty": "合同火力演習の記録がありません。"
       },
       "usageChart": {
         "title": "最も多く一緒に戦った生徒",
@@ -227,8 +243,8 @@
       "goalPullCountLabel": "目標達成までの回数",
       "goalPullCountPlaceholder": "未入力の場合は総募集回数",
       "initialChargeLabel": "開始時の呼び出しチャージ",
-      "initialChargeNormalLabel": "開始時の呼び出しチャージ（通常）",
-      "initialChargeLimitedLabel": "開始時の呼び出しチャージ（限定）",
+      "initialChargeNormalLabel": "開始時の呼び出しチャージ",
+      "initialChargeLimitedLabel": "開始時の限定・呼び出しチャージ",
       "resultsHeading": "★3募集結果",
       "selectBannerFirst": "先に募集を選択してください。",
       "unknownStudent": "生徒 #{{id}}",

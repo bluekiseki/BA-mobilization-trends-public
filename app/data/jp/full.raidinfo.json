@@ -2038,5 +2038,41 @@
     "Tier": { "4": 20000, "3": 100000, "2": 120000, "1": 18303 },
     "Platinum": 40012081,
     "TotalParticipants": 258303
+  },
+  {
+    "Id": "E40",
+    "Boss": "Kaitenger",
+    "Location": "Street",
+    "Type": "LightArmor",
+    "Date": "2026-12-16",
+    "MaxLv": 90,
+    "Cnt": { "All": 219764, "Torment": 29750, "Insane": 62796, "Extreme": 76757, "Hardcore": 40928, "Veryhard": 5216, "Hard": 2077, "Normal": 2240 },
+    "Tier": { "4": 20000, "3": 100000, "2": 106636 },
+    "Platinum": 104888897,
+    "TotalParticipants": 226636
+  },
+  {
+    "Id": "E40",
+    "Boss": "Kaitenger",
+    "Location": "Street",
+    "Type": "ElasticArmor",
+    "Date": "2026-12-16",
+    "MaxLv": 90,
+    "Cnt": { "All": 215947, "Torment": 29535, "Insane": 57946, "Extreme": 75288, "Hardcore": 43498, "Veryhard": 5707, "Hard": 2116, "Normal": 1857 },
+    "Tier": { "4": 20000, "3": 100000, "2": 106636 },
+    "Platinum": 104888897,
+    "TotalParticipants": 226636
+  },
+  {
+    "Id": "E40",
+    "Boss": "Kaitenger",
+    "Location": "Street",
+    "Type": "Unarmed",
+    "Date": "2026-12-16",
+    "MaxLv": 90,
+    "Cnt": { "All": 219882, "Insane": 90021, "Extreme": 78949, "Hardcore": 40350, "Veryhard": 5683, "Hard": 2342, "Normal": 2537 },
+    "Tier": { "4": 20000, "3": 100000, "2": 106636 },
+    "Platinum": 104888897,
+    "TotalParticipants": 226636
   }
 ]

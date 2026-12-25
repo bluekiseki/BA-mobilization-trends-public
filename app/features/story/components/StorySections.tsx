@@ -14,8 +14,6 @@ import { hashPattern, PATTERN_COLUMNS, PATTERN_ROWS, redactedText } from '../log
 import type { SpoilerMode } from '../logic/storySettings';
 import { storyCopy } from '../logic/uiText';
 
-export const storyControlClass =
-  'min-h-11 min-w-0 rounded border border-neutral-300 bg-white px-3 text-sm text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ba-btn-blue-dark dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100';
 // Compact controls of the list and detail pages, worded like the other list pages of the site (notices archive).
 export const storyInputClass =
   'h-8 min-w-0 rounded border border-neutral-300 bg-white px-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:placeholder:text-neutral-500';

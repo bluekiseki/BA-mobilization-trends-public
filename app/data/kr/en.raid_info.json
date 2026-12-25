@@ -1,7 +1,7 @@
 [
   {
     "Id": "R15",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Street",
     "ArmorTypes": ["LightArmor"],
     "Date": "2022-06-14",
@@ -81,7 +81,7 @@
   },
   {
     "Id": "R23",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "ArmorTypes": ["LightArmor"],
     "Date": "2022-10-11",
@@ -131,7 +131,7 @@
   },
   {
     "Id": "R28",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Street",
     "ArmorTypes": ["LightArmor"],
     "Date": "2022-12-20",
@@ -201,7 +201,7 @@
   },
   {
     "Id": "R35",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "ArmorTypes": ["LightArmor"],
     "Date": "2023-03-28",
@@ -341,7 +341,7 @@
   },
   {
     "Id": "R49",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "ArmorTypes": ["LightArmor"],
     "Date": "2023-11-14",
@@ -381,7 +381,7 @@
   },
   {
     "Id": "E0",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Street",
     "Type": "LightArmor",
     "Date": "2024-01-16",
@@ -391,7 +391,7 @@
   },
   {
     "Id": "E0",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Street",
     "Type": "HeavyArmor",
     "Date": "2024-01-16",
@@ -401,7 +401,7 @@
   },
   {
     "Id": "E0",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Street",
     "Type": "Unarmed",
     "Date": "2024-01-16",
@@ -501,7 +501,7 @@
   },
   {
     "Id": "E3",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "Type": "LightArmor",
     "Date": "2024-04-23",
@@ -511,7 +511,7 @@
   },
   {
     "Id": "E3",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "Type": "HeavyArmor",
     "Date": "2024-04-23",
@@ -521,7 +521,7 @@
   },
   {
     "Id": "E3",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "Type": "Unarmed",
     "Date": "2024-04-23",
@@ -661,7 +661,7 @@
   },
   {
     "Id": "E7",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "Type": "LightArmor",
     "Date": "2024-08-13",
@@ -671,7 +671,7 @@
   },
   {
     "Id": "E7",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "Type": "HeavyArmor",
     "Date": "2024-08-13",
@@ -681,7 +681,7 @@
   },
   {
     "Id": "E7",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "Type": "Unarmed",
     "Date": "2024-08-13",
@@ -961,7 +961,7 @@
   },
   {
     "Id": "R67",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Street",
     "ArmorTypes": ["LightArmor"],
     "Date": "2025-03-25",
@@ -1091,7 +1091,7 @@
   },
   {
     "Id": "E18",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Street",
     "Type": "LightArmor",
     "Date": "2025-07-01",
@@ -1101,7 +1101,7 @@
   },
   {
     "Id": "E18",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Street",
     "Type": "HeavyArmor",
     "Date": "2025-07-01",
@@ -1111,7 +1111,7 @@
   },
   {
     "Id": "E18",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Street",
     "Type": "Unarmed",
     "Date": "2025-07-01",

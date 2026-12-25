@@ -8,10 +8,14 @@ import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import type { IconData } from '~/types/plannerData';
 import { getGlobalEventDates } from '~/data/globalEventDates';
 import { getDefaultApConfig, resolveApConfig } from '../../../utils/ApCalculatorConfig';
-import { CustomNumberInput } from '../../../components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { IoIosClose } from 'react-icons/io';
 import { FaRedo } from 'react-icons/fa';
 import { computeDailyAp, gmt9WallClock, gmt9WallClockOf, toGmt9DateString, type DailyBreakdown } from '../logic/apDaily';
+import { Select } from '~/components/ui/Select';
+import { Button } from '~/components/ui/Button';
+import { IconButton } from '~/components/ui/IconButton';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 
 interface ApCalculatorProps {
   eventId: number;
@@ -123,9 +127,8 @@ export const ApCalculator = ({ eventId, startTime, endTime, iconData, onCalculat
 
   const globalDates = getGlobalEventDates()[eventId];
 
-  const inputClass = 'w-full p-1.5 text-sm rounded border dark:bg-neutral-700 dark:border-neutral-600 dark:text-neutral-200';
+  const inputClass = 'h-8 w-full px-1.5 text-sm rounded border border-neutral-300 bg-white dark:bg-neutral-900 dark:border-neutral-600 dark:text-neutral-100';
   const labelClass = 'text-xs font-semibold dark:text-neutral-300';
-  const shortcutBtnClass = 'bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-700 dark:hover:bg-neutral-600 dark:text-neutral-300 px-2 py-1 rounded-md text-xs';
 
   return (
     <>
@@ -157,17 +160,9 @@ export const ApCalculator = ({ eventId, startTime, endTime, iconData, onCalculat
             <div className="space-y-1.5">
               <label className={labelClass}>{t('placeholder.startTime')}</label>
               <div className="flex items-center gap-1.5 text-xs flex-wrap">
-                <button onClick={() => setConfig({ ...config, startDate: formatDateTimeForInput(gmt9WallClockOf(Date.now())) })} className={shortcutBtnClass}>
-                  {t('placeholder.currentTime')}
-                </button>
-                <button onClick={() => setConfig({ ...config, startDate: startTime.slice(0, 16) })} className={shortcutBtnClass}>
-                  {t('placeholder.eventStart')}
-                </button>
-                {globalDates && (
-                  <button onClick={() => globalDates && setConfig({ ...config, startDate: globalDates.start })} className={shortcutBtnClass}>
-                    {t('placeholder.globalStart')}
-                  </button>
-                )}
+                <Button onClick={() => setConfig({ ...config, startDate: formatDateTimeForInput(gmt9WallClockOf(Date.now())) })}>{t('placeholder.currentTime')}</Button>
+                <Button onClick={() => setConfig({ ...config, startDate: startTime.slice(0, 16) })}>{t('placeholder.eventStart')}</Button>
+                {globalDates && <Button onClick={() => globalDates && setConfig({ ...config, startDate: globalDates.start })}>{t('placeholder.globalStart')}</Button>}
               </div>
               <input
                 type="datetime-local"
@@ -179,14 +174,8 @@ export const ApCalculator = ({ eventId, startTime, endTime, iconData, onCalculat
             <div className="space-y-1.5">
               <label className={labelClass}>{t('placeholder.endTime')}</label>
               <div className="flex items-center gap-1.5 text-xs flex-wrap">
-                <button onClick={() => setConfig({ ...config, endDate: endTime.slice(0, 16) })} className={shortcutBtnClass}>
-                  {t('placeholder.eventEnd')}
-                </button>
-                {globalDates && (
-                  <button onClick={() => globalDates && setConfig({ ...config, endDate: globalDates.end })} className={shortcutBtnClass}>
-                    {t('placeholder.globalEnd')}
-                  </button>
-                )}
+                <Button onClick={() => setConfig({ ...config, endDate: endTime.slice(0, 16) })}>{t('placeholder.eventEnd')}</Button>
+                {globalDates && <Button onClick={() => globalDates && setConfig({ ...config, endDate: globalDates.end })}>{t('placeholder.globalEnd')}</Button>}
               </div>
               <input
                 type="datetime-local"
@@ -208,7 +197,7 @@ export const ApCalculator = ({ eventId, startTime, endTime, iconData, onCalculat
             </div>
             <div className="space-y-1">
               <label className={labelClass}>{t('label.dailyPyroRefills')}</label>
-              <CustomNumberInput min={0} max={20} value={config.gemRefills} onChange={(e) => e != null && setNumericConfig('gemRefills', String(e), 20)} className={inputClass} />
+              <PlainNumberInput min={0} max={20} value={config.gemRefills} onChange={(e) => e != null && setNumericConfig('gemRefills', String(e), 20)} className={inputClass} />
             </div>
           </div>
 
@@ -246,15 +235,15 @@ export const ApCalculator = ({ eventId, startTime, endTime, iconData, onCalculat
               <div key={index} className="space-y-1">
                 <label className={labelClass}>{item.label}</label>
                 {item.type === 'select' ? (
-                  <select value={item.value} onChange={item.onChange} className={inputClass + ' bg-white dark:bg-neutral-700'}>
+                  <Select value={item.value} onChange={item.onChange} size="md" className="w-full">
                     {item.options.map((opt) => (
                       <option key={opt} value={opt}>
                         {opt}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 ) : (
-                  <CustomNumberInput value={item.value} onChange={item.onChange} className={inputClass} />
+                  <PlainNumberInput value={item.value} onChange={item.onChange} className={inputClass} />
                 )}
               </div>
             ))}
@@ -264,22 +253,17 @@ export const ApCalculator = ({ eventId, startTime, endTime, iconData, onCalculat
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <label className={labelClass}>{t('ui.otherDailyApConsumption')}</label>
-                <div className="flex rounded overflow-hidden text-[10px] border dark:border-neutral-600">
-                  <button
-                    onClick={() => setConfig({ ...config, miscDailySpend: Math.abs(config.miscDailySpend) })}
-                    className={`px-1.5 py-0.5 transition-colors ${config.miscDailySpend >= 0 ? 'bg-red-500 text-white' : 'text-neutral-400 dark:text-neutral-500 dark:bg-neutral-700'}`}
-                  >
-                    {t('ui.consumed')}
-                  </button>
-                  <button
-                    onClick={() => setConfig({ ...config, miscDailySpend: -Math.abs(config.miscDailySpend) })}
-                    className={`px-1.5 py-0.5 transition-colors ${config.miscDailySpend < 0 ? 'bg-green-500 text-white' : 'text-neutral-400 dark:text-neutral-500 dark:bg-neutral-700'}`}
-                  >
-                    {t_ui('acquire')}
-                  </button>
-                </div>
+                <SegmentedToggle
+                  size="xs"
+                  options={[
+                    { value: 'consume', label: t('ui.consumed'), tone: 'red' },
+                    { value: 'acquire', label: t_ui('acquire'), tone: 'green' },
+                  ]}
+                  value={config.miscDailySpend >= 0 ? 'consume' : 'acquire'}
+                  onChange={(mode) => setConfig({ ...config, miscDailySpend: Math.abs(config.miscDailySpend) * (mode === 'consume' ? 1 : -1) })}
+                />
               </div>
-              <CustomNumberInput
+              <PlainNumberInput
                 // type="number"
                 min={0}
                 value={Math.abs(config.miscDailySpend)}
@@ -292,7 +276,7 @@ export const ApCalculator = ({ eventId, startTime, endTime, iconData, onCalculat
             </div>
             <div className="space-y-1">
               <label className={labelClass}>{t('ui.prefarmedAp')}</label>
-              <CustomNumberInput value={config.bonusAp} onChange={(e) => e != null && setNumericConfig('bonusAp', String(e))} className={inputClass} />
+              <PlainNumberInput value={config.bonusAp} onChange={(e) => e != null && setNumericConfig('bonusAp', String(e))} className={inputClass} />
             </div>
             <div className="space-y-1">
               <label className={labelClass}>{t('ui.aronaAttendanceStartDate')}</label>
@@ -300,7 +284,7 @@ export const ApCalculator = ({ eventId, startTime, endTime, iconData, onCalculat
             </div>
             <div className="space-y-1">
               <label className={labelClass}>{t('ui.aronaAttendanceDay')}</label>
-              <select value={config.attendanceStartDay} onChange={(e) => setNumericConfig('attendanceStartDay', e.target.value)} className={inputClass + ' bg-white dark:bg-neutral-700'}>
+              <Select value={config.attendanceStartDay} onChange={(e) => setNumericConfig('attendanceStartDay', e.target.value)} size="md" className="w-full">
                 <option value={1}>
                   1{t('common.day')} (20k {t_g('credit')})
                 </option>
@@ -327,7 +311,7 @@ export const ApCalculator = ({ eventId, startTime, endTime, iconData, onCalculat
                 <option value={10}>
                   10{t('common.day')} (100 {t_g('pyroxene')})
                 </option>
-              </select>
+              </Select>
             </div>
           </div>
         </div>
@@ -338,21 +322,14 @@ export const ApCalculator = ({ eventId, startTime, endTime, iconData, onCalculat
             {config.apPackageDates.map((date, index) => (
               <div key={index} className="flex items-center gap-2">
                 <input type="date" value={date} onChange={(e) => handlePackageDateChange(index, e.target.value)} className={inputClass} />
-                <button
-                  onClick={() => handleRemovePackageDate(index)}
-                  aria-label="Delete"
-                  className="w-7 h-7 flex items-center justify-center shrink-0 bg-red-500 hover:bg-red-600 dark:bg-red-600 dark:hover:bg-red-700 text-white rounded text-base leading-none"
-                >
+                <IconButton onClick={() => handleRemovePackageDate(index)} label={t_ui('delete')} variant="danger" size="md">
                   <IoIosClose />
-                </button>
+                </IconButton>
               </div>
             ))}
-            <button
-              onClick={handleAddPackageDate}
-              className="w-full bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white font-semibold py-1 rounded-md text-sm transition-colors"
-            >
+            <Button onClick={handleAddPackageDate} variant="primary" className="w-full">
               + {t('button.addPackageStartDate')}
-            </button>
+            </Button>
           </div>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">{t('ui.packageSubscriptionNotice')}</p>
         </div>
@@ -363,12 +340,7 @@ export const ApCalculator = ({ eventId, startTime, endTime, iconData, onCalculat
               <h3 className="font-bold text-lg dark:text-neutral-200">
                 {t('ui.calculationResult')} {t('ui.total')} <span className="text-blue-600 dark:text-blue-400">{result.total.toLocaleString()}</span> AP
               </h3>
-              <button
-                onClick={() => setShowDetails(!showDetails)}
-                className="text-xs px-2 py-1 rounded bg-neutral-100 dark:bg-neutral-700 hover:bg-neutral-200 dark:hover:bg-neutral-600 dark:text-neutral-300 transition-colors"
-              >
-                {showDetails ? t('button.hideDetails') : t('button.viewDailyDetails')}
-              </button>
+              <Button onClick={() => setShowDetails(!showDetails)}>{showDetails ? t('button.hideDetails') : t('button.viewDailyDetails')}</Button>
             </div>
             <div className="mt-2 rounded-lg max-h-72 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-700 text-sm">
               {Object.entries(result.daily).map(([date, daily]) => {

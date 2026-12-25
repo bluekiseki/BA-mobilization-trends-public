@@ -6,9 +6,11 @@ import { getBackgroundRatingColor, getCharacterStarValue } from '../../../../uti
 import type { ReportEntry, ReportStudentData } from '../../../../types/raidReport';
 import { Bar, BarChart, CartesianGrid, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { StarRating } from '~/components/student/StarRating';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { getCombatStyleDisplayId, getCombatStyleGroupRosterIds, isCombatStyleMerged } from '~/utils/combatStyle';
+import { Button } from '~/components/ui/Button';
 
 // --- Constants ---
 const INITIAL_ITEMS = 10;
@@ -154,17 +156,12 @@ export const StackedPickRateChart: React.FC<{
       {' '}
       {/* Added wrapper div */}
       {/* 1. Assistant Filter Buttons */}
-      <div className="flex justify-center gap-2 mb-4">
-        {filterOptions.map((opt) => (
-          <button
-            key={opt.value}
-            onClick={() => setAssistantFilter(opt.value)}
-            className={`px-2 py-1.5 text-xs font-medium rounded-sm transition-colors ${assistantFilter === opt.value ? 'bg-ba-btn-blue text-black' : 'bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600'}`}
-          >
-            {opt.labelKey == 'rank_all' ? t_ui('all') : t_a(opt.labelKey)} {/* Translate the label key */}
-          </button>
-        ))}
-      </div>
+      <SegmentedToggle
+        options={filterOptions.map((opt) => ({ value: opt.value, label: opt.labelKey === 'rank_all' ? t_ui('all') : t_a(opt.labelKey) }))}
+        value={assistantFilter}
+        onChange={setAssistantFilter}
+        className="mx-auto mb-4"
+      />
       {/* 2. Chart */}
       <ResponsiveContainer width="100%" height={calculatedHeight} className="animate-none">
         <BarChart layout="vertical" data={displayChartData} margin={{ left: 30 }}>
@@ -252,29 +249,23 @@ export const StackedPickRateChart: React.FC<{
       {/* 3. Load More / Collapse Buttons */}
       <div className="flex justify-center mt-4">
         {visibleCount < fullChartData.length ? (
-          <button
-            onClick={handleLoadMore}
-            className="w-full h-9 px-4 flex items-center justify-center gap-2 text-sm font-medium rounded-md bg-neutral-800 text-white hover:bg-neutral-900 dark:bg-neutral-200 dark:text-neutral-800 dark:hover:bg-neutral-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-neutral-500 dark:focus:ring-offset-neutral-900 transition-all shadow-sm"
-          >
+          <Button onClick={handleLoadMore} size="md" className="w-full">
             {t_ui('loadMore')} ({fullChartData.length - visibleCount}) {/* Show remaining count */}
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
               <path fillRule="evenodd" d="M8 1a.5.5 0 0 1 .5.5v11.793l3.146-3.147a.5.5 0 0 1 .708.708l-4 4a.5.5 0 0 1-.708 0l-4-4a.5.5 0 0 1 .708-.708L7.5 13.293V1.5A.5.5 0 0 1 8 1z" />
             </svg>
-          </button>
+          </Button>
         ) : (
           // Only show Collapse if more than initial items were ever shown
           fullChartData.length > INITIAL_ITEMS &&
           visibleCount > INITIAL_ITEMS && (
-            <button
-              onClick={handleCollapseAll}
-              className="w-full h-9 px-4 flex items-center justify-center gap-2 text-sm font-medium rounded-md bg-neutral-800 text-white hover:bg-neutral-900 dark:bg-neutral-200 dark:text-neutral-800 dark:hover:bg-neutral-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-neutral-500 dark:focus:ring-offset-neutral-900 transition-all shadow-sm"
-            >
+            <Button onClick={handleCollapseAll} size="md" className="w-full">
               Hide {/* Translate 'Hide' */}
               {/* Optional: Up arrow icon */}
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
                 <path fill-rule="evenodd" d="M8 15a.5.5 0 0 0 .5-.5V2.707l3.146 3.147a.5.5 0 0 0 .708-.708l-4-4a.5.5 0 0 0-.708 0l-4 4a.5.5 0 1 0 .708.708L7.5 2.707V14.5a.5.5 0 0 0 .5.5z" />
               </svg>
-            </button>
+            </Button>
           )
         )}
       </div>

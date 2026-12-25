@@ -25,12 +25,13 @@ export default [
     index('routes/home.tsx'), // -> / or /ko
 
     route('students', 'routes/students/index.tsx'),
-    route('students/:studentId', 'routes/students/detail.tsx'),
+    // `3d?`: the full-screen 3D view of the page's chart, on its own path so analytics counts it (see charts/view3d.ts)
+    route('students/:studentId/3d?', 'routes/students/detail.tsx'),
     route('students/:studentId/usage-preview', 'routes/students/usage-preview.ts'),
 
     // Charts
-    route('charts/:server/heatmap', 'routes/charts/heatmap.tsx'),
-    route('charts/:server/ranking', 'routes/charts/ranking.tsx'),
+    route('charts/:server/heatmap/3d?', 'routes/charts/heatmap.tsx'),
+    route('charts/:server/ranking/3d?', 'routes/charts/ranking.tsx'),
     route('charts/:server/network/:param?', 'routes/charts/network.tsx'),
     route('charts/favor', 'routes/charts/favor.tsx'),
 

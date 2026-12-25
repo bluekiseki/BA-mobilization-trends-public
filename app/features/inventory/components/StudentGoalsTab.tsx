@@ -6,12 +6,14 @@ import { RAID_GOAL_PREFIX } from '~/utils/raidPlanGoals';
 import { StarRating } from '~/components/student/StarRating';
 import StudentElephCard from '~/features/inventory/components/StudentElephCard';
 import ContentGroupedStudentView from '~/components/student/ContentGroupedStudentView';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import type { GrowthPlan } from '~/store/planner/useGlobalStore';
 import type { StudentTargetGoal } from '~/types/resourcePlan';
 import type { PlanTargetGoal } from '~/utils/raidPlanGoals';
 import type { Student } from '~/types/data';
 import type { ContentItem } from '~/types/plannerData';
 import type { GlobalAggregatedResult } from '~/utils/gachaEngine';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 type GachaResult = GlobalAggregatedResult | null;
 type StudentStats = NonNullable<GachaResult>['studentStats'];
@@ -71,19 +73,14 @@ export function StudentGoalsTab({
   return (
     <div className="space-y-4">
       {/* View mode toggle */}
-      <div className="flex rounded border border-neutral-200 dark:border-neutral-700 overflow-hidden w-fit text-xs">
-        {(['student', 'schedule'] as const).map((mode) => (
-          <button
-            key={mode}
-            onClick={() => setViewMode(mode)}
-            className={`px-3 py-1.5 transition-colors ${
-              viewMode === mode ? 'bg-blue-600 dark:bg-blue-500 text-white' : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800'
-            }`}
-          >
-            {mode === 'student' ? t('studentGoals.byStudent') : t('studentGoals.bySchedule')}
-          </button>
-        ))}
-      </div>
+      <SegmentedToggle
+        options={[
+          { value: 'student', label: t('studentGoals.byStudent') },
+          { value: 'schedule', label: t('studentGoals.bySchedule') },
+        ]}
+        value={viewMode}
+        onChange={setViewMode}
+      />
 
       {viewMode === 'schedule' ? (
         <ContentGroupedStudentView contentItems={contentItems} growthPlans={allGrowthPlans} allStudents={studentsRecord} />
@@ -99,16 +96,7 @@ export function StudentGoalsTab({
                   const meta = studentsRecord[id];
                   const isSelected = selectedItemKey === `Item_${id}`;
                   return (
-                    <button
-                      key={id}
-                      onClick={() => onSelectItem(`Item_${id}`)}
-                      title={meta?.Name ?? `#${id}`}
-                      className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors ${
-                        isSelected
-                          ? 'bg-blue-600 dark:bg-blue-500 text-white'
-                          : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700'
-                      }`}
-                    >
+                    <ToggleButton key={id} onClick={() => onSelectItem(`Item_${id}`)} title={meta?.Name ?? `#${id}`} active={isSelected}>
                       <SheetIcon sheet="student" id={id} alt="" className="w-4 h-4 rounded-full shrink-0" />
                       <span className="max-w-[80px] truncate" title={meta?.Name ?? `#${id}`}>
                         {meta?.Name ?? `#${id}`}
@@ -118,7 +106,7 @@ export function StudentGoalsTab({
                         <span className="text-[10px] font-mono">→</span>
                         <StarRating n={p.target.uw > 0 ? p.target.uw + 6 : p.target.star} />
                       </span>
-                    </button>
+                    </ToggleButton>
                   );
                 })}
               </div>

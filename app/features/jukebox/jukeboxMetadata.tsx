@@ -58,6 +58,7 @@ export const eventConvertor = {
   57: 862,
   58: 864,
   59: 865,
+  60: 866,
 };
 
 export type PlaybackMode = 'autoplay' | 'repeat' | 'off';

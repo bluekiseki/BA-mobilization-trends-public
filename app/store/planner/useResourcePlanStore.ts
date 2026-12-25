@@ -100,6 +100,7 @@ const defaults: ResourcePlanData = {
   bountyDifficulty: DEFAULT_DUNGEON_SETTINGS.bountyDifficulty,
   scrimmageDifficulty: DEFAULT_DUNGEON_SETTINGS.scrimmageDifficulty,
   tempAutoEventIncomeV1: {},
+  giftRule: 'all',
 };
 
 // ─── Sync export ──────────────────────────────────────────────────────────────

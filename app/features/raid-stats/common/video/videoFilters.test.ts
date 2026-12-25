@@ -137,3 +137,66 @@ describe('video filters', () => {
     expect(matchesVideoFilters(graded(''), only([4]), 'All')).toBe(false);
   });
 });
+
+describe('recruited-only video filter', () => {
+  const filters = { ...createVideoFilters(), recruitedOnly: true };
+  const mine = new Set([1, 2, 3, 4, 5, 11, 12, 13, 14, 15, 10098]);
+
+  it('allows one assist student for the whole lineup', () => {
+    expect(
+      matchesVideoFilters(
+        video([
+          [1, 2, 3, 4, 5, 99],
+          [11, 12, 13, 14, 15],
+        ]),
+        filters,
+        'All',
+        mine,
+      ),
+    ).toBe(true);
+    expect(
+      matchesVideoFilters(
+        video([
+          [1, 2, 3, 4, 5, 99],
+          [11, 12, 13, 14, 15, 98],
+        ]),
+        filters,
+        'All',
+        mine,
+      ),
+    ).toBe(false);
+  });
+
+  it('counts a repeated student as the assist', () => {
+    expect(
+      matchesVideoFilters(
+        video([
+          [1, 2, 3, 4, 5],
+          [1, 12, 13, 14, 15],
+        ]),
+        filters,
+        'All',
+        mine,
+      ),
+    ).toBe(true);
+    expect(
+      matchesVideoFilters(
+        video([
+          [1, 2, 3, 4, 5],
+          [1, 12, 13, 14, 99],
+        ]),
+        filters,
+        'All',
+        mine,
+      ),
+    ).toBe(false);
+  });
+
+  it('keeps videos without party info', () => {
+    expect(matchesVideoFilters(video([]), filters, 'All', mine)).toBe(true);
+  });
+
+  it('treats the other combat style form as the same student', () => {
+    expect(matchesVideoFilters(video([[1, 2, 3, 4, 10099, 99]]), filters, 'All', mine)).toBe(true);
+  });
+});

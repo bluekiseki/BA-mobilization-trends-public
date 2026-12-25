@@ -10,7 +10,7 @@ import type { Student } from '~/types/data';
 import { data, Link, useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import { getInstance } from '~/middleware/i18next';
 import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/components/shell/head';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { DEFAULT_LOCALE, type Locale } from '~/utils/i18n/config';
 import { localeLink } from '~/utils/localeLink';
 import type { AppHandle } from '~/types/link';
@@ -23,7 +23,7 @@ export const handle: AppHandle = {
 // Fixed dates for the "Published / Last updated" stamp at the top of the page. Update
 // GUIDE_LAST_UPDATED by hand whenever the prose changes — not derived from git history.
 const GUIDE_PUBLISHED = '2026-09-09';
-const GUIDE_LAST_UPDATED = '2026-09-16';
+const GUIDE_LAST_UPDATED = '2026-12-24';
 
 export function loader({ context, params }: LoaderFunctionArgs) {
   const i18n = getInstance(context);
@@ -78,10 +78,9 @@ export default function GachaGuide() {
   const glossaryKeys = locale === 'ko' ? ([...baseGlossaryKeys, 'foresight'] as const) : baseGlossaryKeys;
   const oddsRows = ['row1', 'row2', 'row3'] as const;
 
-  const KISAKI_ID = 20039;
   const HANAKO_SWIMSUIT_ID = 10074;
   // "Key support" examples for the priority list — several names, not one pick.
-  const KEY_SUPPORT_IDS = [10123, 10089, 10085, 10105]; // Seia (Swimsuit), Aru (Dress), Hare (Camping)
+  const KEY_SUPPORT_IDS = [10123, 10089, 10085, 10105, 10149, 20064];
 
   // Name/fest/limited/bulletType for every icon this page renders come from this same per-locale
   // student list — not hardcoded, so they stay correct in every language without a name lookup table
@@ -140,7 +139,7 @@ export default function GachaGuide() {
       </p>
 
       <div className="mt-6">
-        {/* 0. Goal fork */}
+        <p className="mb-3 text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">{t('goal.title')}</p>
         <div className="rounded-md border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800 mb-6">
           <div className="p-4">
             <div className="font-bold text-neutral-900 dark:text-neutral-100 mb-1">{t('goal.fun_label')}</div>
@@ -160,22 +159,14 @@ export default function GachaGuide() {
               {t('priority.tier1')} -&gt; {t('priority.tier2')} -&gt; {t('priority.tier3')}
             </b>
           </p>
-          {/* Images stay images: a separate gallery block, not woven into the sentence above. Four
-              independently labeled rows — Fes support, Fes striker, Kisaki, key supports — each with
-              its own list, not merged together. Fes rows are the full current roster, read live from
-              student data, not a hand-picked example. */}
           <div className="space-y-3">
             <div>
               <div className="text-xs font-bold uppercase tracking-wide text-neutral-400 mb-1.5">{t('priority.tier1')}</div>
               <div className="flex flex-wrap gap-2">{fesSupportIds.map((id) => renderStudentIcon(id))}</div>
             </div>
             <div>
-              <div className="text-xs font-bold uppercase tracking-wide text-neutral-400 mb-1.5">{t('priority.tier2a')}</div>
+              <div className="text-xs font-bold uppercase tracking-wide text-neutral-400 mb-1.5">{t('priority.tier2')}</div>
               <div className="flex flex-wrap gap-2">{fesStrikerIds.map((id) => renderStudentIcon(id))}</div>
-            </div>
-            <div>
-              <div className="text-xs font-bold uppercase tracking-wide text-neutral-400 mb-1.5">{studentInfo[KISAKI_ID]?.Name}</div>
-              <div className="flex flex-wrap gap-2">{renderStudentIcon(KISAKI_ID)}</div>
             </div>
             <div>
               <div className="text-xs font-bold uppercase tracking-wide text-neutral-400 mb-1.5">{t('priority.tier3')}</div>
@@ -231,40 +222,19 @@ export default function GachaGuide() {
           <Bullets items={[t('ticket_bonus.b1'), t('ticket_bonus.b2'), t('ticket_bonus.b3'), t('ticket_bonus.b4')]} />
         </Section>
 
-        {/* JP server banners have all crossed the charge-system cutoff (gachaData.ts useChargeSystem),
-            so the legacy spark-point exchange never applies there — this section is skipped for ja. */}
-        {locale !== 'ja' && (
-          <Section title={t('spark.title')}>
-            <p>{t('spark.b1')}</p>
-            <p>{t('spark.b2')}</p>
-          </Section>
-        )}
-
         <Section title={t('free100.title')}>
           <Bullets items={[t('free100.b1'), t('free100.b2')]} />
         </Section>
 
         <Section title={t('odds.title')}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm border border-neutral-200 dark:border-neutral-700 rounded-md">
-              <thead className="bg-neutral-100 dark:bg-neutral-800">
-                <tr>
-                  <th className="text-left px-3 py-2 font-semibold text-neutral-700 dark:text-neutral-300 border-b border-neutral-200 dark:border-neutral-700" />
-                  <th className="text-left px-3 py-2 font-semibold text-neutral-700 dark:text-neutral-300 border-b border-neutral-200 dark:border-neutral-700">{t('odds.col_before')}</th>
-                  <th className="text-left px-3 py-2 font-semibold text-neutral-700 dark:text-neutral-300 border-b border-neutral-200 dark:border-neutral-700">{t('odds.col_after')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                {oddsRows.map((row) => (
-                  <tr key={row}>
-                    <td className="px-3 py-2 text-neutral-600 dark:text-neutral-400">{t(`odds.${row}_label`)}</td>
-                    <td className="px-3 py-2 tabular-nums text-neutral-800 dark:text-neutral-200">{t(`odds.${row}_before`)}</td>
-                    <td className="px-3 py-2 tabular-nums text-neutral-800 dark:text-neutral-200">{t(`odds.${row}_after`)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <dl className="divide-y divide-neutral-200 dark:divide-neutral-800">
+            {oddsRows.map((row) => (
+              <div key={row} className="flex items-center justify-between gap-3 py-2">
+                <dt>{t(`odds.${row}_label`)}</dt>
+                <dd className="shrink-0 font-semibold tabular-nums text-neutral-800 dark:text-neutral-200">{t(`odds.${row}_value`)}</dd>
+              </div>
+            ))}
+          </dl>
           <p>{t('odds.note')}</p>
         </Section>
 

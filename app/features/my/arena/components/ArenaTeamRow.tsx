@@ -5,6 +5,7 @@ import { SheetIcon } from '~/components/common/SheetIcon';
 import type { Student } from '~/types/plannerData';
 import type { ArenaTeam } from '~/features/my/arena/types';
 import { teamSlots } from '~/features/my/arena/scan/records';
+import { IconButton } from '~/components/ui/IconButton';
 
 export const LOW_CONFIDENCE = 0.6;
 
@@ -113,15 +114,9 @@ export function TeamHeader({
       {side === 'me' && <span className="shrink-0 border border-blue-500 px-1 text-[11px] font-bold leading-4 text-blue-600 dark:text-blue-400">ME</span>}
       {side === 'opponent' && (name ?? <span className="shrink-0">Opponent</span>)}
       {onSearch && (
-        <button
-          type="button"
-          onClick={onSearch}
-          aria-label={`Search with this ${side === 'me' ? 'my' : 'opponent'} ${role ?? ''} team`.replace(/\s+/g, ' ').trim()}
-          title="Search with this team"
-          className="shrink-0 p-0.5 text-neutral-400 hover:text-blue-600 dark:hover:text-blue-400"
-        >
+        <IconButton onClick={onSearch} title="Search with this team" label={`Search with this ${side === 'me' ? 'my' : 'opponent'} ${role ?? ''} team`.replace(/\s+/g, ' ').trim()} size="xs">
           <HiOutlineMagnifyingGlass className="h-3.5 w-3.5" />
-        </button>
+        </IconButton>
       )}
       {children}
     </div>

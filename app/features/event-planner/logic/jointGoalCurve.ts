@@ -2,7 +2,7 @@
 // compete for the same AP. Pure LP code with no event-data knowledge; resourceApCost.ts adapts extracted sources
 // into a JointModel.
 
-import { solveLpSolution } from './jointPlan';
+import { solveLpSolution } from '~/utils/lpSimplex';
 
 const EPS = 1e-9;
 const GOAL_WEIGHT = 1e6;

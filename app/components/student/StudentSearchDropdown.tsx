@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { Student } from '~/types/data';
 import type { Locale } from '~/utils/i18n/config';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
-import { SearchableDropdown } from '~/components/common/SearchableDropdown';
+import { SearchableDropdown } from '~/components/ui/SearchableDropdown';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import { CombatStylePortrait } from '~/components/student/CombatStylePortrait';
 import { isCombatStyleFormOne } from '~/utils/combatStyle';

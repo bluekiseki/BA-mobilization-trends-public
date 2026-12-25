@@ -3,10 +3,13 @@ import type { MinigameDefenseResult } from '~/types/minigame/defense';
 import { useState, useMemo, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ItemIcon } from '../../../components/item/Icon';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
+import { Tabs } from '~/components/ui/Tabs';
 import type { EventData, IconData } from '~/types/plannerData';
 import { FaRedoAlt, FaRegStar, FaEyeSlash, FaEye, FaTasks, FaCheckDouble } from 'react-icons/fa';
 import type { Locale } from '~/utils/i18n/config';
+import { Button } from '~/components/ui/Button';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 interface MinigameMission {
   Id: number;
@@ -293,52 +296,44 @@ export const MinigameDefensePlanner: React.FC<MinigameDefensePlannerProps> = ({ 
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
         <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100">{t_planner('minigame.minigame_defense')} (BETA)</h2>
 
-        <button
-          onClick={() => setHideOneTimeRewards(!hideOneTimeRewards)}
-          className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-full transition-colors ${
-            hideOneTimeRewards
-              ? 'bg-neutral-800 text-white dark:bg-white dark:text-neutral-900'
-              : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200 dark:bg-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-600'
-          }`}
-        >
+        <ToggleButton onClick={() => setHideOneTimeRewards(!hideOneTimeRewards)} active={hideOneTimeRewards}>
           {hideOneTimeRewards ? <FaEyeSlash /> : <FaEye />}
           {hideOneTimeRewards ? t_planner('button.hideOneTimeRewards') : t_planner('button.showOneTimeRewards')}
-        </button>
+        </ToggleButton>
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-neutral-200 dark:border-neutral-700 mb-4 overflow-x-auto">
-        <button
-          onClick={() => setActiveTab('farming')}
-          className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 flex flex-row justify-center items-center whitespace-nowrap ${
-            activeTab === 'farming'
-              ? 'border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-neutral-500 dark:text-neutral-400 hover:border-neutral-300 dark:hover:border-neutral-600'
-          }`}
-        >
-          <FaRedoAlt className="mr-2" /> {t_planner('label.repeatedFarming', 'Repeated Farming')}
-        </button>
-        <button
-          onClick={() => setActiveTab('onetime')}
-          className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 flex flex-row justify-center items-center whitespace-nowrap ${
-            activeTab === 'onetime'
-              ? 'border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-neutral-500 dark:text-neutral-400 hover:border-neutral-300 dark:hover:border-neutral-600'
-          }`}
-        >
-          <FaRegStar className="mr-2" /> {t_planner('label.oneTimeClear', 'One-Time Clear')}
-        </button>
-        <button
-          onClick={() => setActiveTab('mission')}
-          className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 flex flex-row justify-center items-center whitespace-nowrap ${
-            activeTab === 'mission'
-              ? 'border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-neutral-500 dark:text-neutral-400 hover:border-neutral-300 dark:hover:border-neutral-600'
-          }`}
-        >
-          <FaTasks className="mr-2" /> {t_ui('mission')}
-        </button>
-      </div>
+      <Tabs
+        className="mb-4"
+        options={[
+          {
+            value: 'farming',
+            label: (
+              <>
+                <FaRedoAlt /> {t_planner('label.repeatedFarming', 'Repeated Farming')}
+              </>
+            ),
+          },
+          {
+            value: 'onetime',
+            label: (
+              <>
+                <FaRegStar /> {t_planner('label.oneTimeClear', 'One-Time Clear')}
+              </>
+            ),
+          },
+          {
+            value: 'mission',
+            label: (
+              <>
+                <FaTasks /> {t_ui('mission')}
+              </>
+            ),
+          },
+        ]}
+        value={activeTab}
+        onChange={setActiveTab}
+      />
 
       {/* Content Area */}
       <div className="divide-y divide-neutral-100 dark:divide-neutral-700 bg-white dark:bg-neutral-800 rounded-lg shadow-sm border border-neutral-200 dark:border-neutral-700">
@@ -390,20 +385,17 @@ export const MinigameDefensePlanner: React.FC<MinigameDefensePlannerProps> = ({ 
 
                       <div className="flex flex-col sm:items-end justify-center shrink-0 w-full sm:w-auto gap-1">
                         <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400 uppercase hidden sm:block">{t_ui('count')}</span>
-                        <div className="flex rounded-md shadow-sm h-8">
-                          <CustomNumberInput
+                        <div className="flex h-8 gap-1">
+                          <PlainNumberInput
                             min={0}
                             max={9999}
                             value={runs}
                             onChange={(e) => handleRunCountChange(s.Id, e || 0)}
-                            className="w-16 min-w-0 flex-1 rounded-l-md border border-r-0 border-neutral-300 bg-white px-2 text-center text-sm focus:border-blue-500 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white"
+                            className="w-16 min-w-0 flex-1 rounded border border-neutral-300 bg-white px-2 text-center text-sm focus:border-blue-500 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white"
                           />
-                          <button
-                            onClick={() => handleSetMaxRuns(s.Id)}
-                            className="inline-flex items-center rounded-r-md border border-l-0 border-neutral-300 bg-neutral-50 px-3 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 focus:border-blue-500 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-500"
-                          >
+                          <Button onClick={() => handleSetMaxRuns(s.Id)} size="md" className="shrink-0">
                             MAX
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     </div>

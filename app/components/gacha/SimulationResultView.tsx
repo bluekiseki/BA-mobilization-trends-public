@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, ReferenceLine } from 'recharts';
 import { FaGem, FaCheckCircle, FaChartBar, FaSyncAlt } from 'react-icons/fa';
 import type { GlobalAggregatedResult, DistributionData } from '~/utils/gachaEngine';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 
 interface CustomBarProps {
   x: number;
@@ -71,26 +72,30 @@ export default function SimulationResultView({ result, initialPyroxenes, bankrup
   return (
     <div className="space-y-6 animate-fade-in">
       {/* 1. Unit selection toggle (Tabs) */}
-      <div className="bg-neutral-100 dark:bg-neutral-800 p-1 rounded-lg flex text-sm font-bold mx-auto max-w-sm transition-colors">
-        <button
-          onClick={() => setUnit('pyroxenes')}
-          className={`flex-1 py-2 rounded-md flex items-center justify-center gap-2 transition-all ${
-            unit === 'pyroxenes'
-              ? 'bg-white dark:bg-neutral-700 text-blue-600 dark:text-blue-400 shadow-sm'
-              : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200'
-          }`}
-        >
-          <FaGem /> {t('unit_toggle.pyroxenes')}
-        </button>
-        <button
-          onClick={() => setUnit('pulls')}
-          className={`flex-1 py-2 rounded-md flex items-center justify-center gap-2 transition-all ${
-            unit === 'pulls' ? 'bg-white dark:bg-neutral-700 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200'
-          }`}
-        >
-          <FaSyncAlt /> {t('unit_toggle.pulls')}
-        </button>
-      </div>
+      <SegmentedToggle
+        options={[
+          {
+            value: 'pyroxenes',
+            label: (
+              <>
+                <FaGem /> {t('unit_toggle.pyroxenes')}
+              </>
+            ),
+          },
+          {
+            value: 'pulls',
+            label: (
+              <>
+                <FaSyncAlt /> {t('unit_toggle.pulls')}
+              </>
+            ),
+          },
+        ]}
+        value={unit}
+        onChange={setUnit}
+        fill
+        className="mx-auto max-w-sm"
+      />
 
       <div className="text-center text-[11px] text-neutral-400 dark:text-neutral-500 -mt-3">{t('disclaimer')}</div>
 
@@ -151,20 +156,14 @@ export default function SimulationResultView({ result, initialPyroxenes, bankrup
             <FaChartBar />
             {unit === 'pyroxenes' ? t('chart.title_pyroxenes') : t('chart.title_pulls')}
           </h3>
-          <div className="flex bg-neutral-100 dark:bg-neutral-800 p-1 rounded-lg">
-            <button
-              onClick={() => setChartType('PDF')}
-              className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${chartType === 'PDF' ? 'bg-white dark:bg-neutral-700 shadow text-blue-600 dark:text-blue-400' : 'text-neutral-500'}`}
-            >
-              {t('chart.mode_pdf')}
-            </button>
-            <button
-              onClick={() => setChartType('CDF')}
-              className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${chartType === 'CDF' ? 'bg-white dark:bg-neutral-700 shadow text-blue-600 dark:text-blue-400' : 'text-neutral-500'}`}
-            >
-              {t('chart.mode_cdf')}
-            </button>
-          </div>
+          <SegmentedToggle
+            options={[
+              { value: 'PDF', label: t('chart.mode_pdf') },
+              { value: 'CDF', label: t('chart.mode_cdf') },
+            ]}
+            value={chartType}
+            onChange={setChartType}
+          />
         </div>
 
         {chartType === 'PDF' && unit === 'pyroxenes' && (

@@ -13,7 +13,7 @@ import { HiOutlineQuestionMarkCircle } from 'react-icons/hi2';
 import type { EventData, IconData, StudentData } from '~/types/plannerData';
 import type { MainTabId } from './mainTab';
 import { ItemIcon } from '../../../components/item/Icon';
-import { NumberInput } from '../../../components/common/NumberInput';
+import { NumberStepper } from '~/components/ui/NumberStepper';
 import { SimRunButton } from './SimRunButton';
 import { resolveLabel } from '../../../utils/locale';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
@@ -52,6 +52,7 @@ import { StarRating } from '~/components/student/StarRating';
 import { getStarValue } from '~/utils/raid/report';
 import { starGrowthCost, uwGrowthCost } from '~/data/growthData';
 import { runAsync } from '~/utils/runAsync';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 function EfficiencyHelp({ label, showLabel = false, children }: { label: string; showLabel?: boolean; children: ReactNode }) {
   const id = useId();
@@ -648,11 +649,7 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
               </p>
             )}
           </div>
-          <SimRunButton
-            isRunning={isCalculatingSimulations}
-            onClick={handleIncludeSimulations}
-            className="shrink-0 rounded bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
-          >
+          <SimRunButton isRunning={isCalculatingSimulations} onClick={handleIncludeSimulations} className="shrink-0">
             {t('ui.resourceEfficiencySimButton')}
           </SimRunButton>
         </div>
@@ -729,7 +726,7 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
               <div className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
                 {t('ui.resourceEfficiencyOwned')}
                 <div className="w-28">
-                  <NumberInput value={ownedAmount} onChange={(v) => updateMaterialInventory(activeKey, v)} min={0} max={Infinity} narrowButtonType="plus_only" />
+                  <NumberStepper value={ownedAmount} onChange={(v) => updateMaterialInventory(activeKey, v)} min={0} max={Infinity} narrowButtonType="plus_only" />
                 </div>
                 <label className="flex cursor-pointer items-center gap-1">
                   <input type="checkbox" checked={includeOwned} onChange={(e) => setIncludeOwned(e.target.checked)} />
@@ -763,20 +760,9 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
                 <span className="text-xs text-neutral-500 dark:text-neutral-400">{t('ui.resourceEfficiencyAreaLabel')}</span>
                 <div className="flex flex-wrap items-center gap-1" role="group">
                   {([false, true] as const).map((high) => (
-                    <button
-                      key={String(high)}
-                      type="button"
-                      title={high ? t('label.highAreaFirstHint') : undefined}
-                      aria-pressed={highAreaFirst === high}
-                      onClick={() => setHighAreaFirst(high)}
-                      className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                        highAreaFirst === high
-                          ? 'bg-ba-btn-blue text-neutral-900'
-                          : 'border border-neutral-200 bg-white text-neutral-500 hover:border-ba-btn-blue dark:border-neutral-600 dark:bg-neutral-700 dark:text-neutral-400 dark:hover:border-ba-btn-blue'
-                      }`}
-                    >
+                    <ToggleButton key={String(high)} title={high ? t('label.highAreaFirstHint') : undefined} onClick={() => setHighAreaFirst(high)} active={highAreaFirst === high}>
                       {high ? t('ui.resourceEfficiencyHighAreas') : t('ui.resourceEfficiencyAllAreas')}
-                    </button>
+                    </ToggleButton>
                   ))}
                 </div>
               </div>
@@ -786,19 +772,9 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
                   {([false, true] as const).map((stop) => (
                     // A disabled button gets no hover, so the reason sits on a wrapper that still receives it.
                     <span key={String(stop)} title={stop && !applyShopGoals ? t(hasShopGoals ? 'ui.resourceEfficiencyApplyShopGoals' : 'ui.resourceEfficiencyGoalsRequired') : undefined}>
-                      <button
-                        type="button"
-                        disabled={stop && !applyShopGoals}
-                        aria-pressed={(stopAtGoals && applyShopGoals) === stop}
-                        onClick={() => setStopAtGoals(stop)}
-                        className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 ${
-                          (stopAtGoals && applyShopGoals) === stop
-                            ? 'bg-ba-btn-blue text-neutral-900'
-                            : 'border border-neutral-200 bg-white text-neutral-500 hover:border-ba-btn-blue dark:border-neutral-600 dark:bg-neutral-700 dark:text-neutral-400 dark:hover:border-ba-btn-blue'
-                        }`}
-                      >
+                      <ToggleButton disabled={stop && !applyShopGoals} onClick={() => setStopAtGoals(stop)} active={(stopAtGoals && applyShopGoals) === stop}>
                         {t(stop ? 'ui.resourceEfficiencyUntilGoals' : 'ui.resourceEfficiencyContinue')}
-                      </button>
+                      </ToggleButton>
                     </span>
                   ))}
                 </div>
@@ -1189,7 +1165,7 @@ export const ResourceEfficiencyPanel = ({ eventId, eventData, allStages, iconDat
               <div className="flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
                 <span>Target amount of {activeKey}:</span>
                 <div className="w-24">
-                  <NumberInput value={apFlowTargetAmount} onChange={setApFlowTargetAmount} min={1} max={Infinity} narrowButtonType="plus_only" />
+                  <NumberStepper value={apFlowTargetAmount} onChange={setApFlowTargetAmount} min={1} max={Infinity} narrowButtonType="plus_only" />
                 </div>
               </div>
               {apFlow && apFlow.labels.length > 0 ? (

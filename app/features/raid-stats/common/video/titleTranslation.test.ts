@@ -82,7 +82,7 @@ describe('title translation', () => {
   it('splits Japanese words written without spaces', () => {
     expect(render('リオナギサ軸', 'ko')).toBe('[리오] [나기사]軸');
     expect(render('ドレスアルなし ネルなしで', 'ko')).toBe('ドレスアル[없음] [네루] [없음]で');
-    expect(render('大決戦カイテンジャーチナトロボーダー予想', 'ko')).toBe('[대결전] [카이텐] [플래티넘 컷]予想');
+    expect(render('大決戦カイテンジャーチナトロボーダー予想', 'ko')).toBe('[대결전] [KAITEN FX Mk.0] [플래티넘 컷]予想');
     expect(render('シロコテラー', 'ko')).toBe('[시로코*테러]');
   });
 

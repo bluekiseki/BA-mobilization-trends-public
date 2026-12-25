@@ -9,21 +9,16 @@ import { StarRating } from '~/components/student/StarRating';
 import { useGlobalStore, type GrowthPlan } from '~/store/planner/useGlobalStore';
 import type { EventData, IconData, Student } from '~/types/plannerData';
 import { calcGearNeeds, calcLevelNeeds, calcRankNeeds, calcUWLevelNeeds } from '~/utils/calculatedGrowthNeeds';
-import { uwMaxLevelMap } from '../../utils/student/const';
+import { getAffectionLimit, uwMaxLevelMap } from '../../utils/student/const';
 import { InlineCostHint } from './InlineCostHint';
 import { GrowthRangeSlider, moveGrowthRange } from './GrowthRangeSlider';
 import type { TFunction } from 'i18next';
+import { Select } from '~/components/ui/Select';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 // --- Helpers ---
 // Highest rank slider index an acquired star can take (index 4 = 5 stars; the rest are unique weapon ranks)
 const ACQUIRED_RANK_MAX_INDEX = 4;
-
-const getAffectionLimit = (star: number, uw: number = 0): number => {
-  if (uw > 0 || star >= 5) return 100;
-  if (star === 4) return 30;
-  if (star === 3) return 20;
-  return 10;
-};
 
 // --- Sub-components ---
 
@@ -324,17 +319,9 @@ export const BasicStatsTab = ({ plan, studentInfo, handlePlanChange, rankOptions
           };
 
           const TierBtn = ({ val, selected, onClick, disabled = false }: { val: number; selected: boolean; onClick: () => void; disabled?: boolean }) => (
-            <button
-              onClick={onClick}
-              disabled={disabled}
-              className={`px-2 py-0.5 rounded text-xs font-bold border transition-colors disabled:opacity-40 disabled:cursor-default ${
-                selected
-                  ? 'bg-blue-500 border-blue-500 text-white'
-                  : 'bg-transparent border-neutral-300 dark:border-neutral-600 text-neutral-500 dark:text-neutral-400 hover:border-blue-400 hover:text-blue-500'
-              }`}
-            >
+            <ToggleButton onClick={onClick} disabled={disabled} active={selected}>
               {tierLabel(val)}
-            </button>
+            </ToggleButton>
           );
 
           return (
@@ -410,17 +397,13 @@ const EligmaToggle = React.memo(
         <div className="flex gap-4 items-center animate-in fade-in slide-in-from-left-2 ml-6 sm:ml-0 border-l-2 border-blue-100 dark:border-blue-900 pl-4" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-center gap-2">
             <label className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400 whitespace-nowrap">{t('basicStatsTab.currentElephPrice')}</label>
-            <select
-              value={plan.eligmaInfo?.price || 1}
-              onChange={(e) => handlePlanChange('eligmaInfo.price', e.target.value, true)}
-              className="bg-neutral-50 dark:bg-neutral-800 border-none rounded py-1 px-2 text-xs font-mono font-bold text-neutral-700 dark:text-neutral-200 focus:ring-1 focus:ring-blue-400 outline-none cursor-pointer"
-            >
+            <Select value={plan.eligmaInfo?.price || 1} onChange={(e) => handlePlanChange('eligmaInfo.price', e.target.value, true)}>
               {[1, 2, 3, 4, 5].map((p) => (
                 <option key={p} value={p}>
                   {p}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="flex items-center gap-2">
             <label className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400 whitespace-nowrap">{t('basicStatsTab.purchasableEleph')}</label>

@@ -29,6 +29,7 @@ export function ComparisonTable({ rows, finalOverrides, onEditFinal }: Props) {
     equipEnh: t('categoryEquipEnh'),
     uwGrowth: t('categoryUwGrowth'),
     potential: t_g('potential'),
+    engrave: t_g('engrave'),
     opart: t_g('opart'),
     tacticalBD: t('categoryTacticalBD'),
     techNote: t('categoryTechNote'),

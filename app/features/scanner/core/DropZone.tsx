@@ -3,6 +3,7 @@ import { HiOutlineArrowUpTray, HiPlus } from 'react-icons/hi2';
 import { FaCloudUploadAlt } from 'react-icons/fa';
 import { useTranslation } from 'react-i18next';
 import { acceptMatchesFile } from './acceptMatch';
+import { Button } from '~/components/ui/Button';
 
 interface Props {
   disabled: boolean;
@@ -123,14 +124,10 @@ export function DropZone({ disabled, accept, multiple, onFiles, onRejected, tran
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={disabled}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded bg-ba-btn-blue px-3 text-sm font-semibold text-neutral-950 hover:bg-ba-btn-blue-dark"
-            >
+            <Button disabled={disabled} variant="primary" size="md">
               <HiOutlineArrowUpTray className="size-4" aria-hidden />
               {compact.label}
-            </button>
+            </Button>
             {compact.secondaryAction && <div onClick={(event) => event.stopPropagation()}>{compact.secondaryAction}</div>}
           </div>
           {compact.caption && <span className="break-keep text-xs text-neutral-200">{compact.caption}</span>}

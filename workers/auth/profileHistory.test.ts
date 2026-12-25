@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { historyList, historyValues, writeWithHistory } from './profileHistory';
+import { historyInventories, historyList, historyValues, writeWithHistory } from './profileHistory';
 import { testDatabase } from './test/testDatabase';
 import { profileHistoryFingerprint } from '../../app/utils/profileHistoryFingerprint';
 
@@ -97,5 +97,49 @@ describe('server profile history', () => {
     expect(repeated.results).toEqual([]);
     expect(database.sqlite.prepare("SELECT value, revision FROM profile_data WHERE profile_id='p1' AND key='theme'").get()).toEqual({ value: '"dark"', revision: 3 });
     expect((await historyValues(database.db, 'p1', latest.recordedAt))[0].value).toBe('light');
+  });
+
+  it('lists the recorded item amounts, skipping saves that did not change them', async () => {
+    const now = vi.spyOn(Date, 'now');
+    const save = (minutes: number, baseRevision: number, value: unknown) => {
+      now.mockReturnValue(minutes * 60_000);
+      return writeWithHistory(database.db, 'p1', [{ key: 'growthPlans', value, baseRevision, schemaVersion: 1 }]);
+    };
+    await save(100, 0, { growthPlans: [], materialInventory: { Item_23: 5 }, ownedGifts: {} });
+    await save(200, 1, { growthPlans: [], materialInventory: { Item_23: 5 }, ownedGifts: {}, note: 1 });
+    await save(300, 2, { growthPlans: [], materialInventory: { Item_23: 9 }, ownedGifts: { 5000: 2 } });
+    expect(await historyInventories(database.db, 'p1')).toEqual([
+      { recordedAt: 100 * 60_000, materialInventory: { Item_23: 5 }, ownedGifts: {} },
+      { recordedAt: 300 * 60_000, materialInventory: { Item_23: 9 }, ownedGifts: { 5000: 2 } },
+    ]);
+    expect(await historyInventories(database.db, 'p2')).toEqual([]);
+  });
+
+  it('keeps a restore that clears inventory and a later save of the same amounts', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(100 * 60_000);
+    const original = await write('dark', 0);
+    if (original.recordedAt === null) throw new Error('Missing saved history');
+    const inventory = { materialInventory: { Item_23: 5 }, ownedGifts: { 5000: 2 } };
+    const save = (baseRevision: number) => writeWithHistory(database.db, 'p1', [{ key: 'growthPlans', value: { growthPlans: [], ...inventory }, baseRevision, schemaVersion: 1 }]);
+
+    now.mockReturnValue(200 * 60_000);
+    const latest = await save(0);
+    if (latest.recordedAt === null) throw new Error('Missing inventory history');
+    now.mockReturnValue(300 * 60_000);
+    await writeWithHistory(database.db, 'p1', [{ key: 'growthPlans', value: null, baseRevision: 1, schemaVersion: 1 }], {
+      before: latest.recordedAt,
+      keys: ['growthPlans'],
+      requestId: 'clear-inventory',
+      sourceAt: original.recordedAt,
+      fingerprint: await profileHistoryFingerprint(await historyValues(database.db, 'p1', original.recordedAt)),
+    });
+    now.mockReturnValue(400 * 60_000);
+    await save(2);
+
+    expect(await historyInventories(database.db, 'p1')).toEqual([
+      { recordedAt: latest.recordedAt, ...inventory },
+      { recordedAt: 300 * 60_000, materialInventory: {}, ownedGifts: {} },
+      { recordedAt: 400 * 60_000, ...inventory },
+    ]);
   });
 });

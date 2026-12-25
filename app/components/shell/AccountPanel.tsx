@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { LuLogOut, LuSettings } from 'react-icons/lu';
 import { useAuthStore } from '~/store/authStore';
-import { ConfirmDialog } from '~/components/common/ConfirmDialog';
+import { ConfirmDialog } from '~/components/ui/ConfirmDialog';
 import { getProfileServerLabel } from '~/utils/profileServer';
 import { localeLink } from '~/utils/localeLink';
 import { ProfileAvatar } from './ProfileAvatar';

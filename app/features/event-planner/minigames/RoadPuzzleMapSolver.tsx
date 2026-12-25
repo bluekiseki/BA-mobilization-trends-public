@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiRotateCcw } from 'react-icons/fi';
-import { NumberInput } from '~/components/common/NumberInput';
+import { NumberStepper } from '~/components/ui/NumberStepper';
 import type { MapData } from '~/data/roadPuzzleMaps';
 import { solveRoadPuzzle, type SolveResult } from '~/features/event-planner/logic/solveRoadPuzzle';
 import { useIsDarkState } from '~/store/isDarkState';
 import { RoadPuzzleMapView } from './RoadPuzzleMapView';
+import { IconButton } from '~/components/ui/IconButton';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 const TILE_TYPE_COLORS = {
   1: 'text-blue-600 dark:text-blue-400',
@@ -70,16 +72,16 @@ export function RoadPuzzleMapSolver({ mapData, tileTypes, tileTypeName, gameInve
         <div>
           <div className="flex items-center gap-1 mb-1.5">
             <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">{t('mapInventoryLabel')}</span>
-            <button onClick={resetInventory} className="p-0.5 text-neutral-500 dark:text-neutral-400" aria-label={t_ui('reset')} title={t_ui('reset')}>
+            <IconButton onClick={resetInventory} label={t_ui('reset')} size="xs">
               <FiRotateCcw size={10} />
-            </button>
+            </IconButton>
           </div>
           <div className="flex flex-wrap gap-3">
             {tileTypes.map((type) => (
               <div key={type}>
                 <label className={`block text-xs font-semibold mb-0.5 ${TILE_TYPE_COLORS[type as 1]}`}>{tileTypeName(type)}</label>
                 <div className="w-38 sm:w-36">
-                  <NumberInput value={inventory[type] ?? 0} onChange={(value) => setByInventory(type, value)} min={0} max={gameInventory[type] ?? 0} narrowButtonType="all" fluidInput />
+                  <NumberStepper value={inventory[type] ?? 0} onChange={(value) => setByInventory(type, value)} min={0} max={gameInventory[type] ?? 0} narrowButtonType="all" fluidInput />
                 </div>
               </div>
             ))}
@@ -88,16 +90,16 @@ export function RoadPuzzleMapSolver({ mapData, tileTypes, tileTypeName, gameInve
         <div>
           <div className="flex items-center gap-1 mb-1.5">
             <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">{t('mapPoolLabel')}</span>
-            <button onClick={resetInventory} className="p-0.5 text-neutral-500 dark:text-neutral-400" aria-label={t_ui('reset')} title={t_ui('reset')}>
+            <IconButton onClick={resetInventory} label={t_ui('reset')} size="xs">
               <FiRotateCcw size={10} />
-            </button>
+            </IconButton>
           </div>
           <div className="flex flex-wrap gap-3">
             {tileTypes.map((type) => (
               <div key={type}>
                 <label className={`block text-xs font-semibold mb-0.5 ${TILE_TYPE_COLORS[type as 1]}`}>{tileTypeName(type)}</label>
                 <div className="w-38 sm:w-36">
-                  <NumberInput
+                  <NumberStepper
                     value={(gameInventory[type] ?? 0) - (inventory[type] ?? 0)}
                     onChange={(value) => setByUndrawn(type, value)}
                     min={0}
@@ -113,16 +115,9 @@ export function RoadPuzzleMapSolver({ mapData, tileTypes, tileTypeName, gameInve
       </div>
 
       {/* Solve button */}
-      <button
-        onClick={() => setAutoSolve((prev) => !prev)}
-        className={`px-4 py-1.5 text-sm font-semibold rounded-lg transition-colors ${
-          autoSolve
-            ? 'bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white'
-            : 'bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-700 dark:hover:bg-neutral-600 text-neutral-700 dark:text-neutral-200'
-        }`}
-      >
+      <ToggleButton onClick={() => setAutoSolve((prev) => !prev)} active={autoSolve}>
         {autoSolve ? t('autoSolveOn') : t('autoSolveOff')}
-      </button>
+      </ToggleButton>
 
       {/* Result */}
       {result && (

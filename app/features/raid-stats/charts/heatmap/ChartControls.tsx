@@ -5,25 +5,28 @@ import StudentSearchDropdown from '../../../../components/student/StudentSearchD
 import { StarRating } from '../../../../components/student/StarRating';
 import { useChartControlsStore } from '../chartControlsStore';
 import { useShallow } from 'zustand/react/shallow';
-import TooltipSlider from '../../../../components/common/HandleTooltip';
+import TooltipSlider from '~/components/ui/TooltipSlider';
 import 'rc-slider/assets/index.css';
 import { raidToStringDated, raidToStringTsx, useRaidDateSetting } from '../../../../components/raid/raidToString';
 
 import React from 'react';
-import { ToggleButtonGroup } from '../../../../components/common/ToggleButtonGroup';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import type { Student } from '~/types/data';
 import { useTranslation } from 'react-i18next';
 import { difficultyInfo } from '../../../../components/raid/Difficulty';
 import { getBossTypeOptions, type BossTypeSelect } from '../bossType';
 import { countRaidsByBossType, countRaidsByDifficulty } from '../raidFacetCounts';
 import { RaidPicker, type RaidPickerOption } from '../ranking/RaidPicker';
-import { CheckboxSelect, type CheckboxSelectOption } from '../../../../components/common/CheckboxSelect';
+import { CheckboxSelect, type CheckboxSelectOption } from '~/components/ui/CheckboxSelect';
 import type { Locale } from '~/utils/i18n/config';
-import { CustomNumberInput } from '../../../../components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import StudentProfileCard from '../StudentProfileCard';
 import { getCombatStyleGroupRosterIds, isCombatStyleMerged } from '~/utils/combatStyle';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import type { UsageRankSelection } from '~/utils/studentUsageAssets';
+import { Select } from '~/components/ui/Select';
+import { Button } from '~/components/ui/Button';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 
 const RANK_PRESETS = [100, 1000, 5000, 10000];
 
@@ -201,8 +204,6 @@ const ChartControls = ({ students, hideStudentPicker = false, rankFilter }: Char
   // The two buttons light up for the state they describe, so an empty selection does not look like everything is picked
   const allZSelected = availableZValueCounter.size > 0 && [...availableZValueCounter.keys()].every((grade) => selectedZValues.has(grade));
   const noneZSelected = selectedZValues.size === 0;
-  const zButtonOn = 'text-black bg-ba-btn-blue hover:bg-sky-400 dark:hover:bg-sky-500';
-  const zButtonOff = 'text-neutral-700 dark:text-neutral-300 bg-ba-btn-gray dark:bg-neutral-600 hover:bg-neutral-300 dark:hover:bg-neutral-500';
 
   const handleDeselectAllZValues = () => {
     setSelectedZValues([]);
@@ -223,35 +224,30 @@ const ChartControls = ({ students, hideStudentPicker = false, rankFilter }: Char
           <span className="font-semibold text-neutral-800 dark:text-neutral-100">
             {t('combatStyleView.title')} · {t('combatStyleView.mode')}
           </span>
-          <div className="flex items-center gap-1.5">
-            {(['combined', 'separate'] as const).map((mode) => {
-              const previewIds = mode === 'combined' ? formRosterIds : [selectedStudentId];
-              return (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setCombatStyleViewMode(mode)}
-                  className={`flex items-center gap-1.5 rounded-sm border px-2 py-1 text-xs font-medium transition-colors ${combatStyleViewMode === mode ? 'border-ba-btn-blue bg-ba-btn-blue text-black' : 'border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700'}`}
-                >
-                  <span>{t(`combatStyleView.${mode}`)}</span>
+          <SegmentedToggle
+            options={(['combined', 'separate'] as const).map((mode) => ({
+              value: mode,
+              label: (
+                <>
+                  {t(`combatStyleView.${mode}`)}
                   <span className="flex items-center -space-x-1" aria-hidden="true">
-                    {previewIds.map((rosterId) => {
-                      return (
-                        <SheetIcon
-                          key={rosterId}
-                          sheet="student"
-                          id={rosterId}
-                          alt=""
-                          className="h-5 w-5 rounded-full"
-                          fallback={<span className="h-5 w-5 rounded-full bg-neutral-300 dark:bg-neutral-600" />}
-                        />
-                      );
-                    })}
+                    {(mode === 'combined' ? formRosterIds : [selectedStudentId]).map((rosterId) => (
+                      <SheetIcon
+                        key={rosterId}
+                        sheet="student"
+                        id={rosterId}
+                        alt=""
+                        className="h-5 w-5 rounded-full"
+                        fallback={<span className="h-5 w-5 rounded-full bg-neutral-300 dark:bg-neutral-600" />}
+                      />
+                    ))}
                   </span>
-                </button>
-              );
-            })}
-          </div>
+                </>
+              ),
+            }))}
+            value={combatStyleViewMode}
+            onChange={setCombatStyleViewMode}
+          />
         </div>
       )}
       <hr className="border-neutral-300 dark:border-neutral-700 my-3 transition-colors duration-300" />
@@ -262,40 +258,37 @@ const ChartControls = ({ students, hideStudentPicker = false, rankFilter }: Char
           {/* Section 1: Display Options */}
           <h3 className="text-sm font-semibold text-neutral-700 dark:text-neutral-200 mb-2">{t('displayOptions.title')}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            <ToggleButtonGroup
+            <SegmentedToggle
               label={t('displayOptions.heatmap')}
               options={[
                 { value: 'percent', label: t('heatmap_option_percent') },
                 { value: 'absolute', label: t('heatmap_option_absolute') },
               ]}
-              selectedValue={heatmapMode}
-              onSelect={(val) => setHeatmapMode(val as 'percent' | 'absolute')}
+              value={heatmapMode}
+              onChange={setHeatmapMode}
             />
-            <ToggleButtonGroup
+            <SegmentedToggle
               label={t('displayOptions.histograms')}
               options={[
                 { value: 'percent', label: t('histogram_option_percent') },
                 { value: 'absolute', label: t('histogram_option_absolute') },
               ]}
-              selectedValue={histogramMode}
-              onSelect={(val) => setHistogramMode(val as 'percent' | 'absolute')}
+              value={histogramMode}
+              onChange={setHistogramMode}
             />
             <div className="flex justify-between items-center">
               <label className="text-sm font-medium text-neutral-600 dark:text-neutral-400 transition-colors duration-300">{t('displayOptions.rankWidth')}</label>
-              <div className="flex items-center">
-                <CustomNumberInput
+              <div className="flex items-center gap-1">
+                <PlainNumberInput
                   // type="number"
                   min={1}
                   value={tempRankWidth}
                   onChange={(e) => Number(e) && setTempRankWidth(Number(e))}
-                  className="w-16 px-1 py-0.5 text-sm border-neutral-300 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white border rounded-l-md focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500 transition-colors duration-300"
+                  className="h-7 w-16 px-1 text-sm border-neutral-300 dark:border-neutral-600 dark:bg-neutral-900 dark:text-white border rounded"
                 />
-                <button
-                  onClick={() => setRankWidth(tempRankWidth)}
-                  className="px-3 py-1 bg-ba-btn-blue hover:bg-sky-400 transition-colors w-full shadow-ba text-black rounded-r-md text-xs font-semibold"
-                >
+                <Button onClick={() => setRankWidth(tempRankWidth)} variant="primary" className="shrink-0">
                   {t_ui('settings')}
-                </button>
+                </Button>
               </div>
             </div>
             {rankFilter && (
@@ -303,7 +296,7 @@ const ChartControls = ({ students, hideStudentPicker = false, rankFilter }: Char
                 <label htmlFor={rankLimitId} className="text-sm font-medium text-neutral-600 dark:text-neutral-400">
                   {t('displayOptions.rankLimit')}
                 </label>
-                <select
+                <Select
                   id={rankLimitId}
                   value={customRank ? 'custom' : rankFilter.value}
                   onChange={(event) => {
@@ -311,7 +304,6 @@ const ChartControls = ({ students, hideStudentPicker = false, rankFilter }: Char
                     setEditingRank(value === 'custom');
                     if (value !== 'custom') rankFilter.onChange(value === 'platinum' ? 'platinum' : Number(value));
                   }}
-                  className="rounded-md border border-neutral-300 px-2 py-1 text-sm dark:border-neutral-600 dark:bg-neutral-700"
                 >
                   <option value="platinum">{t('displayOptions.rankPlatinum')}</option>
                   {RANK_PRESETS.map((rank) => (
@@ -320,10 +312,10 @@ const ChartControls = ({ students, hideStudentPicker = false, rankFilter }: Char
                     </option>
                   ))}
                   <option value="custom">{t('displayOptions.rankCustom')}</option>
-                </select>
+                </Select>
                 {customRank && (
                   <form
-                    className="flex w-full justify-end"
+                    className="flex w-full justify-end gap-1"
                     onSubmit={(event) => {
                       event.preventDefault();
                       const rank = Number(new FormData(event.currentTarget).get('rankLimit'));
@@ -339,31 +331,28 @@ const ChartControls = ({ students, hideStudentPicker = false, rankFilter }: Char
                       step={1}
                       required
                       defaultValue={typeof rankFilter.value === 'number' ? rankFilter.value : ''}
-                      className="w-24 rounded-l-md border border-neutral-300 px-2 py-0.5 text-sm tabular-nums dark:border-neutral-600 dark:bg-neutral-700"
+                      className="h-7 w-24 rounded border border-neutral-300 px-2 text-sm tabular-nums dark:border-neutral-600 dark:bg-neutral-700"
                     />
-                    <button type="submit" className="rounded-r-md bg-ba-btn-blue px-3 py-1 text-xs font-semibold text-neutral-900 hover:bg-ba-btn-blue-dark">
+                    <Button type="submit" variant="primary" className="shrink-0">
                       {t_ui('apply')}
-                    </button>
+                    </Button>
                   </form>
                 )}
               </div>
             )}
             <div className="flex justify-between items-center">
               <label className="text-sm font-medium text-neutral-600 dark:text-neutral-400 transition-colors duration-300">{t('displayOptions.X-Threshold')}</label>
-              <div className="flex items-center">
-                <CustomNumberInput
+              <div className="flex items-center gap-1">
+                <PlainNumberInput
                   // type="number"
                   min={0}
                   value={hideXThreshold}
                   onChange={(e) => setHideXThreshold(Number(e))}
-                  className="w-16 px-1 py-0.5 text-sm border-neutral-300 dark:border-neutral-600 dark:bg-neutral-700 dark:text-white border rounded-l-md focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500 transition-colors duration-300"
+                  className="h-7 w-16 px-1 text-sm border-neutral-300 dark:border-neutral-600 dark:bg-neutral-900 dark:text-white border rounded"
                 />
-                <button
-                  onClick={() => setHideXThreshold(hideXThreshold)}
-                  className="px-3 py-1.5 bg-ba-btn-blue hover:bg-sky-400 transition-colors w-full shadow-ba text-black rounded-r-md text-xs font-semibold"
-                >
+                <Button onClick={() => setHideXThreshold(hideXThreshold)} variant="primary" className="shrink-0">
                   {t_ui('settings')}
-                </button>
+                </Button>
               </div>
             </div>
             <div className="flex justify-between items-center">
@@ -396,20 +385,12 @@ const ChartControls = ({ students, hideStudentPicker = false, rankFilter }: Char
           <hr className="border-neutral-300 dark:border-neutral-700 my-2 transition-colors duration-300" />
           <h3 className="text-sm font-semibold text-neutral-700 dark:text-neutral-200 mb-2">{t('filterByStars.title')}</h3>
           <div className="flex gap-1 mb-2">
-            <button
-              onClick={handleSelectAllZValues}
-              aria-pressed={allZSelected}
-              className={`px-3 py-1 text-xs font-medium rounded-md transition-colors w-full shadow-ba ${allZSelected ? zButtonOn : zButtonOff}`}
-            >
+            <ToggleButton onClick={handleSelectAllZValues} active={allZSelected} className="w-full">
               {t('filterByStars.all')}
-            </button>
-            <button
-              onClick={handleDeselectAllZValues}
-              aria-pressed={noneZSelected}
-              className={`px-3 py-1 text-xs font-medium rounded-md transition-colors w-full shadow-ba ${noneZSelected ? zButtonOn : zButtonOff}`}
-            >
+            </ToggleButton>
+            <ToggleButton onClick={handleDeselectAllZValues} active={noneZSelected} className="w-full">
               {t('filterByStars.none')}
-            </button>
+            </ToggleButton>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {Array.from(availableZValueCounter.keys())

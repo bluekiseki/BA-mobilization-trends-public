@@ -9,7 +9,7 @@ import { CombatStylePortrait } from '~/components/student/CombatStylePortrait';
 import { StudentIcon } from '~/components/student/studentIcon';
 import { getInstance } from '~/middleware/i18next';
 import { createLinkHreflang, createMetaDescriptor } from '~/components/shell/head';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { HistoryExternalEditPromptButton } from '~/features/my/common/HistoryExternalEditPromptButton';
 import { cdn } from '~/utils/cdn';
 import { downloadFile } from '~/utils/downloadFile';
@@ -24,6 +24,7 @@ import {
   isValidGachaHistorySimulationCount,
   MAX_SIMULATION_COUNT,
   MIN_SIMULATION_COUNT,
+  type BannerGachaHistoryStats,
   type DistributionSummary,
   type GachaHistoryStats,
   type StudentRecruitmentScope,
@@ -37,12 +38,30 @@ import type { GachaHistoryEntry, GachaHistoryResult, GachaHistoryServer, GachaRe
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
 import type { Student, StudentData } from '~/types/plannerData';
 import type { BannerPeriod as SimulationBannerPeriod, Student as SimulationStudent } from '~/types/gacha';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { useGachaStatsSimulation } from '~/features/my/gacha/useGachaStatsSimulation';
 import GachaHistoryStatsWorker from '~/workers/gacha-history-stats.worker?worker';
-import { getBannerDate, bannerLabel, createForm, type FormState, BannerLuckRangeChart, type LuckRangePoint, DistributionChart } from '~/features/my/gacha/GachaHistoryParts';
+import { hasGoal, hasHalfPity, hasPulls, useStatsBannerRange } from '~/features/my/gacha/useStatsBannerRange';
+import { IndexRangeSlider } from '~/components/ui/IndexRangeSlider';
+import {
+  getBannerDate,
+  bannerLabel,
+  createForm,
+  type FormState,
+  BannerLuckRangeChart,
+  BannerRangeLabel,
+  type BannerStudent,
+  type LuckRangePoint,
+  DistributionChart,
+} from '~/features/my/gacha/GachaHistoryParts';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
 import type { AppHandle } from '~/types/link';
+import { Button } from '~/components/ui/Button';
+import { Tabs } from '~/components/ui/Tabs';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
+import { useDialogKeys } from '~/hooks/useDialogKeys';
+import { Select } from '~/components/ui/Select';
+import { IconButton } from '~/components/ui/IconButton';
 
 type HistoryBanner = BannerPeriod & { historyId: string; server: GachaHistoryServer };
 
@@ -55,6 +74,8 @@ const SOURCE_LABEL_KEY: Record<GachaResultSource, 'gacha.source.normal' | 'gacha
 };
 
 const MAX_VISIBLE_BANNER_STUDENTS = 4;
+/** Samples simulated on the main thread until the worker's first result arrives. */
+const INSTANT_SIMULATION_COUNT = 300;
 
 // 'GL' covers the Global/KR schedule (identical), so it is shown as "GL/KR".
 const SERVER_LABEL: Record<GachaHistoryServer, string> = {
@@ -67,6 +88,15 @@ const BANNER_REGION: Record<GachaHistoryServer, 'KR' | 'JP'> = {
   GL: 'KR',
   JP: 'JP',
 };
+
+function getGoalStudentIds(entry: GachaHistoryEntry): Set<number> {
+  return new Set(entry.results.filter((result) => result.countTowardGoal).map((result) => result.studentId));
+}
+
+/** Values of the `gacha.records.entryMeta` line, shared by the records list and the per-banner chart tooltips. */
+function getEntryMetaValues(entry: GachaHistoryEntry) {
+  return { date: entry.date, pulls: entry.pullCount.toLocaleString(), threeStar: entry.results.length, goal: getGoalStudentIds(entry).size };
+}
 
 function createStatsWorker(): Worker {
   return new GachaHistoryStatsWorker();
@@ -131,20 +161,37 @@ export default function MyGachaHistoryPage() {
   const historyEntries = useMemo(() => entries.slice().sort((left, right) => right.date.localeCompare(left.date)), [entries]);
   const recordsListEntries = useMemo(() => (recordsSortAscending ? [...historyEntries].reverse() : historyEntries), [historyEntries, recordsSortAscending]);
   const activeStatsEntryId = selectedStatsEntryId ?? historyEntries[0]?.id ?? null;
-  const selectedEntries = useMemo(() => (statsScope === 'all' ? entries : entries.filter((entry) => entry.id === activeStatsEntryId)), [activeStatsEntryId, entries, statsScope]);
+  // Each statistic has its own banner range, shared by its distribution chart and its per-banner chart.
+  const threeStarRange = useStatsBannerRange(entries, bannersById, hasPulls);
+  const goalRange = useStatsBannerRange(entries, bannersById, hasGoal);
+  const halfPityRange = useStatsBannerRange(entries, bannersById, hasHalfPity);
+  const activeStatsEntries = useMemo(() => entries.filter((entry) => entry.id === activeStatsEntryId), [activeStatsEntryId, entries]);
+  const threeStarEntries = statsScope === 'all' ? threeStarRange.entries : activeStatsEntries;
+  const goalEntries = statsScope === 'all' ? goalRange.entries : activeStatsEntries;
+  const halfPityEntries = statsScope === 'all' ? halfPityRange.entries : activeStatsEntries;
   // Unless the user picked a count: 10,000 per recorded recruitment.
-  const defaultSimulationCount = defaultGachaHistorySimulationCount(selectedEntries.length);
+  const defaultSimulationCount = defaultGachaHistorySimulationCount(goalEntries.length);
   const simulationCount = savedSimulationCount ?? defaultSimulationCount;
   useEffect(() => {
     setSimulationCountInput(String(simulationCount));
   }, [simulationCount]);
-  const statsContextKey = useMemo(() => `${statsScope}:${activeStatsEntryId ?? ''}:${JSON.stringify(selectedEntries)}`, [activeStatsEntryId, selectedEntries, statsScope]);
-  const analyticalStats = useMemo(() => calculateGachaHistoryStats(selectedEntries, bannersById, 0), [selectedEntries, bannersById]);
-  const analyticalPerBannerStats = useMemo(() => (statsScope === 'all' ? calculateGachaHistoryStatsByBanner(entries, bannersById, 0) : []), [bannersById, entries, statsScope]);
+  const statsContextKey = useMemo(() => `${statsScope}:${activeStatsEntryId ?? ''}:${JSON.stringify(goalEntries)}`, [activeStatsEntryId, goalEntries, statsScope]);
+  // These two are exact distributions, so they need no simulation.
+  const threeStarStats = useMemo(() => calculateGachaHistoryStats(threeStarEntries, bannersById, 0), [bannersById, threeStarEntries]);
+  const threeStarPerBanner = useMemo(() => calculateGachaHistoryStatsByBanner(threeStarEntries, bannersById, 0), [bannersById, threeStarEntries]);
+  const halfPityStats = useMemo(() => calculateGachaHistoryStats(halfPityEntries, bannersById, 0), [bannersById, halfPityEntries]);
+  const halfPityPerBanner = useMemo(() => calculateGachaHistoryStatsByBanner(halfPityEntries, bannersById, 0), [bannersById, halfPityEntries]);
+  // A small run on the spot, so the goal charts stay drawn while the banner range is dragged and the worker has not answered yet.
+  const instantSimulationCount = tab === 'stats' ? INSTANT_SIMULATION_COUNT : 0;
+  const instantGoalStats = useMemo(() => calculateGachaHistoryStats(goalEntries, bannersById, instantSimulationCount), [bannersById, goalEntries, instantSimulationCount]);
+  const instantGoalPerBanner = useMemo(
+    () => (statsScope === 'all' ? calculateGachaHistoryStatsByBanner(goalEntries, bannersById, instantSimulationCount) : []),
+    [bannersById, goalEntries, instantSimulationCount, statsScope],
+  );
   const { completedStatsForContext, isStatsCalculating, statsSimulationErrorKey, statsSimulationProgress, startStatsSimulation } = useGachaStatsSimulation({
     tab,
     statsContextKey,
-    selectedEntries,
+    selectedEntries: goalEntries,
     bannersById,
     statsScope,
     simulationCountInput,
@@ -152,8 +199,8 @@ export default function MyGachaHistoryPage() {
     setSimulationCount: (count) => setSimulationCount(count === defaultSimulationCount ? undefined : count),
     createWorker: createStatsWorker,
   });
-  const stats = completedStatsForContext?.stats ?? analyticalStats;
-  const perBannerStats = completedStatsForContext?.perBannerStats ?? analyticalPerBannerStats;
+  const goalStats = completedStatsForContext?.stats ?? instantGoalStats;
+  const goalPerBanner = completedStatsForContext?.perBannerStats ?? instantGoalPerBanner;
 
   const overview = useMemo(() => {
     const results = entries.flatMap((entry) => entry.results);
@@ -178,38 +225,40 @@ export default function MyGachaHistoryPage() {
   const roster = useMemo(() => Object.values(students).filter((student) => student.StarGrade === 3), [students]);
   const studentNames = useMemo(() => new Map(roster.map((student) => [student.Id, student.Name])), [roster]);
   const studentAliases = useMemo(() => new Map(roster.map((student) => [student.Id, student.SearchTags])), [roster]);
-  const createLuckRangePoints = (selectSummary: (bannerStats: GachaHistoryStats) => DistributionSummary | null): LuckRangePoint[] =>
-    perBannerStats.flatMap(({ bannerId, stats: bannerStats }) => {
+  /** " · goal met at pull N", or nothing when the goal was met on the last pull. */
+  const goalPullsSuffix = (entry: GachaHistoryEntry): string =>
+    entry.goalPullCount !== undefined && entry.goalPullCount < entry.pullCount ? ` · ${t('gacha.records.goalPulls', { count: entry.goalPullCount.toLocaleString() })}` : '';
+  // Plain text for tooltips: the <1> tags only mark the part the records list highlights.
+  const entryMetaText = (entry: GachaHistoryEntry): string => t('gacha.records.entryMeta', getEntryMetaValues(entry)).replace(/<\/?1>/g, '') + goalPullsSuffix(entry);
+  /** Students that stand for a banner: up to three recorded targets, or its first pickup without any. */
+  const bannerStudents = (banner: HistoryBanner): BannerStudent[] => {
+    const results = entries.filter((entry) => entry.bannerId === banner.historyId).flatMap((entry) => entry.results);
+    const targetIds = [...new Set(results.filter((result) => result.countTowardGoal).map((result) => result.studentId))].slice(0, 3);
+    const studentIds = targetIds.length > 0 ? targetIds : banner.pickupStudents.slice(0, 1).map((student) => student.id);
+    return studentIds.map((id) => ({ id, name: studentNames.get(id) ?? t('gacha.form.unknownStudent', { id }) }));
+  };
+  const createLuckRangePoints = (perBanner: BannerGachaHistoryStats[], selectSummary: (bannerStats: GachaHistoryStats) => DistributionSummary | null): LuckRangePoint[] =>
+    perBanner.flatMap(({ bannerId, stats: bannerStats }) => {
       const banner = bannersById.get(bannerId);
       const summary = selectSummary(bannerStats);
       if (!banner || !summary) return [];
-      const targetStudentIds = [
-        ...new Set(
-          entries
-            .filter((entry) => entry.bannerId === bannerId)
-            .flatMap((entry) => entry.results)
-            .filter((result) => result.countTowardGoal)
-            .map((result) => result.studentId),
-        ),
-      ].slice(0, 3);
-      const representativeStudentIds = targetStudentIds.length > 0 ? targetStudentIds : banner.pickupStudents.slice(0, 1).map((student) => student.id);
       return [
         {
           id: bannerId,
           label: `${SERVER_LABEL[banner.server]} · ${bannerLabel(banner, studentNames, day)}`,
-          date: banner.startTime.slice(0, 10),
-          students: representativeStudentIds.map((studentId) => ({
-            id: studentId,
-            name: studentNames.get(studentId) ?? t('gacha.form.unknownStudent', { id: studentId }),
-          })),
+          students: bannerStudents(banner),
+          records: historyEntries
+            .filter((entry) => entry.bannerId === bannerId)
+            .reverse()
+            .map((entry) => ({ id: entry.id, text: entryMetaText(entry) })),
           min: summary.topPercentMin,
           max: summary.topPercentMax,
         },
       ];
     });
-  const threeStarLuckPoints = createLuckRangePoints((bannerStats) => bannerStats.threeStar);
-  const goalLuckPoints = createLuckRangePoints((bannerStats) => bannerStats.goals);
-  const halfPityLuckPoints = createLuckRangePoints((bannerStats) => bannerStats.halfPity);
+  const threeStarLuckPoints = createLuckRangePoints(threeStarPerBanner, (bannerStats) => bannerStats.threeStar);
+  const goalLuckPoints = createLuckRangePoints(goalPerBanner, (bannerStats) => bannerStats.goals);
+  const halfPityLuckPoints = createLuckRangePoints(halfPityPerBanner, (bannerStats) => bannerStats.halfPity);
   const availableResultStudents = useMemo(() => {
     if (!activeBanner) return {};
     const poolStudents: SimulationStudent[] = roster.map((student) => ({
@@ -374,6 +423,12 @@ export default function MyGachaHistoryPage() {
     setMessage(null);
   };
 
+  const closeForm = () => {
+    setForm(null);
+    setEditingId(null);
+  };
+  useDialogKeys(form !== null, closeForm);
+
   const processImportFile = async (file: File) => {
     try {
       const parsed: unknown = JSON.parse(await file.text());
@@ -388,9 +443,11 @@ export default function MyGachaHistoryPage() {
   };
 
   const importFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.currentTarget.files?.[0];
+    // React clears currentTarget once the handler awaits, so keep the input itself.
+    const input = event.currentTarget;
+    const file = input.files?.[0];
     if (file) await processImportFile(file);
-    event.currentTarget.value = '';
+    input.value = '';
   };
 
   const requestedSimulationCount = Number(simulationCountInput);
@@ -398,13 +455,23 @@ export default function MyGachaHistoryPage() {
   const showManualSimulationButton = isSimulationCountValid && requestedSimulationCount >= AUTO_RUN_BELOW_SIMULATION_COUNT;
   const showStatsSimulationError = statsSimulationErrorKey === `${statsContextKey}:${requestedSimulationCount}`;
 
+  const rangeControl = ({ banners, range, setRange }: ReturnType<typeof useStatsBannerRange<HistoryBanner>>) =>
+    statsScope === 'all' && (
+      <IndexRangeSlider
+        length={banners.length}
+        range={range}
+        onChange={setRange}
+        formatLabel={(index) => banners[index] && <BannerRangeLabel date={day(banners[index].startTime)} students={bannerStudents(banners[index])} />}
+        minVisible={1}
+      />
+    );
+
   return (
     <div className="space-y-5 px-3 py-4 sm:px-4 xl:px-0">
       <PageHeader title={title} description={description} />
       <div className="flex flex-wrap gap-2">
         <input ref={importRef} type="file" accept="application/json,.json" className="hidden" onChange={(event) => void importFile(event)} />
-        <button
-          type="button"
+        <Button
           onClick={() => importRef.current?.click()}
           onDragOver={(event) => {
             event.preventDefault();
@@ -417,60 +484,53 @@ export default function MyGachaHistoryPage() {
             const file = event.dataTransfer.files?.[0];
             if (file) void processImportFile(file);
           }}
-          className={`inline-flex items-center gap-2 rounded border px-3 py-2 text-sm font-semibold transition-colors ${
-            isDragActive
-              ? 'border-blue-400 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-900/20 dark:text-blue-300'
-              : 'border-neutral-300 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800'
-          }`}
+          variant={isDragActive ? 'primary' : 'secondary'}
+          size="md"
           aria-label={t('raids.action.import')}
           title={t('raids.action.import')}
         >
           <HiOutlineArrowUpTray className="h-4 w-4" />
           <span className="hidden sm:inline">{t('raids.action.import')}</span>
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
           onClick={() =>
             downloadFile(
               JSON.stringify({ entries, version: GACHA_HISTORY_EXPORT_VERSION, timestamp: new Date().toISOString() }, null, 2),
               `BA_GachaHistory_${new Date().toISOString().slice(0, 10)}.json`,
             )
           }
-          className="inline-flex items-center gap-2 rounded border border-neutral-300 px-3 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+          size="md"
           aria-label={t('raids.action.export')}
           title={t('raids.action.export')}
         >
           <HiOutlineArrowDownTray className="h-4 w-4" />
           <span className="hidden sm:inline">{t('raids.action.export')}</span>
-        </button>
+        </Button>
         <HistoryExternalEditPromptButton kind="gacha" />
-        <button
-          type="button"
+        <Button
           onClick={() => {
             setMessage(null);
             setEditingId(null);
             setForm(createForm(defaultHistoryServer));
           }}
-          className="inline-flex items-center gap-2 rounded bg-ba-btn-blue px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-ba-btn-blue-dark"
+          variant="primary"
+          size="md"
         >
           <HiOutlinePlus className="h-4 w-4" />
           {t('raids.action.addRecord')}
-        </button>
+        </Button>
       </div>
       {message && !form && <div className="rounded border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/20 dark:text-blue-300">{message}</div>}
 
-      <div className="flex border-b border-neutral-200 dark:border-neutral-800">
-        {(['records', 'stats', 'studentStats'] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => setTab(value)}
-            className={`border-b-2 px-4 py-3 text-sm font-semibold ${tab === value ? 'border-neutral-950 text-neutral-950 dark:border-neutral-50 dark:text-neutral-50' : 'border-transparent text-neutral-500 dark:text-neutral-400'}`}
-          >
-            {value === 'records' ? t('raids.tabs.records') : value === 'stats' ? t('raids.tabs.stats') : t('gacha.tabs.studentStats')}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        options={[
+          { value: 'records', label: t('raids.tabs.records') },
+          { value: 'stats', label: t('raids.tabs.stats') },
+          { value: 'studentStats', label: t('gacha.tabs.studentStats') },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{t('gacha.summary.heading')}</h2>
@@ -510,14 +570,10 @@ export default function MyGachaHistoryPage() {
         <div className="space-y-3">
           {entries.length > 0 && (
             <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setRecordsSortAscending((current) => !current)}
-                className="inline-flex items-center gap-1.5 rounded border border-neutral-300 px-2.5 py-1.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
-              >
+              <Button onClick={() => setRecordsSortAscending((current) => !current)}>
                 <HiOutlineArrowsUpDown className="h-3.5 w-3.5" />
                 {recordsSortAscending ? t('raids.filters.sortByDateDesc') : t('raids.filters.sortByDateAsc')}
-              </button>
+              </Button>
             </div>
           )}
           {entries.length === 0 ? (
@@ -525,7 +581,7 @@ export default function MyGachaHistoryPage() {
           ) : (
             recordsListEntries.map((entry) => {
               const banner = bannersById.get(entry.bannerId);
-              const goalStudentIds = new Set(entry.results.filter((result) => result.countTowardGoal).map((result) => result.studentId));
+              const goalStudentIds = getGoalStudentIds(entry);
               return (
                 <div key={entry.id} className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-200 py-3 dark:border-neutral-800">
                   <div className="min-w-0">
@@ -556,15 +612,10 @@ export default function MyGachaHistoryPage() {
                       <Trans
                         i18nKey="gacha.records.entryMeta"
                         ns="mypage"
-                        values={{
-                          date: entry.date,
-                          pulls: entry.pullCount.toLocaleString(),
-                          threeStar: entry.results.length,
-                          goal: goalStudentIds.size,
-                        }}
+                        values={getEntryMetaValues(entry)}
                         components={{ 1: <span className={entry.pullCount >= 200 ? 'font-semibold text-blue-600 dark:text-blue-400' : undefined} /> }}
                       />
-                      {entry.goalPullCount !== undefined && entry.goalPullCount < entry.pullCount && ` · ${t('gacha.records.goalPulls', { count: entry.goalPullCount.toLocaleString() })}`}
+                      {goalPullsSuffix(entry)}
                     </div>
                     {entry.results.length > 0 && (
                       <div className="mt-2 flex flex-wrap items-center gap-1">
@@ -578,25 +629,19 @@ export default function MyGachaHistoryPage() {
                     {entry.notes && <div className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">{entry.notes}</div>}
                   </div>
                   <div className="flex gap-2">
-                    <button
-                      type="button"
+                    <Button
                       onClick={() => {
                         setMessage(null);
                         setEditingId(entry.id);
                         setForm(createForm(entry.server, entry));
                       }}
-                      className="rounded border border-neutral-300 px-3 py-1.5 text-sm dark:border-neutral-700"
+                      size="md"
                     >
                       {t('gacha.records.edit')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteEntry(entry.id)}
-                      aria-label={t('raids.action.deleteRecord')}
-                      className="rounded border border-red-200 p-1.5 text-red-600 dark:border-red-900/60 dark:text-red-300"
-                    >
+                    </Button>
+                    <IconButton onClick={() => deleteEntry(entry.id)} label={t('raids.action.deleteRecord')} variant="danger">
                       <HiOutlineTrash className="h-4 w-4" />
-                    </button>
+                    </IconButton>
                   </div>
                 </div>
               );
@@ -607,22 +652,14 @@ export default function MyGachaHistoryPage() {
         <div className="space-y-7">
           <div className="border-b border-neutral-200 pb-4 dark:border-neutral-800">
             <div className="mb-2 text-sm font-semibold text-neutral-900 dark:text-neutral-100">{t('gacha.stats.scopeHeading')}</div>
-            <div className="inline-flex rounded border border-neutral-300 p-1 dark:border-neutral-700">
-              <button
-                type="button"
-                onClick={() => setStatsScope('all')}
-                className={`rounded px-3 py-2 text-sm font-semibold ${statsScope === 'all' ? 'bg-ba-btn-blue text-neutral-950' : 'text-neutral-600 dark:text-neutral-300'}`}
-              >
-                {t('gacha.stats.scopeAll')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setStatsScope('banner')}
-                className={`rounded px-3 py-2 text-sm font-semibold ${statsScope === 'banner' ? 'bg-ba-btn-blue text-neutral-950' : 'text-neutral-600 dark:text-neutral-300'}`}
-              >
-                {t('gacha.stats.scopeBanner')}
-              </button>
-            </div>
+            <SegmentedToggle
+              options={[
+                { value: 'all', label: t('gacha.stats.scopeAll') },
+                { value: 'banner', label: t('gacha.stats.scopeBanner') },
+              ]}
+              value={statsScope}
+              onChange={setStatsScope}
+            />
             {statsScope === 'banner' && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {historyEntries.map((entry) => {
@@ -663,24 +700,28 @@ export default function MyGachaHistoryPage() {
           </div>
           <DistributionChart
             title={t('gacha.stats.threeStarTitle')}
-            subtitle={t('gacha.stats.threeStarSubtitle', { pulls: stats.eligiblePulls.toLocaleString() })}
+            subtitle={t('gacha.stats.threeStarSubtitle', { pulls: threeStarStats.eligiblePulls.toLocaleString() })}
             description={t('gacha.stats.threeStarDescription')}
             valueUnit={t('planner:affectionTab.units.students')}
-            summary={stats.threeStar}
+            summary={threeStarStats.threeStar}
+            rangeControl={rangeControl(threeStarRange)}
           />
-          {statsScope === 'all' && <BannerLuckRangeChart title={`${t('gacha.stats.threeStarTitle')} · ${t('gacha.stats.byBanner')}`} points={threeStarLuckPoints} />}
+          {statsScope === 'all' && (
+            <BannerLuckRangeChart title={`${t('gacha.stats.threeStarTitle')} · ${t('gacha.stats.byBanner')}`} points={threeStarLuckPoints} rangeControl={rangeControl(threeStarRange)} />
+          )}
           <div className="space-y-3">
             <DistributionChart
               title={t('gacha.stats.goalTicketsTitle')}
-              subtitle={t('gacha.stats.goalTicketsSubtitle', { n: stats.goalCount })}
+              subtitle={t('gacha.stats.goalTicketsSubtitle', { n: goalStats.goalCount })}
               description={t('gacha.stats.goalTicketsDescription')}
-              valueUnit={t('planner:gacha.income.unit_sheets')}
-              summary={stats.goals}
+              valueUnit={t('common:times')}
+              summary={goalStats.goals}
+              rangeControl={rangeControl(goalRange)}
               lowerIsBetter
             />
             <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
               <label htmlFor="gacha-history-simulation-count">{t('planner:cardShop.simulationCount')}</label>
-              <CustomNumberInput
+              <PlainNumberInput
                 id="gacha-history-simulation-count"
                 value={simulationCountInput === '' ? null : Number(simulationCountInput)}
                 onChange={(value) => setSimulationCountInput(value === null ? '' : String(value))}
@@ -693,14 +734,9 @@ export default function MyGachaHistoryPage() {
                 aria-label={t('planner:cardShop.simulationCount')}
               />
               {showManualSimulationButton && (
-                <button
-                  type="button"
-                  onClick={() => startStatsSimulation(requestedSimulationCount)}
-                  disabled={isStatsCalculating}
-                  className="rounded bg-ba-btn-blue px-3 py-1 font-semibold text-neutral-900 hover:bg-ba-btn-blue-dark disabled:cursor-wait disabled:opacity-60"
-                >
+                <Button onClick={() => startStatsSimulation(requestedSimulationCount)} disabled={isStatsCalculating} variant="primary">
                   {isStatsCalculating ? t_planner('button.simRunning') : t('ui:run')}
-                </button>
+                </Button>
               )}
               {isStatsCalculating && (
                 <span role="status" aria-live="polite" className="font-medium text-blue-600 dark:text-blue-400">
@@ -710,16 +746,21 @@ export default function MyGachaHistoryPage() {
               )}
               {showStatsSimulationError && <span className="font-medium text-red-600 dark:text-red-400">{t('planner:gacha.result.alert_error')}</span>}
             </div>
-            {statsScope === 'all' && <BannerLuckRangeChart title={`${t('gacha.stats.goalTicketsTitle')} · ${t('gacha.stats.byBanner')}`} points={goalLuckPoints} />}
+            {statsScope === 'all' && (
+              <BannerLuckRangeChart title={`${t('gacha.stats.goalTicketsTitle')} · ${t('gacha.stats.byBanner')}`} points={goalLuckPoints} rangeControl={rangeControl(goalRange)} />
+            )}
           </div>
           <DistributionChart
             title={t('gacha.stats.halfPityTitle')}
-            subtitle={t('gacha.stats.halfPitySubtitle', { hit: stats.halfPityPickupCount, total: stats.halfPityCount })}
+            subtitle={t('gacha.stats.halfPitySubtitle', { hit: halfPityStats.halfPityPickupCount, total: halfPityStats.halfPityCount })}
             description={t('gacha.stats.halfPityDescription')}
             valueUnit={t('common:times')}
-            summary={stats.halfPity}
+            summary={halfPityStats.halfPity}
+            rangeControl={rangeControl(halfPityRange)}
           />
-          {statsScope === 'all' && <BannerLuckRangeChart title={`${t('gacha.stats.halfPityTitle')} · ${t('gacha.stats.byBanner')}`} points={halfPityLuckPoints} />}
+          {statsScope === 'all' && (
+            <BannerLuckRangeChart title={`${t('gacha.stats.halfPityTitle')} · ${t('gacha.stats.byBanner')}`} points={halfPityLuckPoints} rangeControl={rangeControl(halfPityRange)} />
+          )}
         </div>
       ) : (
         <section className="space-y-4">
@@ -727,19 +768,14 @@ export default function MyGachaHistoryPage() {
             <h2 className="text-base font-semibold text-neutral-950 dark:text-neutral-50">{t('gacha.studentStats.mostRecruited')}</h2>
             <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{t('gacha.studentStats.recordedThreeStarNote')}</p>
           </div>
-          <div className="inline-flex rounded border border-neutral-300 p-1 dark:border-neutral-700">
-            {(['all', 'normal'] as const).map((scope) => (
-              <button
-                key={scope}
-                type="button"
-                aria-pressed={studentRecruitmentScope === scope}
-                onClick={() => setStudentRecruitmentScope(scope)}
-                className={`rounded px-3 py-2 text-sm font-semibold ${studentRecruitmentScope === scope ? 'bg-ba-btn-blue text-neutral-950' : 'text-neutral-600 dark:text-neutral-300'}`}
-              >
-                {scope === 'all' ? t('gacha.studentStats.allAcquisitions') : t('gacha.studentStats.excludePityExchange')}
-              </button>
-            ))}
-          </div>
+          <SegmentedToggle
+            options={[
+              { value: 'all', label: t('gacha.studentStats.allAcquisitions') },
+              { value: 'normal', label: t('gacha.studentStats.excludePityExchange') },
+            ]}
+            value={studentRecruitmentScope}
+            onChange={setStudentRecruitmentScope}
+          />
           <div className="border-y border-neutral-200 dark:border-neutral-800">
             {topRecruitedStudentGroups.length === 0 ? (
               <p className="py-5 text-sm text-neutral-500 dark:text-neutral-400">{t('raids.stats.noData')}</p>
@@ -785,35 +821,21 @@ export default function MyGachaHistoryPage() {
               <h2 className="min-w-0 truncate text-lg font-semibold text-neutral-950 dark:text-neutral-50" title={editingId ? t('gacha.form.editTitle') : t('gacha.form.addTitle')}>
                 {editingId ? t('gacha.form.editTitle') : t('gacha.form.addTitle')}
               </h2>
-              <button
-                type="button"
-                onClick={() => {
-                  setForm(null);
-                  setEditingId(null);
-                }}
-                className="text-sm text-neutral-600 dark:text-neutral-300"
-              >
+              <button type="button" onClick={closeForm} className="text-sm text-neutral-600 dark:text-neutral-300">
                 {t('ui:close')}
               </button>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <div className="mb-2 text-sm font-medium">{t('ui:server')}</div>
-                <div className="inline-flex rounded border border-neutral-300 p-1 dark:border-neutral-700">
-                  {(['GL', 'JP'] as const).map((server) => (
-                    <button
-                      key={server}
-                      type="button"
-                      onClick={() => {
-                        setBannerQuery('');
-                        setForm((current) => (current ? { ...current, server, bannerId: '', results: [] } : current));
-                      }}
-                      className={`rounded px-4 py-2 text-sm font-semibold ${form.server === server ? 'bg-ba-btn-blue text-neutral-950' : 'text-neutral-600 dark:text-neutral-300'}`}
-                    >
-                      {SERVER_LABEL[server]}
-                    </button>
-                  ))}
-                </div>
+                <SegmentedToggle
+                  options={(['GL', 'JP'] as const).map((server) => ({ value: server, label: SERVER_LABEL[server] }))}
+                  value={form.server}
+                  onChange={(server) => {
+                    setBannerQuery('');
+                    setForm((current) => (current ? { ...current, server, bannerId: '', results: [] } : current));
+                  }}
+                />
               </div>
               <div className="sm:col-span-2 border-y border-neutral-200 py-4 dark:border-neutral-800">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -945,14 +967,10 @@ export default function MyGachaHistoryPage() {
                 <div className="mb-2 flex items-center justify-between">
                   <h3 className="font-semibold">{t('gacha.form.resultsHeading')}</h3>
                   {form.results.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setResultsReversed((current) => !current)}
-                      className="inline-flex items-center gap-1.5 rounded border border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
-                    >
+                    <Button onClick={() => setResultsReversed((current) => !current)}>
                       <HiOutlineArrowsUpDown className="h-3.5 w-3.5" />
                       {resultsReversed ? t('planner:equipment.sortOrderAsc') : t('planner:equipment.sortOrderDesc')}
-                    </button>
+                    </Button>
                   )}
                 </div>
                 {activeBanner ? (
@@ -1007,25 +1025,20 @@ export default function MyGachaHistoryPage() {
                         />
                         {t('ui:target')}
                       </label>
-                      <select
-                        value={result.source}
-                        onChange={(event) => updateResult(result.id, { source: event.currentTarget.value as GachaResultSource })}
-                        className="rounded border border-neutral-300 bg-white px-2 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-950"
-                      >
+                      <Select value={result.source} onChange={(event) => updateResult(result.id, { source: event.currentTarget.value as GachaResultSource })} size="md">
                         {(activeBanner?.useChargeSystem ? (['normal', 'half_pity', 'hard_pity'] as const) : (['normal', 'point_exchange'] as const)).map((source) => (
                           <option key={source} value={source}>
                             {t(SOURCE_LABEL_KEY[source])}
                           </option>
                         ))}
-                      </select>
-                      <button
-                        type="button"
+                      </Select>
+                      <IconButton
                         onClick={() => setForm((current) => (current ? { ...current, results: current.results.filter((item) => item.id !== result.id) } : current))}
-                        aria-label={t('gacha.form.deleteResult')}
-                        className="text-red-600 dark:text-red-300"
+                        label={t('gacha.form.deleteResult')}
+                        variant="danger"
                       >
                         <HiOutlineTrash className="h-4 w-4" />
-                      </button>
+                      </IconButton>
                     </div>
                   );
                 })}
@@ -1044,13 +1057,9 @@ export default function MyGachaHistoryPage() {
             </label>
             <div className="mt-5 flex flex-wrap items-center gap-2">
               {editingId && (
-                <button
-                  type="button"
-                  onClick={deleteEditingEntry}
-                  className="min-h-11 rounded border border-red-300 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-950/20 sm:min-h-0"
-                >
+                <Button onClick={deleteEditingEntry} variant="danger" size="md">
                   {t('raids.action.deleteRecord')}
-                </button>
+                </Button>
               )}
               {message && (
                 <p role="alert" className="text-sm text-red-600 dark:text-red-300">
@@ -1058,19 +1067,12 @@ export default function MyGachaHistoryPage() {
                 </p>
               )}
               <div className="ml-auto flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setForm(null);
-                    setEditingId(null);
-                  }}
-                  className="min-h-11 rounded border border-neutral-300 px-4 py-2 text-sm dark:border-neutral-700 sm:min-h-0"
-                >
+                <Button onClick={closeForm} size="md" className="max-sm:min-h-11">
                   {t('ui:cancel')}
-                </button>
-                <button type="button" onClick={save} className="min-h-11 rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:bg-blue-500 sm:min-h-0">
+                </Button>
+                <Button onClick={save} variant="primary" size="md" className="max-sm:min-h-11">
                   {t('ui:save')}
-                </button>
+                </Button>
               </div>
             </div>
           </div>

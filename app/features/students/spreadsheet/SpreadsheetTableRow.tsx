@@ -1,20 +1,25 @@
 import { memo, useCallback, type ReactNode } from 'react';
 import type { GrowthPlan } from '~/store/planner/useGlobalStore';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { affectionExpToNextLevel } from '~/data/growthData';
 import { NumInput, EquipmentInput, GearInput } from './SpreadsheetInputCells';
 import type { Row } from './spreadsheetSort';
 import { useTranslation } from 'react-i18next';
 import { CombatStylePortrait } from '~/components/student/CombatStylePortrait';
+import { ENGRAVE_EX_LIMIT_BREAK } from '~/data/engraveData';
+import { engraveMaxOf, exMaxLevelOf, lacksExLimitBreak } from '~/utils/student/engrave';
 import { isUnrecruited } from '~/utils/student/recruitState';
 import { useCurrentLockStore } from '~/store/planner/useCurrentLockStore';
 import { StarRating } from '~/components/student/StarRating';
 import { HiChevronDown } from 'react-icons/hi2';
 import { columnGroupCellClasses, shownColumnSpan } from './columnGroups';
+import { MAX_POTENTIAL, POTENTIAL_STATS } from './statPath';
 import { useTableColumnsStore } from './useTableColumnsStore';
 
 const SKILLS = ['ex', 'normal', 'passive', 'sub'] as const;
-const SKILL_MAX: Record<(typeof SKILLS)[number], number> = { ex: 5, normal: 10, passive: 10, sub: 10 };
+const skillMax = (skill: (typeof SKILLS)[number], studentId: number | null) => (skill === 'ex' ? exMaxLevelOf(studentId) : 10);
+
+const WARNING_CELL = 'bg-amber-100 dark:bg-amber-900/40';
 
 interface SpreadsheetTableRowProps {
   row: Row;
@@ -27,7 +32,7 @@ interface SpreadsheetTableRowProps {
   handleStarUw: (uuid: string, section: 'current' | 'target', idx: number) => void;
   handleEquip: (uuid: string, section: 'current' | 'target', idx: number, val: number, equip: [number, number, number]) => void;
   screenWidth: number;
-  hClass: { td: string; inp: string; sel: string; L: { add: number; sel: number; icon: number; name: number; school: number } };
+  hClass: { td: string; inp: string; inpNarrow: string; sel: string; L: { add: number; sel: number; icon: number; name: number; school: number } };
 }
 
 type StarUwOption = SpreadsheetTableRowProps['starUwOptions'][number];
@@ -82,7 +87,7 @@ function SpreadsheetTableRowComponent({
   handleStarUw,
   handleEquip,
   screenWidth,
-  hClass: { td, inp, sel, L },
+  hClass: { td, inp, inpNarrow, sel, L },
 }: SpreadsheetTableRowProps) {
   // console.log('SpreadsheetTableRowComponent',SpreadsheetTableRowComponent)
   const isAdded = plan !== null;
@@ -295,10 +300,11 @@ function SpreadsheetTableRowComponent({
                 field={s}
                 value={plan.current[s]}
                 min={1}
-                max={SKILL_MAX[s]}
+                max={skillMax(s, plan.studentId)}
                 disabled={readOnly}
                 updatePlan={updatePlan}
-                td={groupTd.skillsCurrent}
+                td={`${groupTd.skillsCurrent} ${s === 'ex' && lacksExLimitBreak(plan.current) ? WARNING_CELL : ''}`}
+                title={s === 'ex' && lacksExLimitBreak(plan.current) ? tPlanner('skillsTab.exLimitBreakCurrent', { level: ENGRAVE_EX_LIMIT_BREAK }) : undefined}
                 inp={inp}
                 cellId={cellId(`current-${s}`)}
               />
@@ -313,9 +319,10 @@ function SpreadsheetTableRowComponent({
               field={s}
               value={plan.target[s]}
               min={1}
-              max={SKILL_MAX[s]}
+              max={skillMax(s, plan.studentId)}
               updatePlan={updatePlan}
-              td={groupTd.skillsTarget}
+              td={`${groupTd.skillsTarget} ${s === 'ex' && lacksExLimitBreak(plan.target) ? WARNING_CELL : ''}`}
+              title={s === 'ex' && lacksExLimitBreak(plan.target) ? tPlanner('skillsTab.exLimitBreakTarget', { level: ENGRAVE_EX_LIMIT_BREAK }) : undefined}
               inp={inp}
               cellId={cellId(`target-${s}`)}
             />
@@ -369,6 +376,55 @@ function SpreadsheetTableRowComponent({
               <span className="text-neutral-300 dark:text-neutral-600">-</span>
             </td>
           )}
+          {/* potential */}
+          {(['current', 'target'] as const).map((section) => {
+            const className = section === 'current' ? groupTd.potentialCurrent : groupTd.potentialTarget;
+            return POTENTIAL_STATS.map((stat) => {
+              const field = `potential.${stat}`;
+              const key = `${section}-potential-${stat}`;
+              return locked && section === 'current' ? (
+                dash(className, key, key)
+              ) : (
+                <NumInput
+                  key={key}
+                  plan={plan}
+                  section={section}
+                  field={field}
+                  value={plan[section].potential[stat]}
+                  min={0}
+                  max={MAX_POTENTIAL}
+                  disabled={section === 'current' && readOnly}
+                  updatePlan={updatePlan}
+                  td={className}
+                  inp={inpNarrow}
+                  cellId={cellId(key)}
+                />
+              );
+            });
+          })}
+          {/* engrave */}
+          {(['current', 'target'] as const).map((section) => {
+            const className = section === 'current' ? groupTd.engraveCurrent : groupTd.engraveTarget;
+            const key = `${section}-engrave`;
+            return locked && section === 'current' ? (
+              dash(className, key, key)
+            ) : (
+              <NumInput
+                key={key}
+                plan={plan}
+                section={section}
+                field="engrave"
+                value={plan[section].engrave ?? 0}
+                min={0}
+                max={engraveMaxOf(plan.studentId)}
+                disabled={section === 'current' && readOnly}
+                updatePlan={updatePlan}
+                td={className}
+                inp={inpNarrow}
+                cellId={cellId(key)}
+              />
+            );
+          })}
           {/* etc */}
 
           <td className={groupTd.etc}>
@@ -393,7 +449,7 @@ function SpreadsheetTableRowComponent({
 
           <td className={groupTd.etc}>
             {plan.useEligmaForStar && (
-              <CustomNumberInput
+              <PlainNumberInput
                 value={plan.eligmaInfo?.price ?? null}
                 min={0}
                 max={5}
@@ -407,7 +463,7 @@ function SpreadsheetTableRowComponent({
 
           <td className={groupTd.etc}>
             {plan.useEligmaForStar && (
-              <CustomNumberInput
+              <PlainNumberInput
                 value={plan.eligmaInfo?.stock ?? null}
                 min={0}
                 max={20}

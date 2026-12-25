@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { ChangeEvent, ReactNode } from 'react';
 
-const FIELD_CLS = 'h-7 rounded border border-neutral-300 bg-white px-2 text-xs dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100';
+const FIELD_CLS = 'h-7 rounded-control border border-neutral-300 bg-white px-2 text-xs dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100';
 
 export function isHttpUrl(value: string | undefined): boolean {
   return value !== undefined && /^https?:\/\/\S+$/i.test(value);

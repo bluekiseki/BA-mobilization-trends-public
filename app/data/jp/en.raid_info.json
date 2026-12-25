@@ -91,7 +91,7 @@
   },
   {
     "Id": "R52",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "ArmorTypes": ["LightArmor"],
     "Date": "2023-05-17",
@@ -221,7 +221,7 @@
   },
   {
     "Id": "E3",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "Type": "LightArmor",
     "Date": "2023-10-18",
@@ -231,7 +231,7 @@
   },
   {
     "Id": "E3",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "Type": "HeavyArmor",
     "Date": "2023-10-18",
@@ -241,7 +241,7 @@
   },
   {
     "Id": "E3",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "Type": "Unarmed",
     "Date": "2023-10-18",
@@ -381,7 +381,7 @@
   },
   {
     "Id": "E7",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "Type": "LightArmor",
     "Date": "2024-02-14",
@@ -391,7 +391,7 @@
   },
   {
     "Id": "E7",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "Type": "HeavyArmor",
     "Date": "2024-02-14",
@@ -401,7 +401,7 @@
   },
   {
     "Id": "E7",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "Type": "Unarmed",
     "Date": "2024-02-14",
@@ -691,7 +691,7 @@
   },
   {
     "Id": "R70",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Street",
     "ArmorTypes": ["LightArmor"],
     "Date": "2024-10-02",
@@ -812,7 +812,7 @@
   },
   {
     "Id": "E18",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Street",
     "Type": "LightArmor",
     "Date": "2025-01-15",
@@ -822,7 +822,7 @@
   },
   {
     "Id": "E18",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Street",
     "Type": "HeavyArmor",
     "Date": "2025-01-15",
@@ -832,7 +832,7 @@
   },
   {
     "Id": "E18",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Street",
     "Type": "Unarmed",
     "Date": "2025-01-15",
@@ -1052,7 +1052,7 @@
   },
   {
     "Id": "E24",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "Type": "LightArmor",
     "Date": "2025-07-16",
@@ -1062,7 +1062,7 @@
   },
   {
     "Id": "E24",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "Type": "Unarmed",
     "Date": "2025-07-16",
@@ -1072,7 +1072,7 @@
   },
   {
     "Id": "E24",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Outdoor",
     "Type": "ElasticArmor",
     "Date": "2025-07-16",
@@ -1252,7 +1252,7 @@
   },
   {
     "Id": "E29",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Street",
     "Type": "LightArmor",
     "Date": "2025-12-10",
@@ -1262,7 +1262,7 @@
   },
   {
     "Id": "E29",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Street",
     "Type": "HeavyArmor",
     "Date": "2025-12-10",
@@ -1272,7 +1272,7 @@
   },
   {
     "Id": "E29",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Street",
     "Type": "Unarmed",
     "Date": "2025-12-10",
@@ -1402,7 +1402,7 @@
   },
   {
     "Id": "R88",
-    "Boss": "KAITEN",
+    "Boss": "KAITEN FX Mk.0",
     "Location": "Street",
     "ArmorTypes": ["LightArmor"],
     "Date": "2026-04-29",
@@ -1689,5 +1689,35 @@
     "Alias": "I.HOD",
     "MaxLv": 90,
     "Cnt": { "All": 258303, "Lunatic": 13553, "Torment": 25574, "Insane": 69746, "Extreme": 78436, "Hardcore": 48258, "Veryhard": 9330, "Hard": 10413, "Normal": 2993 }
+  },
+  {
+    "Id": "E40",
+    "Boss": "KAITEN FX Mk.0",
+    "Location": "Street",
+    "Type": "LightArmor",
+    "Date": "2026-12-16",
+    "Alias": "S.KAITEN",
+    "MaxLv": 90,
+    "Cnt": { "All": 219764, "Torment": 29750, "Insane": 62796, "Extreme": 76757, "Hardcore": 40928, "Veryhard": 5216, "Hard": 2077, "Normal": 2240 }
+  },
+  {
+    "Id": "E40",
+    "Boss": "KAITEN FX Mk.0",
+    "Location": "Street",
+    "Type": "ElasticArmor",
+    "Date": "2026-12-16",
+    "Alias": "S.KAITEN",
+    "MaxLv": 90,
+    "Cnt": { "All": 215947, "Torment": 29535, "Insane": 57946, "Extreme": 75288, "Hardcore": 43498, "Veryhard": 5707, "Hard": 2116, "Normal": 1857 }
+  },
+  {
+    "Id": "E40",
+    "Boss": "KAITEN FX Mk.0",
+    "Location": "Street",
+    "Type": "Unarmed",
+    "Date": "2026-12-16",
+    "Alias": "S.KAITEN",
+    "MaxLv": 90,
+    "Cnt": { "All": 219882, "Insane": 90021, "Extreme": 78949, "Hardcore": 40350, "Veryhard": 5683, "Hard": 2342, "Normal": 2537 }
   }
 ]

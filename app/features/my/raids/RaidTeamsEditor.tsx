@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HiOutlineSquare2Stack, HiOutlineClipboard, HiOutlineClipboardDocumentCheck, HiOutlineArrowPath } from 'react-icons/hi2';
-import type { RaidHistoryStudent, RaidHistoryTeam, RaidType } from '~/types/raidHistory';
+import type { RaidHistoryStudent, RaidHistoryTeam, RaidType, SuggestedStudentBuild } from '~/types/raidHistory';
 import type { Student } from '~/types/plannerData';
-import { raidPartyClipboardSchema } from '~/schemas/profileDataValidation';
+import { MAX_RAID_TEAMS, raidPartyClipboardSchema } from '~/schemas/profileDataValidation';
 import { RaidPartySlots } from './RaidPartySlots';
 import { SlotPicker } from './RaidSlotPicker';
-import { createEmptyTeam, getOtherStudentIds, getTeamShape, normalizeSlots, type SquadSlot, type SquadType } from './raidTeamUtils';
+import { copyPartiesToClipboard, createEmptyTeam, getOtherStudentIds, getTeamShape, normalizeSlots, type SquadSlot, type SquadType } from './raidTeamUtils';
+import { Button } from '~/components/ui/Button';
+import { Tabs } from '~/components/ui/Tabs';
+import { IconButton } from '~/components/ui/IconButton';
 
 function filterStudentsBySquadType(students: Record<string, Student>, squadType: SquadType | null) {
   if (!squadType) return students;
@@ -20,20 +23,7 @@ function filterStudentsBySquadType(students: Record<string, Student>, squadType:
 
 /** Tab strip that picks which armor type's parties the editor shows (grand assault). */
 export function ArmorTypeTabs({ armorTypes, value, onChange }: { armorTypes: { value: string; label: string }[]; value: string; onChange: (value: string) => void }) {
-  return (
-    <div className="flex gap-1 overflow-x-auto border-b border-neutral-200 dark:border-neutral-800">
-      {armorTypes.map((armorType) => (
-        <button
-          key={armorType.value}
-          type="button"
-          onClick={() => onChange(armorType.value)}
-          className={`shrink-0 border-b-2 px-3 py-2 text-sm font-semibold ${value === armorType.value ? 'border-blue-500 text-blue-600 dark:text-blue-400' : 'border-transparent text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100'}`}
-        >
-          {armorType.label}
-        </button>
-      ))}
-    </div>
-  );
+  return <Tabs options={armorTypes} value={value} onChange={onChange} />;
 }
 
 export interface RaidTeamHeaderContext {
@@ -49,7 +39,7 @@ interface RaidTeamsEditorProps {
   raidType: RaidType | undefined;
   /** Armor type whose teams are shown (grand assault only). */
   activeArmorType?: string;
-  getSuggestedStudentBuild?: (studentId: number) => RaidHistoryStudent | null;
+  getSuggestedStudentBuild?: (studentId: number) => SuggestedStudentBuild | null;
   /** Replaces the default "Party N" label (e.g. joint firing drill stage and score inputs). */
   renderTeamHeader?: (context: RaidTeamHeaderContext) => ReactNode;
   /** Reports clipboard errors to the host; `null` clears. */
@@ -66,7 +56,7 @@ export function RaidTeamsEditor({ teams, onTeamsChange, students, raidType, acti
   const [showSlotOptional, setShowSlotOptional] = useState(false);
   const [slotError, setSlotError] = useState<string | null>(null);
   const [copiedTeamIndex, setCopiedTeamIndex] = useState<number | null>(null);
-  const [pasteWarningTeamIndex, setPasteWarningTeamIndex] = useState<number | null>(null);
+  const [pastedTeamIndexes, setPastedTeamIndexes] = useState<number[]>([]);
   const slotPickerRef = useRef<{ focus: () => void }>(null);
 
   const teamShape = getTeamShape(raidType);
@@ -74,6 +64,7 @@ export function RaidTeamsEditor({ teams, onTeamsChange, students, raidType, acti
   const isElimination = raidType === 'eraid';
   const isRaid = raidType === 'raid';
   const teamMemberCount = isRestriction ? 10 : 6;
+  const isFull = teams.length >= MAX_RAID_TEAMS;
 
   const focusSlotPicker = () => setTimeout(() => slotPickerRef.current?.focus(), 0);
 
@@ -109,14 +100,17 @@ export function RaidTeamsEditor({ teams, onTeamsChange, students, raidType, acti
   };
 
   const addTeam = () => {
-    onTeamsChange((currentTeams) => [...currentTeams, createEmptyTeam(teamShape.strikerCount, teamShape.specialCount, { armorType: isElimination ? activeArmorType : undefined })]);
+    onTeamsChange((currentTeams) =>
+      currentTeams.length >= MAX_RAID_TEAMS
+        ? currentTeams
+        : [...currentTeams, createEmptyTeam(teamShape.strikerCount, teamShape.specialCount, { armorType: isElimination ? activeArmorType : undefined })],
+    );
   };
 
   const copyTeamSlots = (teamIndex: number) => {
     const team = teams[teamIndex];
     if (!team) return;
-    const payload = { type: 'ba-raid-party' as const, m: team.m, s: team.s };
-    void navigator.clipboard.writeText(JSON.stringify(payload)).then(() => {
+    void copyPartiesToClipboard([team]).then(() => {
       setCopiedTeamIndex(teamIndex);
       setTimeout(() => setCopiedTeamIndex((current) => (current === teamIndex ? null : current)), 2000);
     });
@@ -146,14 +140,26 @@ export function RaidTeamsEditor({ teams, onTeamsChange, students, raidType, acti
     }
     onError?.(null);
 
-    const pastedM = normalizeSlots(validated.data.m, targetTeam.m.length);
-    const pastedS = normalizeSlots(validated.data.s, targetTeam.s.length);
+    // A copied party list fills this party and the ones shown after it; parties are added when there are not enough,
+    // up to the party limit, except in raids whose party count is fixed
+    const targetIndexes = visibleTeams.map(({ index }) => index).filter((index) => index >= teamIndex);
+    const canAddTeams = isRaid || isElimination;
+    const addableCount = canAddTeams ? Math.max(0, MAX_RAID_TEAMS - teams.length) : 0;
+    const parties = validated.data.slice(0, targetIndexes.length + addableCount);
+    const pastedIndexes = parties.map((_, i) => targetIndexes[i] ?? teams.length + i - targetIndexes.length);
 
     // Conflicts (duplicate student/assist with another party) don't block the paste, they only warn,
     // since the user may want to resolve it manually afterward rather than lose the whole paste.
-    // The warning is a live computation (pasteConflictMessage below), so it clears itself once the conflict is fixed.
-    setPasteWarningTeamIndex(teamIndex);
-    onTeamsChange((currentTeams) => currentTeams.map((team, i) => (i === teamIndex ? { ...team, m: pastedM, s: pastedS } : team)));
+    // The warning is a live computation (pasteConflictMessages below), so it clears itself once the conflict is fixed.
+    setPastedTeamIndexes(pastedIndexes);
+    onTeamsChange((currentTeams) => {
+      const next = [...currentTeams];
+      parties.forEach((party, i) => {
+        const base = next[pastedIndexes[i]] ?? createEmptyTeam(teamShape.strikerCount, teamShape.specialCount, { armorType: isElimination ? activeArmorType : undefined });
+        next[pastedIndexes[i]] = { ...base, m: normalizeSlots(party.m, base.m.length), s: normalizeSlots(party.s, base.s.length) };
+      });
+      return next;
+    });
     setActiveSlot(null);
   };
 
@@ -162,22 +168,24 @@ export function RaidTeamsEditor({ teams, onTeamsChange, students, raidType, acti
     setActiveSlot(null);
   };
 
-  const pasteConflictMessage = useMemo(() => {
-    if (pasteWarningTeamIndex === null) return null;
-    const team = teams[pasteWarningTeamIndex];
-    if (!team) return null;
-    const currentArmorType = team.armorType;
-    const teamStudents = [...team.m, ...team.s].filter((s): s is RaidHistoryStudent => s !== null);
-    const conflictingStudent = teamStudents.find((pasted) =>
-      teams.some((other, i) => {
-        if (i === pasteWarningTeamIndex) return false;
-        if (isElimination && other.armorType !== currentArmorType) return false;
-        return [...other.m, ...other.s].some((s) => s && s.id === pasted.id && s.isAssist === pasted.isAssist);
-      }),
-    );
-    if (!conflictingStudent) return null;
-    return conflictingStudent.isAssist ? (isElimination ? 'raids.error.assistDuplicateArmor' : 'raids.error.assistDuplicate') : 'raids.error.studentDuplicate';
-  }, [teams, pasteWarningTeamIndex, isElimination]);
+  const pasteConflictMessages = useMemo(() => {
+    const messages: Record<number, 'raids.error.assistDuplicateArmor' | 'raids.error.assistDuplicate' | 'raids.error.studentDuplicate' | undefined> = {};
+    for (const pastedIndex of pastedTeamIndexes) {
+      const team = teams[pastedIndex];
+      if (!team) continue;
+      const teamStudents = [...team.m, ...team.s].filter((s): s is RaidHistoryStudent => s !== null);
+      const conflictingStudent = teamStudents.find((pasted) =>
+        teams.some((other, i) => {
+          if (i === pastedIndex) return false;
+          if (isElimination && other.armorType !== team.armorType) return false;
+          return [...other.m, ...other.s].some((s) => s && s.id === pasted.id && s.isAssist === pasted.isAssist);
+        }),
+      );
+      if (!conflictingStudent) continue;
+      messages[pastedIndex] = conflictingStudent.isAssist ? (isElimination ? 'raids.error.assistDuplicateArmor' : 'raids.error.assistDuplicate') : 'raids.error.studentDuplicate';
+    }
+    return messages;
+  }, [teams, pastedTeamIndexes, isElimination]);
 
   const computeUsedAssistIds = (slot: SquadSlot): Set<number> => {
     const currentArmorType = teams[slot.teamIndex]?.armorType;
@@ -254,7 +262,7 @@ export function RaidTeamsEditor({ teams, onTeamsChange, students, raidType, acti
     } else if (role === 'Support' && index < team.s.length - 1) {
       setActiveSlot({ teamIndex, role: 'Support', index: index + 1 });
       focusSlotPicker();
-    } else if (isRaid || isElimination) {
+    } else if ((isRaid || isElimination) && !isFull) {
       const newTeamIndex = teams.length;
       addTeam();
       setActiveSlot({ teamIndex: newTeamIndex, role: 'Main', index: 0 });
@@ -275,47 +283,29 @@ export function RaidTeamsEditor({ teams, onTeamsChange, students, raidType, acti
             <div className="ml-auto flex items-center gap-2">
               {!compact && (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => copyTeamSlots(teamIndex)}
-                    className="inline-flex items-center gap-1 rounded border border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
-                  >
+                  <Button onClick={() => copyTeamSlots(teamIndex)}>
                     {copiedTeamIndex === teamIndex ? <HiOutlineClipboardDocumentCheck className="h-4 w-4" /> : <HiOutlineSquare2Stack className="h-4 w-4" />}
                     {copiedTeamIndex === teamIndex ? tp('dataExchange.aiPromptCopied') : t_ui('copy')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void pasteTeamSlots(teamIndex)}
-                    className="inline-flex items-center gap-1 rounded border border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
-                  >
+                  </Button>
+                  <Button onClick={() => void pasteTeamSlots(teamIndex)}>
                     <HiOutlineClipboard className="h-4 w-4" />
                     {t_ui('paste')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => resetTeamSlots(teamIndex)}
-                    aria-label={t_ui('reset')}
-                    title={t_ui('reset')}
-                    className="rounded border border-neutral-300 p-1.5 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
-                  >
+                  </Button>
+                  <IconButton onClick={() => resetTeamSlots(teamIndex)} label={t_ui('reset')} variant="outline">
                     <HiOutlineArrowPath className="h-4 w-4" />
-                  </button>
+                  </IconButton>
                 </>
               )}
               {((isRaid && teams.length > 1) || (isElimination && visibleTeams.length > 1 && visibleIndex > 0)) && (
-                <button
-                  type="button"
-                  onClick={() => deleteTeam(teamIndex)}
-                  className="rounded border border-red-200 px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/20"
-                >
+                <Button onClick={() => deleteTeam(teamIndex)} variant="danger">
                   {t('raids.modal.deleteParty')}
-                </button>
+                </Button>
               )}
             </div>
           </div>
-          {pasteWarningTeamIndex === teamIndex && pasteConflictMessage && (
+          {pasteConflictMessages[teamIndex] && (
             <div role="alert" className="mb-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/20 dark:text-red-300">
-              {t(pasteConflictMessage)}
+              {t(pasteConflictMessages[teamIndex])}
             </div>
           )}
           <RaidPartySlots
@@ -373,9 +363,10 @@ export function RaidTeamsEditor({ teams, onTeamsChange, students, raidType, acti
         <button
           type="button"
           onClick={addTeam}
-          className={
+          disabled={isFull}
+          className={`disabled:pointer-events-none disabled:opacity-40 ${
             compact ? 'text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400' : 'rounded bg-ba-btn-blue px-3 py-1.5 text-sm font-semibold text-neutral-900 hover:bg-ba-btn-blue-dark'
-          }
+          }`}
         >
           {t('raids.modal.addParty')}
         </button>

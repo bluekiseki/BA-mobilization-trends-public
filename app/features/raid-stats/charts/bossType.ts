@@ -1,5 +1,5 @@
 import type { RaidArmorType, RaidInfo } from '~/types/data';
-import type { CheckboxSelectOption } from '~/components/common/CheckboxSelect';
+import type { CheckboxSelectOption } from '~/components/ui/CheckboxSelect';
 import { type_translation, typecolor } from '~/components/raid/raidToString';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
 

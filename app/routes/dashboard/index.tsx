@@ -2,8 +2,8 @@
 
 import { useScheduleDay } from '~/utils/displayTime';
 import { useState } from 'react';
-import { ClearableInput } from '~/components/common/ClearableInput';
-import { CheckboxSelect } from '~/components/common/CheckboxSelect';
+import { ClearableInput } from '~/components/ui/ClearableInput';
+import { CheckboxSelect } from '~/components/ui/CheckboxSelect';
 import { data, Link, useLoaderData, useNavigate, type LoaderFunctionArgs } from 'react-router';
 import { GAMESERVER_LIST, type GameServer, type RaidFullInfo } from '~/types/data';
 import { useTranslation } from 'react-i18next';
@@ -23,7 +23,7 @@ import { HiUserGroup } from 'react-icons/hi';
 import { BsPinAngleFill } from 'react-icons/bs';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
 import { getCurrentGlobalraid, getGmt9Time } from '~/data/globalRaidDates';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { textFeedUrl } from '~/data/textFeeds.meta';
 import { toLocations } from '~/utils/raidLocation';
 

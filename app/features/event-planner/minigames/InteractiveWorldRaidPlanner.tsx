@@ -7,7 +7,8 @@ import { getLocalizeEtcName } from '../../../utils/locale';
 import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
 import type { Locale } from '~/utils/i18n/config';
 import bossData from '~/data/bossdata.json';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
+import { Tabs } from '~/components/ui/Tabs';
 import type { EventData, IconData, InteractiveWorldRaidBossGroup, InteractiveWorldRaidStage, Stage } from '~/types/plannerData';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { defaultInteractiveWorldRaidConfig, type InteractiveWorldRaidConfig, type WorldRaidBossConfig } from '~/types/minigame/interactiveWorldRaid';
@@ -24,6 +25,8 @@ import {
   sumEventStageRewards,
   sumRewards,
 } from '~/features/event-planner/logic/planSources/interactiveWorldRaid';
+import { Button } from '~/components/ui/Button';
+import { IconButton } from '~/components/ui/IconButton';
 
 interface Props {
   eventId: number;
@@ -245,32 +248,23 @@ export const InteractiveWorldRaidPlanner: React.FC<Props> = ({ eventId, eventDat
         {/* Boss name + Difficulty tab */}
         <div className="flex items-center gap-2">
           <p className="text-sm font-bold text-neutral-800 dark:text-neutral-100">{bossName}</p>
-          <div className="flex border-b border-neutral-200 dark:border-neutral-600 flex-1">
-            {DIFFS.map((diff) => {
-              if (!diffStages[diff]) return null;
-              const diffCount = bc?.diffRunCounts?.[String(diff)] ?? 0;
-              const isActive = activeDiff === diff;
-              return (
-                <button
-                  key={diff}
-                  onClick={() => setActiveDiff(bg.WorldRaidBossGroupId, diff)}
-                  className={`px-3 py-0.5 text-xs font-semibold -mb-px border-b-2 transition-colors ${
-                    isActive ? 'border-blue-500 text-blue-600 dark:text-blue-400' : 'border-transparent text-neutral-400 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200'
-                  }`}
-                >
-                  {DIFF_LABELS[diff]}
-                  {diffCount > 0 ? `(${diffCount})` : ''}
-                </button>
-              );
+          <Tabs
+            size="sm"
+            className="flex-1"
+            options={DIFFS.filter((diff) => diffStages[diff]).map((diff) => {
+              const runs = bc?.diffRunCounts?.[String(diff)] ?? 0;
+              return { value: diff, label: runs > 0 ? `${DIFF_LABELS[diff]}(${runs})` : DIFF_LABELS[diff] };
             })}
-          </div>
+            value={activeDiff}
+            onChange={(diff) => setActiveDiff(bg.WorldRaidBossGroupId, diff)}
+          />
         </div>
 
         {/* Input runs x number of parties */}
         {stage && (
           <div className="space-y-2">
             <div className="flex items-center gap-2 flex-wrap">
-              <CustomNumberInput
+              <PlainNumberInput
                 value={count}
                 onChange={(val) => updateDiffField(bg.WorldRaidBossGroupId, 'diffRunCounts', activeDiff, val ?? 0)}
                 min={0}
@@ -278,7 +272,7 @@ export const InteractiveWorldRaidPlanner: React.FC<Props> = ({ eventId, eventDat
                 className="w-16 text-center text-sm py-1 rounded border border-neutral-200 dark:border-neutral-600 bg-white dark:bg-neutral-800"
               />
               <span className="text-xs text-neutral-500 dark:text-neutral-400">{t_ui('runsUnit')} ×</span>
-              <CustomNumberInput
+              <PlainNumberInput
                 value={totalParties}
                 onChange={(val) => updateDiffField(bg.WorldRaidBossGroupId, 'diffExtraParties', activeDiff, Math.max(0, (val ?? 1) - 1))}
                 min={1}
@@ -382,74 +376,55 @@ export const InteractiveWorldRaidPlanner: React.FC<Props> = ({ eventId, eventDat
 
       <div className="space-y-4">
         {/* Main tab */}
-        <div className="flex border-b border-neutral-200 dark:border-neutral-700">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 ${
-                activeTab === tab.id ? 'border-blue-500 text-blue-600' : 'border-transparent text-neutral-500 hover:border-neutral-300 dark:text-neutral-400 dark:hover:text-neutral-200'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <Tabs options={tabs.map((tab) => ({ value: tab.id, label: tab.label }))} value={activeTab} onChange={setActiveTab} />
 
         {/* ── Run Settings Tab ── */}
         {activeTab === 'calc' && (
           <div className="space-y-3 animate-fadeIn">
             {/* Phase tab + Controls */}
-            <div className="flex items-center gap-1 border-b border-neutral-200 dark:border-neutral-700 flex-wrap">
-              {/* Phase tab (visible phases only) */}
-              {visiblePhaseIndices.map((phaseIdx) => {
-                const pShopIdx = PHASE_TO_SHOP_IDX[phaseIdx];
-                const pNeeded = ticketsNeededByShopIdx[pShopIdx];
-                const pAvailable = totalAvailableByShopIdx[pShopIdx] ?? 0;
-                const pDays = periodDays[pShopIdx] ?? 0;
-                return (
-                  <button
-                    key={phaseIdx}
-                    onClick={() => setActivePhase(phaseIdx)}
-                    className={`flex items-center gap-1 px-3 py-1.5 text-xs font-semibold -mb-px border-b-2 transition-colors ${
-                      activePhase === phaseIdx
-                        ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                        : 'border-transparent text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200'
-                    }`}
-                  >
-                    {t('phase', { n: phaseIdx + 1 })}
-                    {pDays > 0 && pNeeded > pAvailable && <FiAlertTriangle size={10} className="text-red-400" />}
-                  </button>
-                );
+            <Tabs
+              size="sm"
+              options={visiblePhaseIndices.map((phaseIdx) => {
+                const shopIdx = PHASE_TO_SHOP_IDX[phaseIdx];
+                const short = (periodDays[shopIdx] ?? 0) > 0 && ticketsNeededByShopIdx[shopIdx] > (totalAvailableByShopIdx[shopIdx] ?? 0);
+                return {
+                  value: phaseIdx,
+                  label: (
+                    <>
+                      {t('phase', { n: phaseIdx + 1 })}
+                      {short && <FiAlertTriangle size={10} className="text-red-400" />}
+                    </>
+                  ),
+                };
               })}
-
+              value={activePhase}
+              onChange={setActivePhase}
+            >
               {/* Spoiler button: Inline on the left of the tab row */}
               {canRevealMore && (
-                <button
+                <IconButton
                   onClick={() => {
                     const next = maxRevealedPhase + 1;
                     setMaxRevealedPhase(next);
                     setActivePhase(next);
                   }}
-                  title={t('show_spoiler')}
-                  className="flex items-center gap-1 px-2 py-1.5 text-xs -mb-px border-b-2 border-transparent text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 transition-colors"
+                  label={t('show_spoiler')}
                 >
                   <FiEye size={13} />
-                </button>
+                </IconButton>
               )}
               {maxRevealedPhase > INITIAL_REVEALED_PHASE && (
-                <button
+                <IconButton
                   onClick={() => {
                     setMaxRevealedPhase(INITIAL_REVEALED_PHASE);
                     setActivePhase(INITIAL_ACTIVE_PHASE);
                   }}
-                  title={t('hide_spoiler')}
-                  className="flex items-center gap-1 px-2 py-1.5 text-xs -mb-px border-b-2 border-transparent text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 transition-colors"
+                  label={t('hide_spoiler')}
                 >
                   <FiEyeOff size={13} />
-                </button>
+                </IconButton>
               )}
-            </div>
+            </Tabs>
 
             {/* Right controls */}
             <div className="flex items-center gap-1.5 pb-1">
@@ -542,7 +517,7 @@ export const InteractiveWorldRaidPlanner: React.FC<Props> = ({ eventId, eventDat
                     {/* Period days */}
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-neutral-500 dark:text-neutral-400 w-20 shrink-0">{t('period_days')}</span>
-                      <CustomNumberInput
+                      <PlainNumberInput
                         value={days}
                         onChange={(val) => updatePeriodDays(i, val ?? 0)}
                         min={0}
@@ -560,19 +535,14 @@ export const InteractiveWorldRaidPlanner: React.FC<Props> = ({ eventId, eventDat
                     {/* Daily purchase count */}
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-neutral-500 dark:text-neutral-400 w-20 shrink-0">{t('daily_purchase')}</span>
-                      <CustomNumberInput
+                      <PlainNumberInput
                         value={purchase}
                         onChange={(val) => updateDailyPurchase(i, val ?? 0)}
                         min={0}
                         max={60}
                         className="w-16 text-center rounded border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 py-0.5 text-sm"
                       />
-                      <button
-                        onClick={() => updateDailyPurchase(i, 60)}
-                        className="px-2 py-0.5 text-xs font-bold rounded bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-blue-900/30 dark:text-blue-300"
-                      >
-                        MAX
-                      </button>
+                      <Button onClick={() => updateDailyPurchase(i, 60)}>MAX</Button>
                       {pyroCostPerDay > 0 && (
                         <span className="text-xs text-neutral-400 ml-auto tabular-nums">
                           {pyroCostPerDay.toLocaleString()} {t_g('pyro_unit')}/{t('days_unit')}

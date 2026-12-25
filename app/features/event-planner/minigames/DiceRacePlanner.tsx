@@ -5,7 +5,9 @@ import HelpTooltip from 'rc-tooltip';
 import 'rc-tooltip/assets/bootstrap.css';
 import { ItemIcon } from '../../../components/item/Icon';
 import { SimRunButton } from '../components/SimRunButton';
-import { NumberInput } from '../../../components/common/NumberInput';
+import { NumberStepper } from '~/components/ui/NumberStepper';
+import { Tabs } from '~/components/ui/Tabs';
+import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { IconSelect } from '../components/IconSelect';
 import { DiceRaceTileGrid } from './DiceRaceTileGrid';
 import { getItemName } from '../../../utils/locale';
@@ -22,6 +24,7 @@ import { getDiceRaceGoalIssue, getRecommendInputKey, recommendFixedDiceRouting, 
 import { diceRaceArgs, diceRaceSim, findPrecomputed, simKey } from '~/features/event-planner/sim/simDefs';
 import { cachedSim, useSimBundle, useSimSource, type SimMode } from '~/features/event-planner/sim/cachedSim';
 import { PrecomputedSwitch, usePrecomputedSwitch } from '../components/PrecomputedSwitch';
+import { Button } from '~/components/ui/Button';
 
 export type { DiceRaceSimConfig };
 export { DefaultDiceRaceSimConfig };
@@ -63,9 +66,6 @@ const nodeNumberCls = (node: RaceNode): string => {
 const ELIGMA_KEY = 'Item_23';
 
 const inputLabelCls = 'text-xs text-neutral-600 dark:text-neutral-400';
-const segmentCls = (active: boolean) =>
-  `px-3 h-8 text-sm font-semibold ${active ? 'bg-ba-btn-blue text-neutral-900' : 'bg-white dark:bg-neutral-700/50 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-600'}`;
-
 const Stat = ({ label, value }: { label: string; value: React.ReactNode }) => (
   <div className="min-w-0">
     <p className="text-xs text-neutral-500 dark:text-neutral-400">{label}</p>
@@ -188,17 +188,7 @@ export const DiceRacePlanner = ({ eventId, eventData, iconData /*remainingCurren
       <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100">{t('title')}</h2>
       <div className="mt-4 space-y-4">
         {/* Tab Navigation */}
-        <div className="flex border-b border-neutral-200 dark:border-neutral-700">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 ${activeTab === tab.id ? 'border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400' : 'border-transparent text-neutral-500 dark:text-neutral-400 hover:border-neutral-300 dark:hover:border-neutral-600'}`}
-            >
-              {tab.name}
-            </button>
-          ))}
-        </div>
+        <Tabs options={tabs.map((tab) => ({ value: tab.id, label: tab.name }))} value={activeTab} onChange={setActiveTab} />
 
         {/* 'Overview' Tab Content */}
         {activeTab === 'overview' && (
@@ -268,11 +258,11 @@ export const DiceRacePlanner = ({ eventId, eventData, iconData /*remainingCurren
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <label className="flex flex-col gap-1">
                   <span className={inputLabelCls}>{t('startLap')}</span>
-                  <NumberInput value={simConfig.startLap} onChange={(v) => setSimConfig((p) => ({ ...p, startLap: v }))} min={1} max={Infinity} narrowButtonType="plus_only" />
+                  <NumberStepper value={simConfig.startLap} onChange={(v) => setSimConfig((p) => ({ ...p, startLap: v }))} min={1} max={Infinity} narrowButtonType="plus_only" />
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className={inputLabelCls}>{t('startPos')}</span>
-                  <NumberInput value={simConfig.startPos} onChange={(v) => setSimConfig((p) => ({ ...p, startPos: v }))} min={0} max={boardSize - 1} narrowButtonType="plus_only" />
+                  <NumberStepper value={simConfig.startPos} onChange={(v) => setSimConfig((p) => ({ ...p, startPos: v }))} min={0} max={boardSize - 1} narrowButtonType="plus_only" />
                 </label>
               </div>
               <div className="flex flex-col gap-1">
@@ -281,7 +271,7 @@ export const DiceRacePlanner = ({ eventId, eventData, iconData /*remainingCurren
                   {Object.keys(simConfig.ownedFixedDice).map((die) => (
                     <label key={die} className="flex items-center gap-2">
                       <span className="w-3 text-center font-bold text-neutral-700 dark:text-neutral-300">{die}</span>
-                      <NumberInput
+                      <NumberStepper
                         value={simConfig.ownedFixedDice[die]}
                         onChange={(v) => setSimConfig((p) => ({ ...p, ownedFixedDice: { ...p.ownedFixedDice, [die]: v } }))}
                         min={0}
@@ -296,7 +286,7 @@ export const DiceRacePlanner = ({ eventId, eventData, iconData /*remainingCurren
                 <summary className={`${inputLabelCls} cursor-pointer w-fit`}>{t_ui('simRuns')}</summary>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <div className="w-40 [&_input:disabled]:text-neutral-400 dark:[&_input:disabled]:text-neutral-500">
-                    <NumberInput
+                    <NumberStepper
                       value={precomputedSwitch.on ? (precomputedRuns ?? simConfig.simRuns) : simConfig.simRuns}
                       onChange={(v) => setSimConfig((p) => ({ ...p, simRuns: v }))}
                       min={1}
@@ -312,23 +302,23 @@ export const DiceRacePlanner = ({ eventId, eventData, iconData /*remainingCurren
             {/* Goal */}
             <section className="flex flex-col gap-3 border-t border-neutral-200 dark:border-neutral-700 pt-4">
               <h3 className="font-bold text-base dark:text-neutral-200">{t('goalTitle')}</h3>
-              <div className="flex w-fit divide-x divide-neutral-400 dark:divide-neutral-600 border border-neutral-400 dark:border-neutral-600">
-                <button className={segmentCls(simConfig.endConditionType === 'lap_pos')} onClick={() => setSimConfig((p) => ({ ...p, endConditionType: 'lap_pos' }))}>
-                  {t('endConditionByLap')}
-                </button>
-                <button className={segmentCls(simConfig.endConditionType === 'item')} onClick={() => setSimConfig((p) => ({ ...p, endConditionType: 'item' }))}>
-                  {t('endConditionByItem')}
-                </button>
-              </div>
+              <SegmentedToggle
+                options={[
+                  { value: 'lap_pos', label: t('endConditionByLap') },
+                  { value: 'item', label: t('endConditionByItem') },
+                ]}
+                value={simConfig.endConditionType}
+                onChange={(endConditionType) => setSimConfig((p) => ({ ...p, endConditionType }))}
+              />
               {simConfig.endConditionType === 'lap_pos' ? (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   <label className="flex flex-col gap-1">
                     <span className={inputLabelCls}>{t('targetLap')}</span>
-                    <NumberInput value={simConfig.targetLap} onChange={(v) => setSimConfig((p) => ({ ...p, targetLap: v }))} min={1} max={Infinity} narrowButtonType="plus_only" />
+                    <NumberStepper value={simConfig.targetLap} onChange={(v) => setSimConfig((p) => ({ ...p, targetLap: v }))} min={1} max={Infinity} narrowButtonType="plus_only" />
                   </label>
                   <label className="flex flex-col gap-1">
                     <span className={inputLabelCls}>{t('targetPos')}</span>
-                    <NumberInput value={simConfig.targetPos} onChange={(v) => setSimConfig((p) => ({ ...p, targetPos: v }))} min={0} max={boardSize - 1} narrowButtonType="plus_only" />
+                    <NumberStepper value={simConfig.targetPos} onChange={(v) => setSimConfig((p) => ({ ...p, targetPos: v }))} min={0} max={boardSize - 1} narrowButtonType="plus_only" />
                   </label>
                 </div>
               ) : (
@@ -343,7 +333,7 @@ export const DiceRacePlanner = ({ eventId, eventData, iconData /*remainingCurren
                   </label>
                   <label className="flex flex-col gap-1">
                     <span className={inputLabelCls}>{t('targetAmount')}</span>
-                    <NumberInput value={simConfig.targetItemAmount} onChange={(v) => setSimConfig((p) => ({ ...p, targetItemAmount: v }))} min={0} max={Infinity} narrowButtonType="plus_only" />
+                    <NumberStepper value={simConfig.targetItemAmount} onChange={(v) => setSimConfig((p) => ({ ...p, targetItemAmount: v }))} min={0} max={Infinity} narrowButtonType="plus_only" />
                   </label>
                 </div>
               )}
@@ -354,13 +344,9 @@ export const DiceRacePlanner = ({ eventId, eventData, iconData /*remainingCurren
             <section className="flex flex-col gap-3 border-t border-neutral-200 dark:border-neutral-700 pt-4">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="font-bold text-base dark:text-neutral-200">{t('strategyTitle')}</h3>
-                <button
-                  onClick={() => setRecommendOpen((open) => !open)}
-                  aria-expanded={recommendOpen}
-                  className="h-8 px-3 border border-neutral-400 dark:border-neutral-600 text-sm font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700"
-                >
+                <Button onClick={() => setRecommendOpen((open) => !open)} aria-expanded={recommendOpen} size="md">
                   {t('recommend')}
-                </button>
+                </Button>
               </div>
               {recommendOpen && (
                 <div className="flex flex-col gap-3 border-y border-neutral-200 dark:border-neutral-700 py-3">
@@ -377,13 +363,9 @@ export const DiceRacePlanner = ({ eventId, eventData, iconData /*remainingCurren
                         { label: t('criterionPerTicket'), options: tileRewardOptions.map((o) => ({ value: o.key, label: o.name, icon: renderItemIcon(o.type, o.id) })) },
                       ]}
                     />
-                    <button
-                      onClick={handleRecommend}
-                      disabled={isRecommending || goalIssue !== null}
-                      className="h-8 px-3 bg-ba-btn-yellow hover:brightness-95 disabled:bg-neutral-300 dark:disabled:bg-neutral-700 disabled:text-neutral-500 disabled:cursor-not-allowed disabled:hover:brightness-100 text-neutral-900 text-sm rounded font-semibold whitespace-nowrap"
-                    >
+                    <Button onClick={handleRecommend} disabled={isRecommending || goalIssue !== null} variant="run" size="md">
                       {isRecommending ? t('findingOptimal') : t('recommendRun')}
-                    </button>
+                    </Button>
                   </div>
                   {visibleRecommendation &&
                     (visibleRecommendation.status === 'noGain' ? (
@@ -419,7 +401,7 @@ export const DiceRacePlanner = ({ eventId, eventData, iconData /*remainingCurren
                             </>
                           )}
                         </div>
-                        <button
+                        <Button
                           onClick={() => {
                             setSimConfig((p) => ({
                               ...p,
@@ -429,10 +411,11 @@ export const DiceRacePlanner = ({ eventId, eventData, iconData /*remainingCurren
                             setRecommendation(null);
                             setRecommendOpen(false);
                           }}
-                          className="h-8 px-3 bg-ba-btn-yellow hover:brightness-95 text-neutral-900 text-sm rounded font-semibold whitespace-nowrap"
+                          variant="apply"
+                          size="md"
                         >
                           {t_ui('apply')}
-                        </button>
+                        </Button>
                       </div>
                     ))}
                 </div>
@@ -497,12 +480,7 @@ export const DiceRacePlanner = ({ eventId, eventData, iconData /*remainingCurren
                 onTurnOff={precomputedSwitch.turnOff}
                 className="self-end text-sm font-bold text-neutral-700 dark:text-neutral-300"
               />
-              <SimRunButton
-                isRunning={isRunning}
-                onClick={() => handleRunSimulation('local')}
-                disabled={goalIssue !== null || precomputedSwitch.on}
-                className="w-full bg-ba-btn-blue hover:bg-ba-btn-blue-dark text-neutral-900 font-bold py-2 rounded-lg text-base"
-              >
+              <SimRunButton isRunning={isRunning} onClick={() => handleRunSimulation('local')} disabled={goalIssue !== null || precomputedSwitch.on} className="w-full">
                 {t_planner('button.runSimulation')}
               </SimRunButton>
             </div>

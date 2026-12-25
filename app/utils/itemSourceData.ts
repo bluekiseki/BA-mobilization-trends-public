@@ -1,5 +1,6 @@
 import { cdn } from '~/utils/cdn';
-import type { IconInfos } from '~/types/plannerData';
+import type { CampaignData, IconInfos } from '~/types/plannerData';
+import type { DungeonData } from '~/utils/dungeonFarming';
 import type { CoinShopMonthly, MultifloorRewards, RaidSeasonRewards } from '~/utils/itemOutlook';
 
 const cache = new Map<string, Promise<unknown>>();
@@ -13,7 +14,8 @@ function loadOnce<T>(path: string, fallback: T): Promise<T> {
       const response = await fetch(cdn(path));
       if (!response.ok) throw new Error(`${path}: ${response.status}`);
       return (await response.json()) as T;
-    } catch {
+    } catch (error) {
+      console.error('Failed to load static data:', error);
       cache.delete(path);
       return fallback;
     }
@@ -21,6 +23,17 @@ function loadOnce<T>(path: string, fallback: T): Promise<T> {
   cache.set(path, request);
   return request;
 }
+
+/** The same file of both servers; null when either fails. */
+async function loadBothServers<T>(file: string): Promise<{ jp: T; kr: T } | null> {
+  const [jp, kr] = await Promise.all([loadOnce<T | null>(`/w/jp/${file}`, null), loadOnce<T | null>(`/w/kr/${file}`, null)]);
+  return jp && kr ? { jp, kr } : null;
+}
+
+export const loadCampaigns = () => loadBothServers<CampaignData>('campaigns.json');
+
+/** Bounty and scrimmage drops per ticket. */
+export const loadDungeons = () => loadBothServers<DungeonData>('dungeons.json');
 
 export const loadRaidSeasonRewards = () => loadOnce<RaidSeasonRewards | null>('/ew/raid_season_rewards.json', null);
 

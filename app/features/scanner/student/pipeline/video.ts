@@ -1,12 +1,15 @@
 import { ALL_FORMATS, BlobSource, CanvasSink, Input } from 'mediabunny';
-import { crop, imageDataFromBitmap, imageDataToCanvas, unionBoxes } from './image';
+import { canvas2d, crop, JPEG_QUALITY, imageDataToCanvas, loadImageData, unionBoxes } from './image';
 import { NAMEPLATE } from './calibration';
 import { tenSegmentSampleIndices, voteFixedLayout } from './layout';
 import { fractionBox } from './image';
 import type { Anchors, CandidateFrame, FixedLayout } from '../types';
 
 type VideoFrameCallbackMetadata = { mediaTime: number; presentedFrames: number };
-type VideoWithCallback = HTMLVideoElement & { requestVideoFrameCallback?: (callback: (now: number, metadata: VideoFrameCallbackMetadata) => void) => number };
+type VideoWithCallback = HTMLVideoElement & {
+  requestVideoFrameCallback?: (callback: (now: number, metadata: VideoFrameCallbackMetadata) => void) => number;
+  cancelVideoFrameCallback?: (handle: number) => void;
+};
 export type DecoderMode = 'checking' | 'webcodecs' | 'libav' | 'compat';
 export interface VideoProgressMessages {
   fastDecode: (current: string, duration: string, candidates: number) => string;
@@ -19,23 +22,12 @@ export interface VideoProgressMessages {
   deduplicateRejected: (rejected: number, current: number, total: number) => string;
 }
 
-const get2dContext = (canvas: HTMLCanvasElement, options?: CanvasRenderingContext2DSettings): CanvasRenderingContext2D => {
-  const context = canvas.getContext('2d', options);
-  if (!context) throw new Error('2D canvas context not available');
-  return context;
-};
-
 // Keep candidate frames at display resolution — downscaling would change the sampled colour
 // of type/terrain pixels (only a few dozen px wide) and break the match with the reference pipeline.
 const canvasBlob = (canvas: HTMLCanvasElement) =>
-  new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Frame compression failed'))), 'image/jpeg', 0.92));
+  new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Frame compression failed'))), 'image/jpeg', JPEG_QUALITY));
 
-export const loadImageData = async (blob: Blob): Promise<ImageData> => {
-  const bitmap = await createImageBitmap(blob);
-  const image = imageDataFromBitmap(bitmap);
-  bitmap.close();
-  return image;
-};
+export { loadImageData };
 
 const throwIfAborted = (signal?: AbortSignal) => {
   if (signal?.aborted) throw new DOMException('Scan cancelled', 'AbortError');
@@ -111,8 +103,8 @@ const collectStableFrames = async (
   const small = document.createElement('canvas');
   small.width = 160;
   small.height = 74;
-  const pendingContext = get2dContext(pending);
-  const smallContext = get2dContext(small, { willReadFrequently: true });
+  const pendingContext = canvas2d(pending);
+  const smallContext = canvas2d(small, { willReadFrequently: true });
   let previous: Uint8Array | null = null;
   let stableRun = false;
   let pendingFrame = 0;
@@ -255,15 +247,15 @@ const scanStableFramesRealtime = async (file: File, onProgress: (fraction: numbe
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-    const context = get2dContext(canvas, { willReadFrequently: true });
+    const context = canvas2d(canvas, { willReadFrequently: true });
     const pending = document.createElement('canvas');
     pending.width = canvas.width;
     pending.height = canvas.height;
-    const pendingContext = get2dContext(pending);
+    const pendingContext = canvas2d(pending);
     const small = document.createElement('canvas');
     small.width = 160;
     small.height = 74;
-    const smallContext = get2dContext(small, { willReadFrequently: true });
+    const smallContext = canvas2d(small, { willReadFrequently: true });
     let previous: Uint8Array | null = null;
     let stableRun = false;
     let pendingFrame = 0;
@@ -410,6 +402,130 @@ export const scanStableFrames = async (
   return scanStableFramesRealtime(file, onProgress, messages, signal);
 };
 
+// Resolves when the video presents a new frame, or after a short timeout / abort. Browsers stop
+// delivering frames while the shared screen is static, so the timeout keeps time (and therefore
+// the hold timer) moving on an unchanged screen.
+const nextVideoFrame = (video: VideoWithCallback, signal: AbortSignal): Promise<void> =>
+  new Promise<void>((resolve) => {
+    let handle = 0;
+    const finish = (presented: boolean) => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort);
+      if (!presented && handle) video.cancelVideoFrameCallback?.(handle);
+      resolve();
+    };
+    const onAbort = () => finish(false);
+    const timer = setTimeout(() => finish(false), 200);
+    signal.addEventListener('abort', onAbort, { once: true });
+    if (video.requestVideoFrameCallback) handle = video.requestVideoFrameCallback(() => finish(true));
+    else requestAnimationFrame(() => finish(true));
+  });
+
+export type LiveCaptureState = 'idle' | 'moving' | 'settling' | 'held';
+// A held screen: the decoded frame for recognition plus the JPEG for the review preview.
+// A held screen: full-resolution pixels for recognition plus a small JPEG data URL shown at once.
+// The full-size JPEG for the review preview is encoded later, off this capture path.
+export interface LiveCandidate {
+  frameIndex: number;
+  time: number;
+  image: ImageData;
+  thumbnail: string;
+}
+const LIVE_THUMBNAIL_WIDTH = 224;
+interface LiveCaptureOptions {
+  holdSec: number;
+  onCandidate: (held: LiveCandidate) => void;
+  onState: (state: LiveCaptureState) => void;
+  // Called with the frame size of the shared screen when capture starts and whenever it changes.
+  onSize?: (width: number, height: number) => void;
+}
+
+// Screen-share capture: checks a thumbnail of every presented frame for motion (the thresholds
+// above are tuned per frame; recognition runs in the worker, so this stays light), and once it has held
+// still for `holdSec` (once per hold) reads one full-resolution frame for recognition. Resolves
+// (without throwing) when `signal` aborts or the share ends.
+export const scanStableFramesLive = async (stream: MediaStream, live: LiveCaptureOptions, signal: AbortSignal): Promise<void> => {
+  const video = document.createElement('video') as VideoWithCallback;
+  video.muted = true;
+  video.playsInline = true;
+  video.srcObject = stream;
+  try {
+    await video.play();
+    const small = document.createElement('canvas');
+    small.width = 160;
+    small.height = 74;
+    const smallContext = canvas2d(small, { willReadFrequently: true });
+    const full = document.createElement('canvas');
+    const fullContext = canvas2d(full, { willReadFrequently: true });
+    const thumb = document.createElement('canvas');
+    const thumbContext = canvas2d(thumb);
+    const startedAt = performance.now();
+    const tracks = stream.getVideoTracks();
+    let previous: Uint8Array | null = null;
+    let size = { width: 0, height: 0 };
+    let stableRun = false;
+    let runStart = 0;
+    let emitted = false;
+    let frameCounter = 0;
+    let state: LiveCaptureState = 'idle';
+    const setState = (next: LiveCaptureState) => {
+      if (next === state) return;
+      state = next;
+      live.onState(next);
+    };
+    while (!signal.aborted && tracks.some((track) => track.readyState === 'live')) {
+      await nextVideoFrame(video, signal);
+      if (signal.aborted) break;
+      if (!video.videoWidth) continue;
+      frameCounter += 1;
+      if (video.videoWidth !== size.width || video.videoHeight !== size.height) {
+        // Resized share: restart motion tracking against the new geometry.
+        size = { width: video.videoWidth, height: video.videoHeight };
+        live.onSize?.(size.width, size.height);
+        previous = null;
+        stableRun = false;
+      }
+      smallContext.drawImage(video, 0, 0, 160, 74);
+      const pixels = smallContext.getImageData(0, 0, 160, 74).data;
+      const current = new Uint8Array(160 * 74);
+      for (let p = 0; p < current.length; p += 1) {
+        const i = p * 4;
+        current[p] = Math.round(pixels[i] * 0.299 + pixels[i + 1] * 0.587 + pixels[i + 2] * 0.114);
+      }
+      const time = (performance.now() - startedAt) / 1000;
+      if (previous) {
+        if (!isMotion(current, previous)) {
+          if (!stableRun) {
+            stableRun = true;
+            runStart = time;
+            emitted = false;
+            setState('settling');
+          }
+          if (!emitted && time - runStart >= live.holdSec) {
+            emitted = true;
+            setState('held');
+            full.width = size.width;
+            full.height = size.height;
+            fullContext.drawImage(video, 0, 0);
+            const image = fullContext.getImageData(0, 0, size.width, size.height);
+            thumb.width = LIVE_THUMBNAIL_WIDTH;
+            thumb.height = Math.round((LIVE_THUMBNAIL_WIDTH * size.height) / size.width);
+            thumbContext.drawImage(full, 0, 0, thumb.width, thumb.height);
+            live.onCandidate({ frameIndex: frameCounter, time, image, thumbnail: thumb.toDataURL('image/jpeg', 0.8) });
+          }
+        } else {
+          stableRun = false;
+          setState('moving');
+        }
+      }
+      previous = current;
+    }
+  } finally {
+    video.pause();
+    video.srcObject = null;
+  }
+};
+
 // Grayscale fingerprints of a candidate: the whole nameplate area (name/star/badge icons) and the
 // name line alone. Exported so the caller can decode each raw candidate exactly once and reuse
 // that same ImageData for both the dedup decision and (when kept) student extraction.
@@ -423,7 +539,7 @@ const grayThumbnail = (image: ImageData, box: Parameters<typeof crop>[1], width:
   const target = document.createElement('canvas');
   target.width = width;
   target.height = height;
-  const context = get2dContext(target, { willReadFrequently: true });
+  const context = canvas2d(target, { willReadFrequently: true });
   context.drawImage(source, 0, 0, width, height);
   const pixels = context.getImageData(0, 0, width, height).data;
   const gray = new Uint8Array(width * height);

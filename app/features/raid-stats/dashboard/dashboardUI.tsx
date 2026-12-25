@@ -26,6 +26,7 @@ import { useLocalStorage } from '~/hooks/useLocalStorage';
 import { usePagination } from '~/hooks/usePagination';
 import { localeLink } from '~/utils/localeLink';
 import type { Locale } from '~/utils/i18n/config';
+import { IconButton } from '~/components/ui/IconButton';
 
 const RANK_RANGES: RankRange[] = [
   { id: 'IN100', name: 'IN 100', min: 1, max: 100 },
@@ -387,9 +388,9 @@ function DashboardUI({ dashboardData: allData, studentData, raidInfo, server }: 
       >
         <div className="flex justify-between items-center p-4 border-b border-neutral-200 dark:border-neutral-700">
           <h3 className="text-lg font-semibold">{t('quickNavigation')}</h3>
-          <button onClick={() => setIsNavOpen(false)} className="p-2 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded-full" aria-label={t_ui('close')}>
+          <IconButton onClick={() => setIsNavOpen(false)} label={t_ui('close')} size="md">
             <HiOutlineXMark className="w-6 h-6" />
-          </button>
+          </IconButton>
         </div>
         <nav className="space-y-1 p-4 max-h-[50vh] overflow-y-auto">{renderNavLinks(() => setIsNavOpen(false))}</nav>
       </div>

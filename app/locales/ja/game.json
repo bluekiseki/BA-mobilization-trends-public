@@ -1,12 +1,16 @@
 {
   "raid": "総力戦",
   "eraid": "大決戦",
+  "raidShort": "総力戦",
+  "eraidShort": "大決戦",
   "raidAndEraid": "総力戦・大決戦",
   "campaign": "キャンペーン",
   "multifloor": "制約解除決戦",
   "fest": "フェス",
   "limited": "限定",
   "jfd": "合同火力演習",
+  "jfdShort": "合火演",
+  "multifloorShort": "制約決戦",
   "jfds": {
     "shooting": "射撃演習",
     "defense": "防御演習",
@@ -20,6 +24,48 @@
   "schedule": "スケジュール",
   "difficulty": "難易度",
   "boss_armor_type": "ボス防御タイプ",
+  "combatType": {
+    "LightArmor": {
+      "full": "軽装備",
+      "short": "軽装"
+    },
+    "HeavyArmor": {
+      "full": "重装甲",
+      "short": "重装"
+    },
+    "Unarmed": {
+      "full": "特殊装甲",
+      "short": "特殊"
+    },
+    "ElasticArmor": {
+      "full": "弾力装甲",
+      "short": "弾力"
+    },
+    "CompositeArmor": {
+      "full": "複合装甲",
+      "short": "複合"
+    },
+    "Explosion": {
+      "full": "爆発"
+    },
+    "Pierce": {
+      "full": "貫通"
+    },
+    "Mystic": {
+      "full": "神秘"
+    },
+    "Sonic": {
+      "full": "振動"
+    },
+    "Chemical": {
+      "full": "分解"
+    }
+  },
+  "terrain": {
+    "Outdoor": "屋外",
+    "Indoor": "屋内",
+    "Street": "市街地"
+  },
   "difficulties": {
     "lunatic": "LUNATIC",
     "torment": "TORMENT",
@@ -77,6 +123,7 @@
   "equipment": "装備",
   "skills": "スキル",
   "potential": "能力解放",
+  "engrave": "深層相談",
   "affection": "絆ランク",
   "affectionShort": "絆",
   "eleph": "神名文字",

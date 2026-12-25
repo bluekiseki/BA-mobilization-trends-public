@@ -210,6 +210,8 @@ const LESS_STRAIGHT: MapData = {
 export const ROAD_PUZZLE_MAPS: Record<string, MapData | null> = {
   RoadPuzzleMapName_EASY1: EASY1,
   RoadPuzzleMapName_START2: START2,
+  // Round 1 of the rerun (event 10846): renamed in the game data, with the same rail pool as START2
+  RoadPuzzle_867_Test: START2,
   RoadPuzzleMapName_EASY2: EASY2,
   RoadPuzzleMapName_LessStraight: LESS_STRAIGHT,
   'RoadPuzzleMapName_30-1': MAP_30_1,

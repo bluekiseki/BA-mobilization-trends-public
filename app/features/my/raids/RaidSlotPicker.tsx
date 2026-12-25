@@ -1,10 +1,14 @@
+import { exMaxLevelOf } from '~/utils/student/engrave';
 import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CustomNumberInput } from '~/components/common/CustomInput';
-import type { RaidHistoryStudent } from '~/types/raidHistory';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
+import type { RaidHistoryStudent, SuggestedStudentBuild } from '~/types/raidHistory';
 import type { Student } from '~/types/plannerData';
 import StudentSearchDropdown from '~/components/student/StudentSearchDropdown';
 import { StarRating } from '~/components/student/StarRating';
+import { Button } from '~/components/ui/Button';
+import { Kbd } from '~/components/ui/Kbd';
+import { useDialogKeys } from '~/hooks/useDialogKeys';
 
 const ALL_STAR_VALUES = [1, 2, 3, 4, 5, 7, 8, 9, 10] as const;
 type StarValue = (typeof ALL_STAR_VALUES)[number];
@@ -29,6 +33,12 @@ const STAR_BTN_IDLE = 'p-0.5 rounded transition-colors hover:bg-neutral-100 dark
 const FIELD_CLS = 'w-12 rounded border border-neutral-300 px-1.5 py-1 text-center text-xs dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100';
 const LABEL_CLS = 'w-10 shrink-0 text-xs text-neutral-500 dark:text-neutral-400';
 
+const DEFAULT_LEVEL = 90;
+const DEFAULT_EQUIPMENT: [number, number, number] = [10, 10, 10];
+const DEFAULT_SKILLS = { ex: 5, normal: 10, passive: 10, sub: 10 };
+const DEFAULT_AFFECTION = 50;
+const DEFAULT_POTENTIAL = { hp: 25, atk: 25, heal: 25 };
+
 const tierBaseLabel = (tier: number) => (tier === 0 ? null : `T${tier}`);
 
 type MulliganMode = 'none' | 'ox' | 'order';
@@ -42,7 +52,7 @@ export const SlotPicker = forwardRef<
     teamMemberCount?: 6 | 10;
     usedAssistIds?: Set<number>;
     showOptional: boolean;
-    getSuggestedStudentBuild?: (studentId: number) => RaidHistoryStudent | null;
+    getSuggestedStudentBuild?: (studentId: number) => SuggestedStudentBuild | null;
     isLastSlot?: boolean;
     onToggleOptional: () => void;
     onSelect: (s: RaidHistoryStudent) => void;
@@ -65,6 +75,9 @@ export const SlotPicker = forwardRef<
     focus: () => containerRef.current?.querySelector<HTMLInputElement>('input')?.focus(),
   }));
 
+  // Inside the record form, Escape closes this picker before the form.
+  useDialogKeys(!!onClose, () => onClose?.());
+
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key !== 'Enter') return;
@@ -81,14 +94,14 @@ export const SlotPicker = forwardRef<
   const [pendingId, setPendingId] = useState<number | null>(initialValue?.id ?? null);
   const [starValue, setStarValue] = useState<StarValue | null>(initialValue ? toStarValue(initialValue) : null);
   const [isAssist, setIsAssist] = useState(initialValue?.isAssist ?? false);
-  const [level, setLevel] = useState(initialValue?.level ?? 90);
-  const [equipment, setEquipment] = useState<[number, number, number]>(initialValue?.equipment ?? [10, 10, 10]);
-  const [skills, setSkills] = useState(initialValue?.skills ?? { ex: 5, normal: 10, passive: 10, sub: 10 });
+  const [level, setLevel] = useState(initialValue?.level ?? DEFAULT_LEVEL);
+  const [equipment, setEquipment] = useState<[number, number, number]>(initialValue?.equipment ?? DEFAULT_EQUIPMENT);
+  const [skills, setSkills] = useState(initialValue?.skills ?? DEFAULT_SKILLS);
   // Each is stored only while its checkbox is checked; the expand toggle only changes what is shown
   const [includeEquipment, setIncludeEquipment] = useState(initialValue?.equipment !== undefined);
   const [includeSkills, setIncludeSkills] = useState(initialValue?.skills !== undefined);
-  const [affection, setAffection] = useState(initialValue?.affection ?? 50);
-  const [potential, setPotential] = useState(initialValue?.potential ?? { hp: 25, atk: 25, heal: 25 });
+  const [affection, setAffection] = useState(initialValue?.affection ?? DEFAULT_AFFECTION);
+  const [potential, setPotential] = useState(initialValue?.potential ?? DEFAULT_POTENTIAL);
   const [includeAffection, setIncludeAffection] = useState(initialValue?.affection !== undefined);
   const [includePotential, setIncludePotential] = useState(initialValue?.potential !== undefined);
   const [notes, setNotes] = useState(initialValue?.notes ?? '');
@@ -175,13 +188,13 @@ export const SlotPicker = forwardRef<
     setPendingId(null);
     setStarValue(null);
     setIsAssist(false);
-    setLevel(90);
+    setLevel(DEFAULT_LEVEL);
     setMulliganMode('none');
     setMulliganOrder(1);
-    setEquipment([10, 10, 10]);
-    setSkills({ ex: 5, normal: 10, passive: 10, sub: 10 });
-    setAffection(50);
-    setPotential({ hp: 25, atk: 25, heal: 25 });
+    setEquipment(DEFAULT_EQUIPMENT);
+    setSkills(DEFAULT_SKILLS);
+    setAffection(DEFAULT_AFFECTION);
+    setPotential(DEFAULT_POTENTIAL);
     setIncludeAffection(false);
     setIncludePotential(false);
     setNotes('');
@@ -199,11 +212,38 @@ export const SlotPicker = forwardRef<
     const student = students[String(id)];
     if (!student) return;
     const suggested = getSuggestedStudentBuild?.(id);
+    if (suggested?.include) {
+      // Every value is replaced, so nothing of the previously picked student is left behind
+      const { include } = suggested;
+      const star = suggested.star === undefined ? (student.StarGrade as StarValue) : toStarValue(suggested);
+      const lv = suggested.level ?? DEFAULT_LEVEL;
+      const eq = suggested.equipment ?? DEFAULT_EQUIPMENT;
+      const suggestedSkills = suggested.skills ?? DEFAULT_SKILLS;
+      const sk = { ...suggestedSkills, ex: Math.min(suggestedSkills.ex, exMaxLevelOf(id)) };
+      const af = suggested.affection ?? DEFAULT_AFFECTION;
+      const po = suggested.potential ?? DEFAULT_POTENTIAL;
+      setPendingId(id);
+      setStarValue(star);
+      setLevel(lv);
+      setEquipment(eq);
+      setSkills(sk);
+      setAffection(af);
+      setPotential(po);
+      setIncludeEquipment(include.equipment);
+      setIncludeSkills(include.skills);
+      setIncludeAffection(include.affection);
+      setIncludePotential(include.potential);
+      save({ id, star, lv, eq, sk, af, po, ie: include.equipment, is: include.skills, ia: include.affection, ip: include.potential });
+      return;
+    }
     const nextStarValue = suggested ? toStarValue(suggested) : starValue === null || starValue < student.StarGrade ? (student.StarGrade as StarValue) : starValue;
+    // The previous student may have had a raised EX skill cap
+    const sk = { ...skills, ex: Math.min(skills.ex, exMaxLevelOf(id)) };
     setPendingId(id);
     setStarValue(nextStarValue);
     setLevel(suggested?.level ?? level);
-    save({ id, star: nextStarValue, lv: suggested?.level ?? level });
+    setSkills(sk);
+    save({ id, star: nextStarValue, lv: suggested?.level ?? level, sk });
   };
 
   const validStarValues = pendingStudent ? ALL_STAR_VALUES.filter((n) => n >= pendingStudent.StarGrade) : [...ALL_STAR_VALUES];
@@ -283,7 +323,7 @@ export const SlotPicker = forwardRef<
         {/* level */}
         <div className="flex items-center gap-2">
           <span className={LABEL_CLS}>{tp('game:level')}</span>
-          <CustomNumberInput
+          <PlainNumberInput
             value={level}
             onChange={(lv) => {
               if (lv === null) return;
@@ -351,7 +391,7 @@ export const SlotPicker = forwardRef<
               {(['ex', 'normal', 'passive', 'sub'] as const).map((key) => {
                 const isEx = key === 'ex';
                 const min = isEx ? 1 : 0;
-                const max = isEx ? 5 : 10;
+                const max = isEx ? exMaxLevelOf(pendingId) : 10;
                 return (
                   <div key={key} className="flex min-w-0 flex-1 flex-col items-center gap-0.5">
                     <span className="text-[10px] text-neutral-400 dark:text-neutral-500">{t_g(`skill.${key}`)}</span>
@@ -424,7 +464,7 @@ export const SlotPicker = forwardRef<
                 }}
                 className="h-4 w-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-800"
               />
-              <CustomNumberInput
+              <PlainNumberInput
                 value={affection}
                 onChange={(af) => {
                   if (af === null) return;
@@ -456,8 +496,7 @@ export const SlotPicker = forwardRef<
 
         <div className="flex items-center justify-end gap-2">
           {onSelectAndNext && (
-            <button
-              type="button"
+            <Button
               disabled={pendingId === null}
               onClick={() => {
                 const s = buildStudent();
@@ -465,15 +504,14 @@ export const SlotPicker = forwardRef<
                 onSelectAndNext(s);
                 resetFields();
               }}
-              className="flex items-center gap-1.5 rounded border border-neutral-300 px-3 py-1 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
             >
               {isLastSlot ? t('raids.slotPicker.nextParty') : t('raids.slotPicker.confirmAndNext')}
-              <kbd className="rounded border border-neutral-300 px-1 py-0.5 font-mono text-[10px] font-normal opacity-60 dark:border-neutral-600">Enter</kbd>
-            </button>
+              <Kbd>Enter</Kbd>
+            </Button>
           )}
-          <button type="button" onClick={onClose} className="rounded bg-ba-btn-blue px-3 py-1 text-xs font-semibold text-neutral-900 hover:bg-ba-btn-blue-dark">
+          <Button onClick={onClose} variant="primary">
             {t_ui('confirm')}
-          </button>
+          </Button>
         </div>
       </>
     </div>

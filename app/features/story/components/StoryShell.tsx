@@ -1,13 +1,15 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { LuSettings } from 'react-icons/lu';
 import { useLocation, useParams } from 'react-router';
-import { PageHeader } from '~/components/common/PageHeader';
+import { PageHeader } from '~/components/ui/PageHeader';
 import { StoryLink } from './StorySections';
 import type { StoryLang } from '../logic/types';
 import { useStorySettings } from './useStorySettings';
 import { storyCopy } from '../logic/uiText';
 import { StorySettingsPanel } from './StorySettingsPanel';
 import { storyListPath, storyQuery } from '../logic/navigation';
+import { tabClass } from '~/components/ui/Tabs';
+import { IconButton } from '~/components/ui/IconButton';
 
 interface StoryShellProps {
   lang: StoryLang;
@@ -46,15 +48,9 @@ export function StoryShell({ lang, onLang, langQuery, error, loading, detail = f
   const params = new URLSearchParams(langQuery);
   const flowQuery = storyQuery(langQuery, { selected: series ?? params.get('selected') ?? params.get('focus') });
   const settingsButton = (
-    <button
-      type="button"
-      onClick={() => setEditing(true)}
-      aria-label={t.settings}
-      title={t.settings}
-      className="inline-flex size-8 items-center justify-center rounded text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-    >
+    <IconButton onClick={() => setEditing(true)} label={t.settings} size="md">
       <LuSettings size={16} />
-    </button>
+    </IconButton>
   );
   return (
     <div className="relative px-4 py-6">
@@ -66,16 +62,7 @@ export function StoryShell({ lang, onLang, langQuery, error, loading, detail = f
             { active: flow, to: `/utils/story/map${flowQuery}`, label: t.flow },
             { active: !flow, to: storyListPath(langQuery), label: t.list },
           ].map((tab) => (
-            <StoryLink
-              key={tab.label}
-              to={tab.to}
-              aria-current={tab.active ? 'page' : undefined}
-              className={`-mb-px border-b-2 px-3 py-1.5 text-xs font-bold transition-all ${
-                tab.active
-                  ? 'border-neutral-900 text-neutral-900 dark:border-neutral-100 dark:text-neutral-100'
-                  : 'border-transparent text-neutral-400 hover:text-neutral-600 dark:text-neutral-500 dark:hover:text-neutral-300'
-              }`}
-            >
+            <StoryLink key={tab.label} to={tab.to} aria-current={tab.active ? 'page' : undefined} className={tabClass(tab.active, 'sm')}>
               {tab.label}
             </StoryLink>
           ))}

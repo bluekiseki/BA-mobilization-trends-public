@@ -4,6 +4,7 @@ import { isTotalAssault } from '~/utils/raid/report';
 import { getCombatStyleDisplayId } from '~/utils/combatStyle';
 import { matchesBossType, type BossTypeSelect } from '../bossType';
 import { GRAND_ASSAULT_WEIGHT, groupSameBossTerrain, matchesRaidKind, type RaidKindSelect, type SameBossTerrainGroup } from '../raidKind';
+import type { Stack3DLayer } from '../StackChart3D.client';
 import type { RankStudent, RatingData, RawRatingData, RecruitTypeFilter, TacticRoleFilter } from './types';
 
 export interface ProcessRankingInput {
@@ -29,29 +30,30 @@ export interface ProcessRankingInput {
   svgWidth: number;
 }
 
-/** Aggregates the raw play-rate bins into ranked, stacked-bar rows for the ranking chart. */
-export function processRankingData({
-  rawRatingData,
-  rankLimit,
-  allStudents,
-  selectedRaidIds,
-  displayMode,
-  selectedSquadType,
-  selectedTacticRoles,
-  selectedRecruitTypes,
-  selectedDifficulties,
-  selectedBossTypes,
-  selectedRaidKind,
-  weightGrandAssault,
-  latestOnly,
-  raidInfo,
-  selectedStudentType,
-  studentMap,
-  isRelativeMode,
-  svgWidth,
-}: ProcessRankingInput) {
-  if (Object.keys(rawRatingData).length === 0 || Object.keys(allStudents).length === 0) return [];
+/** What one fielding in the raid counts for. */
+const fieldingWeight = (raid: RaidInfo, weightGrandAssault: boolean) => (weightGrandAssault && !isTotalAssault(raid) ? GRAND_ASSAULT_WEIGHT : 1);
 
+/** Visits every play-rate bin that passes the filters with the value it adds: a count, or its share of the raid's participants in average mode. */
+function forEachFielding(
+  {
+    rawRatingData,
+    rankLimit,
+    allStudents,
+    selectedRaidIds,
+    displayMode,
+    selectedSquadType,
+    selectedTacticRoles,
+    selectedRecruitTypes,
+    selectedDifficulties,
+    selectedBossTypes,
+    selectedRaidKind,
+    weightGrandAssault,
+    latestOnly,
+    raidInfo,
+    selectedStudentType,
+  }: ProcessRankingInput,
+  visit: (raid: number, student: number, grade: string, value: number) => void,
+) {
   // Filter students based on selected SquadType and TacticRole
   const filteredStudentIds = Object.keys(allStudents)
     .filter((studentId) => {
@@ -63,10 +65,6 @@ export function processRankingData({
       return squadTypeMatch && tacticRoleMatch && recruitMatch;
     })
     .map((id) => parseInt(id, 10));
-
-  // Process only the filtered students' data
-  const studentTotals: Record<number, number> = {};
-  const studentRankCounts: Record<number, Record<string, number>> = {};
 
   const [startId, endId] = selectedRaidIds;
 
@@ -108,7 +106,7 @@ export function processRankingData({
       if (!denominator) continue;
       count /= denominator;
     }
-    if (weightGrandAssault && !isTotalAssault(raidInfo[raidIdNum])) count *= GRAND_ASSAULT_WEIGHT;
+    count *= fieldingWeight(raidInfo[raidIdNum], weightGrandAssault);
 
     // Only process data for students that match the filter
     if (filteredStudentIds.includes(student)) {
@@ -116,13 +114,25 @@ export function processRankingData({
       if (!studentTypeMatch) {
         continue;
       }
-      studentTotals[student] = (studentTotals[student] || 0) + count;
-      if (!studentRankCounts[student]) {
-        studentRankCounts[student] = {};
-      }
-      studentRankCounts[student][rankStr] = (studentRankCounts[student][rankStr] || 0) + count;
+      visit(raidIdNum, student, rankStr, count);
     }
   }
+}
+
+/** Aggregates the raw play-rate bins into ranked, stacked-bar rows for the ranking chart. */
+export function processRankingData(input: ProcessRankingInput) {
+  const { rawRatingData, allStudents, displayMode, studentMap, isRelativeMode, svgWidth } = input;
+  if (Object.keys(rawRatingData).length === 0 || Object.keys(allStudents).length === 0) return [];
+
+  const studentTotals: Record<number, number> = {};
+  const studentRankCounts: Record<number, Record<string, number>> = {};
+  forEachFielding(input, (_raid, student, rankStr, count) => {
+    studentTotals[student] = (studentTotals[student] || 0) + count;
+    if (!studentRankCounts[student]) {
+      studentRankCounts[student] = {};
+    }
+    studentRankCounts[student][rankStr] = (studentRankCounts[student][rankStr] || 0) + count;
+  });
 
   const mergedTotals: Record<number, number> = {};
   const mergedRankCounts: Record<number, Record<string, number>> = {};
@@ -178,6 +188,38 @@ export function processRankingData({
       });
     return { ...item, processedRatings };
   });
+}
+
+/**
+ * The ranking split by raid for the 3D view: the given students (display ids, in ranking order) as columns and the raids
+ * with records as rows, newest first. Grades stack as in the student heatmap's 3D view: higher own grades first, then assists.
+ * The grand assault weight narrows its rows (`rowWeights`) instead of lowering the bars, so a height is always the raid's
+ * own rate or count and a bar's volume is what it adds to the ranking.
+ */
+export function buildRankingLayers(input: ProcessRankingInput, studentIds: readonly number[]): { raids: number[]; rowWeights: number[]; layers: Stack3DLayer[] } {
+  const columns = new Map(studentIds.map((id, column) => [id, column]));
+  const fieldings: { raid: number; column: number; grade: number; value: number }[] = [];
+  forEachFielding({ ...input, weightGrandAssault: false }, (raid, student, grade, value) => {
+    const column = columns.get(getCombatStyleDisplayId(student));
+    if (column !== undefined) fieldings.push({ raid, column, grade: parseInt(grade, 10), value });
+  });
+  const raids = [...new Set(fieldings.map(({ raid }) => raid))].sort((a, b) => b - a);
+  const rows = new Map(raids.map((raid, row) => [raid, row]));
+  const rowWeights = raids.map((raid) => fieldingWeight(input.raidInfo[raid], input.weightGrandAssault));
+  const layers = new Map(
+    [...new Set(fieldings.map(({ grade }) => grade))]
+      .sort((a, b) => b - a)
+      .map((grade) => [grade, { grade, heights: new Float32Array(raids.length * studentIds.length), columnTotals: new Float32Array(studentIds.length), rowTotals: new Float32Array(raids.length) }]),
+  );
+  for (const { raid, column, grade, value } of fieldings) {
+    const layer = layers.get(grade);
+    const row = rows.get(raid);
+    if (!layer || row === undefined) continue;
+    layer.heights[row * studentIds.length + column] += value;
+    layer.columnTotals[column] += value * rowWeights[row];
+    layer.rowTotals[row] += value;
+  }
+  return { raids, rowWeights, layers: [...layers.values()] };
 }
 
 /** The raids in range that pass the raid filters, split into those kept and those replaced by a later season of the same boss and terrain. */

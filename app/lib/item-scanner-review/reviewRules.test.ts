@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isReliableReviewDetection, resolveProvisionalQuantity, resolveRepeatedQuantity } from './reviewRules';
+import { isReliableReviewDetection, resolveCurrencies, resolveProvisionalQuantity, resolveRepeatedQuantity } from './reviewRules';
 
 describe('isReliableReviewDetection', () => {
   it('keeps uncertain high quantities out of automatic inventory totals', () => {
@@ -41,5 +41,18 @@ describe('resolveProvisionalQuantity', () => {
 
   it('returns no provisional value when OCR produced no positive quantity', () => {
     expect(resolveProvisionalQuantity([{ quantity: 0, confidence: 1 }])).toBeNull();
+  });
+});
+
+describe('resolveCurrencies', () => {
+  const reading = (key: 'Currency_1' | 'Currency_3', quantity: number, uncertain = false) => ({ key, quantity, uncertain, crop: null });
+
+  it('takes the last reliable amount over several files instead of adding them up', () => {
+    const scans = [{ currencies: [reading('Currency_3', 100), reading('Currency_1', 5000)] }, { currencies: [] }, { currencies: [reading('Currency_3', 220), reading('Currency_1', 1, true)] }];
+    expect(resolveCurrencies(scans)).toEqual([reading('Currency_3', 220), reading('Currency_1', 5000)]);
+  });
+
+  it('falls back to the last doubtful amount', () => {
+    expect(resolveCurrencies([{ currencies: [reading('Currency_1', 10, true)] }, { currencies: [reading('Currency_1', 20, true)] }])).toEqual([reading('Currency_1', 20, true)]);
   });
 });

@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiTrash2 } from 'react-icons/fi';
-import { ConfirmDialog } from '~/components/common/ConfirmDialog';
+import { ConfirmDialog } from '~/components/ui/ConfirmDialog';
 import { StudentGrowthPlanCard } from '~/components/student/StudentGrowthPlanCard';
 import { ClientOnly } from '~/components/common/ClientOnly';
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
@@ -11,6 +11,8 @@ import type { Locale } from '~/utils/i18n/config';
 import type { ContentItem, EventData } from '~/types/plannerData';
 import { usePlannerAssets } from '../logic/usePlannerAssets';
 import { NO_SCHEDULE, StudentPlanNeeds, type GrowthSchedule } from './StudentPlanNeeds';
+import { Button } from '~/components/ui/Button';
+import { IconButton } from '~/components/ui/IconButton';
 
 export interface GrowthContentItems {
   kr: ContentItem[];
@@ -61,15 +63,9 @@ function GrowthSectionBody({ studentId, starGrade, contentItems, schedules, toda
             contentItems={contentItems[server]}
             onClose={() => undefined}
             toolbarEnd={
-              <button
-                type="button"
-                title={t('growthDelete')}
-                aria-label={t('growthDelete')}
-                onClick={() => setConfirmOpen(true)}
-                className="flex h-7 w-7 items-center justify-center rounded text-neutral-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-neutral-500 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-              >
+              <IconButton onClick={() => setConfirmOpen(true)} label={t('growthDelete')} variant="danger">
                 <FiTrash2 aria-hidden size={14} />
-              </button>
+              </IconButton>
             }
           />
           <StudentPlanNeeds plans={deferredNeedsPlans} assets={assets} schedule={schedules?.[server] ?? NO_SCHEDULE} today={today} title={planner('ui.totalNeededTitle')} />
@@ -77,13 +73,9 @@ function GrowthSectionBody({ studentId, starGrade, contentItems, schedules, toda
       ) : (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm">{t('growthNoPlan')}</p>
-          <button
-            type="button"
-            className="rounded bg-ba-btn-blue px-3 py-1.5 text-sm font-semibold text-neutral-900 hover:bg-ba-btn-blue-dark"
-            onClick={() => addPlanForStudent(getCombatStyleRepresentativeId(studentId), starGrade, starGrade)}
-          >
+          <Button variant="primary" size="md" onClick={() => addPlanForStudent(getCombatStyleRepresentativeId(studentId), starGrade, starGrade)}>
             {t('growthCreate')}
-          </button>
+          </Button>
         </div>
       )}
       <ConfirmDialog

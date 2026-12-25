@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Switch } from '~/components/common/Switch';
+import { Switch } from '~/components/ui/Switch';
 
 interface Props {
   inline?: { label: string; privacy: string };

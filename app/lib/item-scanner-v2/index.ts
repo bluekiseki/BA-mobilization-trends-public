@@ -1,11 +1,14 @@
 import { VideoTracks } from './videoTracks.ts';
-import { createBrowserRecognition, createGpuQuantityBatch } from './videoBrowserModels.ts';
+import { createBrowserRecognition, createGpuQuantityBatch, loadQuantityNetwork } from './videoBrowserModels.ts';
+import { TopBarSampler } from './topBarReader.ts';
 import type { RgbaImage } from './gridDetector.ts';
 import { decodeVideoWithFallback, RecognitionFailureError } from './videoDecoder.client';
 import type { ItemDecoderInfo } from './decoderInfo';
-import { passesIconDiscardThreshold } from './recognitionPolicy';
+import { needsIconReview, passesIconDiscardThreshold } from './recognitionPolicy';
 import type { VideoRecognitionResult } from './videoRecognition';
 import { buildLiveOverlay, quantityValue, type LiveOverlay } from './liveOverlay';
+import { createPreviewReader, type PreviewReader } from './previewReader.client';
+import { CREDIT_KEY, PYROXENE_KEY } from '~/utils/ownedPyroxene';
 
 export type { LiveOverlay } from './liveOverlay';
 
@@ -30,6 +33,7 @@ export interface ItemScanProgress {
 export interface ItemScanCallbacks {
   signal?: AbortSignal;
   onProgress?: (progress: ItemScanProgress) => void;
+  /** Live readings of the cells visible in the current frame; rows are consistent within one call only. */
   onLiveItems?: (items: ItemDetection[], overlay: LiveOverlay | null) => void;
 }
 export interface ItemDetection {
@@ -46,6 +50,13 @@ export interface ItemDetection {
   timeSeconds: number;
   crop: Blob | null;
 }
+/** An owned amount read from the bar above the inventory. */
+export interface CurrencyDetection {
+  key: typeof CREDIT_KEY | typeof PYROXENE_KEY;
+  quantity: number;
+  uncertain: boolean;
+  crop: Blob | null;
+}
 export interface ItemScanOutput {
   mediaId: string;
   mediaName: string;
@@ -53,10 +64,16 @@ export interface ItemScanOutput {
   durationSeconds?: number;
   frames: Array<{ timeSeconds: number; width: number; height: number; itemCount: number }>;
   items: ItemDetection[];
+  /** Empty when the media does not show the top bar, for example a cropped screenshot. */
+  currencies: CurrencyDetection[];
   decoderInfo?: ItemDecoderInfo;
 }
 
 const DEFAULT_FRAME_RATE = 10;
+/** Live previews refresh on every sampled frame, but spend at most this long reading newly revealed cells per refresh. */
+const LIVE_UPDATE_INTERVAL_MS = 100;
+/** Main-thread read budget, used only when the preview worker is unavailable. */
+const LIVE_READ_BUDGET_MS = 60;
 
 function checkAbort(signal?: AbortSignal): void {
   if (signal?.aborted) throw new DOMException('Scan cancelled.', 'AbortError');
@@ -80,7 +97,7 @@ function detectionFromResult(result: VideoRecognitionResult, frameRate: number, 
     quantity: quantityValue(result.text),
     iconConfidence: result.iconConfidence,
     quantityConfidence: result.quantityConfidence,
-    uncertain: result.iconUnresolved || result.quantityUnresolved,
+    uncertain: result.iconUnresolved || result.quantityUnresolved || needsIconReview(result.iconScore, result.iconMargin),
     timeSeconds: (result.selectedIconFrameIndex ?? result.selectedQuantityFrameIndex ?? 0) / frameRate,
     crop,
   };
@@ -108,15 +125,21 @@ async function finishRecognition(recognition: Awaited<ReturnType<typeof createBr
   }
 }
 
-function rgbaFrom(source: CanvasImageSource, width: number, height: number, crop?: ScanRect): RgbaImage {
-  const canvas = document.createElement('canvas');
+/** Longest side of a live capture frame; matches the file decoder's cap so a 4K/Retina share costs the same as a decoded video. */
+const MAX_LIVE_DIMENSION = 2560;
+
+function rgbaFrom(source: CanvasImageSource, width: number, height: number, crop?: ScanRect, reuse?: { canvas?: HTMLCanvasElement; maxDimension?: number }): RgbaImage {
+  const canvas = reuse?.canvas ?? document.createElement('canvas');
   const { x, y, w, h } = resolveCrop(width, height, crop);
-  canvas.width = w;
-  canvas.height = h;
+  const scale = reuse?.maxDimension ? Math.min(1, reuse.maxDimension / Math.max(w, h)) : 1;
+  const outW = Math.max(1, Math.round(w * scale));
+  const outH = Math.max(1, Math.round(h * scale));
+  if (canvas.width !== outW) canvas.width = outW;
+  if (canvas.height !== outH) canvas.height = outH;
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new Error('Canvas is unavailable for item recognition.');
-  context.drawImage(source, x, y, w, h, 0, 0, w, h);
-  return { data: context.getImageData(0, 0, w, h).data, width: w, height: h };
+  context.drawImage(source, x, y, w, h, 0, 0, outW, outH);
+  return { data: context.getImageData(0, 0, outW, outH).data, width: outW, height: outH };
 }
 
 async function cropBlob(image: RgbaImage | undefined, maxDimension?: number): Promise<Blob | null> {
@@ -137,6 +160,34 @@ async function cropBlob(image: RgbaImage | undefined, maxDimension?: number): Pr
     canvas.getContext('2d')?.drawImage(sourceCanvas, 0, 0, width, height);
   }
   return await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.9));
+}
+
+function cropImage(image: RgbaImage, box: ScanRect): RgbaImage {
+  const data = new Uint8ClampedArray(box.w * box.h * 4);
+  for (let row = 0; row < box.h; row++) {
+    const start = ((box.y + row) * image.width + box.x) * 4;
+    data.set(image.data.subarray(start, start + box.w * 4), row * box.w * 4);
+  }
+  return { data, width: box.w, height: box.h };
+}
+
+/** The bar is a bonus on top of the items: any failure here is logged and leaves the item results untouched. */
+async function readCurrencies(sampler: TopBarSampler): Promise<CurrencyDetection[]> {
+  if (sampler.isEmpty) return [];
+  try {
+    const reading = await sampler.read(await loadQuantityNetwork());
+    const currencies: CurrencyDetection[] = [];
+    for (const [key, amount] of [
+      [PYROXENE_KEY, reading.pyroxene],
+      [CREDIT_KEY, reading.credit],
+    ] as const) {
+      if (amount) currencies.push({ key, quantity: amount.value, uncertain: !amount.reliable, crop: await cropBlob(cropImage(amount.image, amount.box)) });
+    }
+    return currencies;
+  } catch (error) {
+    console.warn('Credits and pyroxenes could not be read from the top bar.', error);
+    return [];
+  }
 }
 
 async function waitForMetadata(video: HTMLVideoElement, signal?: AbortSignal): Promise<void> {
@@ -202,11 +253,14 @@ export async function scanItemMedia(source: ItemScanSource, options: ItemScanOpt
   let recognition = await createBrowserRecognition();
   checkAbort(signal);
   let tracks = new VideoTracks();
+  let topBar = new TopBarSampler();
   const frameMeta: ItemScanOutput['frames'] = [];
   let frameCount = 0;
   let knownItems = 0;
   let firstFrame: RgbaImage | undefined;
   let lastLiveItemsAt = 0;
+  /** Tracking segment of each tracker id, used to drop repeats of rows seen again after a loss. */
+  const idSegments = new Map<number, number>();
   let decoderInfo: ItemDecoderInfo | undefined;
   let firstVideoAttempt = true;
 
@@ -215,6 +269,7 @@ export async function scanItemMedia(source: ItemScanSource, options: ItemScanOpt
     if (firstVideoAttempt) firstVideoAttempt = false;
     else recognition = await createBrowserRecognition();
     tracks = new VideoTracks();
+    topBar = new TopBarSampler();
     frameMeta.length = 0;
     frameCount = 0;
     knownItems = 0;
@@ -222,29 +277,37 @@ export async function scanItemMedia(source: ItemScanSource, options: ItemScanOpt
     onProgress?.({ fraction: 0, stage: 'Video decoder selected', frames: 0, items: 0, decoderInfo: info });
   };
 
+  // Live previews are read by a worker when one is running; the main thread then only tracks and stores crops.
+  let previewReader: PreviewReader | null = null;
+  const pumpPreviews = (): void => {
+    if (!previewReader || previewReader.busy) return;
+    previewReader.read(recognition.previewRequests());
+  };
+
   const consume = (image: RgbaImage, seconds: number, duration?: number): void => {
     checkAbort(signal);
     if (!firstFrame) {
       firstFrame = { data: image.data.slice(), width: image.width, height: image.height };
     }
-    const observations = tracks.push(image, Math.round(seconds * frameRate)).observations;
+    const tracked = tracks.push(image, Math.round(seconds * frameRate));
+    const observations = tracked.observations;
     recognition.push(image, Math.round(seconds * frameRate), observations);
-    if (onLiveItems && performance.now() - lastLiveItemsAt >= 200) {
+    pumpPreviews();
+    // Other screens show the same bar; only frames with an item grid belong to this scan.
+    if (observations.length > 0) topBar.push(image, seconds);
+    for (const observation of observations) idSegments.set(observation.id, tracked.segment);
+    if (onLiveItems && performance.now() - lastLiveItemsAt >= LIVE_UPDATE_INTERVAL_MS) {
       lastLiveItemsAt = performance.now();
-      const liveItems: ItemDetection[] = [];
-      const seenIcons = new Set<string>();
-      const snapshot = recognition.snapshot();
-      const recent = [...snapshot].sort((a, b) => {
-        const recentA = Math.max(...a.sourceFrameIndices, -1);
-        const recentB = Math.max(...b.sourceFrameIndices, -1);
-        return recentB - recentA || b.id - a.id;
-      });
-      for (let index = 0; index < recent.length && liveItems.length < 24; index++) {
-        const result = recent[index];
-        if (!passesIconDiscardThreshold(result.iconScore) || !result.icon || seenIcons.has(result.icon)) continue;
-        seenIcons.add(result.icon);
-        liveItems.push(detectionFromResult(result, frameRate, null));
-      }
+      // Each tracked grid cell is reported on its own (row/col identify it), so repeated art in two cells stays two entries.
+      const snapshot = recognition.snapshot(24, previewReader ? 0 : LIVE_READ_BUDGET_MS);
+      const visible = new Set(observations.map((observation) => observation.id));
+      // Low-scored readings stay on the preview, marked uncertain, so a cell does not go blank; the final result still applies the discard threshold.
+      const liveItems = snapshot
+        .filter((result) => visible.has(result.id) && result.icon)
+        .map((result) => {
+          const detection = detectionFromResult(result, frameRate, null);
+          return passesIconDiscardThreshold(result.iconScore, result.iconMargin) ? detection : { ...detection, uncertain: true };
+        });
       onLiveItems(liveItems, buildLiveOverlay(image.width, image.height, observations, snapshot));
     }
     frameCount++;
@@ -276,6 +339,17 @@ export async function scanItemMedia(source: ItemScanSource, options: ItemScanOpt
       durationSeconds = 0;
     } else if (typeof MediaStream !== 'undefined' && source instanceof MediaStream) {
       decoderInfo = { kind: 'stream-video-element' };
+      // A live share can jump anywhere at any moment, so cells get new ids after a loss instead of inheriting guessed rows.
+      tracks = new VideoTracks(undefined, { splitOnLoss: true });
+      previewReader = createPreviewReader({
+        onResult: (id, icon, quantity) => recognition.applyPreview(id, icon, quantity),
+        onIdle: pumpPreviews,
+        onError: (error) => {
+          console.warn('Live preview worker failed; reading on the main thread.', error);
+          previewReader = null;
+          recognition.cancelPreviews();
+        },
+      });
       onProgress?.({ fraction: null, stage: 'Live video element', frames: 0, items: 0, decoderInfo });
       video = document.createElement('video');
       video.muted = true;
@@ -283,16 +357,18 @@ export async function scanItemMedia(source: ItemScanSource, options: ItemScanOpt
       video.srcObject = source;
       await video.play();
       const started = performance.now();
+      const liveCanvas = document.createElement('canvas');
       let nextAt = started;
       while (source.active && (!options.maxDurationSeconds || (performance.now() - started) / 1000 < options.maxDurationSeconds)) {
         checkAbort(signal);
         const now = performance.now();
         if (now >= nextAt && video.videoWidth > 0) {
           const elapsed = (now - started) / 1000;
-          consume(rgbaFrom(video, video.videoWidth, video.videoHeight, options.crop), elapsed);
+          consume(rgbaFrom(video, video.videoWidth, video.videoHeight, options.crop, { canvas: liveCanvas, maxDimension: MAX_LIVE_DIMENSION }), elapsed);
           nextAt = now + 1000 / frameRate;
         }
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 40));
+        // Sleep until the next sample is due instead of polling, so the main thread stays free between frames.
+        await new Promise<void>((resolve) => window.setTimeout(resolve, Math.max(16, nextAt - performance.now())));
       }
       video.pause();
     } else if (source instanceof HTMLVideoElement) {
@@ -342,6 +418,8 @@ export async function scanItemMedia(source: ItemScanSource, options: ItemScanOpt
     }
   } finally {
     bitmap?.close();
+    previewReader?.dispose();
+    previewReader = null;
     if (video && source instanceof MediaStream) {
       video.pause();
       video.srcObject = null;
@@ -353,13 +431,24 @@ export async function scanItemMedia(source: ItemScanSource, options: ItemScanOpt
   checkAbort(signal);
   onProgress?.({ fraction: 1, stage: 'Finalizing results', currentTimeSeconds: frameMeta.at(-1)?.timeSeconds ?? 0, durationSeconds, frames: frameCount, items: knownItems, decoderInfo });
   const finalized = await finishRecognition(recognition);
+  // TEMPORARY DEBUG (disabled): uncomment the line below to log every final reading, including discarded ones.
+  // console.info('[item-scan-debug]', JSON.stringify(finalized.map((r) => ({ row: r.row, col: r.col, icon: r.icon, text: r.text, score: r.iconScore === undefined ? null : Number(r.iconScore.toFixed(4)), margin: r.iconMargin === undefined ? null : Number(r.iconMargin.toFixed(4)), attempts: r.iconAttempts, frame: r.selectedIconFrameIndex, runnerUp: r.iconRunnerUpKey, runnerUpScore: r.iconRunnerUpScore === null || r.iconRunnerUpScore === undefined ? null : Number(r.iconRunnerUpScore.toFixed(4)), ncc: r.iconNcc === undefined ? null : Number(r.iconNcc.toFixed(4)), colorDistance: r.iconColorDistance === undefined ? null : Number(r.iconColorDistance.toFixed(4)), unresolved: r.iconUnresolved, qtyUnresolved: r.quantityUnresolved, kept: passesIconDiscardThreshold(r.iconScore, r.iconMargin) }))));
   const items: ItemDetection[] = [];
+  // After a tracking loss the same rows can be read again under new ids; keep the first segment's reading of each icon and quantity.
+  const firstSegmentOf = new Map<string, number>();
   for (const result of finalized) {
-    if (!passesIconDiscardThreshold(result.iconScore)) continue;
+    if (!passesIconDiscardThreshold(result.iconScore, result.iconMargin)) continue;
+    const segment = idSegments.get(result.id) ?? 0;
+    const reading = `${result.icon}|${result.text}`;
+    const firstSegment = firstSegmentOf.get(reading) ?? segment;
+    if (firstSegment !== segment) continue;
+    firstSegmentOf.set(reading, segment);
     const sourceFrames = result.selectedIconFrameIndex ?? result.selectedQuantityFrameIndex ?? 0;
     const timeSeconds = sourceFrames / frameRate;
     items.push({ ...detectionFromResult(result, frameRate, await cropBlob(result.selectedIconCrop ?? result.selectedQuantityCrop)), timeSeconds });
   }
+  const currencies = await readCurrencies(topBar);
+  checkAbort(signal);
   onProgress?.({ fraction: 1, stage: 'Done', currentTimeSeconds: frameMeta.at(-1)?.timeSeconds ?? 0, durationSeconds, frames: frameCount, items: items.length, decoderInfo });
-  return { mediaId, mediaName, durationSeconds, frames: frameMeta, items, ...(thumbnailBlob ? { thumbnailBlob } : {}), ...(decoderInfo ? { decoderInfo } : {}) };
+  return { mediaId, mediaName, durationSeconds, frames: frameMeta, items, currencies, ...(thumbnailBlob ? { thumbnailBlob } : {}), ...(decoderInfo ? { decoderInfo } : {}) };
 }

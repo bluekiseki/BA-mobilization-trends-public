@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CustomNumberInput } from '~/components/common/CustomInput';
+import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { ItemIcon } from '~/components/item/Icon';
 import { getItemName, getLocalizeEtcName } from '~/utils/locale';
 import type { EventData, IconData } from '~/types/plannerData';
 import type { LocationConfig } from '~/types/minigame/location';
 import type { Locale } from '~/utils/i18n/config';
 import { createLocationAutoConfig, getLocationMaxRuns, type LocationResult } from '~/features/event-planner/logic/locationPlanner';
+import { Button } from '~/components/ui/Button';
 
 type Props = {
   eventData: EventData;
@@ -56,25 +57,19 @@ export function LocationPlanner({ eventData, iconData, config, result, available
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100">{t('title', { name: getLocalizeEtcName(info.LocalizeEtc, locale) || '' })}</h2>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 onChange(createLocationAutoConfig(result, config));
                 setSelectedRank(1);
               }}
               title={t('autoFillTooltip')}
-              className="rounded border border-ba-btn-blue-dark bg-ba-btn-blue px-2 py-1 text-xs font-bold text-neutral-900 hover:bg-ba-btn-blue-dark"
+              variant="primary"
             >
               {t('autoFillButton')}
-            </button>
-            <button
-              type="button"
-              onClick={() => onChange({ runs: {} })}
-              disabled={Object.keys(config.runs).length === 0}
-              className="rounded border border-neutral-300 bg-ba-btn-gray px-2 py-1 text-xs font-semibold text-neutral-900 hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-600 dark:bg-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-600"
-            >
+            </Button>
+            <Button onClick={() => onChange({ runs: {} })} disabled={Object.keys(config.runs).length === 0}>
               {t_ui('resetAll')}
-            </button>
+            </Button>
           </div>
         </div>
         <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
@@ -117,14 +112,9 @@ export function LocationPlanner({ eventData, iconData, config, result, available
       <section key={rank.rank} className="rounded-lg border border-neutral-200 bg-white p-3 dark:border-neutral-700 dark:bg-neutral-900 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold text-neutral-900 dark:text-neutral-100">{t('rankLabel', { rank: rank.rank })}</h3>
-          <button
-            type="button"
-            onClick={resetRank}
-            disabled={!hasRankEntries}
-            className="rounded border border-neutral-300 bg-ba-btn-gray px-2 py-1 text-xs font-semibold text-neutral-900 hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-600 dark:bg-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-600"
-          >
+          <Button onClick={resetRank} disabled={!hasRankEntries}>
             {t('resetRankButton')}
-          </button>
+          </Button>
         </div>
         <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
           {result.startRank !== null && rank.rank < result.startRank
@@ -189,7 +179,7 @@ export function LocationPlanner({ eventData, iconData, config, result, available
                 >
                   −
                 </button>
-                <CustomNumberInput
+                <PlainNumberInput
                   min={0}
                   value={row.runs}
                   onChange={(value) => updateRuns(row.key, value ?? 0)}

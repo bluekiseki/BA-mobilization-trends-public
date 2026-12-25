@@ -6,7 +6,7 @@ import { FaExternalLinkAlt } from 'react-icons/fa';
 import { RiArrowRightLine } from 'react-icons/ri';
 import type { Locale } from '~/utils/i18n/config';
 import { localeLink } from '~/utils/localeLink';
-import { FadeScroll } from '~/components/common/FadeScroll';
+import { FadeScroll } from '~/components/ui/FadeScroll';
 import BugReportModal from '~/components/common/BugReportModal';
 import { issuesURL } from '~/data/livedataServer.json';
 import { sortChangelog, type ChangelogEntryData } from '~/utils/changelog';

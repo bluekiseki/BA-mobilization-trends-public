@@ -1,12 +1,16 @@
 {
   "raid": "Total Assault",
   "eraid": "Grand Assault",
+  "raidShort": "TA",
+  "eraidShort": "GA",
   "raidAndEraid": "Assaults",
   "campaign": "Campaign",
   "multifloor": "Final Restriction Rls.",
   "fest": "Fest",
   "limited": "Limited",
   "jfd": "Joint Firing Drill",
+  "jfdShort": "JFD",
+  "multifloorShort": "FRR",
   "jfds": {
     "shooting": "Shooting Test",
     "defense": "Defense Test",
@@ -20,6 +24,48 @@
   "schedule": "Schedule",
   "difficulty": "Difficulty",
   "boss_armor_type": "Boss Armor Type",
+  "combatType": {
+    "LightArmor": {
+      "full": "Light Armor",
+      "short": "Light"
+    },
+    "HeavyArmor": {
+      "full": "Heavy Armor",
+      "short": "Heavy"
+    },
+    "Unarmed": {
+      "full": "Special Armor",
+      "short": "Special"
+    },
+    "ElasticArmor": {
+      "full": "Elastic Armor",
+      "short": "Elastic"
+    },
+    "CompositeArmor": {
+      "full": "Composite Armor",
+      "short": "Composite"
+    },
+    "Explosion": {
+      "full": "Explosive"
+    },
+    "Pierce": {
+      "full": "Piercing"
+    },
+    "Mystic": {
+      "full": "Mystic"
+    },
+    "Sonic": {
+      "full": "Sonic"
+    },
+    "Chemical": {
+      "full": "Chemical"
+    }
+  },
+  "terrain": {
+    "Outdoor": "Outdoor",
+    "Indoor": "Indoor",
+    "Street": "Street"
+  },
   "difficulties": {
     "lunatic": "Lunatic",
     "torment": "Torment",
@@ -63,7 +109,7 @@
     "badge": "Badge",
     "necklace": "Necklace"
   },
-  "uniqueWeapon": "Unique Weapon",
+  "uniqueWeapon": "Exclusive Weapon",
   "gear": "Gear",
   "level": "Level",
   "cost": "Cost",
@@ -77,6 +123,7 @@
   "equipment": "Equipment",
   "skills": "Skills",
   "potential": "Potential Unlock",
+  "engrave": "Deep Consultation",
   "affection": "Affection Rank",
   "affectionShort": "Bond Lv",
   "eleph": "Eleph",
