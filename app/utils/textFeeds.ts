@@ -694,7 +694,7 @@ export function buildLlmsTxt(ctx: FeedContext): string {
     [
       '# Yuzu Trends',
       '',
-      '> Fan-made tools and statistics for the mobile game Blue Archive: raid (Total Assault / Grand Assault) rankings, JP/Global schedules, event and gacha planners. Not affiliated with NEXON / Yostar.',
+      '> Fan-made tools and statistics for the the game Blue Archive: raid (Total Assault / Grand Assault) rankings, JP/Global schedules, event and gacha planners. Not affiliated with NEXON / Yostar.',
       '',
       'This site exposes plain-text feeds for developers and their tools. Prefer these over scraping HTML.',
       '',

@@ -1,0 +1,225 @@
+{
+  "blueArchive": {
+    "label": "블루 아카이브",
+    "aliases": ["블루아카이브"]
+  },
+  "blueArchiveShort": {
+    "label": "블루아카"
+  },
+  "totalAssault": {},
+  "grandAssault": {},
+  "mockTotalAssault": {
+    "label": "모의 총력전"
+  },
+  "jointFiringDrill": {
+    "label": "종합전술시험"
+  },
+  "finalRestrictionRelease": {
+    "label": "제약해제결전"
+  },
+  "street": {
+    "aliases": ["시가지전"]
+  },
+  "outdoor": {
+    "aliases": ["야외전", "야전"]
+  },
+  "indoor": {
+    "aliases": ["실내전"]
+  },
+  "lightArmor": {},
+  "heavyArmor": {},
+  "specialArmor": {},
+  "elasticArmor": {},
+  "compositeArmor": {},
+  "explosive": {},
+  "piercing": {},
+  "mystic": {},
+  "sonic": {},
+  "chemical": {},
+  "normal": {
+    "label": "Normal",
+    "aliases": ["노멀"]
+  },
+  "hard": {
+    "label": "Hard",
+    "aliases": ["하드"]
+  },
+  "veryhard": {
+    "label": "Veryhard",
+    "aliases": ["베리하드"]
+  },
+  "hardcore": {
+    "label": "Hardcore",
+    "aliases": ["하드코어"]
+  },
+  "extreme": {
+    "label": "Extreme",
+    "aliases": ["익스트림"]
+  },
+  "insane": {
+    "label": "Insane",
+    "aliases": ["인세인"]
+  },
+  "torment": {
+    "label": "Torment",
+    "aliases": ["토먼트"]
+  },
+  "lunatic": {
+    "label": "Lunatic",
+    "aliases": ["루나틱"]
+  },
+  "drumbarka": {
+    "aliases": ["드럼바르카"]
+  },
+  "shiroKuro": {},
+  "kaitenger": {},
+  "hieronymus": {},
+  "perorozilla": {},
+  "attempt": {
+    "label": "파티"
+  },
+  "composition": {
+    "label": "편성"
+  },
+  "uniqueWeapon": {
+    "label": "고유"
+  },
+  "assist": {
+    "label": "조력자"
+  },
+  "subtitledGuide": {
+    "label": "자막 해설"
+  },
+  "quickGuide": {
+    "label": "간단 해설"
+  },
+  "guide": {
+    "label": "해설"
+  },
+  "strategy": {
+    "label": "공략"
+  },
+  "forRecords": {
+    "label": "기록용"
+  },
+  "fullAuto": {
+    "label": "풀오토"
+  },
+  "auto": {
+    "label": "오토"
+  },
+  "unedited": {
+    "label": "무편집"
+  },
+  "forBeginners": {
+    "label": "초보자용"
+  },
+  "description": {
+    "label": "설명란"
+  },
+  "firstHalf": {
+    "label": "전반"
+  },
+  "secondHalf": {
+    "label": "후반"
+  },
+  "firstDay": {
+    "label": "첫날"
+  },
+  "lastDay": {
+    "label": "마지막 날"
+  },
+  "score": {
+    "label": "점수"
+  },
+  "exCost": {
+    "label": "코스트"
+  },
+  "clear": {
+    "label": "클리어"
+  },
+  "withTimeline": {
+    "label": "TL 있음"
+  },
+  "without": {
+    "label": "없음"
+  },
+  "cheap": {
+    "label": "저투자"
+  },
+  "veryCheap": {
+    "label": "초저투자"
+  },
+  "stable": {
+    "label": "안정"
+  },
+  "easy": {
+    "label": "간단"
+  },
+  "studentDetails": {
+    "label": "사용 학생 상세"
+  },
+  "exSkill": {
+    "label": "EX 스킬"
+  },
+  "attackPower": {
+    "label": "공격력"
+  },
+  "defensePower": {
+    "label": "방어력"
+  },
+  "healingPower": {
+    "label": "치유력"
+  },
+  "criticalHit": {
+    "label": "치명"
+  },
+  "groggy": {
+    "label": "그로기"
+  },
+  "battleMechanic": {
+    "label": "기믹"
+  },
+  "criticalRng": {
+    "label": "치명타 운빨"
+  },
+  "criticalRequirement": {
+    "label": "치명타 요구"
+  },
+  "strictCriticalRequirement": {
+    "label": "치명타 조건이 상당히 빡빡함"
+  },
+  "criticalClear": {
+    "label": "치명타가 뜨면 클리어됩니다."
+  },
+  "startingSkills": {
+    "label": "시작 스킬"
+  },
+  "maxSkillsAndEquipment": {
+    "label": "스킬·장비 모두 최대입니다"
+  },
+  "noEarlyGroggyTimeline": {
+    "label": "빠른 그로기 없는 TL"
+  },
+  "earlyGroggy": {
+    "label": "빠른 그로기"
+  },
+  "firstTeamComposition": {
+    "label": "1파티 편성"
+  },
+  "secondTeamComposition": {
+    "label": "2파티 편성"
+  },
+  "timelineInComments": {
+    "label": "댓글에 사용한 TL을 올려뒀습니다."
+  },
+  "platinumTrophy": {
+    "label": "플래티넘"
+  },
+  "platinumBorder": {
+    "label": "플래티넘 컷"
+  },
+  "anniversaryStarters": {
+    "label": "주년 입문자"
+  }
+}

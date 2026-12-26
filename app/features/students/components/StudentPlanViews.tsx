@@ -65,7 +65,14 @@ export function StudentPlanViews({
     return (
       <div className="space-y-6">
         {planLayout.addBar}
-        <PlanOverview raidOptions={raidOptions} shownIds={shownIds} server={planLayout.server} matchesOption={planLayout.matchesOption} matchesPlan={planLayout.matchesPlan} />
+        <PlanOverview
+          raidOptions={raidOptions}
+          shownIds={shownIds}
+          descending={planLayout.overviewDescending}
+          server={planLayout.server}
+          matchesOption={planLayout.matchesOption}
+          matchesPlan={planLayout.matchesPlan}
+        />
         <ContentGroupedStudentView
           contentItems={contentItems}
           growthPlans={growthPlans}
@@ -74,8 +81,8 @@ export function StudentPlanViews({
           detailLinks={{ studentLink, listSearch }}
           planContentIds={planLayout.planContentIds}
           renderPlans={planLayout.renderPlans}
+          raidPlanOrder={{ descending: planLayout.overviewDescending, standalonePlans: planLayout.standalonePlans }}
         />
-        {planLayout.restPlans}
         <section className="space-y-2">
           <button type="button" onClick={() => setMatrixOpen((open) => !open)} aria-expanded={matrixOpen} className="flex items-center gap-1 text-sm font-bold">
             <FiChevronDown aria-hidden size={18} className={matrixOpen ? '' : '-rotate-90'} />

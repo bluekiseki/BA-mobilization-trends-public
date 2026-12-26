@@ -5,6 +5,7 @@ import { type_translation } from '~/components/raid/raidToString';
 import { terrain_translation, terrainKeyOf } from '~/components/raid/teran';
 import { getLocaleShortName, type Locale, type LocaleShortName } from '~/utils/i18n/config';
 import bossdata from '~/data/bossdata.json';
+import { getBossLabel } from '~/utils/i18n/bossLabels';
 import type { NetworkFilters, SeasonItem } from './types';
 import { Select } from '~/components/ui/Select';
 import { ToggleButton } from '~/components/ui/ToggleButton';
@@ -49,7 +50,7 @@ function sliderToWeight(s: number): number {
 
 function resolveSeasonLabel(item: SeasonItem, locale: LocaleShortName): string {
   const entry = bossdata[item.bossKey as keyof typeof bossdata];
-  const bossName = entry?.name[locale] ?? item.label.split(' · ')[0];
+  const bossName = getBossLabel(item.bossKey, locale) ?? item.label.split(' · ')[0];
   const rawTerrains = [entry?.teran ?? item.label.split(' · ')[1] ?? ''].flat();
   const terrain = rawTerrains
     .map((raw) => {

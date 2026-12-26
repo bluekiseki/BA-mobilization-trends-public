@@ -10,7 +10,13 @@ import { StudentIcon } from '~/components/student/studentIcon';
 import type { Character } from '~/types/raidReport';
 import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
 import { getCombatStylePlanGroupId } from '~/utils/combatStyle';
-import { useContentGoalGroups } from './useContentGoalGroups';
+import { useContentGoalGroups, type ContentGoalGroup } from './useContentGoalGroups';
+
+interface StandaloneRaidPlan {
+  id: string;
+  date: string | undefined;
+  content: ReactNode;
+}
 
 interface Props {
   contentItems: ContentItem[];
@@ -21,6 +27,7 @@ interface Props {
   // Party plans shown inside the group of their raid: the content ids that have plans and their rendering
   planContentIds?: readonly string[];
   renderPlans?: (contentId: string, collapse: PlanCollapse) => ReactNode;
+  raidPlanOrder?: { descending: boolean; standalonePlans: readonly StandaloneRaidPlan[] };
 }
 
 export interface PlanCollapse {
@@ -31,10 +38,21 @@ export interface PlanCollapse {
 /** DOM id of a content's block (its plans or its student list), so other views can scroll to it. */
 export const contentAnchorId = (contentId: string): string => `content-${contentId}`;
 
-export default function ContentGroupedStudentView({ contentItems, growthPlans, allStudents, detailLinks, matchesStudent = () => true, planContentIds = [], renderPlans }: Props) {
+export default function ContentGroupedStudentView({ contentItems, growthPlans, allStudents, detailLinks, matchesStudent = () => true, planContentIds = [], renderPlans, raidPlanOrder }: Props) {
   const day = useScheduleDay();
   const { t } = useTranslation('resources');
-  const { groups } = useContentGoalGroups({ contentItems, growthPlans, allStudents, matchesStudent, planContentIds });
+  const { groups, contentMap } = useContentGoalGroups({ contentItems, growthPlans, allStudents, matchesStudent, planContentIds });
+  const rows: ({ group: ContentGoalGroup; date: string } | { plan: StandaloneRaidPlan; date: string | undefined })[] = groups.map((group) => ({
+    group,
+    date: group.contentId && planContentIds.includes(group.contentId) ? (contentMap[group.contentId]?.date ?? group.date) : group.date,
+  }));
+  if (raidPlanOrder) {
+    rows.push(...raidPlanOrder.standalonePlans.map((plan) => ({ plan, date: plan.date })));
+    const { descending } = raidPlanOrder;
+    // Keep plans with an unknown start date last in either direction.
+    const unknownDate = descending ? '0000' : '9999';
+    rows.sort((a, b) => (a.date ?? unknownDate).localeCompare(b.date ?? unknownDate) * (descending ? -1 : 1));
+  }
   // Raids the user folded; kept per raid so its plans and its student list fold together
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const toggleFold = (id: string) =>
@@ -61,11 +79,19 @@ export default function ContentGroupedStudentView({ contentItems, growthPlans, a
         </label>
       </div>
 
-      {groups.length === 0 ? (
+      {rows.length === 0 ? (
         <div className="py-16 text-center text-sm text-neutral-400 dark:text-neutral-500">{t('trackedItems.noGoalsSet')}</div>
       ) : (
         <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
-          {groups.map((group) => {
+          {rows.map((row) => {
+            if ('plan' in row) {
+              return (
+                <div key={row.plan.id} className="py-3">
+                  {row.plan.content}
+                </div>
+              );
+            }
+            const { group } = row;
             const foldId = group.contentId ?? group.key;
             const collapsed = folded.has(foldId);
             const collapse: PlanCollapse = { collapsed, toggle: () => toggleFold(foldId) };

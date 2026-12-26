@@ -1,6 +1,9 @@
 import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { LuArrowDownNarrowWide, LuArrowDownWideNarrow } from 'react-icons/lu';
 import { useRaidModeLabel } from '~/components/raid/RaidOptionContent';
 import { Button } from '~/components/ui/Button';
+import { IconButton } from '~/components/ui/IconButton';
 import type { RaidType } from '~/types/raidHistory';
 
 export interface RaidOverviewCell {
@@ -97,11 +100,23 @@ function RaidTiles({ cells, emptyLabel, mobilePreview }: { cells: readonly RaidO
 interface RaidOverviewGridProps {
   cells: readonly RaidOverviewCell[];
   emptyLabel: string;
+  descending: boolean;
   mobilePreview?: MobileTilePreview;
 }
 
-export function RaidOverviewGrid({ cells, emptyLabel, mobilePreview }: RaidOverviewGridProps) {
-  const seasonCells = cells.filter((cell) => cell.tone !== 'upcoming').sort((a, b) => b.date.localeCompare(a.date));
+export function RaidOverviewSortButton({ descending, onToggle }: { descending: boolean; onToggle: () => void }) {
+  const { t } = useTranslation('planner');
+  const SortIcon = descending ? LuArrowDownWideNarrow : LuArrowDownNarrowWide;
+
+  return (
+    <IconButton label={descending ? t('ui.sortOrderDesc') : t('ui.sortOrderAsc')} variant="outline" size="md" onClick={onToggle}>
+      <SortIcon aria-hidden className="size-4" />
+    </IconButton>
+  );
+}
+
+export function RaidOverviewGrid({ cells, emptyLabel, descending, mobilePreview }: RaidOverviewGridProps) {
+  const seasonCells = cells.filter((cell) => cell.tone !== 'upcoming').sort((a, b) => (descending ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
 
   return <RaidTiles cells={seasonCells} emptyLabel={emptyLabel} mobilePreview={mobilePreview} />;
 }

@@ -13,6 +13,7 @@ import network from './network.json';
 import resources from './resources.json';
 import mypage from './mypage.json';
 import ui from './ui.json';
+import videoGlossary from './videoGlossary.json';
 
 export default {
   students,
@@ -38,4 +39,5 @@ export default {
   resources,
   mypage,
   ui,
+  videoGlossary,
 } satisfies ResourceLanguage;

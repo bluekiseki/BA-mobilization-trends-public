@@ -29,6 +29,7 @@ import { Switch } from '~/components/ui/Switch';
 import { GrowthLine, PartyGrowthDialog, growingNames } from '~/features/raid-stats/live/PartyGrowthDialog';
 import type { GrowthPlan } from '~/types/growthPlan';
 import { RaidTypeTag } from '~/features/raid-stats/common/RaidTypeTag';
+import { RaidOverviewSortButton } from '~/features/raid-stats/common/RaidOverviewGrid';
 import { StudentIcon } from '~/components/student/studentIcon';
 import { RAID_PLAN_SERVER_LABEL, buildPartyGrowth, getRaidPlanContentId, getRaidPlanPhase, gmt9Today, suggestPartyStudentBuild, type RaidPlanPhase } from '~/utils/raidPlanGoals';
 import { Button } from '~/components/ui/Button';
@@ -429,6 +430,7 @@ export function useRaidPlanLayout({
   // The type and armor filters narrow the plans listed below and, through `matchesOption` and `matchesPlan`, the overview of them
   const [typeFilter, setTypeFilter] = useState<Set<RaidType | 'all'>>(new Set(['all']));
   const [armorFilter, setArmorFilter] = useState<Set<string>>(new Set(['all']));
+  const [overviewDescending, setOverviewDescending] = useState(false);
   const today = gmt9Today();
 
   // The student list is only needed once a plan exists
@@ -489,12 +491,6 @@ export function useRaidPlanLayout({
     return Object.keys(armorColors).filter((armor) => values.has(armor));
   }, [raidOptions]);
 
-  // Plans missing from the schedule (already ended) go last
-  const sorted = useMemo(() => {
-    const startOf = (plan: RaidPlan) => optionByKey.get(`${plan.server}:${plan.raidId}`)?.startDate ?? '9999-12-31';
-    return [...plans].sort((a, b) => startOf(a).localeCompare(startOf(b)));
-  }, [plans, optionByKey]);
-
   // A plan shows inside the group of its raid when the resource plan server has that raid in the schedule
   const contentIdOf = (plan: RaidPlan) => (plan.server === resourceServer ? getRaidPlanContentId(plan.raidId) : null);
   const planContentIds = useMemo(() => {
@@ -544,13 +540,19 @@ export function useRaidPlanLayout({
     </div>
   );
   const renderPlans = (contentId: string, collapse: PlanCollapse) => {
-    const own = sorted.filter((plan) => contentIdOf(plan) === contentId && matchesPlan(plan));
+    const own = plans.filter((plan) => contentIdOf(plan) === contentId && matchesPlan(plan));
     return own.length > 0 ? <div className="space-y-4">{own.map((plan) => block(plan, collapse))}</div> : null;
   };
-  const rest = sorted.filter((plan) => {
-    const id = contentIdOf(plan);
-    return !(id && contentIds.has(id)) && matchesPlan(plan);
-  });
+  const standalonePlans = plans
+    .filter((plan) => {
+      const id = contentIdOf(plan);
+      return !(id && contentIds.has(id)) && matchesPlan(plan);
+    })
+    .map((plan) => ({
+      id: plan.id,
+      date: optionByKey.get(`${plan.server}:${plan.raidId}`)?.startDate,
+      content: block(plan, collapseOf(plan.id)),
+    }));
 
   const addBar = (
     <div className="space-y-2">
@@ -596,34 +598,26 @@ export function useRaidPlanLayout({
             className="w-40"
           />
         </label>
-        <label className="flex items-center gap-2 text-sm">
-          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">{t('raids.stats.armor')}</span>
-          <CheckboxSelect
-            ariaLabel={t('raids.stats.armor')}
-            options={armorOptions.map((armor) => ({
-              value: armor,
-              label: armor in type_translation ? type_translation[armor as keyof typeof type_translation][getLocaleShortName(locale)] : armor,
-              color: armorColors[armor],
-            }))}
-            selectedValues={armorFilter}
-            onChange={(next) => setArmorFilter(next.size === 0 ? new Set(['all']) : next)}
-            allOption={{ value: 'all', label: t_ui('all') }}
-            className="w-40"
-          />
-        </label>
+        <div className="flex items-center gap-3">
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">{t('raids.stats.armor')}</span>
+            <CheckboxSelect
+              ariaLabel={t('raids.stats.armor')}
+              options={armorOptions.map((armor) => ({
+                value: armor,
+                label: armor in type_translation ? type_translation[armor as keyof typeof type_translation][getLocaleShortName(locale)] : armor,
+                color: armorColors[armor],
+              }))}
+              selectedValues={armorFilter}
+              onChange={(next) => setArmorFilter(next.size === 0 ? new Set(['all']) : next)}
+              allOption={{ value: 'all', label: t_ui('all') }}
+              className="w-40"
+            />
+          </label>
+          <RaidOverviewSortButton descending={overviewDescending} onToggle={() => setOverviewDescending((value) => !value)} />
+        </div>
       </div>
     </div>
   );
-  const restPlans =
-    rest.length > 0 ? (
-      <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
-        {rest.map((plan) => (
-          <div key={plan.id} className="py-4">
-            {block(plan, collapseOf(plan.id))}
-          </div>
-        ))}
-      </div>
-    ) : null;
-
-  return { addBar, planContentIds, renderPlans, restPlans, server, matchesOption, matchesPlan };
+  return { addBar, planContentIds, renderPlans, standalonePlans, server, matchesOption, matchesPlan, overviewDescending };
 }

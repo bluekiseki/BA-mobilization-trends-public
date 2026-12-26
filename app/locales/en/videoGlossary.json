@@ -1,0 +1,238 @@
+{
+  "blueArchive": {
+    "label": "Blue Archive",
+    "aliases": ["BlueArchive"]
+  },
+  "blueArchiveShort": {
+    "label": "BA"
+  },
+  "totalAssault": {
+    "aliases": ["T. Assault"]
+  },
+  "grandAssault": {},
+  "mockTotalAssault": {
+    "label": "Mock Total Assault"
+  },
+  "jointFiringDrill": {
+    "label": "Joint Firing Drill"
+  },
+  "finalRestrictionRelease": {
+    "label": "Final Restriction Release"
+  },
+  "street": {
+    "aliases": ["Urban"]
+  },
+  "outdoor": {
+    "aliases": ["Outdoors"]
+  },
+  "indoor": {
+    "aliases": ["Indoors"]
+  },
+  "lightArmor": {
+    "label": "Light Armor"
+  },
+  "heavyArmor": {
+    "label": "Heavy Armor"
+  },
+  "specialArmor": {
+    "label": "Special Armor"
+  },
+  "elasticArmor": {
+    "label": "Elastic Armor"
+  },
+  "compositeArmor": {
+    "label": "Composite Armor"
+  },
+  "explosive": {},
+  "piercing": {},
+  "mystic": {},
+  "sonic": {},
+  "chemical": {},
+  "normal": {
+    "label": "Normal"
+  },
+  "hard": {
+    "label": "Hard"
+  },
+  "veryhard": {
+    "label": "Veryhard",
+    "aliases": ["Very Hard"]
+  },
+  "hardcore": {
+    "label": "Hardcore",
+    "aliases": ["HC"]
+  },
+  "extreme": {
+    "label": "Extreme"
+  },
+  "insane": {
+    "label": "Insane",
+    "aliases": ["INS"]
+  },
+  "torment": {
+    "label": "Torment",
+    "aliases": ["TMT"]
+  },
+  "lunatic": {
+    "label": "Lunatic"
+  },
+  "drumbarka": {},
+  "shiroKuro": {
+    "aliases": ["Shirokuro"]
+  },
+  "kaitenger": {
+    "aliases": ["Kaitenger"]
+  },
+  "hieronymus": {},
+  "perorozilla": {
+    "aliases": ["Perorodzilla"]
+  },
+  "attempt": {
+    "label": "Team"
+  },
+  "composition": {
+    "label": "Comp"
+  },
+  "uniqueWeapon": {
+    "label": "UE"
+  },
+  "assist": {
+    "label": "Assist",
+    "aliases": ["Borrow"]
+  },
+  "subtitledGuide": {
+    "label": "Subtitled guide"
+  },
+  "quickGuide": {
+    "label": "Quick guide"
+  },
+  "guide": {
+    "label": "Guide"
+  },
+  "strategy": {
+    "label": "Strategy"
+  },
+  "forRecords": {
+    "label": "For records"
+  },
+  "fullAuto": {
+    "label": "Full Auto"
+  },
+  "auto": {
+    "label": "Auto"
+  },
+  "unedited": {
+    "label": "Unedited"
+  },
+  "forBeginners": {
+    "label": "For beginners"
+  },
+  "description": {
+    "label": "Description"
+  },
+  "firstHalf": {
+    "label": "First half"
+  },
+  "secondHalf": {
+    "label": "Second half"
+  },
+  "firstDay": {
+    "label": "Day 1"
+  },
+  "lastDay": {
+    "label": "Last day"
+  },
+  "score": {
+    "label": "Score"
+  },
+  "exCost": {
+    "label": "Cost"
+  },
+  "clear": {
+    "label": "Clear"
+  },
+  "withTimeline": {
+    "label": "with TL"
+  },
+  "without": {
+    "label": "none"
+  },
+  "cheap": {
+    "label": "budget"
+  },
+  "veryCheap": {
+    "label": "ultra-budget"
+  },
+  "stable": {
+    "label": "stable"
+  },
+  "easy": {
+    "label": "easy"
+  },
+  "studentDetails": {
+    "label": "Student details"
+  },
+  "exSkill": {
+    "label": "EX Skill"
+  },
+  "attackPower": {
+    "label": "ATK"
+  },
+  "defensePower": {
+    "label": "DEF"
+  },
+  "healingPower": {
+    "label": "Healing"
+  },
+  "criticalHit": {
+    "label": "Crit"
+  },
+  "groggy": {
+    "label": "Groggy"
+  },
+  "battleMechanic": {
+    "label": "Mechanic"
+  },
+  "criticalRng": {
+    "label": "Crit RNG"
+  },
+  "criticalRequirement": {
+    "label": "Crit requirement"
+  },
+  "strictCriticalRequirement": {
+    "label": "Strict crit requirements"
+  },
+  "criticalClear": {
+    "label": "It clears if it crits."
+  },
+  "startingSkills": {
+    "label": "Opening skills"
+  },
+  "maxSkillsAndEquipment": {
+    "label": "All skills and equipment are maxed"
+  },
+  "noEarlyGroggyTimeline": {
+    "label": "TL without early Groggy"
+  },
+  "earlyGroggy": {
+    "label": "Early Groggy"
+  },
+  "firstTeamComposition": {
+    "label": "Team 1 comp"
+  },
+  "secondTeamComposition": {
+    "label": "Team 2 comp"
+  },
+  "timelineInComments": {
+    "label": "The TL I used is in the comments."
+  },
+  "platinumTrophy": {
+    "label": "Platinum"
+  },
+  "platinumBorder": {
+    "label": "Platinum cutoff"
+  },
+  "anniversaryStarters": {
+    "label": "anniversary starters"
+  }
+}

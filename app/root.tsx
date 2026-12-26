@@ -147,7 +147,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
             <footer className="mt-auto py-4 px-2 text-center text-neutral-500 dark:text-neutral-400 text-sm border-t border-neutral-200 dark:border-neutral-700 transition-colors duration-300 space-y-0.5">
               <p>
-                This is just a non-commercial fan site of mobile game{' '}
+                This is just a non-commercial fan site of the game{' '}
                 <b className="italic hover:underline">
                   <i>Blue Archive</i>
                 </b>

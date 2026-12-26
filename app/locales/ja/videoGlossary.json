@@ -1,0 +1,244 @@
+{
+  "blueArchive": {
+    "label": "ブルーアーカイブ",
+    "aliases": ["ブルーアカイブ"]
+  },
+  "blueArchiveShort": {
+    "label": "ブルアカ"
+  },
+  "totalAssault": {},
+  "grandAssault": {},
+  "mockTotalAssault": {
+    "label": "模擬総力戦"
+  },
+  "jointFiringDrill": {
+    "label": "合同火力演習"
+  },
+  "finalRestrictionRelease": {
+    "label": "制約解除決戦"
+  },
+  "street": {
+    "aliases": ["市街地戦"]
+  },
+  "outdoor": {
+    "aliases": ["屋外戦"]
+  },
+  "indoor": {
+    "aliases": ["屋内戦"]
+  },
+  "lightArmor": {
+    "aliases": ["軽装"]
+  },
+  "heavyArmor": {
+    "aliases": ["重装"]
+  },
+  "specialArmor": {},
+  "elasticArmor": {},
+  "compositeArmor": {},
+  "explosive": {},
+  "piercing": {},
+  "mystic": {},
+  "sonic": {},
+  "chemical": {},
+  "normal": {
+    "label": "Normal",
+    "aliases": ["ノーマル"]
+  },
+  "hard": {
+    "label": "Hard",
+    "aliases": ["ハード"]
+  },
+  "veryhard": {
+    "label": "Veryhard",
+    "aliases": ["ベリーハード"]
+  },
+  "hardcore": {
+    "label": "Hardcore",
+    "aliases": ["ハードコア"]
+  },
+  "extreme": {
+    "label": "Extreme",
+    "aliases": ["エクストリーム"]
+  },
+  "insane": {
+    "label": "Insane",
+    "aliases": ["インセイン"]
+  },
+  "torment": {
+    "label": "Torment",
+    "aliases": ["トーメント"]
+  },
+  "lunatic": {
+    "label": "Lunatic",
+    "aliases": ["ルナティック"]
+  },
+  "drumbarka": {
+    "aliases": ["缶ガニ", "缶カニ", "ドラム缶"]
+  },
+  "shiroKuro": {
+    "aliases": ["シロクロ"]
+  },
+  "kaitenger": {
+    "aliases": ["カイテンジャー"]
+  },
+  "hieronymus": {
+    "aliases": ["ヒエロ"]
+  },
+  "perorozilla": {},
+  "attempt": {
+    "label": "凸"
+  },
+  "composition": {
+    "label": "編成"
+  },
+  "uniqueWeapon": {
+    "label": "固有"
+  },
+  "assist": {
+    "label": "助っ人",
+    "aliases": ["レンタル"]
+  },
+  "subtitledGuide": {
+    "label": "字幕解説"
+  },
+  "quickGuide": {
+    "label": "簡易解説"
+  },
+  "guide": {
+    "label": "解説"
+  },
+  "strategy": {
+    "label": "攻略"
+  },
+  "forRecords": {
+    "label": "記録用"
+  },
+  "fullAuto": {
+    "label": "フルオート"
+  },
+  "auto": {
+    "label": "オート"
+  },
+  "unedited": {
+    "label": "無編集"
+  },
+  "forBeginners": {
+    "label": "初心者向け",
+    "aliases": ["初心者向"]
+  },
+  "description": {
+    "label": "概要欄"
+  },
+  "firstHalf": {
+    "label": "前半"
+  },
+  "secondHalf": {
+    "label": "後半"
+  },
+  "firstDay": {
+    "label": "初日"
+  },
+  "lastDay": {
+    "label": "最終日"
+  },
+  "score": {
+    "label": "スコア"
+  },
+  "exCost": {
+    "label": "コスト"
+  },
+  "clear": {
+    "label": "クリア",
+    "aliases": ["クリアー"]
+  },
+  "withTimeline": {
+    "label": "TL有り",
+    "aliases": ["TL有", "TLあり", "TL付き", "TL付"]
+  },
+  "without": {
+    "label": "なし",
+    "aliases": ["無し"]
+  },
+  "cheap": {
+    "label": "安め"
+  },
+  "veryCheap": {
+    "label": "激安"
+  },
+  "stable": {
+    "label": "安定"
+  },
+  "easy": {
+    "label": "簡単",
+    "aliases": ["カンタン"]
+  },
+  "studentDetails": {
+    "label": "使用生徒詳細"
+  },
+  "exSkill": {
+    "label": "EXスキル"
+  },
+  "attackPower": {
+    "label": "攻撃力"
+  },
+  "defensePower": {
+    "label": "防御力"
+  },
+  "healingPower": {
+    "label": "治癒力"
+  },
+  "criticalHit": {
+    "label": "会心"
+  },
+  "groggy": {
+    "label": "グロッキー"
+  },
+  "battleMechanic": {
+    "label": "ギミック"
+  },
+  "criticalRng": {
+    "label": "会心ガチャ"
+  },
+  "criticalRequirement": {
+    "label": "会心要求"
+  },
+  "strictCriticalRequirement": {
+    "label": "会心要求はかなりきつめ"
+  },
+  "criticalClear": {
+    "label": "会心出れば通ります。"
+  },
+  "startingSkills": {
+    "label": "開始スキル"
+  },
+  "maxSkillsAndEquipment": {
+    "label": "スキル・装備は全て最大です",
+    "aliases": ["スキル・装備は全て最大"]
+  },
+  "noEarlyGroggyTimeline": {
+    "label": "早グロッキーなしTL"
+  },
+  "earlyGroggy": {
+    "label": "早グロッキー"
+  },
+  "firstTeamComposition": {
+    "label": "1凸目編成"
+  },
+  "secondTeamComposition": {
+    "label": "2凸目編成"
+  },
+  "timelineInComments": {
+    "label": "コメントに使ってたTL載せてます。"
+  },
+  "platinumTrophy": {
+    "label": "チナトロ",
+    "aliases": ["プラチナトロフィー"]
+  },
+  "platinumBorder": {
+    "label": "チナトロボーダー",
+    "aliases": ["プラチナボーダー"]
+  },
+  "anniversaryStarters": {
+    "label": "周年勢"
+  }
+}

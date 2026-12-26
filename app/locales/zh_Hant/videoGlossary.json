@@ -1,0 +1,218 @@
+{
+  "blueArchive": {
+    "label": "蔚藍檔案"
+  },
+  "blueArchiveShort": {
+    "label": "蔚藍檔案"
+  },
+  "totalAssault": {},
+  "grandAssault": {},
+  "mockTotalAssault": {
+    "label": "模擬總力戰"
+  },
+  "jointFiringDrill": {
+    "label": "綜合戰術考試"
+  },
+  "finalRestrictionRelease": {
+    "label": "制約解除決戰"
+  },
+  "street": {
+    "aliases": ["城鎮", "城市"]
+  },
+  "outdoor": {},
+  "indoor": {},
+  "lightArmor": {
+    "aliases": ["輕甲"]
+  },
+  "heavyArmor": {
+    "aliases": ["重甲"]
+  },
+  "specialArmor": {},
+  "elasticArmor": {},
+  "compositeArmor": {},
+  "explosive": {},
+  "piercing": {},
+  "mystic": {},
+  "sonic": {},
+  "chemical": {},
+  "normal": {
+    "label": "Normal"
+  },
+  "hard": {
+    "label": "Hard"
+  },
+  "veryhard": {
+    "label": "Veryhard"
+  },
+  "hardcore": {
+    "label": "Hardcore"
+  },
+  "extreme": {
+    "label": "Extreme"
+  },
+  "insane": {
+    "label": "Insane"
+  },
+  "torment": {
+    "label": "Torment"
+  },
+  "lunatic": {
+    "label": "Lunatic"
+  },
+  "drumbarka": {
+    "aliases": ["油桶蟹", "鐵桶蟹"]
+  },
+  "shiroKuro": {
+    "aliases": ["黑白"]
+  },
+  "kaitenger": {},
+  "hieronymus": {},
+  "perorozilla": {},
+  "attempt": {
+    "label": "刀"
+  },
+  "composition": {
+    "label": "編成"
+  },
+  "uniqueWeapon": {
+    "label": "專武"
+  },
+  "assist": {
+    "label": "助戰"
+  },
+  "subtitledGuide": {
+    "label": "字幕解說"
+  },
+  "quickGuide": {
+    "label": "簡易解說"
+  },
+  "guide": {
+    "label": "解說"
+  },
+  "strategy": {
+    "label": "攻略"
+  },
+  "forRecords": {
+    "label": "紀錄用"
+  },
+  "fullAuto": {
+    "label": "全自動"
+  },
+  "auto": {
+    "label": "自動"
+  },
+  "unedited": {
+    "label": "無剪輯"
+  },
+  "forBeginners": {
+    "label": "新手向"
+  },
+  "description": {
+    "label": "說明欄"
+  },
+  "firstHalf": {
+    "label": "前半"
+  },
+  "secondHalf": {
+    "label": "後半"
+  },
+  "firstDay": {
+    "label": "首日"
+  },
+  "lastDay": {
+    "label": "最終日"
+  },
+  "score": {
+    "label": "分數"
+  },
+  "exCost": {
+    "label": "COST"
+  },
+  "clear": {
+    "label": "通關"
+  },
+  "withTimeline": {
+    "label": "附軸"
+  },
+  "without": {
+    "label": "沒有"
+  },
+  "cheap": {
+    "label": "便宜"
+  },
+  "veryCheap": {
+    "label": "超便宜"
+  },
+  "stable": {
+    "label": "穩定"
+  },
+  "easy": {
+    "label": "簡單"
+  },
+  "studentDetails": {
+    "label": "使用學生詳情"
+  },
+  "exSkill": {
+    "label": "EX技能"
+  },
+  "attackPower": {
+    "label": "攻擊力"
+  },
+  "defensePower": {
+    "label": "防禦力"
+  },
+  "healingPower": {
+    "label": "治癒力"
+  },
+  "criticalHit": {
+    "label": "暴擊"
+  },
+  "groggy": {
+    "label": "虛弱"
+  },
+  "battleMechanic": {
+    "label": "機制"
+  },
+  "criticalRng": {
+    "label": "暴擊看運氣"
+  },
+  "criticalRequirement": {
+    "label": "暴擊要求"
+  },
+  "strictCriticalRequirement": {
+    "label": "暴擊要求相當嚴格"
+  },
+  "criticalClear": {
+    "label": "只要暴擊就能通關。"
+  },
+  "startingSkills": {
+    "label": "起手技能"
+  },
+  "maxSkillsAndEquipment": {
+    "label": "技能與裝備均為滿級"
+  },
+  "noEarlyGroggyTimeline": {
+    "label": "無提前虛弱的 TL"
+  },
+  "earlyGroggy": {
+    "label": "提前虛弱"
+  },
+  "firstTeamComposition": {
+    "label": "第1刀編成"
+  },
+  "secondTeamComposition": {
+    "label": "第2刀編成"
+  },
+  "timelineInComments": {
+    "label": "使用的 TL 已放在留言區。"
+  },
+  "platinumTrophy": {
+    "label": "白金"
+  },
+  "platinumBorder": {
+    "label": "白金檔線"
+  },
+  "anniversaryStarters": {
+    "label": "周年入坑"
+  }
+}

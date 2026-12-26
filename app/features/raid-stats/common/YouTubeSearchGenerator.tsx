@@ -4,7 +4,7 @@ import { useMemo, useState, useEffect } from 'react';
 import { FiYoutube, FiClipboard, FiCheck } from 'react-icons/fi';
 import type { RaidInfo, Student } from '~/types/data';
 import { getLocaleShortName, SUPORTED_LOCALES, SUPORTED_SHORT_LOCALES, type Locale, type LocaleShortName } from '~/utils/i18n/config';
-import bossData from '~/data/bossdata.json';
+import { bossNames } from '~/utils/i18n/bossLabels';
 import { useTranslation } from 'react-i18next';
 import { isTotalAssault } from '../../../utils/raid/report';
 import { type_translation } from '../../../components/raid/raidToString';
@@ -77,12 +77,6 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
 
   // Popup display state
   const [isOpen, setIsOpen] = useState(false);
-
-  const bossNameData = Object.fromEntries(
-    Object.entries(bossData).map(([k, v]) => {
-      return [k, v.name];
-    }),
-  );
 
   // --- Search Generator State ---
   const [searchLang, setSearchLang] = useState<Locale>('ja');
@@ -164,7 +158,7 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
 
     // 1. Raid Type & Boss Name
     parts.push(convertLocale(isGrandAssault ? 'eraid' : 'raid', raid_translation, locale, searchLang));
-    parts.push(convertLocale(raidInfo.Boss, bossNameData, locale, searchLang));
+    parts.push(convertLocale(raidInfo.Boss, bossNames, locale, searchLang));
 
     // 2. Terrain
     if (includeTerrain) {
@@ -208,7 +202,6 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
 
     return parts.filter(Boolean).join(' ');
   }, [
-    bossNameData,
     raidInfo,
     searchLang,
     searchDifficulty,

@@ -1,7 +1,7 @@
 import { type LocaleShortName } from '~/utils/i18n/config';
 import bossData from '~/data/bossdata.json';
+import { getBossLabel } from '~/utils/i18n/bossLabels';
 
-type BossDataMap = Record<string, { name: Record<string, string | null> }>;
 const TERRAIN_TYPES = new Set(['Outdoor', 'Indoor', 'Street']);
 const ARMOR_TYPES = new Set(['LightArmor', 'HeavyArmor', 'Unarmed', 'ElasticArmor', 'SpecialArmor']);
 export function extractBossKeyAndArmorType(field: string): { bossKey: string; armorType: string | null } {
@@ -33,9 +33,5 @@ export interface StatusRaid {
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 export function getBossName(bossKey: string, locale: LocaleShortName): string {
-  const bossDataMap = bossData as BossDataMap;
-  if (bossKey in bossDataMap) return bossDataMap[bossKey].name[locale] || bossKey;
-  const shortBossKey = bossKey.split('_')[0];
-  if (shortBossKey in bossDataMap) return bossDataMap[shortBossKey].name[locale] || shortBossKey;
-  return bossKey;
+  return getBossLabel(bossKey, locale) ?? getBossLabel(bossKey.split('_')[0], locale) ?? bossKey;
 }

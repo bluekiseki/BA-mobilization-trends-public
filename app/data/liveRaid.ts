@@ -2,16 +2,8 @@ import { getTerrainLabel } from '~/components/raid/teran';
 import { typecolor } from '~/components/raid/raidToString';
 import type { GameServer, RaidInfo } from '~/types/data';
 import type { Locale } from '~/utils/i18n/config';
-import bossData from '~/data/bossdata.json';
+import { getBossLabel } from '~/utils/i18n/bossLabels';
 import { loadScheduleDataV2 } from '~/utils/calender.data.v2';
-
-interface BossDataEntry {
-  name: Record<string, string>;
-  teran: string | string[];
-  armorType: string;
-}
-
-type BossDataMap = Record<string, BossDataEntry>;
 
 // live is a beta service and is not always updated. The metadata of this file is updated only when the live data is updated.
 
@@ -161,17 +153,9 @@ const getLiveRaidInfos = (server: GameServer = 'jp') => {
 
 /** Schedule-derived placeholder for the season currently running on `server`, so it can be selected before statistics exist. */
 export const getLiveRaidInfo = (locale: Locale, server: GameServer = 'jp') => {
-  const bossDataMap = bossData as unknown as BossDataMap;
   return getLiveRaidInfos(server).map((v) => ({
     ...v,
-    Boss: ((locale: Locale) => {
-      const boss = bossDataMap[v.Boss];
-      if (!boss) return v.Boss;
-      if (locale == 'ko') return boss.name.ko;
-      else if (locale == 'ja') return boss.name.ja;
-      else if (locale == 'en') return boss.name.en;
-      else return boss.name.zh_Hant;
-    })(locale),
+    Boss: getBossLabel(v.Boss, locale) ?? v.Boss,
   }));
 };
 
@@ -187,14 +171,12 @@ export const getUniqueLiveRaids = () => {
 
 /** All announced seasons, including future seasons without a statistics dashboard. */
 export function getScheduledRaidInfo(locale: Locale, server: GameServer = 'jp'): RaidInfo[] {
-  const bosses = bossData as unknown as BossDataMap;
-  const language = locale === 'zh-Hant' ? 'zh_Hant' : locale;
   return (loadScheduleDataV2({ server, tracksToLoad: ['raid'] }).tracks.raid ?? [])
     .filter((item) => item.type === 'raid' || item.type === 'eraid')
     .flatMap((item) => buildLiveRaidInfos(server, item))
     .map((raid) => ({
       ...raid,
-      Boss: bosses[raid.Boss]?.name[language] ?? raid.Boss,
+      Boss: getBossLabel(raid.Boss, locale) ?? raid.Boss,
       Location: Array.isArray(raid.Location) ? raid.Location.map((terrain) => getTerrainLabel(terrain, locale)) : getTerrainLabel(raid.Location, locale),
     }));
 }

@@ -1,4 +1,4 @@
-import bossData from '~/data/bossdata.json';
+import { bossNames } from '~/utils/i18n/bossLabels';
 import type { Student } from '~/types/data';
 import { TITLE_GLOSSARY, type TermLocale } from './titleGlossary';
 
@@ -68,7 +68,7 @@ export function glossaryConcepts(): TermConcept[] {
 }
 
 export function bossConcepts(): TermConcept[] {
-  return Object.values(bossData).map(({ name }) => ({
+  return Object.values(bossNames).map((name) => ({
     label: name,
     forms: Object.fromEntries(LOCALES.map((l) => [l, [name[l]]])),
     priority: PRIORITY.boss,

@@ -5,49 +5,29 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HiOutlineLanguage } from 'react-icons/hi2';
 import { useLocation, useNavigate } from 'react-router';
-import { type Locale } from '~/utils/i18n/config';
+import { SUPORTED_LOCALES, type Locale } from '~/utils/i18n/config';
+import { languageName as englishName } from '~/locales/en/ui.json';
+import { languageName as japaneseName } from '~/locales/ja/ui.json';
+import { languageName as koreanName } from '~/locales/ko/ui.json';
+import { languageName as traditionalChineseName } from '~/locales/zh_Hant/ui.json';
 import { useOutsideClick } from '~/hooks/useOutsideClick';
+
+const languageNames: Record<Locale, string> = {
+  en: englishName,
+  ko: koreanName,
+  ja: japaneseName,
+  'zh-Hant': traditionalChineseName,
+};
+
+export const LOCALES = SUPORTED_LOCALES.map((value) => ({ value, label: languageNames[value] }));
 
 export default function LocaleSwitcher() {
   // const {t, i18n} = useTranslation('LocaleSwitcher');
   const { t, i18n } = useTranslation('common', { keyPrefix: 'LocaleSwitcher' });
   const locale = i18n.language;
 
-  return (
-    <LocaleSwitcherSelect
-      defaultValue={locale}
-      items={[
-        {
-          value: 'en',
-          label: 'English',
-        },
-        {
-          value: 'ko',
-          label: '한국어',
-        },
-        {
-          value: 'ja',
-          label: '日本語',
-        },
-        {
-          value: 'zh-Hant',
-          label: '繁體中文',
-        },
-      ]}
-      label={t('label')}
-    />
-  );
+  return <LocaleSwitcherSelect defaultValue={locale} items={LOCALES} label={t('label')} />;
 }
-
-export const LOCALES: {
-  value: Locale;
-  label: string;
-}[] = [
-  { value: 'en', label: 'English' },
-  { value: 'ko', label: '한국어' },
-  { value: 'ja', label: '日本語' },
-  { value: 'zh-Hant', label: '繁體中文' },
-];
 
 /** Switches the page language: the same page under the other locale's path. */
 export function useSelectLocale(currentLocale: Locale) {

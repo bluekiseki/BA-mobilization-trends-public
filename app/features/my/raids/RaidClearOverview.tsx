@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { getDifficultyFromScoreAndBoss } from '~/components/raid/Difficulty';
 import { CheckboxSelect } from '~/components/ui/CheckboxSelect';
 import { DIFFICULTY_COLORS } from '~/data/raidInfo';
-import { RaidOverviewGrid, type RaidOverviewCell } from '~/features/raid-stats/common/RaidOverviewGrid';
+import { RaidOverviewGrid, RaidOverviewSortButton, type RaidOverviewCell } from '~/features/raid-stats/common/RaidOverviewGrid';
 import type { RaidHistoryEntry, RaidHistoryTeam, RaidType } from '~/types/raidHistory';
 import type { RaidTrophy } from '~/types/resourcePlan';
 import type { Locale } from '~/utils/i18n/config';
@@ -71,6 +71,7 @@ export function RaidClearOverview({ entries, typeFilter, raidOptions, locale }: 
   const { t: t_g } = useTranslation('game');
   const [selectedTypes, setSelectedTypes] = useState<Set<RaidType | 'all'>>(new Set(['all']));
   const [selectedYears, setSelectedYears] = useState<Set<string>>(new Set(['all']));
+  const [descending, setDescending] = useState(false);
 
   // Per server: every raid since the first record, as a cell. Raids before the first record are not counted as missed.
   const overviewBlocks = useMemo(() => {
@@ -139,7 +140,7 @@ export function RaidClearOverview({ entries, typeFilter, raidOptions, locale }: 
     <section className="space-y-4 py-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 className="text-base font-semibold text-neutral-950 dark:text-neutral-50">{t('raids.stats.overview.title')}</h2>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <CheckboxSelect<RaidType | 'all'>
             ariaLabel={t('raids.stats.overview.typeFilter', { defaultValue: 'Type' })}
             className="w-32"
@@ -166,6 +167,7 @@ export function RaidClearOverview({ entries, typeFilter, raidOptions, locale }: 
             onChange={(next) => setSelectedYears(next.size > 0 ? next : new Set(['all']))}
             showSelectedCount
           />
+          <RaidOverviewSortButton descending={descending} onToggle={() => setDescending((value) => !value)} />
         </div>
       </div>
       {filteredBlocks.length === 0 ? (
@@ -210,6 +212,7 @@ export function RaidClearOverview({ entries, typeFilter, raidOptions, locale }: 
               <RaidOverviewGrid
                 cells={counted}
                 emptyLabel={t('raids.stats.overview.unrecorded')}
+                descending={descending}
                 mobilePreview={{
                   limit: 9,
                   showMore: (count) => t('raids.stats.overview.showMore', { count, defaultValue: 'Show {{count}} more' }),

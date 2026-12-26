@@ -4,10 +4,12 @@ import koGame from '~/locales/ko/game.json';
 import zhHantGame from '~/locales/zh_Hant/game.json';
 import { SUPORTED_SHORT_LOCALES, type LocaleShortName } from './config';
 
+type BossNameKey = keyof typeof enGame.boss;
 type CombatType = keyof typeof enGame.combatType;
 type Terrain = keyof typeof enGame.terrain;
 
 interface GameLabels {
+  boss: Record<BossNameKey, string> & Partial<Record<string, string>>;
   combatType: Partial<Record<CombatType, { full?: string; short?: string }>>;
   terrain: Partial<Record<Terrain, string>>;
 }

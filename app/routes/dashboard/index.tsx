@@ -18,7 +18,7 @@ import { isTotalAssault } from '~/utils/raid/report';
 import type { Route } from './+types';
 import { getInstance } from '~/middleware/i18next';
 import { localeLink } from '~/utils/localeLink';
-import bossData from '~/data/bossdata.json';
+import { getBossLabel } from '~/utils/i18n/bossLabels';
 import { HiUserGroup } from 'react-icons/hi';
 import { BsPinAngleFill } from 'react-icons/bs';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
@@ -34,12 +34,6 @@ type RaidTypeFilter = 'all' | 'raid' | 'eraid';
 // Shared look of the controls next to the search box
 const FILTER_CONTROL_CLASS =
   'flex items-center whitespace-nowrap px-3 py-1.5 rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors';
-
-const bossNameData = Object.fromEntries(
-  Object.entries(bossData).map(([k, v]) => {
-    return [k, v.name];
-  }),
-);
 
 export function loader({ context, params }: LoaderFunctionArgs) {
   const { server } = params;
@@ -160,7 +154,7 @@ function RaidCard({ region, raidInfos, locale }: { region: GameServer; raidInfos
       <div className={`flex justify-between items-end ${isGrand ? 'mb-4' : 'mb-3'}`}>
         <h3 className="text-xl font-black text-neutral-800 dark:text-neutral-100 truncate pr-2 tracking-tight leading-none">
           <span className="text-xs font-light text-neutral-400 mr-1.5 relative -top-1.25">S{id.substring(1)}</span>
-          {bossNameData[Boss]?.[getLocaleShortName(locale)] || Boss}
+          {getBossLabel(Boss, locale) ?? Boss}
         </h3>
         <div className="shrink-0 text-xs text-neutral-400 dark:text-neutral-500 mb-0.5">
           <MiniStat icon={<HiUserGroup />} value={primaryRaid?.TotalParticipants?.toLocaleString()} />
@@ -318,7 +312,7 @@ export default function DashboardIndex() {
   const queryMatchedRaids = sortedRaids.filter((raidGroup) => {
     if (!query.trim()) return true;
     const primary = Array.isArray(raidGroup) ? raidGroup[0] : raidGroup;
-    const localeName = bossNameData[primary.Boss]?.[getLocaleShortName(locale)] || primary.Boss;
+    const localeName = getBossLabel(primary.Boss, locale) ?? primary.Boss;
     return match(localeName, query) || match(primary.Boss, query) || match(primary.Id, query);
   });
   const filteredRaids = queryMatchedRaids.filter((raidGroup) => shownTypes[Array.isArray(raidGroup) ? 'eraid' : 'raid']);
@@ -331,7 +325,7 @@ export default function DashboardIndex() {
     (LiveRaidInfos &&
       LiveRaidInfos.length > 0 &&
       LiveRaidInfos.some((raid) => {
-        const localeName = bossNameData[raid.Boss]?.[getLocaleShortName(locale)] || raid.Boss;
+        const localeName = getBossLabel(raid.Boss, locale) ?? raid.Boss;
         return match(localeName, query) || match(raid.Boss, query) || match(raid.Id, query);
       }));
 

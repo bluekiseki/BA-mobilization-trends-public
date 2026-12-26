@@ -11,6 +11,7 @@ import { gmt9Today } from '~/utils/raidPlanGoals';
 interface PlanOverviewProps {
   raidOptions: RaidOption[];
   shownIds: ReadonlySet<number>;
+  descending: boolean;
   /** Server picked in the plan bar. */
   server: RaidPlan['server'];
   /** The type and armor filters of the plan bar. */
@@ -19,7 +20,7 @@ interface PlanOverviewProps {
 }
 
 /** Shows which raids have a party plan. Only included parties with one of the shown students count, so the student filters narrow it. */
-export function PlanOverview({ raidOptions, shownIds, server, matchesOption, matchesPlan }: PlanOverviewProps) {
+export function PlanOverview({ raidOptions, shownIds, descending, server, matchesOption, matchesPlan }: PlanOverviewProps) {
   const { t } = useTranslation('students');
   const plans = useRaidPlanStore((state) => state.plans);
 
@@ -61,7 +62,7 @@ export function PlanOverview({ raidOptions, shownIds, server, matchesOption, mat
   return (
     <details>
       <summary className="min-h-11 w-fit cursor-pointer rounded-sm py-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ba-btn-blue-dark">{t('planViews.planOverview')}</summary>
-      <RaidOverviewGrid cells={cells} emptyLabel={t('planViews.unplanned')} />
+      <RaidOverviewGrid cells={cells} emptyLabel={t('planViews.unplanned')} descending={descending} />
     </details>
   );
 }

@@ -6,7 +6,7 @@ import { ItemIcon } from '../../../components/item/Icon';
 import { getLocalizeEtcName } from '../../../utils/locale';
 import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
 import type { Locale } from '~/utils/i18n/config';
-import bossData from '~/data/bossdata.json';
+import { getBossLabel } from '~/utils/i18n/bossLabels';
 import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { Tabs } from '~/components/ui/Tabs';
 import type { EventData, IconData, InteractiveWorldRaidBossGroup, InteractiveWorldRaidStage, Stage } from '~/types/plannerData';
@@ -46,12 +46,10 @@ type StoryItem = { type: 'story'; bg: InteractiveWorldRaidBossGroup; storyStage:
 type EventStoryItem = { type: 'event_story'; stageIndex: 0 | 1; stage: Stage; sortId: number };
 type RenderItem = BattleItem | StoryItem | EventStoryItem;
 
-type BossDataMap = Record<string, { name: Record<string, string | null> }>;
-function getBossName(portraitPath: string, locale: string): string {
+function getBossName(portraitPath: string, locale: Locale): string {
   const filename = portraitPath.split('/').pop() ?? '';
   const key = filename.match(/_Portrait_(.+?)_Main/)?.[1] ?? filename;
-  const entry = (bossData as BossDataMap)[key];
-  return entry?.name[locale] || entry?.name['en'] || key;
+  return getBossLabel(key, locale) ?? getBossLabel(key, 'en') ?? key;
 }
 
 function RewardIcons({ rewards, eventData, iconData }: { rewards: Record<string, number>; eventData: EventData; iconData: IconData }) {
@@ -221,7 +219,7 @@ export const InteractiveWorldRaidPlanner: React.FC<Props> = ({ eventId, eventDat
     const { bg } = item;
     const bc = getBossConfig(bg.WorldRaidBossGroupId);
     const diffStages = stagesByBossAndDiff[bg.WorldRaidBossGroupId] ?? {};
-    const bossName = getBossName(bg.WorldBossPopupPortrait, i18n.language);
+    const bossName = getBossName(bg.WorldBossPopupPortrait, i18n.language as Locale);
     const activeDiff = getActiveDiff(bg.WorldRaidBossGroupId);
     const stage = diffStages[activeDiff];
     const count = bc?.diffRunCounts?.[String(activeDiff)] ?? 0;
@@ -309,7 +307,7 @@ export const InteractiveWorldRaidPlanner: React.FC<Props> = ({ eventId, eventDat
   const renderStoryItem = (item: StoryItem) => {
     const { bg, storyStage } = item;
     const bc = getBossConfig(bg.WorldRaidBossGroupId);
-    const bossName = getBossName(bg.WorldBossPopupPortrait, i18n.language);
+    const bossName = getBossName(bg.WorldBossPopupPortrait, i18n.language as Locale);
     const storyRewards: Record<string, number> = {};
     sumRewards(rewardMap, storyStage.RaidRewardGroupId, 1, storyRewards);
     const hasRewards = Object.values(storyRewards).some((v) => v > 0);

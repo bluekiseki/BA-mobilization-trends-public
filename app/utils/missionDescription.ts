@@ -1,4 +1,4 @@
-import bossData from '~/data/bossdata.json';
+import { getBossLabel } from '~/utils/i18n/bossLabels';
 import type { EventData, Stage } from '~/types/plannerData';
 import type { Locale } from '~/utils/i18n/config';
 
@@ -47,8 +47,7 @@ export const formatMissionDescription = (mission: MissionText, stages: Stage[], 
   // Types whose only placeholder is not the count.
   if (mission.CompleteConditionType == 186) {
     // "Clear {0} Final Battle": boss key in the third parameter.
-    const bossData_typed = bossData as unknown as Record<string, { name: Record<string, string> }>;
-    fill(0, bossData_typed[String(params[2] ?? '')]?.name?.[locale] || '?');
+    fill(0, getBossLabel(String(params[2] ?? ''), locale) ?? '?');
   } else if (mission.CompleteConditionType == 191) {
     // Equipment-tier missions store the tier in the second parameter.
     fill(0, String(params[1] ?? '?'));

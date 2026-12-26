@@ -1,281 +1,141 @@
 {
   "EN0008": {
-    "name": {
-      "ko": "세트의 분노",
-      "ja": "セトの憤怒",
-      "en": "The Fury of Set",
-      "zh_Hant": "賽特的憤怒"
-    },
+    "nameKey": "EN0008",
     "teran": "Outdoor",
     "armorType": "LightArmor"
   },
   "EN0009": {
-    "name": {
-      "ko": "호크마",
-      "ja": "コクマー",
-      "en": "Chokmah",
-      "zh_Hant": "霍刻瑪"
-    },
+    "nameKey": "EN0009",
     "teran": "Outdoor",
     "armorType": "Unarmed"
   },
   "EN0010": {
-    "name": {
-      "ko": "게부라",
-      "ja": "ゲブラ",
-      "en": "Gebura",
-      "zh_Hant": "葛夫拉"
-    },
+    "nameKey": "EN0010",
     "teran": "Outdoor",
     "armorType": "LightArmor"
   },
   "EN0011": {
-    "name": {
-      "ko": "티페레트",
-      "ja": "ティファレト",
-      "en": "Tiphareth",
-      "zh_Hant": "Tiphareth"
-    },
+    "nameKey": "EN0011",
     "teran": "Indoor",
     "armorType": "ElasticArmor"
   },
   "EN0013": {
-    "name": {
-      "ko": "예소드",
-      "ja": "イェソド",
-      "en": "Yesod",
-      "zh_Hant": "耶索德"
-    },
+    "nameKey": "EN0013",
     "teran": "Street",
     "armorType": "ElasticArmor"
   },
   "Hieronymus_Street": {
-    "name": {
-      "ko": "예로니무스",
-      "ja": "ヒエロニムス",
-      "en": "Hieronymus",
-      "zh_Hant": "耶羅尼姆斯"
-    },
+    "nameKey": "Hieronymus",
     "teran": "Street",
     "armorType": "LightArmor"
   },
   "Hieronymus": {
-    "name": {
-      "ko": "예로니무스",
-      "ja": "ヒエロニムス",
-      "en": "Hieronymus",
-      "zh_Hant": "耶羅尼姆斯"
-    },
+    "nameKey": "Hieronymus",
     "teran": "Indoor",
     "armorType": "LightArmor"
   },
   "Binah": {
-    "name": {
-      "en": "Binah",
-      "ko": "비나",
-      "ja": "ビナー",
-      "zh_Hant": "薇娜"
-    },
+    "nameKey": "Binah",
     "teran": "Outdoor",
     "armorType": "HeavyArmor"
   },
   "Binah_Street": {
-    "name": {
-      "en": "Binah",
-      "ko": "비나",
-      "ja": "ビナー",
-      "zh_Hant": "薇娜"
-    },
+    "nameKey": "Binah",
     "teran": "Street",
     "armorType": "HeavyArmor"
   },
   "Kaitenger": {
-    "name": {
-      "en": "KAITEN FX Mk.0",
-      "ko": "KAITEN FX Mk.0",
-      "ja": "KAITEN FX Mk.0",
-      "zh_Hant": "KAITEN FX Mk.0"
-    },
+    "nameKey": "Kaitenger",
     "teran": "Outdoor",
     "armorType": "LightArmor"
   },
   "Kaitenger_Street": {
-    "name": {
-      "en": "KAITEN FX Mk.0",
-      "ko": "KAITEN FX Mk.0",
-      "ja": "KAITEN FX Mk.0",
-      "zh_Hant": "KAITEN FX Mk.0"
-    },
+    "nameKey": "Kaitenger",
     "teran": "Street",
     "armorType": "LightArmor"
   },
   "EN0005": {
-    "name": {
-      "en": "Gregorius",
-      "ko": "그레고리오",
-      "ja": "グレゴリオ",
-      "zh_Hant": "葛利果"
-    },
+    "nameKey": "EN0005",
     "teran": "Indoor",
     "armorType": "LightArmor"
   },
   "Perorozilla": {
-    "name": {
-      "en": "Perorozilla",
-      "ko": "페로로지라",
-      "ja": "ペロロジラ",
-      "zh_Hant": "佩洛洛吉拉"
-    },
+    "nameKey": "Perorozilla",
     "teran": "Indoor",
     "armorType": "Unarmed"
   },
   "Perorozilla_Outdoor": {
-    "name": {
-      "en": "Perorozilla",
-      "ko": "페로로지라",
-      "ja": "ペロロジラ",
-      "zh_Hant": "佩洛洛吉拉"
-    },
+    "nameKey": "Perorozilla",
     "teran": "Outdoor",
     "armorType": "Unarmed"
   },
   "ShiroKuro": {
-    "name": {
-      "en": "Shiro&Kuro",
-      "ko": "시로&쿠로",
-      "ja": "シロ＆クロ",
-      "zh_Hant": "白&黑"
-    },
+    "nameKey": "ShiroKuro",
     "teran": "Street",
     "armorType": "Unarmed"
   },
   "HoverCraft": {
-    "name": {
-      "ko": "호버크래프트",
-      "ja": "ホバークラフト",
-      "en": "HoverCraft",
-      "zh_Hant": "氣墊船"
-    },
+    "nameKey": "HoverCraft",
     "teran": "Outdoor",
     "armorType": "HeavyArmor"
   },
   "Chesed": {
-    "name": {
-      "ko": "헤세드",
-      "ja": "ケセド",
-      "en": "Chesed",
-      "zh_Hant": "赫賽德"
-    },
+    "nameKey": "Chesed",
     "teran": "Street",
     "armorType": "HeavyArmor"
   },
   "Goz": {
-    "name": {
-      "ko": "고즈",
-      "ja": "ゴズ",
-      "en": "Goz",
-      "zh_Hant": "高茲"
-    },
+    "nameKey": "Goz",
     "teran": "Street",
     "armorType": "Unarmed"
   },
   "Goz_Outdoor": {
-    "name": {
-      "ko": "고즈",
-      "ja": "ゴズ",
-      "en": "Goz",
-      "zh_Hant": "高茲"
-    },
+    "nameKey": "Goz",
     "teran": "Outdoor",
     "armorType": "Unarmed"
   },
   "HOD": {
-    "name": {
-      "ko": "호드",
-      "ja": "ホド",
-      "en": "HOD",
-      "zh_Hant": "霍德"
-    },
+    "nameKey": "HOD",
     "teran": "Street",
     "armorType": "HeavyArmor"
   },
   "Hod": {
-    "name": {
-      "ko": "호드",
-      "ja": "ホド",
-      "en": "HOD",
-      "zh_Hant": "霍德"
-    },
+    "nameKey": "HOD",
     "teran": "Street",
     "armorType": "HeavyArmor"
   },
   "HOD_Indoor": {
-    "name": {
-      "ko": "호드",
-      "ja": "ホド",
-      "en": "HOD",
-      "zh_Hant": "霍德"
-    },
+    "nameKey": "HOD",
     "teran": "Indoor",
     "armorType": "HeavyArmor"
   },
   "EN0006": {
-    "name": {
-      "ko": "쿠로카게",
-      "ja": "クロカゲ",
-      "en": "Kurokage",
-      "zh_Hant": "黑影"
-    },
+    "nameKey": "EN0006",
     "teran": "Street",
     "armorType": "ElasticArmor"
   },
   "Kether": {
-    "name": {
-      "ko": "케테르",
-      "ja": "ケテル",
-      "en": "Kether",
-      "zh_Hant": "凱瑟"
-    },
+    "nameKey": "Kether",
     "teran": "Street",
     "armorType": "HeavyArmor"
   },
   "EN0015": {
-    "name": {
-      "ko": "말쿠트",
-      "ja": "マルクト",
-      "en": "Malkuth",
-      "zh_Hant": "馬爾庫特"
-    },
+    "nameKey": "EN0015",
     "teran": "Street",
     "armorType": "Normal"
   },
   "EN0020": {
-    "name": {
-      "ko": "데카그라마톤",
-      "ja": "デカグラマトン",
-      "en": "Decagrammaton",
-      "zh_Hant": "Decagrammaton"
-    },
+    "nameKey": "EN0020",
     "teran": "Street",
     "armorType": "Normal"
   },
   "EN0022": {
-    "name": {
-      "ko": "드럼통 게",
-      "ja": "ドラム缶ガニ",
-      "en": "Drumbarka",
-      "zh_Hant": "Drumbarka"
-    },
+    "nameKey": "EN0022",
     "teran": "Street",
     "armorType": "Normal"
   },
   "EN0023": {
-    "name": {
-      "ko": "악몽 열차",
-      "ja": "悪夢急行",
-      "en": "Nightmare Train",
-      "zh_Hant": "Nightmare Train"
-    },
+    "nameKey": "EN0023",
     "teran": ["Indoor", "Street"],
     "armorType": "LightArmor"
   }

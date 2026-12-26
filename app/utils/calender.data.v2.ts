@@ -284,7 +284,7 @@ export function loadScheduleDataV2({ server, tracksToLoad, dateRangeMs }: LoadSc
   if (tracksToLoadArray.includes('raid')) {
     parseCsvString<RaidItem>(sources.raid).forEach((item) => {
       if (!item.boss) return;
-      const bossInfo = (bossData as unknown as Record<string, { name: Record<string, string>; teran?: string | string[]; armorType?: ArmorType }>)[item.boss];
+      const bossInfo = (bossData as Record<string, { teran?: string | string[]; armorType?: ArmorType }>)[item.boss];
       const details: ScheduleItemDetailsV2 = { maxDifficulty: item.maxDifficulty, prediction: !!item.prediction };
       if (bossInfo) {
         details.terrain = bossInfo.teran;

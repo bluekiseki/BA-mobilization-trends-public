@@ -1,4 +1,4 @@
-import bossDataJson from '~/data/bossdata.json';
+import { getBossLabel } from '~/utils/i18n/bossLabels';
 import eventListJson from '~/data/jp/eventList.json';
 import type { EventListData } from '~/types/eventList';
 import { type_translation } from '~/components/raid/raidToString';
@@ -6,7 +6,6 @@ import type { i18n as I18nInstance } from 'i18next';
 import { getLocaleShortName, type Locale, type LocaleShortName } from '~/utils/i18n/config';
 import type { MultiLang, ScheduleItemV2 } from '~/utils/calender.data.v2';
 
-const bossData = bossDataJson as unknown as Record<string, { name: Record<LocaleShortName, string> }>;
 const eventList = eventListJson as unknown as EventListData;
 
 const EVENT_LOCALE_KEY = { en: 'En', ko: 'Kr', ja: 'Jp', 'zh-Hant': 'Tw' } as const;
@@ -28,10 +27,7 @@ export function getMLText(ml: MultiLang | undefined, locale: Locale): string | u
 
 export function getBossName(bossKey: string | undefined, locale: Locale): string | undefined {
   if (!bossKey) return undefined;
-  const boss = bossData[bossKey];
-  if (!boss) return bossKey;
-  const short = getLocaleShortName(locale);
-  return boss.name[short] ?? boss.name.ja ?? boss.name.en ?? bossKey;
+  return getBossLabel(bossKey, locale) ?? bossKey;
 }
 
 export function getEventName(eventId: string | undefined, locale: Locale): string | undefined {
