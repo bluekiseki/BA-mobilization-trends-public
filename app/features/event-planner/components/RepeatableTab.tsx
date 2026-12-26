@@ -1,3 +1,4 @@
+import { getStageHint } from '~/utils/locale';
 // app/components/planner/RepeatableTab.tsx
 import { useTranslation } from 'react-i18next';
 import { FaLightbulb, FaTrophy } from 'react-icons/fa';
@@ -218,12 +219,7 @@ export const RepeatableTab = ({
                       {t('common.seconds')}
                     </span>
                     {s.StageHintStr && (
-                      <Tooltip
-                        placement="top"
-                        trigger={['hover']}
-                        styles={{ root: { maxWidth: '20rem' } }}
-                        overlay={<span>{locale === 'ko' ? s.StageHintStr.DescriptionKr : s.StageHintStr.DescriptionJp}</span>}
-                      >
+                      <Tooltip placement="top" trigger={['hover']} styles={{ root: { maxWidth: '20rem' } }} overlay={<span>{getStageHint(s.StageHintStr, locale)}</span>}>
                         <span className="font-bold text-blue-500 dark:text-blue-400 cursor-help shrink-0">
                           <FaLightbulb className="inline mr-1" /> {t('common.hint')}
                         </span>

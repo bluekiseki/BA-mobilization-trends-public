@@ -1,7 +1,7 @@
 // app/components/planner/externalImportConverters.ts
 import { equipmentId, equipmentReinforcementExp, reportExp, reportItemIds } from '~/data/growthData';
 import type { GrowthPlan } from '~/store/planner/useGlobalStore';
-import type { Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 
 const makeUuid = (id: string | number) => `import-${id}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
@@ -501,7 +501,7 @@ export function toJustin163(plans: GrowthPlan[], materials: Record<string, numbe
     disabled_characters: [],
     owned_materials: buildJustin163Materials(materials, gifts),
     groups: {},
-    language: { en: 'En', ko: 'Kr', ja: 'Jp', 'zh-Hant': 'Tw' }[locale] || 'En',
+    language: gameDataFor(locale).field,
     level_cap: 90,
     server: 'Global',
     site_version: '1.4.20.convert.2.0.0',

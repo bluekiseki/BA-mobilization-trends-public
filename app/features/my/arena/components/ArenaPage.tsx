@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cdn } from '~/utils/cdn';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import type { Student, StudentData } from '~/types/plannerData';
 import { PageHeader } from '~/components/ui/PageHeader';
 import { ScanProgressPanel } from '~/components/common/ScanProgressPanel';
@@ -30,7 +30,7 @@ function useStudents(locale: Locale) {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const studentsRes = await fetch(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`));
+      const studentsRes = await fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`));
       const studentData: StudentData = await studentsRes.json();
       if (cancelled) return;
       setStudents(studentData);

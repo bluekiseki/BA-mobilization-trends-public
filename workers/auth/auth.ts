@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, SUPORTED_LOCALES } from '../../app/utils/i18n/config';
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { magicLink, username } from 'better-auth/plugins';
@@ -21,7 +22,7 @@ function extractLocaleFromCallbackUrl(url: string): string | undefined {
     const callbackUrl = new URL(url).searchParams.get('callbackURL');
     if (!callbackUrl) return undefined;
     const first = callbackUrl.split('/').filter(Boolean)[0];
-    return first && ['ko', 'ja', 'zh-Hant'].includes(first) ? first : undefined;
+    return SUPORTED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE && locale === first);
   } catch {
     return undefined;
   }

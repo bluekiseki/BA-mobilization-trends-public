@@ -301,7 +301,7 @@ export function StudentUsageSummary({
     .sort((a, b) => b.length - a.length)
     .map((highlights) => {
       const { raid, terrainSuffix } = highlights[0];
-      const boss = short === 'ko' && raid.Boss === '시로&쿠로' ? '시로쿠로' : raid.Boss;
+      const boss = raid.Boss === '시로&쿠로' ? '시로쿠로' : raid.Boss;
       const bossName = terrainSuffix ? `${boss}-${terrainSuffix}` : boss;
       const isGrandAssault = !!raid.Type;
       const sorted = [...highlights].sort((a, b) => Number(b.kind === 'platinum') - Number(a.kind === 'platinum'));

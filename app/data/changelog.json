@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-26",
+    "changes": {
+      "en": ["Settings: Added separate language options for the site and game data"],
+      "ko": ["설정: 사이트 언어와 데이터 언어를 각각 선택하는 기능 추가"],
+      "ja": ["設定: サイトの言語とデータの言語を個別に選択する機能を追加"],
+      "zh-Hant": ["設定：新增分別選擇網站語言與資料語言的功能"]
+    }
+  },
+  {
     "date": "2026-12-25",
     "changes": {
       "en": [

@@ -1,4 +1,4 @@
-import type { Locale } from '~/utils/i18n/config';
+import { gameDataFor, type LocaleShortName, type Locale } from '~/utils/i18n/config';
 import { skillDescriptionParts, type PublicSkill, type PublicStudent, type PublicSummon } from '../data/publicStudent';
 import { skillStatName, type SkillTargetKey } from '../skillFilter/skillFilter';
 
@@ -13,7 +13,7 @@ export type IntroEffect = {
   duringEx?: boolean;
 };
 
-const textPatterns: Record<Locale, { multiTarget: RegExp; duringEx: RegExp; cardCopy: RegExp; move: RegExp }> = {
+const textPatterns: Record<LocaleShortName, { multiTarget: RegExp; duringEx: RegExp; cardCopy: RegExp; move: RegExp }> = {
   ko: { multiTarget: /적 최대 [2-9]\d*인|튕기면서 추가 대미지/, duringEx: /EX 스킬이 지속되는 동안/, cardCopy: /EX 스킬 카드 복제/, move: /지정한 위치로 이동|자신의 위치로 이동/ },
   en: {
     multiTarget: /up to [2-9]\d* different enemies|bounces?.*damage/i,
@@ -22,7 +22,7 @@ const textPatterns: Record<Locale, { multiTarget: RegExp; duringEx: RegExp; card
     move: /mov(?:e|es|ing) .* to (?:the designated|a designated|a selected|the selected) (?:location|position)/i,
   },
   ja: { multiTarget: /最大で?敵[2-9]\d*人/, duringEx: /EXスキルが持続される間/, cardCopy: /EXスキルカードを複製/, move: /指定した位置に移動/ },
-  'zh-Hant': { multiTarget: /最多[2-9]\d*名敵方/, duringEx: /EX技能效果持續期間/, cardCopy: /技能牌複製為/, move: /移動至指定位置/ },
+  zh_Hant: { multiTarget: /最多[2-9]\d*名敵方/, duringEx: /EX技能效果持續期間/, cardCopy: /技能牌複製為/, move: /移動至指定位置/ },
 };
 
 function summonSkills(student: IntroStudent, summons: readonly PublicSummon[], source: string): PublicSkill[] {
@@ -37,7 +37,7 @@ function exSkills(student: IntroStudent, summons: readonly PublicSummon[]): Publ
 
 export function dealerExTarget(student: IntroStudent, summons: readonly PublicSummon[], locale: Locale): SkillTargetKey | null {
   const attacks = exSkills(student, summons).filter((skill) => skill.Effects?.some(({ Type }) => Type === 'Damage'));
-  if (attacks.some((skill) => skill.Radius?.length || textPatterns[locale].multiTarget.test(skill.Desc))) return 'aoe';
+  if (attacks.some((skill) => skill.Radius?.length || textPatterns[gameDataFor(locale).textKey].multiTarget.test(skill.Desc))) return 'aoe';
   return attacks.length ? 'single' : null;
 }
 
@@ -90,7 +90,7 @@ function describeEffect(effect: Effect, duringEx: boolean): IntroEffect | undefi
 export function supporterIntroEffects(student: IntroStudent, summons: readonly PublicSummon[], locale: Locale): IntroEffect[] {
   const { ExtraPassive } = student.Skills;
   const skills = [...exSkills(student, summons), ...(ExtraPassive ? [ExtraPassive] : []), ...summonSkills(student, summons, 'ExtraPassive')];
-  const patterns = textPatterns[locale];
+  const patterns = textPatterns[gameDataFor(locale).textKey];
   const effects = new Map<string, IntroEffect>();
   const add = (effect: IntroEffect) => {
     const id = `${effect.key}/${effect.direction ?? ''}/${effect.target ?? ''}`;

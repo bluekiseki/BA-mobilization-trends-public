@@ -1,5 +1,5 @@
 import bossData from '~/data/bossdata.json';
-import type { Locale, LocaleShortName } from './config';
+import { type Locale, type LocaleShortName } from './config';
 import { buildGameLabelMap } from './gameLabels';
 
 type BossKey = keyof typeof bossData;

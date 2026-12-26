@@ -7,10 +7,10 @@ import { Trans, useTranslation } from 'react-i18next';
 import { EventCard, ServerBadge, StatusBadge } from '~/features/home/EventStatusCard';
 import { Link, useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import type { Route } from './+types/home';
-import { DEFAULT_LOCALE, getLocaleShortName, SUPORTED_LOCALES, type Locale } from '~/utils/i18n/config';
+import { getLocaleShortName, DEFAULT_LOCALE, gameDataFor, SUPORTED_LOCALES, type Locale } from '~/utils/i18n/config';
 import { localeLink } from '~/utils/localeLink';
 import { CalendarWidget } from '~/features/calendar/CalendarWidget';
-import { LOCALE_DEFAULT_REGION, NoticeWidget } from '~/features/notices/NoticeWidget';
+import { defaultNoticeRegion, NoticeWidget } from '~/features/notices/NoticeWidget';
 import { cdn } from '~/utils/cdn';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
 import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/components/shell/head';
@@ -54,13 +54,13 @@ export const handle: AppHandle = {
   preload: (data: unknown) => {
     const d = data as Record<string, unknown> | undefined;
     const locale = typeof d?.locale === 'string' && SUPORTED_LOCALES.includes(d.locale as Locale) ? (d.locale as Locale) : DEFAULT_LOCALE;
-    const newsServer = LOCALE_DEFAULT_REGION[locale];
+    const newsServer = defaultNoticeRegion(locale);
     return [
       // /ko and /ko/ both render home; point both at /ko, the form internal links and hreflang use.
       { rel: 'canonical', href: createLocalizedUrl(locale, '/') },
       {
         rel: 'preload',
-        href: cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`),
+        href: cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`),
         as: 'fetch',
         crossOrigin: 'anonymous',
       },

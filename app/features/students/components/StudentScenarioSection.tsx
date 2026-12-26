@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { characterPath, seriesPath, StoryLink, storyPath } from '~/features/story/components/StorySections';
 import { useStoryIndex } from '~/features/story/components/useStoryIndex';
 import { useStorySettings } from '~/features/story/components/useStorySettings';
-import { categoryLabel, episodeRange, pickText, seriesLabel, summaryParts, toStoryLang } from '~/features/story/logic/storyIndex';
+import { categoryLabel, episodeRange, pickText, seriesLabel, summaryParts } from '~/features/story/logic/storyIndex';
+import { gameDataFor } from '~/utils/i18n/config';
 import { serverLabel } from '../logic/serverLabel';
 import { type AppearanceScope, favorStoryIds, isStoryReleased, studentAppearances, studentCharacterKeys } from '../logic/appearances';
 import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
@@ -35,7 +36,7 @@ const isFavoriteItem = (info: FavorStoryInfo) => info.rank >= FAVORITE_ITEM_RANK
 export function StudentScenarioSection({ studentId, favorStories, globalReleased, locale, outfitNames }: Props) {
   const day = useScheduleDay();
   const { t } = useTranslation('students');
-  const lang = toStoryLang(locale);
+  const lang = gameDataFor(locale).stories;
   // The server decides which stories count as out; the JP site opens on JP, every other site on GL/KR
   const [server, setServer] = useState<'jp' | 'gl'>(locale === 'ja' ? 'jp' : 'gl');
   const [scope, setScope] = useState<AppearanceScope>('student');

@@ -11,7 +11,7 @@ import { data, Link, useLoaderData, type LoaderFunctionArgs } from 'react-router
 import { getInstance } from '~/middleware/i18next';
 import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/components/shell/head';
 import { PageHeader } from '~/components/ui/PageHeader';
-import { DEFAULT_LOCALE, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, DEFAULT_LOCALE, type Locale } from '~/utils/i18n/config';
 import { localeLink } from '~/utils/localeLink';
 import type { AppHandle } from '~/types/link';
 import type { Route } from './+types/GachaGuide';
@@ -92,7 +92,7 @@ export default function GachaGuide() {
   const [fesStrikerIds, setFesStrikerIds] = useState<number[]>([]);
   useEffect(() => {
     let alive = true;
-    fetch(cdn(`/schaledb.com/${locale}.students.min.json`))
+    fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`))
       .then((res): Promise<Record<string, Student> | Student[]> => res.json())
       .then((raw) => {
         if (!alive) return;

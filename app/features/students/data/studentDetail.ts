@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { getCombatStyleGroupRosterIds } from '~/utils/combatStyle';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { publicStudentSchema, studentSummary, summonDisplay, summonSchema, type PublicSummon } from './publicStudent';
 
 // The profile of a student page is built from the same four files on the server (first load) and in the browser
 // (moving between students), so both read them through these paths and schemas.
 export const studentDetailPaths = (locale: Locale) => ({
-  catalog: `/schaledb.com/${getLocaleShortName(locale)}.students.min.json`,
-  summons: `/schaledb.com/${getLocaleShortName(locale)}.summons.min.json`,
+  catalog: `/schaledb.com/${gameDataFor(locale).students}.students.min.json`,
+  summons: `/schaledb.com/${gameDataFor(locale).students}.summons.min.json`,
   posters: '/schaledb.com/poster/index.json',
   fullArt: '/schaledb.com/img/student/full/index.json',
 });

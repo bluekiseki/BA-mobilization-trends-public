@@ -7,7 +7,7 @@ import type { EventData, EventSeason, IconData, StudentData } from '~/types/plan
 // import iconDataAllModule from "~/data/event/icon_img.json"
 import { useTranslation } from 'react-i18next';
 
-import { DEFAULT_LOCALE, getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { DEFAULT_LOCALE, gameDataFor, type Locale } from '~/utils/i18n/config';
 import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/components/shell/head';
 import eventList from '~/data/jp/eventList.json';
 import { getPlannerEventName, isPublicPlannerEvent, isRerunEvent } from '~/utils/eventList';
@@ -79,7 +79,7 @@ export const handle: AppHandle = {
       ...studentSheetPreloadLinks(),
       {
         rel: 'preload',
-        href: cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`),
+        href: cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`),
         as: 'fetch',
         crossOrigin: 'anonymous',
       },
@@ -184,7 +184,7 @@ export const EventPage = () => {
 
     const fetchStudentData = async () => {
       try {
-        const studentRes = await fetch(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`));
+        const studentRes = await fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`));
         setAllStudents(await studentRes.json());
       } catch (e) {
         console.error(t('error.studentDataLoadFailed'), e);

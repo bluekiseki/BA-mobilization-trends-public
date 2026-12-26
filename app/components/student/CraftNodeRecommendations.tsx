@@ -13,7 +13,7 @@ import { useGrowthSectionsStore } from '~/store/planner/useGrowthSectionsStore';
 import type { EventData, IconData } from '~/types/plannerData';
 import type { CraftingGiftCountRange, CraftingGiftNode, CraftingGiftNodesData } from '~/types/crafting';
 import type { Locale } from '~/utils/i18n/config';
-import { getLocaleShortName } from '~/utils/i18n/config';
+import { gameDataFor } from '~/utils/i18n/config';
 import { ItemIcon } from '../item/Icon';
 import { getPreferenceIcon, type GiftEntry } from './GiftStudentSheet';
 import { loadCraftingGiftNodes } from '../../utils/student/craftingGiftNodesData';
@@ -95,7 +95,7 @@ export const CraftNodeRecommendations = ({ giftAffectionList, eventData, iconDat
   const toggleSection = useGrowthSectionsStore((state) => state.toggle);
   const [fullTiers, setFullTiers] = useState<ReadonlySet<number>>(new Set());
   const [data, setData] = useState<CraftingGiftNodesData | null>(null);
-  const shortLocale = getLocaleShortName(locale);
+  const shortLocale = gameDataFor(locale).textKey;
 
   useEffect(() => {
     let alive = true;

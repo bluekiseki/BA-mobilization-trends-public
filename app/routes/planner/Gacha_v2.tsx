@@ -18,7 +18,7 @@ import { getItemTitle } from '~/utils/scheduleDisplay';
 import { getInstance } from '~/middleware/i18next';
 import type { GameServer } from '~/types/data';
 import { data, Link, useLoaderData, type LoaderFunctionArgs } from 'react-router';
-import { DEFAULT_LOCALE, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, DEFAULT_LOCALE, type Locale } from '~/utils/i18n/config';
 import {
   calculatePyroxeneTimeline,
   getCdfByBinValue,
@@ -62,7 +62,7 @@ export const handle: AppHandle = {
       ...studentSheetPreloadLinks(),
       {
         rel: 'preload',
-        href: cdn(`/schaledb.com/${locale}.students.min.json`),
+        href: cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`),
         as: 'fetch',
         crossOrigin: 'anonymous',
       },
@@ -105,7 +105,7 @@ export async function clientLoader({ params, serverLoader }: Route.ClientLoaderA
   const serverData = await serverLoader();
   const locale = (params.locale as Locale) || DEFAULT_LOCALE;
 
-  const studentRes = await fetch(cdn(`/schaledb.com/${locale}.students.min.json`));
+  const studentRes = await fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`));
 
   const rawStudentData: SchaleStudent[] | Record<string, SchaleStudent> = studentRes.ok ? await studentRes.json() : {};
 

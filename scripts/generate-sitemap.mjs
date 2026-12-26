@@ -3,8 +3,8 @@ import siteConfig from '../app/data/livedataServer.json' with { type: 'json' };
 import changelog from '../app/data/changelog.json' with { type: 'json' };
 import { loadSiteEntries } from './siteEntries.mjs';
 
-const locales = ['', '/ko', '/ja', '/zh-Hant'];
-const hreflangs = ['en', 'ko', 'ja', 'zh-Hant'];
+import { DEFAULT_LOCALE, SUPORTED_LOCALES as hreflangs } from '../app/utils/i18n/config.ts';
+const locales = hreflangs.map((locale) => (locale === DEFAULT_LOCALE ? '' : '/' + locale));
 const baseUrl = siteConfig.productionUrl;
 
 const newerOf = (a, b) => (!a ? b : !b ? a : a > b ? a : b);

@@ -2,9 +2,11 @@
 // Used by scripts/generate-text-feeds.mjs (llms.txt + per-feed headers), workers/textFeedGuard.ts
 // (rate limits) and the /developers page, so docs and the actual feeds cannot drift apart.
 
+import { SUPORTED_LOCALES } from '../utils/i18n/config';
+
 export const TEXT_FEED_FORMAT_VERSION = 'v1';
 
-export const TEXT_FEED_LANGS = ['en', 'ko', 'ja', 'zh-Hant'] as const;
+export const TEXT_FEED_LANGS = SUPORTED_LOCALES;
 export type TextFeedLang = (typeof TEXT_FEED_LANGS)[number];
 
 // Static feeds are plain files served by the edge (no Worker invocation, no limit needed).

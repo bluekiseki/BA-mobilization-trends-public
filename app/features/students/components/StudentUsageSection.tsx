@@ -9,7 +9,7 @@ import { StudentNetworkGraphClient } from '~/features/raid-stats/charts/network/
 import { useChartControlsStore, useHeatmapReady } from '~/features/raid-stats/charts/chartControlsStore';
 import { useDataCache } from '~/hooks/cache';
 import { cdn } from '~/utils/cdn';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { usageRaidInfoPath, type UsageRankLimit, type UsageRankSelection } from '~/utils/studentUsageAssets';
 import type { RaidInfo, Student } from '~/types/data';
 
@@ -54,7 +54,7 @@ function UsageBody({
 
   useEffect(() => {
     let cancelled = false;
-    const short = getLocaleShortName(locale);
+    const short = gameDataFor(locale).stats;
     setLoadFailed(false);
     void Promise.all([fetchStudents(cdn(`/w/v2/${short}.students.bin`), (res: Response) => res.json()), fetchRaids(cdn(usageRaidInfoPath(server, locale)), (res) => res.json())])
       .then(([studentData, raidData]) => {

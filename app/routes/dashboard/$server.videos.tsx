@@ -10,7 +10,7 @@ import type { ReportStudentData } from '~/types/raidReport';
 import { cdn } from '~/utils/cdn';
 import { VideoPageView } from '~/features/raid-stats/common/video/VideoPageView';
 import { getScheduledRaidInfo } from '~/data/liveRaid';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { getLocaleShortName, gameDataFor, type Locale } from '~/utils/i18n/config';
 import { HiOutlineChevronLeft } from 'react-icons/hi2';
 import { type_translation, typecolor } from '~/components/raid/raidToString';
 import { BossTabButton, tabTrackClass } from '~/features/raid-stats/live/bossTabs';
@@ -152,7 +152,7 @@ export default function RaidVideosPage() {
 
   useEffect(() => {
     setLoading(true);
-    fetchStudents(cdn(`/w/v2/${getLocaleShortName(locale)}.students.bin`))
+    fetchStudents(cdn(`/w/v2/${gameDataFor(locale).stats}.students.bin`))
       .then((studentJson) => {
         if (studentJson) setStudentData(studentJson);
       })

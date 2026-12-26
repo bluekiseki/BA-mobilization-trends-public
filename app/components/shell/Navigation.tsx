@@ -12,7 +12,7 @@ import { HiOutlineBars3, HiOutlineXMark, HiChevronDown, HiOutlineUserCircle, HiO
 import { PyroxenesIcon } from '../common/SvgIcons';
 import { localeLink } from '~/utils/localeLink';
 import { needsDocumentLoad, useLeaveIsolatedDocument } from '~/hooks/isolatedRoutes';
-import { DEFAULT_LOCALE, SUPORTED_LOCALES, type Locale } from '~/utils/i18n/config';
+import { DEFAULT_LOCALE, matchSiteLocale, type Locale } from '~/utils/i18n/config';
 import { type GameServer } from '~/types/data';
 
 import { LanguageBanner } from './LanguageMismatchBanner';
@@ -118,17 +118,13 @@ const LanguageBannerController = () => {
       return;
     }
 
-    const browserPrefs = [
-      ...new Set(
-        navigator.languages.map((l) => {
-          if (['zh-TW', 'zh-HK', 'zh-MO', 'zh-hant', 'zh'].includes(l)) return 'zh-Hant';
-          return l.split('-')[0];
-        }),
-      ),
-    ] as Locale[];
-
-    const supportedLngs = SUPORTED_LOCALES as readonly Locale[];
-    const bestSupportedBrowserLocale = browserPrefs.find((lang) => supportedLngs.includes(lang));
+    const bestSupportedBrowserLocale = navigator.languages
+      .map((value) => {
+        // Do not suggest Traditional Chinese to browsers requesting Simplified Chinese.
+        if (/^zh-(?:CN|SG|Hans)(?:-|$)/i.test(value)) return undefined;
+        return matchSiteLocale(value);
+      })
+      .find((lang) => lang !== undefined);
     // Text language of the banner itself: the browser's own best-supported preference, since
     // that's what changePathLanguage below is about to switch to (falls back when unsupported).
     const bannerDisplayLocale = bestSupportedBrowserLocale ?? DEFAULT_LOCALE;

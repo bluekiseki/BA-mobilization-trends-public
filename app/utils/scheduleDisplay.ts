@@ -3,12 +3,10 @@ import eventListJson from '~/data/jp/eventList.json';
 import type { EventListData } from '~/types/eventList';
 import { type_translation } from '~/components/raid/raidToString';
 import type { i18n as I18nInstance } from 'i18next';
-import { getLocaleShortName, type Locale, type LocaleShortName } from '~/utils/i18n/config';
+import { getLocaleShortName, gameDataFor, type Locale, type LocaleShortName } from '~/utils/i18n/config';
 import type { MultiLang, ScheduleItemV2 } from '~/utils/calender.data.v2';
 
 const eventList = eventListJson as unknown as EventListData;
-
-const EVENT_LOCALE_KEY = { en: 'En', ko: 'Kr', ja: 'Jp', 'zh-Hant': 'Tw' } as const;
 
 export interface I18nLike {
   t(key: string, options?: Record<string, unknown>): string;
@@ -21,7 +19,7 @@ export type I18nInput = I18nLike | I18nInstance;
 
 export function getMLText(ml: MultiLang | undefined, locale: Locale): string | undefined {
   if (!ml) return undefined;
-  const short = getLocaleShortName(locale);
+  const short = gameDataFor(locale).textKey;
   return (ml as Record<string, string | undefined>)[short] ?? ml.ja ?? undefined;
 }
 
@@ -34,7 +32,7 @@ export function getEventName(eventId: string | undefined, locale: Locale): strin
   if (!eventId) return undefined;
   const event = eventList[eventId];
   if (!event) return eventId;
-  const key = EVENT_LOCALE_KEY[locale];
+  const key = gameDataFor(locale).field;
   return (event[key] as string | null | undefined) ?? event.Jp ?? eventId;
 }
 

@@ -8,7 +8,7 @@ import type { Student } from '~/types/gacha';
 import { cdn } from '~/utils/cdn';
 import GachaWorker from '~/workers/gacha-engine.worker?worker';
 import { useTranslation } from 'react-i18next';
-import type { Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { PageHeader } from '~/components/ui/PageHeader';
 import { FaStar } from 'react-icons/fa';
 
@@ -231,7 +231,7 @@ export default function DebugGachaPage() {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const studentRes = await fetch(cdn(`/schaledb.com/${locale}.students.min.json`));
+        const studentRes = await fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`));
         const rawStudentData: SchaleStudent[] | Record<string, SchaleStudent> = await studentRes.json();
 
         const studentMap: Record<string, SchaleStudent> = {};

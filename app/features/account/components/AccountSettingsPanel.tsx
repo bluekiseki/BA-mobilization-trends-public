@@ -19,7 +19,7 @@ import { ConfirmDialog } from '~/components/ui/ConfirmDialog';
 import StudentSearchDropdown from '~/components/student/StudentSearchDropdown';
 import type { Student } from '~/types/data';
 import { cdn } from '~/utils/cdn';
-import { getLocaleShortName } from '~/utils/i18n/config';
+import { gameDataFor } from '~/utils/i18n/config';
 import { LuTrash2, LuRefreshCw, LuDownload, LuUpload, LuX, LuPencil, LuArrowLeftRight } from 'react-icons/lu';
 import { magicLinkLogin } from '~/data/livedataServer.json';
 import { PROFILE_SERVER_OPTIONS, useAuthStore, type ProfileServer, type UserProfile } from '~/store/authStore';
@@ -245,7 +245,7 @@ export function AccountSettingsPanel({ user, linkedProviders, passkeys, profiles
     if (pickerStudents || pickerLoading) return;
     setPickerLoading(true);
     try {
-      const metaRes = await fetch(cdn(`/schaledb.com/${getLocaleShortName(i18n.language as Locale)}.students.min.json`));
+      const metaRes = await fetch(cdn(`/schaledb.com/${gameDataFor(i18n.language).students}.students.min.json`));
       const meta: Record<string, Student> = await metaRes.json();
       const merged: Record<number, Student> = {};
       for (const [id, student] of Object.entries(meta)) {

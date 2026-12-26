@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createRequestHandler, matchRoutes, RouterContextProvider, type RouteObject } from 'react-router';
 import { CloudflareContext } from './cloudflare-context';
 import { injectSessionData } from './session-inject';
@@ -5,10 +6,13 @@ import { createInternalSessionRequest } from '../app/utils/internalSessionReques
 import { getLiveDataVersion } from './liveDataVersion';
 import { handleTextFeed, isTextFeedPath } from './textFeedGuard';
 import routeConfig from '../app/routes';
-import { SUPORTED_LOCALES, type Locale } from '../app/utils/i18n/config';
+import { CLEAR_HTTP_CACHE_PATH, readGameLocale, setGameLocaleReader, SUPORTED_LOCALES, type GameLocale, type Locale } from '../app/utils/i18n/config';
 
 // Matches /live and /<locale>/live (the .data suffix is stripped by the caller before testing).
 const LIVE_PATH_RE = new RegExp(`^/(?:(?:${SUPORTED_LOCALES.join('|')})/)?live/?$`);
+
+const gameLocale = new AsyncLocalStorage<GameLocale | undefined>();
+setGameLocaleReader(() => gameLocale.getStore());
 
 const requestHandler = createRequestHandler(() => import('virtual:react-router/server-build'), import.meta.env.MODE);
 
@@ -45,6 +49,10 @@ export default {
       return Response.redirect(url.href, 301);
     }
     const { pathname } = url;
+
+    if (pathname === CLEAR_HTTP_CACHE_PATH && request.method === 'POST') {
+      return new Response(null, { status: 204, headers: { 'Clear-Site-Data': '"cache"', 'Cache-Control': 'private, no-store' } });
+    }
 
     // Rate limit the public text feeds before any cache lookup, so cache hits count too.
     if (isTextFeedPath(pathname)) {
@@ -109,15 +117,22 @@ export default {
       return env.AUTH_WORKER.fetch(request);
     }
 
+    const cookieHeader = request.headers.get('Cookie') ?? '';
+    const hasSessionCookie = /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token\s*=/.test(cookieHeader);
+    // An explicit game language affects both SSR and React Router data requests.
+    const preference = readGameLocale(cookieHeader);
+    const render = (context: RouterContextProvider) => gameLocale.run(preference, () => requestHandler(request, context));
+
     // Only GET is cached.
     if (request.method !== 'GET') {
       const context = new RouterContextProvider();
       context.set(CloudflareContext, { cloudflare: { env, ctx } });
-      return requestHandler(request, context);
+      return render(context);
     }
 
     const cacheUrl = new URL(request.url);
-    cacheUrl.pathname = `/v-${appVersion}${cacheUrl.pathname}`;
+    // Part of the path, not a query parameter, so that a request URL cannot choose another language's entry.
+    cacheUrl.pathname = `/v-${appVersion}${preference ? `/g-${preference}` : ''}${cacheUrl.pathname}`;
 
     // /live data updates irregularly, so its cache key includes the R2 etags: unchanged data keeps hitting the cache,
     // an update busts it. app/routes/live/index.tsx's headers() is the fallback if the lookup fails.
@@ -126,8 +141,6 @@ export default {
       if (dataVersion) cacheUrl.searchParams.set('_dv', dataVersion);
     }
 
-    const cookieHeader = request.headers.get('Cookie') ?? '';
-    const hasSessionCookie = /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token\s*=/.test(cookieHeader);
     const isDocumentPath = !pathname.startsWith('/api/') && !pathname.endsWith('.data') && pathname !== '/__manifest';
 
     // A conditional cache.match() can return a bodyless 304, leaving nothing for the session injector to transform.
@@ -149,7 +162,7 @@ export default {
 
     const context = new RouterContextProvider();
     context.set(CloudflareContext, { cloudflare: { env, ctx } });
-    let response = await requestHandler(request, context);
+    let response = await render(context);
 
     const cacheControl = response.headers.get('Cache-Control');
     const hasSetCookie = response.headers.has('Set-Cookie');

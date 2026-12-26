@@ -35,8 +35,8 @@ export default function TermsPage() {
       <div className="mb-8 p-4 bg-amber-50 border-l-4 border-amber-400 text-amber-800 dark:bg-amber-900/20 dark:text-amber-300 rounded-md">
         <p className="font-bold mb-1">Unofficial Fan Site</p>
         <p className="text-sm">
-          This website is an independent, unofficial fan tool for the the game <b>Blue Archive</b>. It has no affiliation with, is not endorsed by, and is not connected to NEXON Korea Corp., NEXON
-          GAMES Co., Ltd., or YOSTAR, Inc. All Blue Archive trademarks and copyrights belong to their respective owners.
+          This website is an independent, unofficial fan tool for the game <b>Blue Archive</b>. It has no affiliation with, is not endorsed by, and is not connected to NEXON Korea Corp., NEXON GAMES
+          Co., Ltd., or YOSTAR, Inc. All Blue Archive trademarks and copyrights belong to their respective owners.
         </p>
       </div>
 

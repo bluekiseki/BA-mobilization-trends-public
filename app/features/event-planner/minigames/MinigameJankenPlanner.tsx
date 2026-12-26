@@ -6,7 +6,7 @@ import { FaRedoAlt, FaRegStar, FaTrophy, FaTasks, FaCheckDouble, FaEye, FaEyeSla
 import { ItemIcon } from '../../../components/item/Icon';
 import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import type { EventData, IconData, MinigameJankenStage, StageReward } from '~/types/plannerData';
-import type { Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { defaultJankenConfig } from '~/types/minigame/janken';
 import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
@@ -111,9 +111,10 @@ export const MinigameJankenPlanner: React.FC<MinigameJankenPlannerProps> = ({ ev
 
   const getMissionDesc = (mission: (typeof missions)[number]) => {
     let desc: string;
-    if (locale === 'ko') desc = mission.DescriptionStr.Kr || mission.DescriptionStr.Jp || mission.DescriptionStr.En || '';
-    else if (locale === 'ja') desc = mission.DescriptionStr.Jp || mission.DescriptionStr.Kr || mission.DescriptionStr.En || '';
-    else if (locale === 'zh-Hant') desc = mission.DescriptionStr.Tw || mission.DescriptionStr.En || '';
+    const lang = gameDataFor(locale).field;
+    if (lang === 'Kr') desc = mission.DescriptionStr.Kr || mission.DescriptionStr.Jp || mission.DescriptionStr.En || '';
+    else if (lang === 'Jp') desc = mission.DescriptionStr.Jp || mission.DescriptionStr.Kr || mission.DescriptionStr.En || '';
+    else if (lang === 'Tw') desc = mission.DescriptionStr.Tw || mission.DescriptionStr.En || '';
     else desc = mission.DescriptionStr.En || mission.DescriptionStr.Jp || mission.DescriptionStr.Kr || '';
 
     if (desc.includes('{1}')) {

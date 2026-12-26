@@ -4,7 +4,7 @@ import { useLoaderData, useNavigate, useSearchParams, type LoaderFunctionArgs, t
 import { useTranslation } from 'react-i18next';
 import { loadScheduleDataV2, type ScheduleItemV2 } from '~/utils/calender.data.v2';
 import { cdn } from '~/utils/cdn';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 
 import { useGanttController } from '~/features/calendar/gantt/useGanttController';
 import { useLazySchedule } from '~/features/calendar/gantt/useLazySchedule';
@@ -133,7 +133,7 @@ export const handle: AppHandle = {
       ...studentSheetPreloadLinks(),
       {
         rel: 'preload',
-        href: cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`),
+        href: cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`),
         as: 'fetch',
         crossOrigin: 'anonymous',
       },
@@ -171,7 +171,7 @@ export default function SchedulePageGantt() {
   const [studentData, setStudentData] = useState<Record<number, Student> | null>(null);
 
   useEffect(() => {
-    fetch(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`))
+    fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`))
       .then((r) => r.json())
       .then((data) => setStudentData(data as Record<number, Student>))
       .catch(console.error);

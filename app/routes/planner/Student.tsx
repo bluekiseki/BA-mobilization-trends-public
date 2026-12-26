@@ -7,7 +7,7 @@ import { data, Link, useLoaderData, useLocation, useSearchParams, type LoaderFun
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import { calculatedGrowthNeeds } from '~/utils/calculatedGrowthNeeds';
 import { buildUwDemandFromPlans, calcUwMaterialXp } from '~/utils/uwMaterialXp';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { localeLink } from '~/utils/localeLink';
 import { cdn } from '~/utils/cdn';
 import { getInstance } from '~/middleware/i18next';
@@ -141,7 +141,7 @@ export const StudentPlannerPage = () => {
     const fetchData = async () => {
       try {
         const [studentsRes, iconImgRes, iconInfoRes] = await Promise.all([
-          fetch(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`)),
+          fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`)),
           fetch(cdn(`/ew/icon_img.json`)),
           fetch(cdn(`/ew/icon_info.json`)),
         ]);

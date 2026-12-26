@@ -1,3 +1,4 @@
+import { getDefaultProfileServer } from '~/utils/profileServer';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { data, Link, useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +15,7 @@ import { useRaidHistoryStore } from '~/store/planner/useRaidHistoryStore';
 import type { RaidHistoryEntry, RaidHistoryServer, RaidType } from '~/types/raidHistory';
 import type { Student, StudentData } from '~/types/plannerData';
 import type { Locale } from '~/utils/i18n/config';
-import { getLocaleShortName } from '~/utils/i18n/config';
+import { gameDataFor } from '~/utils/i18n/config';
 import { loadScheduleDataV2 } from '~/utils/calender.data.v2';
 import { cdn } from '~/utils/cdn';
 import { PROFILE_SERVER_OPTIONS } from '~/store/authStore';
@@ -32,13 +33,6 @@ import { Select } from '~/components/ui/Select';
 
 type RaidHistorySort = 'date_desc' | 'date_asc' | 'added_desc' | 'added_asc';
 
-function getDefaultServer(locale: Locale): RaidHistoryServer {
-  if (locale === 'ko') return 'kr';
-  if (locale === 'ja') return 'jp';
-  if (locale === 'zh-Hant') return 'tw';
-  return 'na';
-}
-
 export function loader({ context }: LoaderFunctionArgs) {
   const i18n = getInstance(context);
   const locale = i18n.language as Locale;
@@ -50,7 +44,7 @@ export function loader({ context }: LoaderFunctionArgs) {
     title: i18n.t('mypage:raids.title'),
     description: i18n.t('mypage:raids.description'),
     locale,
-    defaultServer: getDefaultServer(locale),
+    defaultServer: getDefaultProfileServer(locale),
     serverOptions,
     raidOptions: serverOptions.flatMap((serverOption) =>
       buildRaidOptions(serverOption.value, serverOption.value === 'jp' ? [...jpData.tracks.raid, ...jpData.tracks.multifloor] : [...krData.tracks.raid, ...krData.tracks.multifloor], locale, i18n),
@@ -98,7 +92,7 @@ export default function MyRaidHistoryPage() {
 
   useEffect(() => {
     const loadStudents = async () => {
-      const studentsRes = await fetch(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`));
+      const studentsRes = await fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`));
       const studentData: StudentData = await studentsRes.json();
       setStudents(studentData);
     };

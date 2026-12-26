@@ -15,7 +15,7 @@ export const localeCookie = createCookie('lng', {
 
 export const [i18nextMiddleware, getLocale, getInstance] = createI18nextMiddleware({
   detection: {
-    supportedLanguages: SUPORTED_LOCALES, // Your supported languages, the fallback should be last
+    supportedLanguages: [...SUPORTED_LOCALES], // Your supported languages, the fallback should be last
     fallbackLanguage: DEFAULT_LOCALE, // Your fallback language
     findLocale(request) {
       const url = new URL(request.url);

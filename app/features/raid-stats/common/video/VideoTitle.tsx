@@ -2,19 +2,21 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ReportStudentData } from '../../../../types/raidReport';
 import type { Student } from '~/types/data';
 import { cdn } from '~/utils/cdn';
-import { getLocaleShortName, SUPORTED_SHORT_LOCALES, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, getLocaleShortName, SUPORTED_SHORT_LOCALES, type Locale } from '~/utils/i18n/config';
 import { useDataCacheJson } from '~/hooks/useDataCacheJson';
 import { bossConcepts, buildTitleDictionary, glossaryConcepts, segmentTitle, studentConcepts, type StudentsByLocale, type TitleDictionary } from './titleTranslation';
 
 /** Builds the title dictionary once all locales' student names are loaded. */
 export function useTitleDictionary(studentData: ReportStudentData, locale: Locale): TitleDictionary | null {
+  // Titles are translated into the site language; `studentData` holds the game-language names.
   const target = getLocaleShortName(locale);
+  const loaded = gameDataFor(locale).textKey;
   const fetchStudents = useDataCacheJson<Record<string, Student>>();
   const [otherStudents, setOtherStudents] = useState<StudentsByLocale | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    const others = SUPORTED_SHORT_LOCALES.filter((l) => l !== target);
+    const others = SUPORTED_SHORT_LOCALES.filter((l) => l !== loaded);
     Promise.all(others.map((l) => fetchStudents(cdn(`/w/v2/${l}.students.bin`)).then((data) => [l, data] as const)))
       .then((entries) => {
         if (!cancelled) setOtherStudents(Object.fromEntries(entries));
@@ -23,13 +25,13 @@ export function useTitleDictionary(studentData: ReportStudentData, locale: Local
     return () => {
       cancelled = true;
     };
-  }, [target, fetchStudents]);
+  }, [loaded, fetchStudents]);
 
   return useMemo(() => {
     if (!otherStudents || Object.keys(studentData).length === 0) return null;
-    const students: StudentsByLocale = { ...otherStudents, [target]: studentData };
+    const students: StudentsByLocale = { ...otherStudents, [loaded]: studentData };
     return buildTitleDictionary([...glossaryConcepts(), ...bossConcepts(), ...studentConcepts(students)], target);
-  }, [otherStudents, studentData, target]);
+  }, [otherStudents, studentData, loaded, target]);
 }
 
 /** A video title with translated terms; each original term is shown above its translation as ruby text. */

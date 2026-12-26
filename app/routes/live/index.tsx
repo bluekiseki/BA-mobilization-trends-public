@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { formatDateToDayString } from '~/features/raid-stats/live/formatDateToDayString';
 import { getLiveRaidInfo, getRaidSeasonPeriods } from '~/data/liveRaid';
 
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { DEFAULT_LOCALE, gameDataFor, SUPORTED_LOCALES, type Locale } from '~/utils/i18n/config';
 import { createLinkHreflang, createMetaDescriptor } from '~/components/shell/head';
 import { getMostDifficultLevel } from '~/components/raid/raidToString';
 import { TerrainIconGameStyle, type Terrain } from '~/components/raid/teran';
@@ -181,16 +181,14 @@ export const handle: AppHandle = {
   preload: (data: unknown) => {
     // Create a link dynamically using the return value (data) of the root loader
     type LoaderData = { locale?: Locale };
-    const SUPPORTED_LOCALES: Locale[] = ['en', 'ko', 'ja', 'zh-Hant'];
-    const DEFAULT_LOCALE: Locale = 'en';
     const loaderData = data as LoaderData;
     const userLocale = loaderData?.locale;
-    const locale: Locale = userLocale && SUPPORTED_LOCALES.includes(userLocale) ? userLocale : DEFAULT_LOCALE;
+    const locale: Locale = userLocale && SUPORTED_LOCALES.includes(userLocale) ? userLocale : DEFAULT_LOCALE;
     // if (!data?.locale) return [];
     return [
       {
         rel: 'preload',
-        href: cdn(`/w/v2/${getLocaleShortName(locale)}.students.bin`),
+        href: cdn(`/w/v2/${gameDataFor(locale).stats}.students.bin`),
         as: 'fetch',
         crossOrigin: 'anonymous',
       },
@@ -235,7 +233,7 @@ export default function LiveDashboardPage() {
   useEffect(() => {
     console.log('useeffet');
     setIsReady(false);
-    fetchStudents(cdn(`/w/v2/${getLocaleShortName(locale)}.students.bin`))
+    fetchStudents(cdn(`/w/v2/${gameDataFor(locale).stats}.students.bin`))
       .then((studentJson) => {
         setStudentData(studentJson);
         setIsReady(true);

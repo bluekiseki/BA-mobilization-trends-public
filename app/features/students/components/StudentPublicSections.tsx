@@ -12,7 +12,7 @@ import { ItemIconView } from '~/components/item/ItemIconView';
 import { GiftAllocationDialog } from '~/components/student/GiftAllocationDialog';
 import { getPreferenceIcon, GiftStudentSheet } from '~/components/student/GiftStudentSheet';
 import { buildGiftToStudentsMap } from '~/utils/student/giftStudents';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor } from '~/utils/i18n/config';
 import type { EventData, IconData, StudentData } from '~/types/plannerData';
 import { cdn } from '~/utils/cdn';
 import { Button } from '~/components/ui/Button';
@@ -49,7 +49,7 @@ const studentDataRequests = new Map<string, Promise<StudentData>>();
 
 // The full roster is only needed to list who likes a gift and to compare gifts between outfits, so it loads when one of those is first opened.
 function loadAllStudents(locale: string): Promise<StudentData> {
-  const key = getLocaleShortName(locale as Locale);
+  const key = gameDataFor(locale).students;
   let request = studentDataRequests.get(key);
   if (!request) {
     request = fetch(cdn(`/schaledb.com/${key}.students.min.json`)).then((res): Promise<StudentData> => res.json());

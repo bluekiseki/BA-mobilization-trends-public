@@ -7,7 +7,7 @@ import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { Tabs } from '~/components/ui/Tabs';
 import type { EventData, IconData } from '~/types/plannerData';
 import { FaRedoAlt, FaRegStar, FaEyeSlash, FaEye, FaTasks, FaCheckDouble } from 'react-icons/fa';
-import type { Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { Button } from '~/components/ui/Button';
 import { ToggleButton } from '~/components/ui/ToggleButton';
 
@@ -249,12 +249,12 @@ export const MinigameDefensePlanner: React.FC<MinigameDefensePlannerProps> = ({ 
 
   // --- Mission Description Formatter ---
   const getMissionDesc = (locale: Locale, m: MinigameMission) => {
-    const lang = locale;
+    const lang = gameDataFor(locale).field;
     let desc = m.DescriptionStr.Kr || m.DescriptionStr.En || '';
-    if (lang === 'ko') desc = m.DescriptionStr.Kr || desc;
-    else if (lang === 'ja') desc = m.DescriptionStr.Jp || desc;
-    else if (lang === 'en') desc = m.DescriptionStr.En || desc;
-    else if (lang === 'zh-Hant') desc = m.DescriptionStr.Tw || desc;
+    if (lang === 'Kr') desc = m.DescriptionStr.Kr || desc;
+    else if (lang === 'Jp') desc = m.DescriptionStr.Jp || desc;
+    else if (lang === 'En') desc = m.DescriptionStr.En || desc;
+    else if (lang === 'Tw') desc = m.DescriptionStr.Tw || desc;
 
     // Check for Scenario A: {0} difficulty, {1} stage number, {2} count
     if (desc.includes('{1}')) {

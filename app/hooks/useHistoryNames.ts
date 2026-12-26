@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { HistoryNames } from '~/utils/editHistoryDescription';
 import { cdn } from '~/utils/cdn';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 
 const cache = new Map<Locale, Promise<HistoryNames>>();
 async function json<T>(path: string): Promise<T> {
@@ -18,7 +18,7 @@ export function useHistoryNames(locale: Locale, enabled: boolean): HistoryNames 
     let pending = cache.get(locale);
     if (!pending) {
       pending = Promise.all([
-        json<HistoryNames['students']>(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`),
+        json<HistoryNames['students']>(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`),
         json<HistoryNames['icons']>('/ew/icon_info.json'),
         import('~/data/jp/eventList.json'),
       ]).then(([students, icons, events]) => ({

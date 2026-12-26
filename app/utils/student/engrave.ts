@@ -2,7 +2,7 @@ import { ENGRAVE_COLOR_BY_BULLET_TYPE, ENGRAVE_EX_LIMIT_BREAK, ENGRAVE_ITEM_BASE
 import engraveStudentsJson from '~/data/engraveStudents.json';
 import { CREDIT_ID } from '~/data/growthData';
 import type { Student } from '~/types/plannerData';
-import type { Locale } from '~/utils/i18n/config';
+import { selectedGameLocale, type GameLocale } from '~/utils/i18n/config';
 
 // Per-student values live in their own file until the student catalog (SchaleDB) carries them. Only this module reads
 // the file, so moving to the catalog means changing the lookups below and deleting it.
@@ -15,7 +15,7 @@ interface EngraveStudents {
    * EX skill Lv.6 of the students whose cap can be raised: the Lv.5 -> 6 materials and the description, which reads
    * differently from Lv.1-5. Its <?n> placeholders keep the meaning of the lower levels and only append new ones.
    */
-  exLimitBreak: Record<string, { material: number[]; amount: number[]; parameters: string[]; desc: Record<Locale, string> } | undefined>;
+  exLimitBreak: Record<string, { material: number[]; amount: number[]; parameters: string[]; desc: Partial<Record<GameLocale, string>> & { ja: string } } | undefined>;
 }
 const data: EngraveStudents = engraveStudentsJson;
 
@@ -45,7 +45,7 @@ export function exSkillAtLevel<T extends { Desc?: string; Parameters?: string[][
   if (!extra || level <= EX_MAX_LEVEL || (skill.Parameters?.[0]?.length ?? 0) > EX_MAX_LEVEL) return skill;
   return {
     ...skill,
-    Desc: extra.desc[locale as Locale] ?? extra.desc.ja,
+    Desc: extra.desc[selectedGameLocale(locale)] ?? extra.desc.en ?? extra.desc.ja,
     Parameters: extra.parameters.map((value) => Array<string>(level).fill(value)),
     // The cap raise does not change the cost
     ...(skill.Cost ? { Cost: [...skill.Cost, skill.Cost[EX_MAX_LEVEL - 1]] } : {}),

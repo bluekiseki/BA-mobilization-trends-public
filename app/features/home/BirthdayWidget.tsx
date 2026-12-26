@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import birthdays from '~/data/birthdays.json';
 import { cdn } from '~/utils/cdn';
-import type { Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { useStudentLink } from '~/features/students/logic/useStudentLink';
 import { loadBirthdayPortraits, updateBirthdayDates } from './birthdayStyles.js';
 import birthdayScript from './birthdayStyles.js?raw';
@@ -43,6 +43,7 @@ function BirthdayHat() {
 
 export function BirthdayWidget({ locale, className = '' }: { locale: Locale; className?: string }) {
   const { t } = useTranslation('common');
+  const nameKey = ({ En: 'name_en', Kr: 'name_ko', Jp: 'name_ja', Tw: 'name_zh' } as const)[gameDataFor(locale).field];
   const studentLink = useStudentLink(locale);
 
   useEffect(() => {
@@ -82,7 +83,7 @@ export function BirthdayWidget({ locale, className = '' }: { locale: Locale; cla
             <div className="flex gap-3 md:grid md:my-auto md:grid-cols-[repeat(auto-fill,minmax(3.5rem,1fr))] xl:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] md:gap-x-2 md:gap-y-3 xl:gap-y-4">
               {Object.entries(birthdays).flatMap(([dateKey, students]) =>
                 students.map((student) => {
-                  const name = locale === 'en' ? student.name_en : locale === 'ko' ? student.name_ko : locale === 'ja' ? student.name_ja : student.name_zh;
+                  const name = student[nameKey] || student.name_en;
                   return (
                     <Link key={`${student.id}-${dateKey}`} data-birthday={dateKey} to={studentLink(student.id)} className="flex-col xl:flex-row items-center gap-1 xl:gap-2.5 shrink-0 min-w-0 group">
                       <div

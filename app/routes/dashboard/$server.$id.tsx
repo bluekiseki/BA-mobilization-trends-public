@@ -14,7 +14,7 @@ import { HiOutlineChartPie, HiOutlineUsers, HiArrowRight } from 'react-icons/hi2
 import RaidHeader from '~/features/raid-stats/dashboard/RaidHeader';
 import { getMostDifficultLevel, type_translation, type_translation_tab, typecolor } from '~/components/raid/raidToString';
 import DashboardUI from '~/features/raid-stats/dashboard/dashboardUI';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { getLocaleShortName, gameDataFor, type Locale } from '~/utils/i18n/config';
 import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/components/shell/head';
 import type { AppHandle } from '~/types/link';
 import { useDataCacheJson } from '~/hooks/useDataCacheJson';
@@ -66,7 +66,7 @@ export const handle: AppHandle = {
       },
       {
         rel: 'preload',
-        href: cdn(`/w/v2/${getLocaleShortName(locale)}.students.bin`),
+        href: cdn(`/w/v2/${gameDataFor(locale).stats}.students.bin`),
         as: 'fetch',
         crossOrigin: 'anonymous',
       },
@@ -208,7 +208,7 @@ export default function RaidDetailsPage() {
   // Loading common data (student info, etc.)
   useEffect(() => {
     setLoading(true);
-    fetchStudents(cdn(`/w/v2/${getLocaleShortName(locale)}.students.bin`))
+    fetchStudents(cdn(`/w/v2/${gameDataFor(locale).stats}.students.bin`))
       .then((studentJson) => {
         setStudentData(studentJson);
         setLoading(false);

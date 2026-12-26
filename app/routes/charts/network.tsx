@@ -10,7 +10,7 @@ import { getInstance } from '~/middleware/i18next';
 import type { AppHandle } from '~/types/link';
 import { GAMESERVER_LIST, type GameServer } from '~/types/data';
 import { cdn } from '~/utils/cdn';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
 import { localeLink } from '~/utils/localeLink';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
@@ -70,7 +70,7 @@ export const handle: AppHandle = {
       ...studentSheetPreloadLinks(),
       {
         rel: 'preload',
-        href: cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`),
+        href: cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`),
         as: 'fetch',
         crossOrigin: 'anonymous',
       },

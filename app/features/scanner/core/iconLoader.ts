@@ -1,3 +1,4 @@
+import { gameDataFor, matchSiteLocale } from '~/utils/i18n/config';
 import type { IconData } from '~/types/plannerData';
 import type { IconEntry } from './types';
 import { cdn } from '~/utils/cdn';
@@ -5,9 +6,10 @@ import { fetchJsonWithProgress, type DownloadProgress } from '../../../utils/fet
 
 export function resolveIconName(entry: IconEntry, lang: string): string {
   const loc = entry.localizeEtc;
-  if (lang.startsWith('ko')) return loc.NameKr || loc.NameEn;
-  if (lang.startsWith('ja')) return loc.NameJp || loc.NameEn;
-  if (lang.startsWith('zh')) return loc.NameTw || loc.NameJp || loc.NameEn;
+  const { field } = gameDataFor(matchSiteLocale(lang));
+  if (field === 'Kr') return loc.NameKr || loc.NameEn;
+  if (field === 'Jp') return loc.NameJp || loc.NameEn;
+  if (field === 'Tw') return loc.NameTw || loc.NameJp || loc.NameEn;
   return loc.NameEn || loc.NameJp;
 }
 

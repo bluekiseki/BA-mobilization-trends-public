@@ -13,7 +13,7 @@ import { useChartControlsStore, useHeatmapReady } from '~/features/raid-stats/ch
 import { useView3d } from '~/features/raid-stats/charts/view3d';
 import { useShallow } from 'zustand/shallow';
 import { cdn } from '~/utils/cdn';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { useLocation } from 'react-router';
 import { StudentNetworkGraphClient } from '~/features/raid-stats/charts/network/StudentNetworkGraphClient';
 import { localeLink } from '~/utils/localeLink';
@@ -63,8 +63,8 @@ const ClientHeatmapLoader = ({ server }: { server: GameServer }) => {
     const fetchInitialData = async () => {
       try {
         const [studentData, labelData] = await Promise.all([
-          fetchAndProcessWithCache_1(cdn(`/w/v2/${getLocaleShortName(currentLocale)}.students.bin`), (res: Response) => res.json().then((data) => data as Promise<Record<string, Student>>)),
-          fetchRaids(cdn(`/w/v2/${server}/${getLocaleShortName(currentLocale)}.raid_info.bin`), (res) => res.json() as unknown as Promise<RaidInfo[]>),
+          fetchAndProcessWithCache_1(cdn(`/w/v2/${gameDataFor(currentLocale).stats}.students.bin`), (res: Response) => res.json().then((data) => data as Promise<Record<string, Student>>)),
+          fetchRaids(cdn(`/w/v2/${server}/${gameDataFor(currentLocale).stats}.raid_info.bin`), (res) => res.json() as unknown as Promise<RaidInfo[]>),
         ]);
 
         setStudents(studentData);

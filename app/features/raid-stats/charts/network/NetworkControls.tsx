@@ -3,7 +3,7 @@ import { useScheduleDay } from '~/utils/displayTime';
 import { useTranslation } from 'react-i18next';
 import { type_translation } from '~/components/raid/raidToString';
 import { terrain_translation, terrainKeyOf } from '~/components/raid/teran';
-import { getLocaleShortName, type Locale, type LocaleShortName } from '~/utils/i18n/config';
+import { getLocaleShortName, type LocaleShortName, type Locale } from '~/utils/i18n/config';
 import bossdata from '~/data/bossdata.json';
 import { getBossLabel } from '~/utils/i18n/bossLabels';
 import type { NetworkFilters, SeasonItem } from './types';

@@ -20,7 +20,7 @@ import { cdn } from '~/utils/cdn';
 import type { Student, StudentData } from '~/types/plannerData';
 import type { RaidHistoryTeam, RaidType } from '~/types/raidHistory';
 import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { RAID_PLAN_SERVER_LABEL, gmt9Today, suggestPartyStudentBuild } from '~/utils/raidPlanGoals';
 import { IconButton } from '~/components/ui/IconButton';
 
@@ -117,7 +117,7 @@ function PlanMenuButton({ teams, sourceType, source, meta }: PlanMenuProps) {
   useEffect(() => {
     if (!pickerOpen) return;
     let cancelled = false;
-    void fetch(cdn(`/schaledb.com/${getLocaleShortName(i18n.language as Locale)}.students.min.json`))
+    void fetch(cdn(`/schaledb.com/${gameDataFor(i18n.language).students}.students.min.json`))
       .then<StudentData>((res) => res.json())
       .then((data) => {
         if (!cancelled) setStudents(data);

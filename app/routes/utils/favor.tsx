@@ -6,7 +6,7 @@ import { data, useLocation, useNavigate, type LoaderFunctionArgs } from 'react-r
 
 // Utils & Stores
 import { useGlobalStore, type GrowthPlan } from '~/store/planner/useGlobalStore';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { cdn } from '~/utils/cdn';
 import { getInstance } from '~/middleware/i18next';
 import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/components/shell/head';
@@ -92,7 +92,7 @@ export const handle: AppHandle = {
       ...studentSheetPreloadLinks(),
       {
         rel: 'preload',
-        href: cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`),
+        href: cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`),
         as: 'fetch',
         crossOrigin: 'anonymous',
       },
@@ -123,7 +123,7 @@ export const FavorPlannerPage = () => {
     const fetchData = async () => {
       try {
         const [studentsRes, iconImgRes, iconInfoRes] = await Promise.all([
-          fetch(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`)),
+          fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`)),
           fetch(cdn(`/ew/icon_img.json`)),
           fetch(cdn(`/ew/icon_info.json`)),
         ]);

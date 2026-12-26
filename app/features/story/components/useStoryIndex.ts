@@ -1,3 +1,4 @@
+import { gameDataFor, gameDataForLanguage } from '~/utils/i18n/config';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
@@ -54,12 +55,12 @@ export function useStoryIndex(): { index: StoryIndex | null; releases: SeriesRel
   return { index: named, releases, error };
 }
 
-// The text language lives in the URL (?lang=) so a shared link keeps it; without it the site language is used.
+// The text language lives in the URL (?lang=) so a shared link keeps it; without it the game language is used.
 export function useStoryLang(): { lang: StoryLang; setLang: (lang: StoryLang) => void; query: string } {
   const { i18n } = useTranslation();
   const [params, setParams] = useSearchParams();
   const requested = params.get('lang');
-  const lang = toStoryLang(requested ?? i18n.language);
+  const lang = toStoryLang(requested ?? gameDataFor(i18n.language).stories);
   const setLang = (next: StoryLang) =>
     setParams(
       (prev) => {
@@ -82,7 +83,7 @@ export function useStudentNames(lang: StoryLang): Record<string, string> {
     let active = true;
     const request =
       studentNames.get(lang) ??
-      fetch(cdn(`/schaledb.com/${lang === 'zh-Hant' ? 'zh_Hant' : lang}.students.min.json`)).then(async (res) => {
+      fetch(cdn(`/schaledb.com/${gameDataForLanguage(lang).students}.students.min.json`)).then(async (res) => {
         if (!res.ok) return {};
         const raw: unknown = await res.json();
         const names: Record<string, string> = {};

@@ -28,7 +28,7 @@ import { searchSiteEntries, type SearchEntry } from '~/utils/siteSearch';
 import { isTypingTarget } from '~/utils/typingTarget';
 import { needsDocumentLoad } from '~/hooks/isolatedRoutes';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { getLocaleShortName, selectedGameLocale, type Locale } from '~/utils/i18n/config';
 import { localeLink } from '~/utils/localeLink';
 
 const MIN_RAID_SCORE = 1_000_000;
@@ -77,21 +77,36 @@ function SearchStudentIcon({ id, attack, star, uw }: { id: number; attack?: stri
   return <StudentIcon size="compact" student={student} character={character} fallback={<HiOutlineUserGroup className="absolute inset-0 m-auto size-4.5" />} />;
 }
 
+function fetchSearchIndex(locale: Locale): Promise<SearchEntry[]> {
+  return fetch(`/search-index/${locale}.json?v=${import.meta.env.DEV ? Date.now() : __COMMIT_SHA__}`).then((res): Promise<SearchEntry[]> => {
+    if (!res.ok) throw new Error(`search index: ${res.status}`);
+    return res.json();
+  });
+}
+
+// Page names and kind labels come from app/locales (site language); student, raid and event names are game data.
+// The site-language name stays searchable.
+function withGameNames(entries: SearchEntry[], gameEntries: SearchEntry[]): SearchEntry[] {
+  const byPath = new Map(gameEntries.map((entry) => [entry.path, entry]));
+  return entries.map((entry) => {
+    const game = entry.type === 'page' ? undefined : byPath.get(entry.path);
+    return game ? { ...entry, name: game.name, aliases: [...(game.aliases ?? []), entry.name, ...(entry.aliases ?? [])] } : entry;
+  });
+}
+
 // The index is a static file built by scripts/generate-search-index.mjs; fetch it once per locale, on first open.
 const indexByLocale = new Map<Locale, Promise<SearchEntry[]>>();
 
 function loadSearchIndex(locale: Locale): Promise<SearchEntry[]> {
   const cached = indexByLocale.get(locale);
   if (cached) return cached;
-  const request = fetch(`/search-index/${locale}.json?v=${import.meta.env.DEV ? Date.now() : __COMMIT_SHA__}`)
-    .then((res): Promise<SearchEntry[]> => {
-      if (!res.ok) throw new Error(`search index: ${res.status}`);
-      return res.json();
-    })
-    .catch((error: unknown) => {
-      indexByLocale.delete(locale);
-      throw error;
-    });
+  const gameLocale = selectedGameLocale(locale);
+  const loading =
+    gameLocale === locale ? fetchSearchIndex(locale) : Promise.all([fetchSearchIndex(locale), fetchSearchIndex(gameLocale)]).then(([entries, gameEntries]) => withGameNames(entries, gameEntries));
+  const request = loading.catch((error: unknown) => {
+    indexByLocale.delete(locale);
+    throw error;
+  });
   indexByLocale.set(locale, request);
   return request;
 }

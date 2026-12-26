@@ -9,19 +9,21 @@ import raidDataRaw_kr_ja from '~/data/kr/ja.raid_info.json';
 import raidFullDataRaw_jp from '~/data/jp/full.raidinfo.json';
 import raidFullDataRaw_kr from '~/data/kr/full.raidinfo.json';
 import type { GameServer, RaidFullInfo, RaidInfo } from '~/types/data';
-import type { Locale } from './i18n/config';
+import { gameDataFor, type Locale } from './i18n/config';
 
 export function loadRaidFullInfos(server: GameServer) {
   const raidInfos = [raidFullDataRaw_jp, raidFullDataRaw_kr][['jp', 'kr'].indexOf(server)];
   return raidInfos as RaidFullInfo[];
 }
 
-export function loadRaidInfos(server: GameServer, locale: Locale) {
-  const raidInfos = [raidDataRaw_jp_en, raidDataRaw_jp_ko, raidDataRaw_jp_ja, raidDataRaw_jp_zh_Hant, raidDataRaw_kr_en, raidDataRaw_kr_ko, raidDataRaw_kr_ja, raidDataRaw_kr_en][
-    ['jp', 'kr'].indexOf(server) * 4 + ['en', 'ko', 'ja', 'zh-Hant'].indexOf(locale)
-  ];
+const raidData = {
+  jp: { en: raidDataRaw_jp_en, ko: raidDataRaw_jp_ko, ja: raidDataRaw_jp_ja, zh_Hant: raidDataRaw_jp_zh_Hant },
+  kr: { en: raidDataRaw_kr_en, ko: raidDataRaw_kr_ko, ja: raidDataRaw_kr_ja },
+};
 
-  return raidInfos as RaidInfo[];
+export function loadRaidInfos(server: GameServer, locale: Locale) {
+  const data: Record<string, unknown> = raidData[server];
+  return (data[gameDataFor(locale).stats] ?? data.en) as RaidInfo[];
 }
 export function loadRaidInfo(server: GameServer, locale: Locale, id: string, bossType?: string) {
   const raidInfos = loadRaidInfos(server, locale);

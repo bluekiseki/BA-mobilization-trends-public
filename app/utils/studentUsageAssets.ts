@@ -1,9 +1,9 @@
 import type { GameServer, RaidInfo } from '~/types/data';
-import { getLocaleShortName, type Locale } from './i18n/config';
+import { gameDataFor, type Locale } from './i18n/config';
 
 export const studentTablePath = (server: GameServer, studentId: number | null) => `/w/v2/map/${server}/${studentId}.bin`;
 
-export const usageRaidInfoPath = (server: GameServer, locale: Locale) => `/w/v2/${server}/${getLocaleShortName(locale)}.raid_info.bin`;
+export const usageRaidInfoPath = (server: GameServer, locale: Locale) => `/w/v2/${server}/${gameDataFor(locale).stats}.raid_info.bin`;
 
 export const usageRaidKey = ({ Id, Type }: Pick<RaidInfo, 'Id' | 'Type'>) => `${Id}/${Type ?? ''}`;
 

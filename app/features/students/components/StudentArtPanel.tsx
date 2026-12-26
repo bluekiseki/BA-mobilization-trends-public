@@ -1,3 +1,4 @@
+import { gameDataFor } from '~/utils/i18n/config';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiX } from 'react-icons/fi';
@@ -25,7 +26,8 @@ const LANGS = ['kr', 'en', 'jp'] as const;
 
 // Same default as the recruitment history: Korean reads KR, Japanese reads JP, everything else reads EN
 function orderedPosters(posters: StudentPoster[], locale: string): Slide[] {
-  const preferred = locale === 'ko' ? 'kr' : locale === 'ja' ? 'jp' : 'en';
+  const { field } = gameDataFor(locale);
+  const preferred = field === 'Kr' ? 'kr' : field === 'Jp' ? 'jp' : 'en';
   const langs = [...LANGS].sort((a, b) => Number(b === preferred) - Number(a === preferred));
   return langs.flatMap((lang) => {
     const list = posters.filter((poster) => poster.lang === lang);

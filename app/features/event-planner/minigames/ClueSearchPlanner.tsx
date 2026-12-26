@@ -14,7 +14,7 @@ import { Tabs } from '~/components/ui/Tabs';
 import { type ClueSearchConfig, defaultClueSearchConfig } from '~/types/minigame/clueSearch';
 import { getClueSearchCostModel, searchesForFragments } from '~/features/event-planner/logic/clueSearch';
 import { getItemName } from '../../../utils/locale';
-import type { Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { Button } from '~/components/ui/Button';
 
 export type { ClueSearchConfig };
@@ -39,11 +39,7 @@ const getLocalizedName = (
   },
   lang: string,
 ): string => {
-  if (lang === 'ko' || lang === 'kr') return hintlocalize.NameKr;
-  if (lang === 'ja' || lang === 'jp') return hintlocalize.NameJp;
-  if (lang === 'en') return hintlocalize.NameEn || hintlocalize.NameJp;
-  if (lang === 'zh_Hant' || lang === 'tw') return hintlocalize.NameTw || hintlocalize.NameJp;
-  return hintlocalize.NameJp;
+  return hintlocalize[`Name${gameDataFor(lang).field}`] || hintlocalize.NameJp;
 };
 
 const getLocalizedDesc = (
@@ -55,11 +51,7 @@ const getLocalizedDesc = (
   },
   lang: string,
 ): string => {
-  if (lang === 'ko' || lang === 'kr') return hintlocalize.DescriptionKr;
-  if (lang === 'ja' || lang === 'jp') return hintlocalize.DescriptionJp;
-  if (lang === 'en') return hintlocalize.DescriptionEn || hintlocalize.DescriptionJp;
-  if (lang === 'zh_Hant' || lang === 'tw') return hintlocalize.DescriptionTw || hintlocalize.DescriptionJp;
-  return hintlocalize.DescriptionJp;
+  return hintlocalize[`Description${gameDataFor(lang).field}`] || hintlocalize.DescriptionJp;
 };
 
 // --- Component ---

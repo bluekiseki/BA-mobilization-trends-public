@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { cdn } from '~/utils/cdn';
 import { getPreferredGiftList } from '~/utils/student/giftAffectionList';
-import type { Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import type { PublicStudent } from './publicStudent';
 
 // These files are several MB, so they are read in the browser after the page is shown. Reading them while rendering on the
@@ -25,7 +25,7 @@ interface IconItem {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
-const localized = (value: unknown, locale: Locale) => (isRecord(value) ? text((value as LocalizedText)[locale]) || text((value as LocalizedText).en) : '');
+const localized = (value: unknown, locale: Locale) => (isRecord(value) ? text((value as LocalizedText)[gameDataFor(locale).stories]) || text((value as LocalizedText).en) : '');
 
 function readStories(json: unknown, id: string, locale: Locale): StudentExtras['favorStories'] {
   const rows = isRecord(json) ? json[id] : null;
@@ -53,7 +53,7 @@ const isIconItems = (value: unknown): value is Record<string, IconItem> => isRec
 function readGifts(json: unknown, student: PublicStudent, locale: Locale): StudentExtras['gifts'] {
   const items = isRecord(json) ? json.Item : null;
   if (!isIconItems(items)) return [];
-  const nameKey = ({ en: 'NameEn', ko: 'NameKr', ja: 'NameJp', 'zh-Hant': 'NameTw' } as const)[locale];
+  const nameKey = `Name${gameDataFor(locale).field}` as const;
   return getPreferredGiftList(student, { icons: { Item: items } }).map((gift) => {
     const names = items[gift.id].LocalizeEtc;
     return { id: gift.id, points: gift.affectionPoints, preferenceLevel: gift.preferenceLevel, rarity: gift.rarity, name: names[nameKey] || names.NameEn || gift.id };

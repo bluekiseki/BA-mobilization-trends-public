@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { MetaDescriptor } from 'react-router';
-import type { Locale } from '~/utils/i18n/config';
+import { DEFAULT_LOCALE, SUPORTED_LOCALES, type Locale } from '~/utils/i18n/config';
 import { domain } from '~/data/livedataServer.json';
 
 export const createMetaDescriptor = (title: string, description: string, image: string = '/example.webp', url?: string) => {
@@ -40,31 +40,8 @@ interface LinkHreflang {
 }
 export const createLinkHreflang: (path: string) => LinkHreflang[] = (path: string) => {
   return [
-    {
-      rel: 'alternate',
-      hrefLang: 'en',
-      href: createLocalizedUrl('en', path),
-    },
-    {
-      rel: 'alternate',
-      hrefLang: 'ko',
-      href: createLocalizedUrl('ko', path),
-    },
-    {
-      rel: 'alternate',
-      hrefLang: 'ja',
-      href: createLocalizedUrl('ja', path),
-    },
-    {
-      rel: 'alternate',
-      hrefLang: 'zh-Hant',
-      href: createLocalizedUrl('zh-Hant', path),
-    },
-    {
-      rel: 'alternate',
-      hrefLang: 'x-default',
-      href: createLocalizedUrl('en', path),
-    },
+    ...SUPORTED_LOCALES.map((hrefLang): LinkHreflang => ({ rel: 'alternate', hrefLang, href: createLocalizedUrl(hrefLang, path) })),
+    { rel: 'alternate', hrefLang: 'x-default', href: createLocalizedUrl(DEFAULT_LOCALE, path) },
   ];
 };
 

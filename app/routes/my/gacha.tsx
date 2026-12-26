@@ -35,7 +35,7 @@ import { useGachaHistoryStore } from '~/store/planner/useGachaHistoryStore';
 import { useAuthStore } from '~/store/authStore';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
 import type { GachaHistoryEntry, GachaHistoryResult, GachaHistoryServer, GachaResultSource } from '~/types/gachaHistory';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import type { Student, StudentData } from '~/types/plannerData';
 import type { BannerPeriod as SimulationBannerPeriod, Student as SimulationStudent } from '~/types/gacha';
 import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
@@ -318,7 +318,7 @@ export default function MyGachaHistoryPage() {
 
   useEffect(() => {
     const loadRoster = async () => {
-      const studentsResponse = await fetch(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`));
+      const studentsResponse = await fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`));
       if (!studentsResponse.ok) return;
       const rawStudentData: StudentData | Student[] = await studentsResponse.json();
       const studentRows = Array.isArray(rawStudentData) ? rawStudentData : Object.values(rawStudentData);

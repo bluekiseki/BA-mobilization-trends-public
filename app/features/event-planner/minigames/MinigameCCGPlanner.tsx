@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ItemIcon } from '../../../components/item/Icon';
 import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import type { EventData, IconData } from '~/types/plannerData';
-import type { Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { type CcgRunInput } from '~/types/minigame/ccg';
 import { Button } from '~/components/ui/Button';
@@ -97,9 +97,10 @@ export const MinigameCCGPlanner: React.FC<MinigameCCGPlannerProps> = ({ eventId,
 
   const formatMissionDesc = (mission: (typeof missions)[0]) => {
     let desc: string;
-    if (locale === 'ko') desc = mission.DescriptionStr.Kr || mission.DescriptionStr.Jp || mission.DescriptionStr.En || '';
-    else if (locale === 'ja') desc = mission.DescriptionStr.Jp || mission.DescriptionStr.Kr || mission.DescriptionStr.En || '';
-    else if (locale === 'zh-Hant') desc = mission.DescriptionStr.Tw || mission.DescriptionStr.En || '';
+    const lang = gameDataFor(locale).field;
+    if (lang === 'Kr') desc = mission.DescriptionStr.Kr || mission.DescriptionStr.Jp || mission.DescriptionStr.En || '';
+    else if (lang === 'Jp') desc = mission.DescriptionStr.Jp || mission.DescriptionStr.Kr || mission.DescriptionStr.En || '';
+    else if (lang === 'Tw') desc = mission.DescriptionStr.Tw || mission.DescriptionStr.En || '';
     else desc = mission.DescriptionStr.En || mission.DescriptionStr.Jp || mission.DescriptionStr.Kr || '';
     return desc.replace('{0}', mission.CompleteConditionCount.toLocaleString());
   };

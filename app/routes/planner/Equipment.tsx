@@ -6,7 +6,7 @@ import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import { calculatedGrowthNeeds } from '~/utils/calculatedGrowthNeeds';
 import { NON_BLUEPRINT_EQUIPMENT_KEYS } from '~/utils/groupMaterialNeeds';
 import { createLinkHreflang, createMetaDescriptor } from '~/components/shell/head';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { getInstance } from '~/middleware/i18next';
 import type { Route } from './+types/Equipment';
 import type { CampaignData, EventData, IconData, IconInfos, Student } from '~/types/plannerData';
@@ -62,7 +62,7 @@ export const handle: AppHandle = {
       ...studentSheetPreloadLinks(),
       {
         rel: 'preload',
-        href: cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`),
+        href: cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`),
         as: 'fetch',
         crossOrigin: 'anonymous',
       },
@@ -150,7 +150,7 @@ export default function EquipmentPlannerV2() {
   );
 
   useEffect(() => {
-    fetch(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`))
+    fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`))
       .then((r) => r.json() as unknown as Record<string, Student>)
       .then(setStudentData)
       .catch(console.error);

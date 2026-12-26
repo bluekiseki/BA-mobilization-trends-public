@@ -67,7 +67,7 @@ async function main() {
   };
 
   const ctx = { baseUrl: siteConfig.productionUrl };
-  const shortName = (lang) => (lang === 'zh-Hant' ? 'zh_Hant' : lang);
+  const { getLocaleShortName, gameDataFor } = await load('app/utils/i18n/config.ts');
 
   const eventList = await readRepoJson('app/data/jp/eventList.json');
   const [globalIcons, favorStories] = await Promise.all([readPublicJson('ew/icon_info.json'), readPublicJson('schaledb.com/student_favor_stories_parsed.json')]);
@@ -113,17 +113,17 @@ async function main() {
   }
 
   for (const lang of meta.TEXT_FEED_LANGS) {
-    const short = shortName(lang);
+    const short = getLocaleShortName(lang);
     const resources = (await load(`app/locales/${short}/index.ts`)).default;
     const i18n = i18next.createInstance();
     await i18n.init({ lng: lang, fallbackLng: 'en', resources: { [lang]: resources }, ns: Object.keys(resources), interpolation: { escapeValue: false } });
 
-    const students = await readPublicJson(`schaledb.com/${short}.students.min.json`);
+    const students = await readPublicJson(`schaledb.com/${gameDataFor(lang).students}.students.min.json`);
 
     if (students && globalIcons && favorStories) {
       // Raid index and sample size come from the raid_info shipped with play_rate_rank (team-data
       // sample), not app/data's raid_info.json (overall participant counts).
-      const raids = playRate ? await decodeBin(`w/v2/jp/${short}.raid_info.bin`).catch(() => null) : null;
+      const raids = playRate ? await decodeBin(`w/v2/jp/${gameDataFor(lang).stats}.raid_info.bin`).catch(() => null) : null;
       const usage = playRate && raids ? feeds.buildRaidUsage(playRate, raids, 'jp', RAID_USAGE_SEASONS) : new Map();
 
       await write(`${lang}/students.txt`, feeds.formatStudentList(students, lang, ctx));

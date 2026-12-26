@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useTransition } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import eventList from '~/data/jp/eventList.json';
 import type { EventListData } from '~/types/eventList';
 import { useDataCache } from '~/hooks/cache';
@@ -44,7 +44,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export const handle: AppHandle = {
   preload: (rawData) => {
     const loaderData = rawData as { locale: Locale };
-    return [{ rel: 'preload', href: cdn(`/w/v2/${getLocaleShortName(loaderData.locale)}.students.bin`), as: 'fetch', crossOrigin: 'anonymous' }, ...createLinkHreflang(`/utils/jukebox`)];
+    return [{ rel: 'preload', href: cdn(`/w/v2/${gameDataFor(loaderData.locale).stats}.students.bin`), as: 'fetch', crossOrigin: 'anonymous' }, ...createLinkHreflang(`/utils/jukebox`)];
   },
 };
 
@@ -54,7 +54,8 @@ export default function JukeboxPage() {
   const { t: t_club } = useTranslation('club');
   const { t: t_ui } = useTranslation('ui');
   const locale = i18n.language as Locale;
-  const language = ({ en: 'en', ko: 'ko', ja: 'jp', 'zh-Hant': 'zh_Hant' }[locale] as Language) || 'jp';
+  const { textKey } = gameDataFor(locale);
+  const language: Language = textKey === 'ja' ? 'jp' : textKey;
 
   // --- State ---
   const [searchParams] = useSearchParams();
@@ -106,7 +107,7 @@ export default function JukeboxPage() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const studentsRes = await fetchStudents(cdn(`/w/v2/${getLocaleShortName(locale)}.students.bin`), (r) => r.json());
+        const studentsRes = await fetchStudents(cdn(`/w/v2/${gameDataFor(locale).stats}.students.bin`), (r) => r.json());
 
         const studentJson = studentsRes || {};
         const eventJson = eventList as unknown as EventListData;
@@ -126,9 +127,8 @@ export default function JukeboxPage() {
             const eventTitle = xref.type === 'Event_Story' ? xref.title : xref.event;
             if (eventTitle) {
               const key = String(eventTitle);
-              const localeMap: Record<string, 'En' | 'Jp' | 'Kr' | 'Tw'> = { en: 'En', ko: 'Kr', ja: 'Jp', 'zh-Hant': 'Tw' };
               const event = eventJson[eventListId(eventTitle) ?? ''];
-              eventStories.set(key, event?.[localeMap[locale]] || event?.Jp || (namedEventKeys[key] ? t(`named_events.${namedEventKeys[key]}`, key) : key));
+              eventStories.set(key, event?.[gameDataFor(locale).field] || event?.Jp || (namedEventKeys[key] ? t(`named_events.${namedEventKeys[key]}`, key) : key));
             }
             if ((xref.type === 'Favor_Story' || xref.type === 'Memorial') && xref.title) {
               const sid = String(xref.title);
@@ -317,7 +317,7 @@ export default function JukeboxPage() {
   const renderXrefLine = useCallback(
     (xref: XrefEntry, bgm: BgmEntry): string => {
       // Names are keyed by ja/en/ko/zh_Hant, while the locale code is zh-Hant for Traditional Chinese
-      const nameKey: Language = locale === 'zh-Hant' ? 'zh_Hant' : (locale as Language);
+      const nameKey = gameDataFor(locale).textKey;
       const name_title = getLocalizedTextArr(xref.name, nameKey) || getLocalizedTextArr(xref.name, 'ko') || getLocalizedTextArr(xref.name, 'en');
       let name = Array.isArray(name_title) ? (showStoryNames ? name_title.join(' - ') : name_title[0] || '') : name_title;
 
@@ -329,8 +329,6 @@ export default function JukeboxPage() {
         else if (episodeString) name = `${t('meta.rank')} ${xref.episode}`;
       }
 
-      const localeMap: Record<string, 'En' | 'Jp' | 'Kr' | 'Tw'> = { en: 'En', ko: 'Kr', ja: 'Jp', 'zh-Hant': 'Tw' };
-
       switch (xref.type) {
         case 'Main_Story': {
           const key = String(xref.title);
@@ -341,7 +339,7 @@ export default function JukeboxPage() {
           const event = eventData[eventListId(xref.title) ?? ''];
           // Events that are not translated yet (e.g. En/Tw missing) fall back to the Japanese name
           const namedKey = namedEventKeys[String(xref.title)];
-          const eventName = event?.[localeMap[locale]] || event?.Jp || (namedKey ? t(`named_events.${namedKey}`, String(xref.title)) : xref.title?.toString());
+          const eventName = event?.[gameDataFor(locale).field] || event?.Jp || (namedKey ? t(`named_events.${namedKey}`, String(xref.title)) : xref.title?.toString());
           return `${getPrefix('Event_Story')} ${eventName} ${name}`;
         }
         case 'Favor_Story':

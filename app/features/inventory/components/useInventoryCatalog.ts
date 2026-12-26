@@ -4,7 +4,7 @@ import { cdn } from '~/utils/cdn';
 import { EMPTY_EVENT_SEASON } from '~/utils/emptyEventSeason';
 import { withEngraveIcons, withEngraveInfos } from '~/utils/engraveItems';
 import { fetchJson } from '~/utils/fetchJson';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { buildSheetIconData, type ItemIconSheets } from '~/utils/iconImage';
 
 const EMPTY_STUDENTS: StudentData = {};
@@ -27,7 +27,7 @@ export function useInventoryCatalog(locale: Locale) {
       console.error('Failed to fetch item icons:', error);
       return EMPTY_ICONS;
     });
-    void Promise.all([fetchJson<StudentData>(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`)), fetchJson<IconInfos>(cdn('/ew/icon_info.json')), icons])
+    void Promise.all([fetchJson<StudentData>(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`)), fetchJson<IconInfos>(cdn('/ew/icon_info.json')), icons])
       .then(([studentData, infoData, iconsByKey]) => {
         if (!active) return;
         setStudents(studentData);

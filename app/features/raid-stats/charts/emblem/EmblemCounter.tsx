@@ -12,7 +12,7 @@ import EmblemTreemap from './EmblemTreemap';
 import type { AggregationType, TreemapSourceEntry } from './types';
 import { FavorTrendChart, type FavorTrendContextSeries, type FavorTrendMode, type FavorTrendPoint } from './FavorTrendChart';
 import { cdn } from '~/utils/cdn';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { Select } from '~/components/ui/Select';
 
 const emblemDataModules = import.meta.glob(['/app/data/jp/emblem_counter/*.json', '!/app/data/jp/emblem_counter/list.json']);
@@ -263,7 +263,7 @@ export function EmblemCounter({}) {
 
   useEffect(() => {
     setIsLoading(true);
-    fetch(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`))
+    fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`))
       .then((v) => v.json())
       .then((studentJson: unknown) => {
         setStudentData(studentJson as StudentCollection);

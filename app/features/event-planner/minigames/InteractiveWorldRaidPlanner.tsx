@@ -5,7 +5,7 @@ import { FiAlertTriangle, FiEye, FiEyeOff } from 'react-icons/fi';
 import { ItemIcon } from '../../../components/item/Icon';
 import { getLocalizeEtcName } from '../../../utils/locale';
 import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
-import type { Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { getBossLabel } from '~/utils/i18n/bossLabels';
 import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { Tabs } from '~/components/ui/Tabs';
@@ -329,7 +329,7 @@ export const InteractiveWorldRaidPlanner: React.FC<Props> = ({ eventId, eventDat
   };
 
   const renderEventStoryItem = (item: EventStoryItem) => {
-    const name = item.stageIndex === 0 ? 'JEHOVAH ELOHIM' : (DAATH_NAME[i18n.language] ?? 'Daath');
+    const name = item.stageIndex === 0 ? 'JEHOVAH ELOHIM' : (DAATH_NAME[gameDataFor(i18n.language).textKey] ?? 'Daath');
     const rewards: Record<string, number> = {};
     sumEventStageRewards(item.stage.EventContentStageReward, rewards);
     const hasRewards = Object.values(rewards).some((v) => v > 0);

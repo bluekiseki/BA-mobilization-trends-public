@@ -12,7 +12,7 @@ import { languageName as koreanName } from '~/locales/ko/ui.json';
 import { languageName as traditionalChineseName } from '~/locales/zh_Hant/ui.json';
 import { useOutsideClick } from '~/hooks/useOutsideClick';
 
-const languageNames: Record<Locale, string> = {
+export const languageNames: Record<Locale, string> = {
   en: englishName,
   ko: koreanName,
   ja: japaneseName,

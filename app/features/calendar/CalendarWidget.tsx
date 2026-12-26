@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { cdn } from '~/utils/cdn';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import type { Student } from '~/types/plannerData';
 import type { GameServer } from '~/types/data';
 import type { loadScheduleDataV2 } from '~/utils/calender.data.v2';
@@ -29,7 +29,7 @@ export function CalendarWidget({ server, scheduleData: initialScheduleData }: Ca
 
   // 1. Fetch student data
   useEffect(() => {
-    fetch(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`))
+    fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`))
       .then((r) => r.json())
       .then((data: unknown) => {
         setStudentData(data as Record<number, Student>);

@@ -4,7 +4,7 @@ import { ItemIcon } from '../../../components/item/Icon';
 import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { Tabs } from '~/components/ui/Tabs';
 import type { EventData, IconData, MinigameMission, MinigameTankStage } from '~/types/plannerData';
-import type { Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { getItemSortPriority } from '../logic/itemSort';
 import { getRewardBadge } from '../logic/rewardBadge';
@@ -34,9 +34,10 @@ const MISSION_STAGE_CLEAR = 198;
 
 const pickText = (text: LocalizedText, locale: Locale): string => {
   if (!text) return '';
-  if (locale === 'ko') return text.Kr || text.Jp || text.En || '';
-  if (locale === 'ja') return text.Jp || text.Kr || text.En || '';
-  if (locale === 'zh-Hant') return text.Tw || text.En || text.Jp || '';
+  const lang = gameDataFor(locale).field;
+  if (lang === 'Kr') return text.Kr || text.Jp || text.En || '';
+  if (lang === 'Jp') return text.Jp || text.Kr || text.En || '';
+  if (lang === 'Tw') return text.Tw || text.En || text.Jp || '';
   return text.En || text.Jp || text.Kr || '';
 };
 

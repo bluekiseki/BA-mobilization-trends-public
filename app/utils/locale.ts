@@ -1,29 +1,26 @@
 import type { EventData, IconInfos, LocalizeEtc, StudentData } from '~/types/plannerData';
-import { type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 
 export const getlocaleMethond = (txt: string, type: 'Ja' | 'jp' | 'Jp', locale: Locale) => {
-  switch (type) {
-    case 'Ja':
-      return `${txt}${{ en: 'En', ko: 'Ko', ja: 'Ja', 'zh-Hant': 'Tw' }[locale]}`;
-    case 'jp':
-      return `${txt}${{ en: 'en', ko: 'kr', ja: 'jp', 'zh-Hant': 'tw' }[locale]}`;
-    case 'Jp':
-      return `${txt}${{ en: 'En', ko: 'Kr', ja: 'Jp', 'zh-Hant': 'Tw' }[locale]}`;
-    default:
-      return `${txt}${locale}`;
-  }
+  const { field, languageCode } = gameDataFor(locale);
+  return txt + (type === 'Ja' ? languageCode : type === 'jp' ? field.toLowerCase() : field);
 };
+
+// Stage hints are only supplied in Korean and Japanese.
+export function getStageHint(hint: { DescriptionKr: string; DescriptionJp: string }, locale: Locale) {
+  return gameDataFor(locale).field === 'Kr' ? hint.DescriptionKr : hint.DescriptionJp;
+}
 
 export const getLocalizeEtcName = (localizeEtc: LocalizeEtc | undefined, locale: Locale) => {
   if (!localizeEtc) return null;
-  switch (locale) {
-    case 'en':
+  switch (gameDataFor(locale).field) {
+    case 'En':
       return localizeEtc.NameEn || localizeEtc.NameJp;
-    case 'ko':
+    case 'Kr':
       return localizeEtc.NameKr;
-    case 'ja':
+    case 'Jp':
       return localizeEtc.NameJp;
-    case 'zh-Hant':
+    case 'Tw':
       return localizeEtc.NameTw || localizeEtc.NameEn || localizeEtc.NameJp;
   }
 };
@@ -39,14 +36,14 @@ export const getItemName = (key: string, icons: IconInfos | null | undefined, lo
 
 export const getLocalizeEtcDescription = (localizeEtc: LocalizeEtc | undefined, locale: Locale): string | null => {
   if (!localizeEtc) return null;
-  switch (locale) {
-    case 'en':
+  switch (gameDataFor(locale).field) {
+    case 'En':
       return localizeEtc.DescriptionEn || localizeEtc.DescriptionJp;
-    case 'ko':
+    case 'Kr':
       return localizeEtc.DescriptionKr;
-    case 'ja':
+    case 'Jp':
       return localizeEtc.DescriptionJp;
-    case 'zh-Hant':
+    case 'Tw':
       return localizeEtc.DescriptionTw || localizeEtc.DescriptionEn || localizeEtc.DescriptionJp;
   }
 };

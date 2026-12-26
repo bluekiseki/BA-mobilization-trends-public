@@ -19,7 +19,7 @@ import { useDataCache } from '~/hooks/cache';
 import type { Route } from './+types/ranking';
 import { useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import type { AppHandle } from '~/types/link';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { getLocaleShortName, gameDataFor, type Locale } from '~/utils/i18n/config';
 import { createLinkHreflang, createMetaDescriptor } from '~/components/shell/head';
 
 import { latestOnlyRaids, processRankingData, type ProcessRankingInput } from '~/features/raid-stats/charts/ranking/processRankingData';
@@ -90,13 +90,13 @@ export const handle: AppHandle = {
       },
       {
         rel: 'preload',
-        href: cdn(`/w/v2/${getLocaleShortName(localeTyped)}.students.bin`),
+        href: cdn(`/w/v2/${gameDataFor(localeTyped).stats}.students.bin`),
         as: 'fetch',
         crossOrigin: 'anonymous',
       },
       {
         rel: 'preload',
-        href: cdn(`/w/v2/${server}/${getLocaleShortName(localeTyped)}.raid_info.bin`),
+        href: cdn(`/w/v2/${server}/${gameDataFor(localeTyped).stats}.raid_info.bin`),
         as: 'fetch',
         crossOrigin: 'anonymous',
       },
@@ -193,8 +193,8 @@ export default function RankingChartPage() {
       try {
         const [ratings, students, raids] = await Promise.all([
           fetchData(cdn(`/w/v2/${server}/play_rate_rank.bin`), (res) => res.json() as unknown as Promise<RawRatingData>),
-          fetchStudents(cdn(`/w/v2/${getLocaleShortName(currentLocale)}.students.bin`), (res) => res.json() as unknown as Promise<Record<string, RankStudent>>),
-          fetchRaids(cdn(`/w/v2/${server}/${getLocaleShortName(currentLocale)}.raid_info.bin`), (res) => res.json() as unknown as Promise<RaidInfo[]>),
+          fetchStudents(cdn(`/w/v2/${gameDataFor(currentLocale).stats}.students.bin`), (res) => res.json() as unknown as Promise<Record<string, RankStudent>>),
+          fetchRaids(cdn(`/w/v2/${server}/${gameDataFor(currentLocale).stats}.raid_info.bin`), (res) => res.json() as unknown as Promise<RaidInfo[]>),
         ]);
 
         setAllStudents(students);

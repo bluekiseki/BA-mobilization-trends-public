@@ -16,7 +16,7 @@ import { getItemTitle } from '~/utils/scheduleDisplay';
 import { getInstance } from '~/middleware/i18next';
 import type { GameServer } from '~/types/data';
 import { data, useLoaderData, type LoaderFunctionArgs } from 'react-router';
-import type { Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { calculatePyroxeneTimeline, getCdfByBinValue, getBinStartByCdf, getEventPyroxeneReward, PYROXENE_PER_MAIN_STORY, type PlannerSchedule, type SimulationStats } from '~/utils/pyroxeneCalc';
 import { resolveMaxPull, type GlobalAggregatedResult, type DistributionData } from '~/utils/gachaEngine';
 import type { BannerStrategy, StudentStrategyConfig } from '~/types/gacha';
@@ -322,7 +322,7 @@ export default function GachaMain() {
       try {
         setLoading(true);
         setError(null);
-        const studentRes = await fetch(cdn(`/schaledb.com/${locale}.students.min.json`));
+        const studentRes = await fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`));
         if (!studentRes.ok) throw new Error(t('errors.load_students'));
         const rawStudentData: SchaleStudent[] | Record<string, SchaleStudent> = await studentRes.json();
         const studentMap: Record<string, SchaleStudent> = {};

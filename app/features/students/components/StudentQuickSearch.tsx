@@ -7,7 +7,7 @@ import { useSearchMatcher } from '~/hooks/useSearchMatcher';
 import { studentSearchScore } from '~/features/students/logic/studentSearch';
 import { studentPath, type StudentTab } from '~/features/students/logic/studentTab';
 import { cdn } from '~/utils/cdn';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { localeLink } from '~/utils/localeLink';
 import type { StudentData } from '~/types/plannerData';
 
@@ -26,7 +26,7 @@ export function StudentQuickSearch({ locale, tab, listState }: { locale: Locale;
   useEffect(() => {
     if (!wanted || catalog) return;
     let cancelled = false;
-    void fetch(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`))
+    void fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`))
       .then((res): Promise<StudentData> => {
         if (!res.ok) throw new Error(`students catalog: ${res.status}`);
         return res.json();

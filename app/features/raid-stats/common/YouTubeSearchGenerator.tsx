@@ -3,7 +3,7 @@
 import { useMemo, useState, useEffect } from 'react';
 import { FiYoutube, FiClipboard, FiCheck } from 'react-icons/fi';
 import type { RaidInfo, Student } from '~/types/data';
-import { getLocaleShortName, SUPORTED_LOCALES, SUPORTED_SHORT_LOCALES, type Locale, type LocaleShortName } from '~/utils/i18n/config';
+import { getLocaleShortName, gameDataForLanguage, GAME_LOCALES, SUPORTED_SHORT_LOCALES, type Locale, type GameLocale, type LocaleShortName } from '~/utils/i18n/config';
 import { bossNames } from '~/utils/i18n/bossLabels';
 import { useTranslation } from 'react-i18next';
 import { isTotalAssault } from '../../../utils/raid/report';
@@ -13,6 +13,7 @@ import { cdn } from '~/utils/cdn';
 import { toLocations } from '~/utils/raidLocation';
 import { terrain_translation } from '~/components/raid/teran';
 import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
+import { ToggleButton } from '~/components/ui/ToggleButton';
 import { Dialog } from '~/components/ui/Dialog';
 import { Button } from '~/components/ui/Button';
 import { IconButton } from '~/components/ui/IconButton';
@@ -46,9 +47,9 @@ export const attack_type_translation: Record<string, Record<LocaleShortName, str
   CompositeArmor: { en: 'Chemical', ko: '분해', ja: '分解', zh_Hant: '分解' },
 };
 
-function convertLocale(searchString: string, trans: Record<string, Record<LocaleShortName, string>>, locale: Locale, searchLocale: Locale) {
+function convertLocale(searchString: string, trans: Record<string, Record<LocaleShortName, string>>, locale: Locale, searchLocale: GameLocale) {
   const locale_s = getLocaleShortName(locale);
-  const searchLocale_s = getLocaleShortName(searchLocale);
+  const searchLocale_s = gameDataForLanguage(searchLocale).textKey;
 
   for (const [, value] of Object.entries(trans)) {
     if (value[locale_s] === searchString) return value[searchLocale_s];
@@ -79,7 +80,7 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
   const [isOpen, setIsOpen] = useState(false);
 
   // --- Search Generator State ---
-  const [searchLang, setSearchLang] = useState<Locale>('ja');
+  const [searchLang, setSearchLang] = useState<GameLocale>('ja');
   const [searchDifficulty, setSearchDifficulty] = useState<string | null>(null);
 
   // Manages a single selected defense type when defense types are provided as an array
@@ -96,7 +97,7 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
   // Fetch localized student names when partyStudentIds provided and language changes
   useEffect(() => {
     if (!partyStudentIds || partyStudentIds.length === 0) return;
-    const shortLang = getLocaleShortName(searchLang);
+    const shortLang = gameDataForLanguage(searchLang).students;
     fetch(cdn(`/schaledb.com/${shortLang}.students.min.json`))
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -147,12 +148,10 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
     }
   }, [raidInfo.Date]);
 
-  const handleDifficultyToggle = (diff: string) => {
-    setSearchDifficulty((prevDifficulty) => (prevDifficulty === diff ? null : diff));
-  };
+  const difficultyColumns = searchableDifficulties.length === 8 ? 'grid-cols-3' : 'grid-cols-2 min-[380px]:grid-cols-4';
 
   // --- Search Query Generation Logic ---
-  const searchQuery = useMemo(() => {
+  const searchParts = useMemo(() => {
     const lang = searchLang;
     const parts: string[] = [];
 
@@ -175,7 +174,7 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
 
     // 4. Attack Type (Effective type)
     if (showType && includeAttack && currentDefenseType) {
-      const translated = attack_type_translation[currentDefenseType]?.[getLocaleShortName(lang)];
+      const translated = attack_type_translation[currentDefenseType]?.[gameDataForLanguage(lang).textKey];
       if (translated) parts.push(translated);
     }
 
@@ -200,7 +199,7 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
       parts.push(dateRangeStrings.before);
     }
 
-    return parts.filter(Boolean).join(' ');
+    return parts.filter(Boolean);
   }, [
     raidInfo,
     searchLang,
@@ -218,6 +217,8 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
     partyStudentIds,
     studentNameMap,
   ]);
+
+  const searchQuery = searchParts.join(' ');
 
   // --- Handlers ---
   const handleCopyToClipboard = () => {
@@ -252,27 +253,44 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
         <Dialog title={t('title')} onClose={() => setIsOpen(false)} className="max-h-[85dvh] text-left sm:max-w-md">
           <div className="min-h-0 overflow-y-auto p-4">
             {/* Search Query Preview */}
-            <div className="p-3 mb-4 bg-neutral-100 dark:bg-neutral-900 rounded-lg text-center font-mono text-sm text-neutral-700 dark:text-neutral-300 break-all">{searchQuery}</div>
+            <div className="p-3 mb-4 bg-neutral-100 dark:bg-neutral-800 rounded-lg text-center text-sm text-neutral-700 dark:text-neutral-300 wrap-anywhere text-balance">
+              {searchParts.map((part, index) => (
+                <span key={index}>
+                  {index > 0 && ' '}
+                  <span className={part === dateRangeStrings?.after || part === dateRangeStrings?.before ? 'whitespace-nowrap' : undefined}>{part}</span>
+                </span>
+              ))}
+            </div>
 
             {/* Options Panel */}
             <div className="space-y-4">
               {/* Language Selection */}
-              <div className="flex items-center gap-3">
-                <span className="text-sm font-semibold shrink-0 text-neutral-600 dark:text-neutral-400">{t_ui('language')}:</span>
-                <SegmentedToggle options={SUPORTED_LOCALES.map((lang) => ({ value: lang, label: lang.toUpperCase() }))} value={searchLang} onChange={setSearchLang} />
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">{t_ui('searchLanguage')}</span>
+                <SegmentedToggle fill options={GAME_LOCALES.map((lang) => ({ value: lang, label: lang.toUpperCase() }))} value={searchLang} onChange={setSearchLang} />
               </div>
 
               {/* Difficulty Selection */}
-              <div className="flex items-center gap-3">
-                <span className="text-sm font-semibold shrink-0 text-neutral-600 dark:text-neutral-400">{t_g('difficulty')}:</span>
-                <SegmentedToggle options={searchableDifficulties.map((diff) => ({ value: diff, label: diff }))} value={searchDifficulty} onChange={handleDifficultyToggle} />
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">{t_g('difficulty')}</span>
+                <div role="group" aria-label={t_g('difficulty')} className={`grid gap-1.5 ${difficultyColumns}`}>
+                  <ToggleButton active={searchDifficulty === null} onClick={() => setSearchDifficulty(null)}>
+                    {t_ui('none')}
+                  </ToggleButton>
+                  {searchableDifficulties.map((diff) => (
+                    <ToggleButton key={diff} active={searchDifficulty === diff} onClick={() => setSearchDifficulty(searchDifficulty === diff ? null : diff)}>
+                      {diff}
+                    </ToggleButton>
+                  ))}
+                </div>
               </div>
 
               {/* Single selection button for defense type arrays */}
               {Array.isArray(showType) && showType.length > 1 && (
-                <div className="flex items-center gap-3">
-                  <span className="text-sm font-semibold shrink-0 text-neutral-600 dark:text-neutral-400">{t('defenseType')}:</span>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">{t('defenseType')}</span>
                   <SegmentedToggle
+                    fill
                     options={showType.filter((type) => type !== undefined).map((type) => ({ value: type, label: defense_type_translation[type]?.[getLocaleShortName(locale)] || type }))}
                     value={selectedDefenseType}
                     onChange={setSelectedDefenseType}
@@ -281,7 +299,7 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
               )}
 
               {/* Toggles */}
-              <div className="flex items-center gap-3 pt-2 border-t border-neutral-200 dark:border-neutral-700">
+              <div className="flex items-center gap-3 pt-3 border-t border-neutral-200 dark:border-neutral-700">
                 <div className="flex flex-wrap gap-4 text-sm font-medium text-neutral-800 dark:text-neutral-300">
                   <label className="flex items-center gap-1.5 cursor-pointer hover:text-blue-500 transition-colors">
                     <input type="checkbox" checked={includeTerrain} onChange={() => setIncludeTerrain((v) => !v)} className="rounded accent-blue-500 w-4 h-4" />
@@ -319,12 +337,12 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
             </div>
 
             {/* Action Buttons */}
-            <div className="mt-6 grid grid-cols-2 gap-3">
+            <div className="mt-4 grid grid-cols-[2fr_3fr] gap-2">
               <Button onClick={handleCopyToClipboard} size="md">
                 {copied ? <FiCheck size={18} /> : <FiClipboard size={18} />}
                 {copied ? t_ui('copied') : t_ui('copy')}
               </Button>
-              <Button onClick={handleYouTubeSearch} variant="primary" size="md">
+              <Button onClick={handleYouTubeSearch} variant="youtube" size="md">
                 <FiYoutube size={18} />
                 {t('searchYouTube')}
               </Button>

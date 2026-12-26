@@ -1,6 +1,6 @@
 import { getBossLabel } from '~/utils/i18n/bossLabels';
 import type { EventData, Stage } from '~/types/plannerData';
-import type { Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 
 // Increase management efficiency by integrating all stage info and assigning types beforehand
 export const getAllStages = (eventData: EventData) => {
@@ -40,7 +40,7 @@ export interface MissionText {
 // that cannot be resolved becomes "?" rather than leaking a raw "{n}".
 export const formatMissionDescription = (mission: MissionText, stages: Stage[], locale: Locale, itemName?: (id: number) => string | undefined): string => {
   const d = mission.Description;
-  let desc = (locale == 'ko' ? d.Kr : locale == 'ja' ? d.Jp : locale == 'en' ? d.En : d.Tw) || d.Jp || '';
+  let desc = d[gameDataFor(locale).field] || d.Jp || '';
   const params = mission.CompleteConditionParameter ?? [];
   const fill = (index: number, value: string) => (desc = desc.split(`{${index}}`).join(value));
 

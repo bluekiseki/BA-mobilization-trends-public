@@ -14,7 +14,7 @@ import { shouldAutoLoadModels } from '~/features/scanner/core/deviceDetect.clien
 import { canShareScreen, useStreamVideo } from '~/features/scanner/core/screenShare';
 import type { ModelLoadPhase, ScanPhase, LogEntry } from '~/features/scanner/core/types';
 import type { Locale } from '~/utils/i18n/config';
-import { getLocaleShortName } from '~/utils/i18n/config';
+import { gameDataFor } from '~/utils/i18n/config';
 import { cdn } from '~/utils/cdn';
 import type { StudentData } from '~/types/plannerData';
 import { loadAllModels, isModelsLoaded } from '~/features/scanner/student/extractClient';
@@ -165,7 +165,7 @@ export function StudentScannerPage() {
   useEffect(() => {
     const locale = i18n.language as Locale;
     void (async () => {
-      const studentsRes = await fetch(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`));
+      const studentsRes = await fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`));
       const students: StudentData = await studentsRes.json();
       setAllStudents(students);
     })();

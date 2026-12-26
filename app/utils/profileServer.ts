@@ -1,3 +1,5 @@
+import { matchSiteLocale } from './i18n/config';
+
 export const PROFILE_SERVERS = ['jp', 'kr', 'tw', 'asia', 'global', 'na'] as const;
 
 export type ProfileServer = (typeof PROFILE_SERVERS)[number];
@@ -21,14 +23,7 @@ export function isProfileServer(value: string): value is ProfileServer {
   return PROFILE_SERVERS.some((server) => server === value);
 }
 
-export function getSupportedProfileLocale(locale: string | undefined): string | undefined {
-  const normalizedLocale = locale?.replace('_', '-').toLowerCase();
-  if (normalizedLocale === 'en' || normalizedLocale?.startsWith('en-')) return 'en';
-  if (normalizedLocale === 'ko' || normalizedLocale?.startsWith('ko-')) return 'ko';
-  if (normalizedLocale === 'ja' || normalizedLocale?.startsWith('ja-')) return 'ja';
-  if (normalizedLocale === 'zh' || normalizedLocale?.startsWith('zh-')) return 'zh-Hant';
-  return undefined;
-}
+export const getSupportedProfileLocale = matchSiteLocale;
 
 export function getDefaultProfileServer(locale: string): ProfileServer {
   const supportedLocale = getSupportedProfileLocale(locale);

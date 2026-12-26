@@ -10,7 +10,8 @@ import { Tabs } from '~/components/ui/Tabs';
 import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { Select } from '~/components/ui/Select';
 
-export const LOCALE_DEFAULT_REGION: Record<Locale, string> = { en: 'Global', ko: 'KR', ja: 'JP', 'zh-Hant': 'TW' };
+const defaultRegions: Partial<Record<Locale, string>> = { ko: 'KR', ja: 'JP', 'zh-Hant': 'TW' };
+export const defaultNoticeRegion = (locale: Locale) => defaultRegions[locale] ?? 'Global';
 
 function isNoticesResponse(value: unknown): value is NoticesResponse {
   return typeof value === 'object' && value !== null && 'data' in value && Array.isArray(value.data);
@@ -21,7 +22,7 @@ export function NoticeWidget() {
   const { t: t_ui } = useTranslation('ui');
   const locale = i18n.language as Locale;
 
-  const [region, setRegion] = useState(() => LOCALE_DEFAULT_REGION[locale] ?? 'ALL');
+  const [region, setRegion] = useState(() => defaultNoticeRegion(locale));
   const [sort, setSort] = useState('new');
   const [postType, setPostType] = useState('ALL');
   const [notices, setNotices] = useState<NoticesResponse['data']>([]);

@@ -9,7 +9,7 @@ import { getPreferredGiftList } from '~/utils/student/giftAffectionList';
 import { ItemIcon } from '~/components/item/Icon';
 import type { EventData, FavorStory, IconData, IconInfos, Skill, Student } from '~/types/plannerData';
 import { cdn } from '~/utils/cdn';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { getLocaleShortName, gameDataFor, type Locale } from '~/utils/i18n/config';
 import { localeLink } from '~/utils/localeLink';
 import { HiExternalLink, HiChevronDown, HiChevronUp } from 'react-icons/hi';
 import { type_translation } from '../../../components/raid/raidToString';
@@ -60,7 +60,7 @@ export default function StudentProfileCard() {
   const [showGlobalStories, setShowGlobalStories] = useState(locale == 'ja');
 
   useEffect(() => {
-    fetch(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`))
+    fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`))
       .then((res) => res.json())
       .then((data) => setStudentsData(data as Record<string, Student>))
       .catch(console.error);
@@ -437,8 +437,8 @@ export default function StudentProfileCard() {
                   )}
                   {stories.map((story, idx) => {
                     if (isJpOnly && !showGlobalStories) return null;
-                    const titleText = story.title[locale] || story.title.ja || story.title.ko;
-                    const summaryText = story.summary[locale] || story.summary.ja || story.summary.ko;
+                    const titleText = story.title[gameDataFor(locale).stories] || story.title.ja || story.title.ko;
+                    const summaryText = story.summary[gameDataFor(locale).stories] || story.summary.ja || story.summary.ko;
                     const isGear = story.favor_rank === 15 || story.favor_rank === 20;
 
                     const isTitleRevealed = revealedTitles.has(idx) || hoveredStoryIdx === idx;

@@ -18,7 +18,7 @@ import { quartileRanks, type RankPoint } from '~/features/raid-stats/live/trajec
 import { curveFromEntries, predictScoreCut, type EliminationScoreModels, type ScoreModel, type SnapshotSource } from '~/features/raid-stats/live/scorePredictor';
 import { type_translation, type_translation_tab } from '../../../components/raid/raidToString';
 import { useTranslation } from 'react-i18next';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { getLocaleShortName, gameDataFor, type Locale } from '~/utils/i18n/config';
 
 import { useDataCache } from '~/hooks/cache'; // Updated import path
 import { cdn } from '~/utils/cdn'; // Updated import path
@@ -380,16 +380,17 @@ export const RankScatterChart: FC<RankScatterChartProps> = ({
   const { t: t_dash } = useTranslation('dashboard');
   const { t: t_game } = useTranslation('game');
   const locale = i18n.language as Locale;
+  const statsLocale = gameDataFor(locale).stats;
   const currentLocaleShort = getLocaleShortName(locale);
 
   const fetchRaids = useDataCache<RaidInfo[]>();
   useEffect(() => {
-    fetchRaids(cdn(`/w/v2/${server}/${currentLocaleShort}.raid_info.bin`), (res) => res.json())
+    fetchRaids(cdn(`/w/v2/${server}/${statsLocale}.raid_info.bin`), (res) => res.json())
       .then((data) => {
         if (data) setAllRaidInfos(data);
       })
       .catch(console.error);
-  }, [server, currentLocaleShort, fetchRaids]);
+  }, [server, statsLocale, fetchRaids]);
 
   const TABS: { id: ChartTab; name: string }[] = useMemo(
     () =>

@@ -5,7 +5,7 @@ import { feedServerName, findTextFeed, TEXT_FEED_FORMAT_VERSION, TEXT_FEED_LANGS
 import { FAVOR_BRACKET_END, getFavorStatAt } from '~/utils/student/favorStats';
 import { getPreferredGiftList } from '~/utils/student/giftAffectionList';
 import { formatMissionDescription, getMissionStages } from '~/utils/missionDescription';
-import { getItemName, getLocalizeEtcName } from '~/utils/locale';
+import { getItemName, getLocalizeEtcName, getStageHint } from '~/utils/locale';
 import type { EventData, FavorStory, IconInfos, Skill, Student } from '~/types/plannerData';
 import type { RaidFullInfo, RaidInfo } from '~/types/data';
 import { getRaidTeamDataSource } from '~/data/raidTeamDataSources';
@@ -14,7 +14,7 @@ import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
 import { getBossName, getItemTitle, getMLText, type I18nLike } from '~/utils/scheduleDisplay';
 import { fillSkillParamsAllLevels, joinLevelValues, replaceSkillDescTags } from '~/utils/skillDescTags';
 import { decodeHtmlEntities } from '~/utils/decodeHtmlEntities';
-import type { Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { getPlannerEventName, isPublicPlannerEvent, isRerunEvent } from '~/utils/eventList';
 import { formatLocations } from '~/utils/raidLocation';
 
@@ -274,7 +274,7 @@ export function formatStudentDetail(
     if (alts.length) rankLines.push(`Shared with: ${alts.join('; ')}`);
   }
 
-  const storyText = (m: Record<string, string>) => m[lang] || m.ja || m.ko || '';
+  const storyText = (m: Record<string, string>) => m[gameDataFor(lang).stories] || m.ja || m.ko || '';
   // Titles may contain any punctuation, so the summary goes on its own indented line.
   const storyLines = (data.favorStories[String(student.Id)] ?? []).flatMap((s) => [
     `Rank ${s.favor_rank}${s.memorial ? ' [memorial]' : ''}: ${oneLine(storyText(s.title))}`,
@@ -417,8 +417,7 @@ export function formatEventDetail(
         return `${r.RewardTagStr}:${parcel(r.RewardParcelTypeStr, r.RewardId)} x${r.RewardAmount}${prob}`;
       });
       stages.push(`${label} ${stageNumber}: AP ${stage.StageEnterCostAmount}, Lv ${stage.RecommandLevel}`, `  Rewards: ${rewards.join('; ')}`);
-      // Hints exist only in KR/JP; same choice as the planner's stage tabs (ko -> KR, else JP).
-      const hint = stage.StageHintStr && (lang === 'ko' ? stage.StageHintStr.DescriptionKr : stage.StageHintStr.DescriptionJp);
+      const hint = stage.StageHintStr && getStageHint(stage.StageHintStr, lang);
       if (hint) stages.push(`  Hint: ${oneLine(hint)}`);
     }
   }
@@ -694,7 +693,7 @@ export function buildLlmsTxt(ctx: FeedContext): string {
     [
       '# Yuzu Trends',
       '',
-      '> Fan-made tools and statistics for the the game Blue Archive: raid (Total Assault / Grand Assault) rankings, JP/Global schedules, event and gacha planners. Not affiliated with NEXON / Yostar.',
+      '> Fan-made tools and statistics for the game Blue Archive: raid (Total Assault / Grand Assault) rankings, JP/Global schedules, event and gacha planners. Not affiliated with NEXON / Yostar.',
       '',
       'This site exposes plain-text feeds for developers and their tools. Prefer these over scraping HTML.',
       '',

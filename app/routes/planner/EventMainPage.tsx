@@ -25,7 +25,7 @@ import type { StatusEvent } from '~/types/eventStatus';
 import { PageHeader } from '~/components/ui/PageHeader';
 import { textFeedUrl } from '~/data/textFeeds.meta';
 import { cdn } from '~/utils/cdn';
-import { getLocaleShortName } from '~/utils/i18n/config';
+import { gameDataFor } from '~/utils/i18n/config';
 import type { Student } from '~/types/plannerData';
 import { type ScheduleTrack } from '~/utils/calender.data';
 import { loadScheduleDataV2, type ScheduleItemV2 } from '~/utils/calender.data.v2';
@@ -173,7 +173,7 @@ export const EventMainPage = () => {
     if (loadedForLocale === locale) return;
 
     setPickupLoading(true);
-    fetch(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`))
+    fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`))
       .then((r) => r.json())
       .then((students) => {
         setStudentData(students as Record<number, Student>);

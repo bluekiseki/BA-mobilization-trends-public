@@ -70,7 +70,7 @@ export default function PrivacyPage() {
 
       <Section id="s1" title="1. Who We Are">
         <P>
-          This website is an unofficial fan-made tool for the the game <b>Blue Archive</b>. It is not affiliated with, endorsed by, or connected to NEXON Korea Corp., NEXON GAMES Co., Ltd., or YOSTAR,
+          This website is an unofficial fan-made tool for the game <b>Blue Archive</b>. It is not affiliated with, endorsed by, or connected to NEXON Korea Corp., NEXON GAMES Co., Ltd., or YOSTAR,
           Inc.
         </P>
         <P>

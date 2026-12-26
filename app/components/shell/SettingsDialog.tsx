@@ -12,8 +12,9 @@ import { issuesURL } from '~/data/livedataServer.json';
 import { Switch } from '~/components/ui/Switch';
 import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { useTheme } from './ThemeToggleButton';
-import { LOCALES, useSelectLocale } from './LocaleSwitcher';
-import type { Locale } from '~/utils/i18n/config';
+import { languageNames, LOCALES, useSelectLocale } from './LocaleSwitcher';
+import { CheckboxSelect } from '~/components/ui/CheckboxSelect';
+import { CLEAR_HTTP_CACHE_PATH, defaultGameLocale, GAME_LOCALES, GAME_LOCALE_COOKIE, isGameLocale, readGameLocale, type Locale } from '~/utils/i18n/config';
 import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
 import ContactButton from './ContactButton';
 import { EditHistoryPanel } from './EditHistoryPanel';
@@ -63,6 +64,27 @@ function GeneralPanel({ onOpenBugModal, onClose }: { onOpenBugModal: () => void;
         <div className={settingsRow}>
           <span className="text-sm text-neutral-800 dark:text-neutral-100">{t('ui:language')}</span>
           <SegmentedToggle options={LOCALES} value={locale} onChange={selectLocale} />
+        </div>
+        <div className={settingsRow}>
+          <span className="text-sm text-neutral-800 dark:text-neutral-100">{t('ui:gameDataLanguage')}</span>
+          <CheckboxSelect<string>
+            single
+            menuAlign="right"
+            ariaLabel={t('ui:gameDataLanguage')}
+            options={[
+              { value: '', label: t('ui:automaticGameLanguage', { language: languageNames[defaultGameLocale(locale)] }) },
+              ...GAME_LOCALES.map((value) => ({ value, label: languageNames[value] })),
+            ]}
+            selectedValues={new Set([readGameLocale(document.cookie) ?? ''])}
+            onChange={([value]) => {
+              if (value === undefined || (value && !isGameLocale(value))) return;
+              document.cookie = `${GAME_LOCALE_COOKIE}=${value}; Path=/; Max-Age=${value ? 31536000 : 0}; SameSite=Lax`;
+              // Cached pages and data were rendered in the previous game language.
+              void fetch(CLEAR_HTTP_CACHE_PATH, { method: 'POST' })
+                .catch(console.error)
+                .finally(() => window.location.reload());
+            }}
+          />
         </div>
         <div className={settingsRow}>
           <Switch

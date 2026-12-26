@@ -18,7 +18,7 @@ import type { RaidHistoryStudent, RaidHistoryTeam, RaidType, SuggestedStudentBui
 import type { RaidPlan, RaidPlanParty } from '~/types/raidPlan';
 import type { Student, StudentData } from '~/types/plannerData';
 import { cdn } from '~/utils/cdn';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { getLocaleShortName, gameDataFor, type Locale } from '~/utils/i18n/config';
 import type { PlanCollapse } from '~/components/student/ContentGroupedStudentView';
 import { choiceOptions } from '~/features/raid-stats/common/AddToPartyPlanButton';
 import { IconSelect } from '~/features/event-planner/components/IconSelect';
@@ -438,7 +438,7 @@ export function useRaidPlanLayout({
   useEffect(() => {
     if (!needStudents) return;
     let cancelled = false;
-    void fetch(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`))
+    void fetch(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`))
       .then<StudentData>((res) => res.json())
       .then((data) => {
         if (!cancelled) setStudents(data);

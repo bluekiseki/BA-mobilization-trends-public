@@ -1,3 +1,4 @@
+import { gameDataFor } from '~/utils/i18n/config';
 import type { FieldEventTab } from '~/types/minigame/fieldEvent';
 import { useState, useMemo, useCallback } from 'react';
 import { computeFieldEventResult, getFieldMaxLevel } from '~/features/event-planner/logic/planSources/minigames';
@@ -24,17 +25,11 @@ interface FieldEventPlannerProps {
   remainingCurrency: Record<number, number>;
 }
 
-const getLang = (lang: string) => {
-  if (lang === 'ko' || lang === 'kr') return 'ko';
-  if (lang === 'ja' || lang === 'jp') return 'ja';
-  if (lang === 'en') return 'en';
-  return 'ja';
-};
-
 const getQuestName = (keyData: { Kr: string; Jp: string; NameEn: string; NameTw: string }, lang: string): string => {
-  const l = getLang(lang);
-  if (l === 'ko') return keyData.Kr;
-  if (l === 'en') return keyData.NameEn || keyData.Jp;
+  const { field } = gameDataFor(lang);
+  if (field === 'Tw') return keyData.NameTw || keyData.NameEn || keyData.Jp;
+  if (field === 'Kr') return keyData.Kr;
+  if (field === 'En') return keyData.NameEn || keyData.Jp;
   return keyData.Jp;
 };
 
@@ -62,9 +57,9 @@ export const FieldEventPlanner = ({ eventId, eventData, iconData, remainingCurre
   const masteryName = useMemo(() => {
     const manage = masteryManage[0];
     if (!manage) return '';
-    const l = getLang(i18n.language);
-    if (l === 'ko') return manage.LocalizeEtcData.NameKr;
-    if (l === 'en') return manage.LocalizeEtcData.NameEn || manage.LocalizeEtcData.NameJp;
+    const { field } = gameDataFor(i18n.language);
+    if (field === 'Kr') return manage.LocalizeEtcData.NameKr;
+    if (field === 'En') return manage.LocalizeEtcData.NameEn || manage.LocalizeEtcData.NameJp;
     return manage.LocalizeEtcData.NameJp;
   }, [masteryManage, i18n.language]);
 

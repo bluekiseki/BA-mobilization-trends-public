@@ -46,7 +46,7 @@ export const getLocalizedText = (obj: LocalizedObj | null | undefined, lang: Lan
   const val = obj?.[lang] || obj?.[fallbackKey] || obj?.Name || '';
   return Array.isArray(val) ? (val[0] ?? '') : val;
 };
-export const getLocalizedTextArr = (obj: LocalizedObj | null | undefined, lang: Language, fallbackKey: keyof LocalizedName = 'ja'): string | string[] =>
+export const getLocalizedTextArr = (obj: LocalizedObj | null | undefined, lang: Language | 'ja', fallbackKey: keyof LocalizedName = 'ja'): string | string[] =>
   obj?.[lang] || obj?.[fallbackKey] || obj?.Name || '';
 // --- BGM LIST ITEM (memoized to prevent re-renders on unrelated state changes) ---
 export const BgmItem = memo(function BgmItem({

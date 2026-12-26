@@ -1,5 +1,5 @@
 import { cdn } from '~/utils/cdn';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { gzipDecodeStream } from '~/utils/xorProcess';
 import { studentSummarySchema, type StudentSummary } from './publicStudent';
 import { buildStudentDetail, parseFullArtIndex, parsePosterIndex, parseSummonCatalog, studentDetailPaths } from './studentDetail';
@@ -80,14 +80,14 @@ export async function fetchStudentJson(request: Request, path: string, compresse
 
 // Cached by fetchStudentJson.
 export async function loadStudentCatalog(request: Request, locale: Locale): Promise<Record<string, unknown>> {
-  const json = await fetchStudentJson(request, `/schaledb.com/${getLocaleShortName(locale)}.students.min.json`);
+  const json = await fetchStudentJson(request, `/schaledb.com/${gameDataFor(locale).students}.students.min.json`);
   if (!isRecord(json)) throw new Response('Student data unavailable', { status: 503 });
   return json;
 }
 
 /** The listing fields of every student, read once per cache period. */
 export async function loadStudentSummaries(request: Request, locale: Locale): Promise<StudentSummary[]> {
-  const key = `${new URL(request.url).origin}:${locale}`;
+  const key = `${new URL(request.url).origin}:${gameDataFor(locale).students}`;
   const cached = summaryCache.get(key);
   if (cached && cached.expires > Date.now()) return cached.value;
   const catalog = await loadStudentCatalog(request, locale);

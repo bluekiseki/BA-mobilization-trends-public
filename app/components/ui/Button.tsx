@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 
 const VARIANTS = {
+  youtube: 'border-transparent bg-red-600 text-white not-disabled:hover:bg-red-700 disabled:opacity-40',
   /** The main action of a section, filled with the in-game blue. */
   primary:
     'border-transparent bg-ba-btn-blue text-neutral-900 not-disabled:hover:bg-ba-btn-blue-dark disabled:bg-neutral-300 disabled:text-neutral-600 dark:disabled:bg-neutral-700 dark:disabled:text-neutral-300',

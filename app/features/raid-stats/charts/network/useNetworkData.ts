@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { cdn } from '~/utils/cdn';
 import { fetchGzipJson } from '~/utils/xorProcess';
 import type { NetworkFilters, NetworkGraph, NetworkNode, NetworkIndex, SeasonData, SeasonItem } from './types';
-import type { Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { getCombatStyleDisplayId } from '~/utils/combatStyle';
 import { formatLocations } from '~/utils/raidLocation';
 
@@ -124,7 +124,7 @@ export function useNetworkData(filters: NetworkFilters, allSeasonItems: SeasonIt
       try {
         setProgress('Loading student data...');
         if (!studentCache.meta) {
-          const raw = await fetchPlainJSON<Record<string, StudentMeta>>(cdn(`/schaledb.com/${locale}.students.min.json`));
+          const raw = await fetchPlainJSON<Record<string, StudentMeta>>(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`));
           studentCache.meta = Object.fromEntries(Object.values(raw).map((s) => [s.Id, s]));
         }
         if (abortRef.current) return;

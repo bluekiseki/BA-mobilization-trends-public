@@ -12,7 +12,7 @@ import { GAMESERVER_LIST, type GameServer, type GameServerParams } from '~/types
 import { getInstance } from '~/middleware/i18next';
 import { cdn } from '~/utils/cdn';
 import { localeLink } from '~/utils/localeLink';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
 
@@ -79,19 +79,19 @@ export const handle: AppHandle = {
       ...studentSheetPreloadLinks(),
       {
         rel: 'preload',
-        href: cdn(`/w/v2/${getLocaleShortName(locale)}.students.bin`),
+        href: cdn(`/w/v2/${gameDataFor(locale).stats}.students.bin`),
         as: 'fetch',
         crossOrigin: 'anonymous',
       },
       {
         rel: 'preload',
-        href: cdn(`/w/v2/${server}/${getLocaleShortName(locale)}.raid_info.bin`),
+        href: cdn(`/w/v2/${server}/${gameDataFor(locale).stats}.raid_info.bin`),
         as: 'fetch',
         crossOrigin: 'anonymous',
       },
       {
         rel: 'preload',
-        href: cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`),
+        href: cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`),
         as: 'fetch',
         crossOrigin: 'anonymous',
       },

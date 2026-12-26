@@ -3,7 +3,7 @@ import type { EventData, IconData, StudentData } from '~/types/plannerData';
 import { cdn } from '~/utils/cdn';
 import { withEngraveIcons, withEngraveInfos } from '~/utils/engraveItems';
 import { fetchJson } from '~/utils/fetchJson';
-import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 
 export interface PlannerAssets {
   allStudents: StudentData;
@@ -23,7 +23,7 @@ export function usePlannerAssets(locale: Locale, enabled = true): { assets: Plan
     setAssets(null);
     setFailed(false);
     void Promise.all([
-      fetchJson<StudentData>(cdn(`/schaledb.com/${getLocaleShortName(locale)}.students.min.json`)),
+      fetchJson<StudentData>(cdn(`/schaledb.com/${gameDataFor(locale).students}.students.min.json`)),
       fetchJson<IconData>(cdn('/ew/icon_img.json')),
       fetchJson<EventData['icons']>(cdn('/ew/icon_info.json')),
     ])
