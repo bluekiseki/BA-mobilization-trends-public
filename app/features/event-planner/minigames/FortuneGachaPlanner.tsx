@@ -13,7 +13,7 @@ import type { Locale } from '~/utils/i18n/config';
 
 import { type FortuneGachaAvgRates } from '~/types/minigame/fortuneGacha';
 import type { WithNonNullable } from '~/utils/WithNonNullable';
-import { findPrecomputed, fortuneGachaSim, simKey } from '~/features/event-planner/sim/simDefs';
+import { findPrecomputed, fortuneGachaSim, simKey } from '~/utils/eventPlanner/sim/simDefs';
 import { cachedSim, useSimBundle, useSimSource, type SimMode } from '~/features/event-planner/sim/cachedSim';
 import { PrecomputedSwitch, usePrecomputedSwitch } from '../components/PrecomputedSwitch';
 import { PlanSettingsBox } from '~/features/event-planner/components/PlanSettingsBox';

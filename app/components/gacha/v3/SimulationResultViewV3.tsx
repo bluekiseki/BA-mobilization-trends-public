@@ -1,5 +1,5 @@
 // app/components/gacha/SimulationResultViewV3.tsx
-import { useScheduleMonthDay } from '~/utils/displayTime';
+import { useScheduleMonthDay } from '~/hooks/useDisplayTime';
 import { useState } from 'react';
 import { ClearableInput } from '~/components/ui/ClearableInput';
 import { useTranslation } from 'react-i18next';

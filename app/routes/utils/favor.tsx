@@ -262,7 +262,7 @@ export const FavorPlannerPage = () => {
           {/* Calculator Content */}
           <div className="animate-fadeIn w-full">
             <AffectionTab
-              plan={localPlan as GrowthPlan}
+              plan={{ ...localPlan, studentId: selectedStudentId } as GrowthPlan}
               giftAffectionList={giftAffectionList}
               eventData={{ icons: iconInfoData } as EventData}
               iconData={iconData}

@@ -1,5 +1,5 @@
 import { gameDataFor, type LocaleShortName, type Locale } from '~/utils/i18n/config';
-import { skillDescriptionParts, type PublicSkill, type PublicStudent, type PublicSummon } from '../data/publicStudent';
+import { skillDescriptionParts, type PublicSkill, type PublicStudent, type PublicSummon } from '~/utils/students/publicStudent';
 import { skillStatName, type SkillTargetKey } from '../skillFilter/skillFilter';
 
 type IntroStudent = Pick<PublicStudent, 'Skills' | 'Summons'>;

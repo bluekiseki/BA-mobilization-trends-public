@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TreasureReward, TreasureRound } from '~/types/plannerData';
-import { placeTreasures } from '~/features/event-planner/logic/treasureSim';
+import { placeTreasures } from '~/utils/eventPlanner/treasureSim';
 import { Button } from '~/components/ui/Button';
 import { useDialogKeys } from '~/hooks/useDialogKeys';
 

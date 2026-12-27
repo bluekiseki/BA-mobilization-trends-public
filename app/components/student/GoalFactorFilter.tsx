@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { ItemIcon } from '~/components/item/Icon';
 import { ChipIconFilter, ChipItemIcon } from '~/components/common/ChipItemIcon';
-import { chipClass } from '~/features/inventory/components/InventoryFilterBar';
+import { chipClass } from '~/components/item/InventoryFilterBar';
 import type { EventData, IconData } from '~/types/plannerData';
 
 export const GOAL_FACTORS = ['star', 'uwLevel', 'level', 'skills', 'equipment', 'potential', 'affection'] as const;

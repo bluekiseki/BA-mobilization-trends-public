@@ -5,7 +5,7 @@ import { calculatedGrowthNeeds, getStudentsUsingMaterial } from '~/utils/calcula
 import { splitItemKey } from '~/utils/itemType';
 import { affectionDeficit } from '~/utils/student/jointAffection';
 import { buildGiftToStudentsMap, filterGiftStudentsForDisplay, type GiftStudentEntry } from '~/utils/student/giftStudents';
-import { isStudentElephKey, type buildResourceEntries } from '~/features/inventory/logic/inventoryDashboard';
+import { isStudentElephKey, type buildResourceEntries } from '~/utils/inventory/inventoryDashboard';
 
 export interface GiftToStudentsInput {
   editingKey: string | null;

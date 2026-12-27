@@ -7,7 +7,7 @@ import type { CalendarSource } from '~/features/inventory/components/UnifiedPlan
 import type { ScheduleBarItem } from '~/features/inventory/logic/scheduleBar';
 import StageFarmingPanel from '~/features/inventory/components/StageFarmingPanel';
 import ItemPurchasePanel from '~/features/inventory/components/ItemPurchasePanel';
-import type { PurchasePanelEntry } from '~/features/inventory/types';
+import type { PurchasePanelEntry } from '~/types/inventory';
 import type { CampaignData, CampaignStage, IconInfos } from '~/types/plannerData';
 import type { StageFarmingPlan } from '~/types/resourcePlan';
 import { IconButton } from '~/components/ui/IconButton';

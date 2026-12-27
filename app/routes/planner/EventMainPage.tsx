@@ -1,5 +1,5 @@
 // app/routes/planner/EventMainPage.tsx
-import { useDisplayFormat } from '~/utils/displayTime';
+import { useDisplayFormat } from '~/hooks/useDisplayTime';
 import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { data, Link, useLoaderData, type LoaderFunctionArgs } from 'react-router';
@@ -13,7 +13,7 @@ import { DEFAULT_LOCALE, type Locale } from '~/utils/i18n/config';
 import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/components/shell/head';
 import { getGlobalEventDates } from '~/data/globalEventDates';
 import { getGlEventStatus } from '~/utils/glEventStatus';
-import { getEventPickupStudentIds } from '~/features/home/eventPickups';
+import { getEventPickupStudentIds } from '~/utils/eventPickups';
 import { getInstance } from '~/middleware/i18next';
 import type { Route } from './+types/EventMainPage';
 import { localeLink } from '~/utils/localeLink';

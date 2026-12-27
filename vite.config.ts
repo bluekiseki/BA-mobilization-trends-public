@@ -121,6 +121,10 @@ export default defineConfig(({ isSsrBuild, command }) => ({
         },
       }),
   ],
+  environments: {
+    // Vite leaves server builds unminified by default; this only affects the Worker bundle.
+    ssr: { build: { minify: true } },
+  },
   build: {
     // target: "esnext",
     sourcemap: false,

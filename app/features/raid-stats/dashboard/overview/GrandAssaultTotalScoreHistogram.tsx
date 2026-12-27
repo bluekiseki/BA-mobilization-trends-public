@@ -11,6 +11,7 @@ import type { YScale } from '../yScale';
 import BinSizeControls from '../BinSizeControls';
 import { integerBinWidth, MAX_HISTOGRAM_BINS } from '../histogramGrid';
 import ChartOptions from '../ChartOptions';
+import { RecordLine } from '../RecordLine';
 import type { AnalysisHistogramQuery, AnalysisHistogramResult, CombinationStats, TierName } from '~/features/raid-stats/dashboard/types/eraidAnalysis';
 import { ChartTooltipCard } from '../ChartTooltipCard';
 import { Button } from '~/components/ui/Button';
@@ -25,6 +26,7 @@ interface HistogramAnalysisProps {
   onClearSelection: () => void;
   allPlayers: PlayerAnalysisData[];
   tierCounter: { [key: string]: number };
+  markedRank: number | undefined;
 }
 
 // Brackets shown/toggled by default - reused both for the initial bracket-visibility settings and
@@ -42,6 +44,7 @@ export default function HistogramAnalysis({
   actualHistogram,
   onHistogramQuery,
   onClearSelection,
+  markedRank,
 }: HistogramAnalysisProps) {
   const { t } = useTranslation('dashboard');
   const { t: t_ui } = useTranslation('ui');
@@ -107,6 +110,25 @@ export default function HistogramAnalysis({
     }
   }, [actualSelection?.combination, actualSelection?.min, actualSelection?.max, zoomed, tierScoreBounds]);
 
+  // A looked-up record must be on the chart, so the range and bracket filter widen to include it until the lookup is cleared.
+  // A selected combination keeps its own view.
+  const markedScore = markedRank === undefined ? undefined : allPlayers[markedRank - 1]?.totalScore;
+  const markedBracket = markedScore === undefined ? undefined : getBracketFromTotalScore(markedScore);
+  const widened = actualSelection ? undefined : markedScore;
+  const shownFilter = useMemo(() => {
+    if (widened === undefined || markedRank === undefined) return histFilter;
+    return {
+      ...histFilter,
+      rankMin: Math.min(histFilter.rankMin, markedRank),
+      rankMax: Math.max(histFilter.rankMax, markedRank),
+      scoreMin: Math.min(histFilter.scoreMin, widened),
+      scoreMax: Math.max(histFilter.scoreMax, widened),
+    };
+  }, [histFilter, widened, markedRank]);
+  const shownVisibility = useMemo(() => (widened !== undefined && markedBracket ? { ...bracketVisibility, [markedBracket]: true } : bracketVisibility), [bracketVisibility, widened, markedBracket]);
+
+  const lockedBracket = widened === undefined ? undefined : markedBracket;
+
   // 2. Apply bracket (composition) filters and inject rank information
   const processedPlayers = useMemo(() => {
     const sorted = [...allPlayers].sort((a, b) => b.totalScore - a.totalScore);
@@ -114,18 +136,18 @@ export default function HistogramAnalysis({
 
     return withRank.filter((p) => {
       const bracketName = getBracketFromTotalScore(p.totalScore);
-      return bracketVisibility[bracketName] ?? true;
+      return shownVisibility[bracketName] ?? true;
     });
-  }, [allPlayers, bracketVisibility]);
+  }, [allPlayers, shownVisibility]);
 
   // 3. Range filtering based on rank or score
   const { rangeFilteredPlayers, calculatedScoreMin, calculatedScoreMax } = useMemo(() => {
     let filtered = processedPlayers;
 
-    if (histFilter.useScoreFilter) {
-      filtered = processedPlayers.filter((p) => p.totalScore >= histFilter.scoreMin && p.totalScore <= histFilter.scoreMax);
+    if (shownFilter.useScoreFilter) {
+      filtered = processedPlayers.filter((p) => p.totalScore >= shownFilter.scoreMin && p.totalScore <= shownFilter.scoreMax);
     } else {
-      filtered = processedPlayers.filter((p) => p.rank >= histFilter.rankMin && p.rank <= histFilter.rankMax);
+      filtered = processedPlayers.filter((p) => p.rank >= shownFilter.rankMin && p.rank <= shownFilter.rankMax);
     }
 
     let sMin = 0;
@@ -136,7 +158,7 @@ export default function HistogramAnalysis({
     }
 
     return { rangeFilteredPlayers: filtered, calculatedScoreMin: sMin, calculatedScoreMax: sMax };
-  }, [processedPlayers, histFilter]);
+  }, [processedPlayers, shownFilter]);
 
   // 4. Dynamic Bin size calculation
   const baseBinSize = useMemo(() => {
@@ -259,6 +281,9 @@ export default function HistogramAnalysis({
     });
   }, [histogramData, actualHistogram, actualSelection?.combination, yScale]);
 
+  const recordIndex = markedScore === undefined ? -1 : displayedHistogram.findIndex((bin) => bin.binStart <= markedScore && markedScore < bin.binEnd);
+  const recordBin = displayedHistogram[recordIndex]?.binStart;
+
   const yAxis = useMemo(
     () =>
       yAxisConfig(
@@ -281,8 +306,8 @@ export default function HistogramAnalysis({
   // visible/clickable instead of disappearing.
   const presentBrackets = useMemo(() => {
     const present = new Set(allPlayers.map((p) => getBracketFromTotalScore(p.totalScore)));
-    return SCORE_BRACKETS.filter((b) => DEFAULT_VISIBLE_BRACKETS.includes(b.name) && present.has(b.name));
-  }, [allPlayers]);
+    return SCORE_BRACKETS.filter((b) => (DEFAULT_VISIBLE_BRACKETS.includes(b.name) || b.name === markedBracket) && present.has(b.name));
+  }, [allPlayers, markedBracket]);
 
   // Players per bracket within the current rank/score range.
   const bracketCounts = useMemo(() => {
@@ -390,8 +415,8 @@ export default function HistogramAnalysis({
             label: b.name,
             color: b.fill,
             count: bracketCounts.get(b.name) ?? 0,
-            active: bracketVisibility[b.name] ?? true,
-            onClick: () => setBracketVisibility((p) => ({ ...p, [b.name]: !(p[b.name] ?? true) })),
+            active: shownVisibility[b.name] ?? true,
+            onClick: b.name === lockedBracket ? undefined : () => setBracketVisibility((p) => ({ ...p, [b.name]: !(p[b.name] ?? true) })),
           })),
         ]}
       />
@@ -430,6 +455,7 @@ export default function HistogramAnalysis({
                 );
               }}
             />
+            {markedRank !== undefined && recordBin !== undefined && <RecordLine x={recordBin} rank={markedRank} labelLeft={recordIndex > displayedHistogram.length / 2} />}
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -516,7 +542,8 @@ export default function HistogramAnalysis({
                 <label key={bracketName} className="flex items-center cursor-pointer group">
                   <input
                     type="checkbox"
-                    checked={isVisible}
+                    checked={bracketName === lockedBracket || isVisible}
+                    disabled={bracketName === lockedBracket}
                     onChange={(e) =>
                       setBracketVisibility((p) => ({
                         ...p,

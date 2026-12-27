@@ -1,8 +1,8 @@
 import { cdn } from '~/utils/cdn';
 import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { gzipDecodeStream } from '~/utils/xorProcess';
-import { studentSummarySchema, type StudentSummary } from './publicStudent';
-import { buildStudentDetail, parseFullArtIndex, parsePosterIndex, parseSummonCatalog, studentDetailPaths } from './studentDetail';
+import { studentSummarySchema, type StudentSummary } from '~/utils/students/publicStudent';
+import { buildStudentDetail, parseFullArtIndex, parsePosterIndex, parseSummonCatalog, studentDetailPaths } from '~/utils/students/studentDetail';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 // The catalog is kept as it was read: checking every student against the schema costs more CPU than a request may use,
@@ -55,7 +55,13 @@ export async function fetchStudentAsset(request: Request, path: string, compress
   return compressed ? new Response(gzipDecodeStream(response.body)) : response;
 }
 
-export async function fetchStudentJson(request: Request, path: string, compressed = false): Promise<unknown> {
+// Files scripts/fetch-student-bundle.mjs copied in before the build. Each is its own module, read when first asked
+// for; these are as new as the last deployment. A file that is not here is read at runtime.
+const bundledFiles = import.meta.glob<unknown>('/app/data/studentBundle/**/*.json', { import: 'default' });
+
+export async function fetchStudentJson(request: Request, path: string, compressed = false, skipBundle = false): Promise<unknown> {
+  const bundled = import.meta.env.DEV || skipBundle ? undefined : bundledFiles[`/app/data/studentBundle${path}`];
+  if (bundled) return bundled();
   const url = new URL(path, request.url).href;
   const cached = assetCache.get(url);
   if (cached && cached.expires > Date.now()) return cached.value;
@@ -78,9 +84,12 @@ export async function fetchStudentJson(request: Request, path: string, compresse
   return value;
 }
 
-// Cached by fetchStudentJson.
-export async function loadStudentCatalog(request: Request, locale: Locale): Promise<Record<string, unknown>> {
-  const json = await fetchStudentJson(request, `/schaledb.com/${gameDataFor(locale).students}.students.min.json`);
+// Cached by fetchStudentJson. A student the caller asks for but the bundled file lacks was published after the last
+// deployment, so the file is then read at runtime.
+export async function loadStudentCatalog(request: Request, locale: Locale, requiredId?: string): Promise<Record<string, unknown>> {
+  const path = studentDetailPaths(locale).catalog;
+  let json = await fetchStudentJson(request, path);
+  if (requiredId && isRecord(json) && !Object.hasOwn(json, requiredId)) json = await fetchStudentJson(request, path, false, true);
   if (!isRecord(json)) throw new Response('Student data unavailable', { status: 503 });
   return json;
 }
@@ -106,7 +115,7 @@ export async function loadStudentDetail(request: Request, locale: Locale, id: st
   // read in the browser, see studentExtras.ts.
   const paths = studentDetailPaths(locale);
   const [catalog, [posterIndex, fullArtIndex, summons]] = await Promise.all([
-    loadStudentCatalog(request, locale),
+    loadStudentCatalog(request, locale, id),
     Promise.allSettled([
       fetchStudentJson(request, paths.posters).then(parsePosterIndex),
       fetchStudentJson(request, paths.fullArt).then(parseFullArtIndex),

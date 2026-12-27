@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import { COIN_SHOP_DEFS } from '~/data/elephSources';
-import { isStudentElephKey } from '~/features/inventory/logic/inventoryDashboard';
+import { isStudentElephKey } from '~/utils/inventory/inventoryDashboard';
 import { findAvailableStages } from '~/features/inventory/logic/purchasePanel';
 import type { TimelineAnnotation } from '~/features/inventory/logic/resourceTimeline';
-import { hardStageOffers, type HardRunsByDay } from '~/features/inventory/logic/supplyOutlook';
+import { hardStageOffers, type HardRunsByDay } from '~/utils/inventory/supplyOutlook';
 import { useResourcePlanStore } from '~/store/planner/useResourcePlanStore';
 import type { CampaignData, IconInfos } from '~/types/plannerData';
 import { isoAddDays } from '~/utils/dateUtils';

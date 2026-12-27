@@ -1,5 +1,5 @@
 import type { MinigameDreamData, MinigameDreamParameter, MinigameDreamScheduleResult } from '~/types/plannerData';
-import type { DreamMakerSimConfig, DreamMakerSimResult } from './type';
+import type { DreamMakerSimConfig, DreamMakerSimResult } from '~/types/dreamMaker';
 
 export const runSimulation = (dreamData: MinigameDreamData, simConfig: DreamMakerSimConfig, rng: () => number = Math.random): DreamMakerSimResult => {
   if (!dreamData || simConfig.simRuns <= 0)

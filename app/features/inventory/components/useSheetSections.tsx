@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { SheetIcon } from '~/components/common/SheetIcon';
-import { buildStudentResourceGroups, type ResourceEntry, type StudentResourceGroup } from '~/features/inventory/logic/inventoryDashboard';
-import { addPoolIncome, addToInventory, calcFungiblePoolData, withStandInNeeded, type FungiblePoolInput } from '~/features/inventory/logic/inventoryView';
+import { buildStudentResourceGroups, type ResourceEntry, type StudentResourceGroup } from '~/utils/inventory/inventoryDashboard';
+import { addPoolIncome, addToInventory, calcFungiblePoolData, withStandInNeeded, type FungiblePoolInput } from '~/utils/inventory/inventoryView';
 import type { GrowthPlan } from '~/types/growthPlan';
 import type { StudentData } from '~/types/plannerData';
 import type { SheetSection } from './ResourceSheetTable';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { skillDescriptionParts, skillDescription, type PublicSkill } from './publicStudent';
+import { skillDescriptionParts, skillDescription, type PublicSkill } from '~/utils/students/publicStudent';
 
 const skill = (Desc: string, Parameters: string[][]): PublicSkill => ({ Name: 'Skill', Desc, Parameters });
 

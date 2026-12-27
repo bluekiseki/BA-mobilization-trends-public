@@ -1,5 +1,5 @@
-import { studentPath } from '~/features/students/logic/studentTab';
-import { useGameDay } from '~/utils/displayTime';
+import { studentPath } from '~/utils/students/studentTab';
+import { useGameDay } from '~/hooks/useDisplayTime';
 import { getCombatStyleRepresentativeId } from '~/utils/combatStyle';
 import { localeLink } from '~/utils/localeLink';
 // app/components/planner/ResourceEfficiencyPanel.tsx
@@ -19,7 +19,7 @@ import { resolveLabel } from '../../../utils/locale';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { resolveApConfig } from '~/utils/ApCalculatorConfig';
-import { addDailyCurvePoints, buildApTimeline, computeDailyAp, dateReachingAp } from '../logic/apDaily';
+import { addDailyCurvePoints, buildApTimeline, computeDailyAp, dateReachingAp } from '~/utils/eventPlanner/apDaily';
 import { getFreeStudentID } from '../logic/getFreeStudentId';
 import { computeJointChart, solveChartRange, type JointChartRequest } from '../logic/jointChart';
 import { useJointChart } from '../useJointChart';
@@ -40,12 +40,12 @@ import {
   type ApSegment,
   type SourceLabelKey,
   type FarmingPlanEntry,
-} from '~/features/event-planner/logic/resourceApCost';
-import { renderSourceLabel } from '~/features/event-planner/logic/sourceLabel';
-import { groupPlanRows } from '~/features/event-planner/logic/planRows';
+} from '~/utils/eventPlanner/resourceApCost';
+import { renderSourceLabel } from '~/components/item/sourceLabel';
+import { groupPlanRows } from '~/utils/eventPlanner/planRows';
 import { ApFlowSankeyChart } from './ApFlowSankeyChart';
 import { loadSimBundle } from '~/features/event-planner/sim/cachedSim';
-import type { TotalBonusMap } from '../types';
+import type { TotalBonusMap } from '~/types/eventPlanner';
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import { calcElephNeeded } from '~/utils/elephEligmaCalc';
 import { StarRating } from '~/components/student/StarRating';

@@ -13,7 +13,7 @@ import { computeStarGroups, StarDistribution, teamIds } from '../../dashboard/te
 import { VariantStats } from '../../dashboard/teamDetail/VariantStats';
 import type { VideoEntry } from './types';
 import type { JpPartyIndex, JpRankContext } from './useJpRankStats';
-import { VideoDialog } from './VideoDialog';
+import { VideoDialog } from '~/components/raidPlan/VideoDialog';
 import { compositionKey, contiguousRankEnd, countWithinRank, estimateRank, medianOf, tierOfRank, videoLineupKey, videoPartyKeys, type CompositionIndex, type RankEstimate } from './rankEstimate';
 import { Select } from '~/components/ui/Select';
 

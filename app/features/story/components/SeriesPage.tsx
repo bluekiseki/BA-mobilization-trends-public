@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useScheduleDay } from '~/utils/displayTime';
+import { useScheduleDay } from '~/hooks/useDisplayTime';
 import { useParams } from 'react-router';
 import { noticeImages, storyImages } from '../logic/noticeImages';
 import { ownStep, SERVER_LABELS, SERVERS } from '../logic/releaseDates';

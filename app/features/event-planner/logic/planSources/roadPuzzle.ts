@@ -2,8 +2,8 @@
 import type { EventData } from '~/types/plannerData';
 import type { RoadPuzzleConfig, RoadPuzzleResult } from '~/types/minigame/roadPuzzle';
 import { ROAD_PUZZLE_MAPS } from '~/data/roadPuzzleMaps';
-import { solveRoadPuzzle, type SolveResult } from '~/features/event-planner/logic/solveRoadPuzzle';
-import type { RoundInfo } from '~/features/event-planner/logic/roadPuzzleSim';
+import { solveRoadPuzzle, type SolveResult } from '~/utils/eventPlanner/solveRoadPuzzle';
+import type { RoundInfo } from '~/utils/eventPlanner/roadPuzzleSim';
 
 type RoadPuzzleData = NonNullable<EventData['minigame_road_puzzle']>;
 

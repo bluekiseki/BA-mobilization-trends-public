@@ -1,5 +1,5 @@
 import { Fragment, useId, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import { useScheduleDay } from '~/utils/displayTime';
+import { useScheduleDay } from '~/hooks/useDisplayTime';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import Tooltip from 'rc-tooltip';
@@ -13,10 +13,10 @@ import type { Terrain } from '~/components/raid/teran';
 import { StarRating } from '~/components/student/StarRating';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
 import { localeLink } from '~/utils/localeLink';
-import type { PublicStudent, PublicSummon } from '../data/publicStudent';
-import { recruitTypeLabel, recruitTypeOf } from '../logic/recruitType';
+import type { PublicStudent, PublicSummon } from '~/utils/students/publicStudent';
+import { recruitTypeLabel, recruitTypeOf } from '~/utils/students/recruitType';
 import { dealerExTarget, supporterIntroEffects } from '../logic/studentCombatIntro';
-import { UE_UNRATED, raidTerrains, usageHighlightStats, type UsageHighlight, type UsageSummary } from '../logic/usageSummary';
+import { UE_UNRATED, raidTerrains, usageHighlightStats, type UsageHighlight, type UsageSummary } from '~/utils/students/usageSummary';
 
 export type UsageSummaryStudent = Pick<PublicStudent, 'IsLimited' | 'BulletType' | 'TacticRole' | 'Skills' | 'Summons'>;
 export type StudentUsagePreview = { student: UsageSummaryStudent; summons: PublicSummon[]; summary: UsageSummary | null };
@@ -133,7 +133,7 @@ function SummaryTooltip({
                       <dt>
                         <span className="sr-only">{label}</span>
                         <div aria-hidden="true">
-                          <StarRating n={starValue} size={16} />
+                          <StarRating n={starValue} />
                         </div>
                       </dt>
                       <dd className="whitespace-nowrap text-right tabular-nums">
@@ -416,21 +416,24 @@ export function StudentUsageSummary({
       const borrowedCount = gradeCount(summary.assistGradeDistribution);
       const totalCount = ownedCount + borrowedCount;
       const title = t('statGradesTotal', { title: t('statGrades'), total: integer.format(totalCount) });
-      const gradeRows = (distribution: UsageSummary['gradeDistribution']) => {
+      // Bars are scaled to the largest rate of both columns, so they stay comparable side by side
+      const maxRate = Math.max(...[...summary.gradeDistribution, ...summary.assistGradeDistribution].map(({ rate }) => rate));
+      const gradeRows = (distribution: UsageSummary['gradeDistribution'], isAssist = false) => {
         const mostAppearances = Math.max(0, ...distribution.map(({ count }) => count));
         return [...distribution]
           .sort((a, b) => b.grade - a.grade)
           .map(({ grade, rate, count }) => ({
             label: gradeLabel(grade),
             value: percentage.format(rate),
-            rate,
-            starValue: grade,
+            rate: rate / maxRate,
+            // StarRating marks a negative value with the assist badge
+            starValue: isAssist ? -grade : grade,
             featured: count === mostAppearances,
           }));
       };
       const sections = [
         { label: t('statGradesShare', { label: t('statGradesOwn'), share: percentage.format(ownedCount / totalCount) }), rows: gradeRows(summary.gradeDistribution) },
-        { label: t('statGradesShare', { label: t('statGradesAssist'), share: percentage.format(borrowedCount / totalCount) }), rows: gradeRows(summary.assistGradeDistribution) },
+        { label: t('statGradesShare', { label: t('statGradesAssist'), share: percentage.format(borrowedCount / totalCount) }), rows: gradeRows(summary.assistGradeDistribution, true) },
       ];
       const gradeLink = (
         <SummaryTooltip state={tooltipState} interaction={tooltipInteraction} title={title} sections={sections} empty={t('statGradesEmpty')}>

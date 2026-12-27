@@ -2,7 +2,7 @@
 
 import { useTranslation } from 'react-i18next';
 import { LockedValue } from './CurrentLockToggle';
-import { summonsOf, useSummonCatalog } from '~/features/students/data/useSummons';
+import { summonsOf, useSummonCatalog } from '~/hooks/useSummons';
 import type { Locale } from '~/utils/i18n/config';
 import { FiInfo } from 'react-icons/fi';
 import type { GrowthPlan } from '~/store/planner/useGlobalStore';

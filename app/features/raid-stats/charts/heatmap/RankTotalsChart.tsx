@@ -7,7 +7,7 @@ import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { useIsDarkState } from '~/store/isDarkState';
 import { getBackgroundRatingColor } from '~/utils/raid/report';
 import { barFieldings, FloatingTooltip, formatHeatmapRank, HeatmapBarTooltipContent } from './HeatmapCellTooltip';
-import type { HeatmapSeries } from './HeatmapChart';
+import type { HeatmapSeries } from './heatmapSeries';
 import { niceStep, RANK_CHART_HEIGHT, useCoarsePointer, useOutsideTapDismiss } from './heatmapLayout';
 
 /** Stacked bars, a stacked area, or one unstacked line per grade. */

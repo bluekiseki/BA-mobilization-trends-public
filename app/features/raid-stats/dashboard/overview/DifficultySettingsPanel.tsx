@@ -18,6 +18,8 @@ interface DifficultySettingsPanelProps {
   timeWidths: Partial<Record<DifficultyName, number>>;
   onWidthChange: () => void;
   onChange: (newSettings: DifficultySettings) => void;
+  /** A difficulty that stays visible whatever its setting says */
+  lockedDifficulty?: DifficultyName;
 }
 
 // Internal unit (10ms) -> Converting to string in mm:ss.ss format
@@ -92,7 +94,7 @@ const TimeInput: React.FC<TimeInputProps> = ({ valueInUnits, onChangeInUnits, di
   );
 };
 
-export default function DifficultySettingsPanel({ settings, timeWidths, onWidthChange, onChange }: DifficultySettingsPanelProps) {
+export default function DifficultySettingsPanel({ settings, timeWidths, onWidthChange, onChange, lockedDifficulty }: DifficultySettingsPanelProps) {
   const { t } = useTranslation('dashboard');
   const { t: t_g } = useTranslation('game');
 
@@ -124,39 +126,44 @@ export default function DifficultySettingsPanel({ settings, timeWidths, onWidthC
       </div>
 
       <div className="space-y-1 mt-2">
-        {difficultyInfo.map(({ name }) => (
-          <div key={name} className="grid grid-cols-12 gap-2 items-center px-2 py-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-700/50">
-            <label htmlFor={`check-${name}`} className="col-span-5 flex items-center cursor-pointer truncate">
-              <input
-                type="checkbox"
-                id={`check-${name}`}
-                checked={settings[name].isVisible}
-                onChange={(e) => handleSettingChange(name, 'isVisible', e.target.checked)}
-                className="mr-2 h-4 w-4 shrink-0"
-              />
-              {name}
-            </label>
-            <div className="col-span-3">
-              <TimeInput valueInUnits={timeWidths[name] ?? settings[name].binSize} onChangeInUnits={(units) => handleSettingChange(name, 'binSize', units)} disabled={!settings[name].isVisible} />
+        {difficultyInfo.map(({ name }) => {
+          const locked = name === lockedDifficulty;
+          const isVisible = locked || settings[name].isVisible;
+          return (
+            <div key={name} className="grid grid-cols-12 gap-2 items-center px-2 py-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-700/50">
+              <label htmlFor={`check-${name}`} className="col-span-5 flex items-center cursor-pointer truncate">
+                <input
+                  type="checkbox"
+                  id={`check-${name}`}
+                  checked={isVisible}
+                  disabled={locked}
+                  onChange={(e) => handleSettingChange(name, 'isVisible', e.target.checked)}
+                  className="mr-2 h-4 w-4 shrink-0"
+                />
+                {name}
+              </label>
+              <div className="col-span-3">
+                <TimeInput valueInUnits={timeWidths[name] ?? settings[name].binSize} onChangeInUnits={(units) => handleSettingChange(name, 'binSize', units)} disabled={!isVisible} />
+              </div>
+              <div className="col-span-3">
+                {' '}
+                {/* col-span-4 -> col-span-3 */}
+                <TimeInput valueInUnits={settings[name].timeout} onChangeInUnits={(units) => handleSettingChange(name, 'timeout', units)} disabled={!isVisible} />
+              </div>
+              {/* Check box to show timeout */}
+              <div className="col-span-1 flex justify-center">
+                <input
+                  type="checkbox"
+                  id={`timeout-check-${name}`}
+                  checked={settings[name].showTimeout}
+                  onChange={(e) => handleSettingChange(name, 'showTimeout', e.target.checked)}
+                  className="h-4 w-4 shrink-0"
+                  disabled={!isVisible}
+                />
+              </div>
             </div>
-            <div className="col-span-3">
-              {' '}
-              {/* col-span-4 -> col-span-3 */}
-              <TimeInput valueInUnits={settings[name].timeout} onChangeInUnits={(units) => handleSettingChange(name, 'timeout', units)} disabled={!settings[name].isVisible} />
-            </div>
-            {/* Check box to show timeout */}
-            <div className="col-span-1 flex justify-center">
-              <input
-                type="checkbox"
-                id={`timeout-check-${name}`}
-                checked={settings[name].showTimeout}
-                onChange={(e) => handleSettingChange(name, 'showTimeout', e.target.checked)}
-                className="h-4 w-4 shrink-0"
-                disabled={!settings[name].isVisible}
-              />
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

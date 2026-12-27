@@ -1,5 +1,5 @@
 // components/planner/resources/ItemIncomeSection.tsx
-import { useScheduleDay } from '~/utils/displayTime';
+import { useScheduleDay } from '~/hooks/useDisplayTime';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import PvpCoinSection from '~/features/inventory/components/PvpCoinSection';

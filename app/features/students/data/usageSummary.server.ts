@@ -4,7 +4,7 @@ import { parseTable, type ColumnTable } from '~/utils/columnTable';
 import { getCombatStyleGroupRosterIds, getCombatStyleRepresentativeId } from '~/utils/combatStyle';
 import type { Locale } from '~/utils/i18n/config';
 import { rankRecentFieldings } from '../logic/usageRanking';
-import { buildUsageSummary, isAwaitingUsageData, recentUsageBoards, type UsageSummary } from '../logic/usageSummary';
+import { buildUsageSummary, isAwaitingUsageData, recentUsageBoards, type UsageSummary } from '~/utils/students/usageSummary';
 import { fetchStudentAsset, fetchStudentJson } from './student.server';
 
 const TABLE_CACHE_TTL = 300_000;

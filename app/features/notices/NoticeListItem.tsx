@@ -3,7 +3,7 @@ import { RiFileLine, RiVideoLine } from 'react-icons/ri';
 import { useTranslation } from 'react-i18next';
 import type { Locale } from '~/utils/i18n/config';
 import { getRelativeTime } from '~/utils/time';
-import { useTimeZoneOption } from '~/utils/displayTime';
+import { useTimeZoneOption } from '~/hooks/useDisplayTime';
 import { decodeHtmlEntities } from '~/utils/decodeHtmlEntities';
 import type { Notice } from '~/features/notices/types';
 import { NoticeImg } from '~/features/notices/NoticeImg';

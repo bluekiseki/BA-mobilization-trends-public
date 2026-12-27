@@ -797,7 +797,7 @@
       "colGifts": "獲得できる贈り物",
       "colExp": "製造1回EXP",
       "tierBest": "最善選択時の平均",
-      "help": "このノードを1回製造したときの、選択中の生徒基準の期待絆EXP。「お気に入りギフトに変換」ON時は変換価値も含む。",
+      "help": "このノードを1回製造したときの、期待絆EXP。「お気に入りギフトに変換」ON時は変換価値も含む。",
       "spawnHelp": "製造時に提示される5つのノードにこのノードが含まれる確率。",
       "randomPoolNormal": "通常の贈り物{{count}}種からランダム",
       "randomPoolNormalWithAmount": "通常の贈り物{{count}}種からランダム {{amount}}",
@@ -808,6 +808,13 @@
       "amountRange": "{{min}}~{{max}}個",
       "amountSingle": "{{min}}個",
       "amountRangeText": "{{min}}~{{max}}",
+      "cumulative": "累積",
+      "craft": "製造",
+      "tierOption": "{{tier}}段階目",
+      "scopeSelf": "この生徒のみ",
+      "scopeOutfits": "別衣装も含む",
+      "scopeGoals": "目標のある全生徒",
+      "sharedHelp": "贈り物は最も経験値が増える生徒に渡すものとして計算します。",
       "empty": "この生徒が好む製造ギフトはありません"
     },
     "rules": {

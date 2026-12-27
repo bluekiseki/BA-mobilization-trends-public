@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useScheduleDay } from '~/utils/displayTime';
+import { useScheduleDay } from '~/hooks/useDisplayTime';
 import { useTranslation } from 'react-i18next';
 import { type_translation } from '~/components/raid/raidToString';
 import { terrain_translation, terrainKeyOf } from '~/components/raid/teran';

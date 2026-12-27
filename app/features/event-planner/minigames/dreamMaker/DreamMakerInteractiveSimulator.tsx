@@ -1,7 +1,7 @@
 // app/components/planner/minigame/dreamMaker/DreamMakerInteractiveSimulator.tsx
 import { useState, useEffect, useMemo } from 'react';
 import type { EventData, IconData, MinigameDreamData, MinigameDreamParameter, MinigameDreamScheduleResult } from '~/types/plannerData';
-import type { DreamMakerSimConfig, DreamMakerSimResult } from './type';
+import type { DreamMakerSimConfig, DreamMakerSimResult } from '~/types/dreamMaker';
 import { useTranslation } from 'react-i18next';
 import type { Locale } from '~/utils/i18n/config';
 import { FiCheckCircle, FiChevronDown, FiChevronUp, FiTrendingDown, FiTrendingUp } from 'react-icons/fi';

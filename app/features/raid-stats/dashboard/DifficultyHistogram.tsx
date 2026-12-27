@@ -10,6 +10,7 @@ import { computeDifficultyGroupTicks } from '~/features/raid-stats/dashboard/dif
 import DifficultyLegend from './DifficultyLegend';
 import { DistributionTooltip } from './DistributionTooltip';
 import ChartOptions from './ChartOptions';
+import { RecordLine } from './RecordLine';
 import StackedTick from './StackedTick';
 import { formatScoreInMillions, scorePrecision, timePrecision, useXTickCount, X_AXIS_HEIGHT, xLabelLines } from './xLabel';
 import type { XLabelKind } from './xLabel';
@@ -31,9 +32,11 @@ interface DifficultyHistogramProps {
   markers?: (ScoreMarker & { difficulty: DifficultyName })[];
   height?: number;
   overview?: boolean;
+  /** A looked-up record: a line points at the bar that contains it (none when no bar does). */
+  record?: { rank: number; score: number; difficulty: DifficultyName };
 }
 
-export default function DifficultyHistogram({ chartData, controls, markers, height, overview = false }: DifficultyHistogramProps) {
+export default function DifficultyHistogram({ chartData, controls, markers, height, overview = false, record }: DifficultyHistogramProps) {
   const { t: t_raidInfo } = useTranslation('raidInfo');
   const tickCount = useXTickCount();
   const [yScale, setYScale] = useState<YScale>('linear');
@@ -74,6 +77,9 @@ export default function DifficultyHistogram({ chartData, controls, markers, heig
       }),
     [markers, chartData],
   );
+
+  const recordIndex = record ? plotData.findIndex((d) => d.difficulty === record.difficulty && d.minScore <= record.score && record.score <= d.maxScore) : -1;
+  const recordKey = plotData[recordIndex]?.key;
 
   const getTickLines = (value: string): string[] => {
     const entry = pointByKey.get(value);
@@ -136,6 +142,7 @@ export default function DifficultyHistogram({ chartData, controls, markers, heig
             {dividerNames.map((key) => (
               <ReferenceLine key={key} x={key} stroke="#9ca3af" strokeOpacity={0.8} strokeDasharray="4 4" />
             ))}
+            {record && recordKey !== undefined && <RecordLine x={recordKey} rank={record.rank} labelLeft={recordIndex > plotData.length / 2} />}
           </BarChart>
         </ResponsiveContainer>
       </div>

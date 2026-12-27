@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { buildOutlookApDays, dateOf, endDateOf, outlookRefills, remainingEventDays, WEEK_START_DAY } from '~/features/inventory/logic/outlookAp';
+import { buildOutlookApDays, dateOf, endDateOf, outlookRefills, remainingEventDays, WEEK_START_DAY } from '~/utils/inventory/outlookAp';
 import {
   buildWeeks,
   campaignMultiplierByDate,
@@ -15,7 +15,7 @@ import {
   type LeftoverDest,
   type RelayFarm,
   type OutlookWeek,
-} from '~/features/inventory/logic/supplyOutlook';
+} from '~/utils/inventory/supplyOutlook';
 import { TACTICAL_RELAY_PATCH, TACTICAL_RELAY_STAGES } from '~/data/tacticalRelayDrops';
 import { autoIncomeResultOf } from '~/hooks/useAutoEventIncome';
 import { useExpectedIncomeWithAuto } from '~/hooks/useExpectedIncome';

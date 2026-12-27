@@ -25,7 +25,7 @@ export default function Devtoolsdetector() {
     if (hasLoggedBanner) return;
     hasLoggedBanner = true;
     console.log(`%c${ASCII_LOGO}`, 'color:#77e0ff; font-family: monospace; white-space: pre;');
-    console.log(`${t('devConsole.bugReportNotice', '')} ${issuesURL}`);
+    console.log(t('devConsole.bugReportNotice', { issuesURL }));
     console.log(t('devConsole.hostingNotice'));
     console.log(t('devConsole.analysisNotice'));
     console.log(t('devConsole.cdnUsageNotice'));

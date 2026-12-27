@@ -4,7 +4,7 @@ import { SheetIcon } from '~/components/common/SheetIcon';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ContentSelect } from '~/components/student/ContentSelect';
-import { contentRefFor } from '~/features/students/logic/contentItems';
+import { contentRefFor } from '~/utils/students/contentItems';
 import { localeLink } from '~/utils/localeLink';
 import { FaPlus, FaTrash } from 'react-icons/fa';
 import { StarRating } from '~/components/student/StarRating';

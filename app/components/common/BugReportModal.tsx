@@ -19,6 +19,12 @@ export default function BugReportModal({ onClose, issuesURL }: BugReportModalPro
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const data = useLoaderData<{ env?: { VITE_WEB3FORMS_ACCESS_KEY?: string } }>();
 
+  const feedbackTypes = [
+    { value: 'bug', label: t('bugReport.typeBug') },
+    { value: 'suggestion', label: t('bugReport.typeSuggestion') },
+    { value: 'translation', label: t('bugReport.typeTranslation') },
+  ];
+
   useEffect(() => {
     document.body.style.overflow = 'hidden';
     return () => {
@@ -37,7 +43,8 @@ export default function BugReportModal({ onClose, issuesURL }: BugReportModalPro
 
     const env: Record<string, string | undefined> = data?.env || import.meta.env;
     formData.append('access_key', env.VITE_WEB3FORMS_ACCESS_KEY || 'YOUR_ACCESS_KEY_HERE');
-    const typeLabel = formData.get('type') === 'bug' ? t('bugReport.typeBug') : t('bugReport.typeSuggestion');
+    const type = formData.get('type');
+    const typeLabel = feedbackTypes.find((option) => option.value === type)?.label ?? t('bugReport.title');
     const title = formData.get('title');
     formData.append('subject', `[Feedback] ${typeLabel} - ${typeof title === 'string' ? title : ''}`);
     formData.append('from_name', 'Web Feedback Form');
@@ -83,15 +90,13 @@ export default function BugReportModal({ onClose, issuesURL }: BugReportModalPro
             </div>
           ) : (
             <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
-              <div className="flex gap-4 mb-1">
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input type="radio" name="type" value="bug" defaultChecked className="text-blue-600 focus:ring-blue-500" />
-                  <span className="text-sm text-neutral-700 dark:text-neutral-300">{t('bugReport.typeBug')}</span>
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input type="radio" name="type" value="suggestion" className="text-blue-600 focus:ring-blue-500" />
-                  <span className="text-sm text-neutral-700 dark:text-neutral-300">{t('bugReport.typeSuggestion')}</span>
-                </label>
+              <div className="flex flex-wrap gap-x-4 gap-y-2 mb-1">
+                {feedbackTypes.map(({ value, label }) => (
+                  <label key={value} className="flex items-center gap-1.5 cursor-pointer">
+                    <input type="radio" name="type" value={value} defaultChecked={value === 'bug'} className="shrink-0 text-blue-600 focus:ring-blue-500" />
+                    <span className="text-sm text-neutral-700 dark:text-neutral-300">{label}</span>
+                  </label>
+                ))}
               </div>
               {/* Title input */}
               <div>

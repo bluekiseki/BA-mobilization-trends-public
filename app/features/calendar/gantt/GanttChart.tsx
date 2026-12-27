@@ -8,7 +8,7 @@ import type { Locale } from '~/utils/i18n/config';
 import { BASE_PIXELS_PER_HOUR, CAMPAIGN_COLORS } from './constants';
 import { MS_PER_HOUR } from '../../../utils/time';
 import { GanttTrack } from './GanttRenderers';
-import { placeBesidePointer } from '~/features/raid-stats/common/tooltipPlacement';
+import { placeBesidePointer } from '~/utils/tooltipPlacement';
 import type { GanttControllerReturn } from './useGanttController';
 import { IconButton } from '~/components/ui/IconButton';
 

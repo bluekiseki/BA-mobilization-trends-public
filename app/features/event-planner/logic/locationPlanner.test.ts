@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LocationConfig, LocationData } from '~/types/minigame/location';
-import { getLoadedEvent, loadEventsFromCdn } from './loadEventsFromCdn';
-import { calculateLocation, createLocationAutoConfig, getLocationMaxRuns, getLocationRows, getLocationSpendableCurrency, locationRowKey } from './locationPlanner';
+import { getLoadedEvent, loadEventsFromCdn } from '~/features/event-planner/logic/loadEventsFromCdn';
+import { calculateLocation, createLocationAutoConfig, getLocationMaxRuns, getLocationRows, getLocationSpendableCurrency, locationRowKey } from '~/utils/eventPlanner/locationPlanner';
 
 vi.hoisted(() => vi.stubEnv('VITE_USE_CDN', 'true'));
 

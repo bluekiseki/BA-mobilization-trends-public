@@ -29,7 +29,7 @@ pnpm test        # unit tests
 
 - **No `any` or `unknown`** unless unavoidable
 - Dark mode support is required for all UI
-- Use only data that can be confirmed or inferred in-game
+- MUST use only data that can be confirmed or inferred through normal gameplay
 
 ## Pull Requests
 

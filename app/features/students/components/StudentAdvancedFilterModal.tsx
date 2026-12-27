@@ -15,7 +15,7 @@ import { SkillFilterGroups } from '~/features/students/skillFilter/SkillFilterGr
 import { createSkillFilter, isSkillFilterActive, type SkillFilterState, type SkillOptionCounts } from '~/features/students/skillFilter/skillFilter';
 import { AFFECTION_BUCKETS, LEVEL_BUCKETS, type AffectionRangeKey, type LevelRangeKey } from './progressFilterBuckets';
 import { ATTACK_TYPES, DEFENSE_TYPES } from '~/features/students/logic/studentFilterFields';
-import { RECRUIT_TYPE_LABEL_KEYS, type RecruitType } from '~/features/students/logic/recruitType';
+import { RECRUIT_TYPE_LABEL_KEYS, type RecruitType } from '~/utils/students/recruitType';
 
 export interface StudentAdvancedFilters {
   goalsOnly: boolean;

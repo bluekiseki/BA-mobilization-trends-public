@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
-import { useScheduleDay } from '~/utils/displayTime';
+import { useScheduleDay } from '~/hooks/useDisplayTime';
 import { data, Link, type LoaderFunctionArgs, useLoaderData, useParams, useSearchParams } from 'react-router';
 import { localeLink } from '~/utils/localeLink';
 import { useTranslation } from 'react-i18next';

@@ -1,6 +1,6 @@
 // app/components/planner/common/ApFlowSankeyChart.tsx
 import { lazy, Suspense, useMemo } from 'react';
-import type { SankeyFlow } from '~/features/event-planner/logic/resourceApCost';
+import type { SankeyFlow } from '~/utils/eventPlanner/resourceApCost';
 import type { EventData, StudentData } from '~/types/plannerData';
 import type { Locale } from '~/utils/i18n/config';
 import { resolveLabel } from '../../../utils/locale';

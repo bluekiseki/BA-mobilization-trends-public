@@ -1,5 +1,5 @@
 import bossData from '~/data/bossdata.json';
-import { type Locale, type LocaleShortName } from './config';
+import { getLocaleShortName, type Locale, type LocaleShortName } from './config';
 import { buildGameLabelMap } from './gameLabels';
 
 type BossKey = keyof typeof bossData;
@@ -9,5 +9,5 @@ export const bossNames = buildGameLabelMap(bossKeys, (game, key) => game.boss[bo
 
 export function getBossLabel(key: string, locale: Locale | LocaleShortName): string | undefined {
   if (!Object.hasOwn(bossNames, key)) return undefined;
-  return bossNames[key as BossKey][locale === 'zh-Hant' ? 'zh_Hant' : locale];
+  return bossNames[key as BossKey][locale === 'zh_Hant' ? locale : getLocaleShortName(locale)];
 }

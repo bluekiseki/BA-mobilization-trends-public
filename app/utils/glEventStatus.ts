@@ -5,7 +5,7 @@ import { getlocaleMethond } from '~/utils/locale';
 import type { Locale } from '~/utils/i18n/config';
 import type { EventEntry, EventListData } from '~/types/eventList';
 import type { StatusEvent } from '~/types/eventStatus';
-import { getEventPickupStudentIds } from '~/features/home/eventPickups';
+import { getEventPickupStudentIds } from '~/utils/eventPickups';
 
 const eventListJson = eventListJsonRaw as unknown as EventListData;
 

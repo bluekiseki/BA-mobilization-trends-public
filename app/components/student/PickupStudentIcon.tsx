@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import Tooltip from 'rc-tooltip';
 import 'rc-tooltip/assets/bootstrap.css';
 import type { Locale } from '~/utils/i18n/config';
-import { useStudentLink } from '~/features/students/logic/useStudentLink';
+import { useStudentLink } from '~/hooks/useStudentLink';
 import StarIcon from '~/components/student/StarIcon';
 import { CombatStylePortrait } from '~/components/student/CombatStylePortrait';
 import { BULLET_COLORS } from '~/utils/gameColors';

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import birthdays from '~/data/birthdays.json';
 import { cdn } from '~/utils/cdn';
 import { gameDataFor, type Locale } from '~/utils/i18n/config';
-import { useStudentLink } from '~/features/students/logic/useStudentLink';
+import { useStudentLink } from '~/hooks/useStudentLink';
 import { loadBirthdayPortraits, updateBirthdayDates } from './birthdayStyles.js';
 import birthdayScript from './birthdayStyles.js?raw';
 

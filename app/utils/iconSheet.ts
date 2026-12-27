@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import type { CollectedLink } from '~/types/link';
 import { cdn } from './cdn';
 
@@ -147,11 +146,19 @@ export function loadReadableStudentSheet(): Promise<ReadableSheet> {
   return readableStudentSheet;
 }
 
+/** Inline style of one sheet cell; assignable to an element's `style`. */
+export interface SheetCellStyle {
+  backgroundImage: string;
+  backgroundSize: string;
+  backgroundPosition: string;
+  backgroundRepeat: 'no-repeat';
+}
+
 /**
  * Background style that shows one cell of a sheet, whatever the element size is.
  * Percent-based, so a `w-full h-full` box scales the icon without knowing its pixel size.
  */
-export function sheetCellStyle({ url, columns, rows, column, row }: { url: string; columns: number; rows: number; column: number; row: number }): CSSProperties {
+export function sheetCellStyle({ url, columns, rows, column, row }: { url: string; columns: number; rows: number; column: number; row: number }): SheetCellStyle {
   // A percentage position is relative to the sheet minus one cell; a sheet one cell wide has nowhere to move.
   const position = (index: number, count: number) => (count > 1 ? (index / (count - 1)) * 100 : 0);
   return {
@@ -163,7 +170,7 @@ export function sheetCellStyle({ url, columns, rows, column, row }: { url: strin
 }
 
 /** Background style of one icon of the sheet; null when the key is not on it. */
-export function iconSheetStyle(sheet: IconSheet, key: string | number): CSSProperties | null {
+export function iconSheetStyle(sheet: IconSheet, key: string | number): SheetCellStyle | null {
   const { cell, columns, size, items } = sheet.index;
   const pos = items[String(key)];
   if (!pos) return null;

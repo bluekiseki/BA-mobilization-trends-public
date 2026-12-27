@@ -28,7 +28,7 @@ import { StudentFilterBar } from '../StudentFilterBar';
 import { createStudentFilter, hasStudentFilter, matchesStudentFilter, type PartyMember, type StudentFilterState } from '../studentFilter';
 import { getCharacterStarValue, isTotalAssault } from '~/utils/raid/report';
 import type { Locale } from '~/utils/i18n/config';
-import { AddToPartyPlanButton } from '../../common/AddToPartyPlanButton';
+import { AddToPartyPlanButton } from '~/components/raidPlan/AddToPartyPlanButton';
 import { teamsFromReport } from '../../common/partyPlanTeams';
 import { Select } from '~/components/ui/Select';
 import { Button } from '~/components/ui/Button';

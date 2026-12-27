@@ -4,12 +4,12 @@ import { readFile } from 'node:fs/promises';
 import { describe, it, expect, vi } from 'vitest';
 import type { EventData, IconInfos } from '~/types/plannerData';
 import { DEFAULT_AUTO_INCOME_AP } from '~/store/planner/useAutoEventIncomeStore';
-import { buildAutoIncomeModel, computeAutoIncome, summarizeItemSources, type AutoIncomeApSettings, type AutoIncomeJob, type AutoIncomeSettings } from './eventAutoIncome';
-import { openLotteryBoxes } from './lotteryBoxes';
-import type { SimBundle } from '~/features/event-planner/sim/simDefs';
+import { buildAutoIncomeModel, computeAutoIncome, summarizeItemSources, type AutoIncomeApSettings, type AutoIncomeJob, type AutoIncomeSettings } from '~/utils/eventPlanner/eventAutoIncome';
+import { openLotteryBoxes } from '~/utils/eventPlanner/lotteryBoxes';
+import type { SimBundle } from '~/utils/eventPlanner/sim/simDefs';
 import { cdn } from '~/utils/cdn';
-import { fetchEventWithCatalog } from './fetchEventData';
-import { computeJointChart } from './jointChart';
+import { fetchEventWithCatalog } from '~/features/event-planner/logic/fetchEventData';
+import { computeJointChart } from '~/features/event-planner/logic/jointChart';
 
 vi.hoisted(() => vi.stubEnv('VITE_USE_CDN', 'true'));
 

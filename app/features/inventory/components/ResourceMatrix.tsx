@@ -1,6 +1,6 @@
 // app/components/planner/inventory/ResourceMatrix.tsx
 import { Fragment } from 'react';
-import type { ResourceEntry } from '~/features/inventory/logic/inventoryDashboard';
+import type { ResourceEntry } from '~/utils/inventory/inventoryDashboard';
 import type { MatrixConfig } from '~/features/inventory/logic/matrixConfig';
 import { ResourceEntryButton, type ResourceDisplayProps } from './ResourceEntryButton';
 import { useResourceIconSize } from './ResourceIconButton';

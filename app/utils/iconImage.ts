@@ -1,7 +1,6 @@
-import type { CSSProperties } from 'react';
 import type { IconData } from '~/types/plannerData';
 import { cdn } from '~/utils/cdn';
-import { sheetCellStyle } from '~/utils/iconSheet';
+import { sheetCellStyle, type SheetCellStyle } from '~/utils/iconSheet';
 import { splitItemKey } from '~/utils/itemType';
 
 /** Item icons packed by kind, served at ew/icon_sheets/index.json. A slot counts cells from the top left, row by row. */
@@ -29,7 +28,7 @@ export function buildSheetIconData({ cell, sheets }: ItemIconSheets): IconData {
 }
 
 /** The style that shows an icon of a sheet on an element of any size, or null when the value is a picture of its own. */
-export function sheetIconStyle(value: string): CSSProperties | null {
+export function sheetIconStyle(value: string): (SheetCellStyle & { aspectRatio: string }) | null {
   const split = value.indexOf('#');
   if (split < 0) return null;
   const [slot, columns, rows, width, height] = value

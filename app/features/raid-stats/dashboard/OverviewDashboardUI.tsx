@@ -27,6 +27,7 @@ const OverviewDashboardUI = ({ activeTab, raidInfos, fullData, server }: Overvie
   const currentRaidInfo = isGrandAssault ? raidInfos.find((r) => r.Type === activeTab) || raidInfos[0] : raidInfos[0];
 
   const [isCalculating, setIsCalculating] = useState(false);
+  const [markedRank, setMarkedRank] = useState<number>();
 
   const [scores, setScores] = useState<Int32Array>(() => new Int32Array());
 
@@ -79,22 +80,39 @@ const OverviewDashboardUI = ({ activeTab, raidInfos, fullData, server }: Overvie
       {isGrandAssault && activeTab === 'All' ? (
         <>
           <Card title={t('recordLookup')} className="space-y-4" height="h-20">
-            <RecordLookup scores={fullData.rank} raidInfo={raidInfos[0]} server={server} isTotalChart={true} />
+            <RecordLookup scores={fullData.rank} raidInfo={raidInfos[0]} server={server} isTotalChart={true} onRankChange={setMarkedRank} />
           </Card>
-          <GrandAssaultTotalScoreAnalysis key={`${server}/${id}`} fullData={fullData} raidInfos={raidInfos} tierCounter={fullData.tier_counter} boss={raidInfos[0].Boss} server={server} id={id} />
+          <GrandAssaultTotalScoreAnalysis
+            key={`${server}/${id}`}
+            fullData={fullData}
+            raidInfos={raidInfos}
+            tierCounter={fullData.tier_counter}
+            boss={raidInfos[0].Boss}
+            server={server}
+            id={id}
+            markedRank={markedRank}
+          />
         </>
       ) : (
         // RAID
         <>
           <Card title={t('recordLookup')} className="space-y-4" height="h-20">
-            <RecordLookup scores={scores} raidInfo={raidInfos[0]} server={server} isTotalChart={false} />
+            <RecordLookup scores={scores} raidInfo={raidInfos[0]} server={server} isTotalChart={false} onRankChange={setMarkedRank} />
           </Card>
           <Card title={t('donutChartTitle')} className="space-y-4">
-            <ConcentricDonutChart key={`${activeTab}-donut`} scores={scores} tierCounter={fullData.tier_counter} boss={currentRaidInfo.Boss} server={server} id={currentRaidInfo.Id} />
+            <ConcentricDonutChart
+              key={`${activeTab}-donut`}
+              markedRank={markedRank}
+              scores={scores}
+              tierCounter={fullData.tier_counter}
+              boss={currentRaidInfo.Boss}
+              server={server}
+              id={currentRaidInfo.Id}
+            />
           </Card>
 
           <Card title={t('histogramTitle')} defaultExpanded={true} className="space-y-4">
-            <RaidClearStatusGraph key={activeTab} scores={scores} tierCounter={fullData.tier_counter} boss={currentRaidInfo.Boss} server={server} id={currentRaidInfo.Id} />
+            <RaidClearStatusGraph key={activeTab} markedRank={markedRank} scores={scores} tierCounter={fullData.tier_counter} boss={currentRaidInfo.Boss} server={server} id={currentRaidInfo.Id} />
           </Card>
         </>
       )}

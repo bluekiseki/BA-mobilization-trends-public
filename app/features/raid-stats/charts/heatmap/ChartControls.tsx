@@ -5,18 +5,13 @@ import StudentSearchDropdown from '../../../../components/student/StudentSearchD
 import { StarRating } from '../../../../components/student/StarRating';
 import { useChartControlsStore } from '../chartControlsStore';
 import { useShallow } from 'zustand/react/shallow';
-import TooltipSlider from '~/components/ui/TooltipSlider';
-import 'rc-slider/assets/index.css';
-import { raidToStringDated, raidToStringTsx, useRaidDateSetting } from '../../../../components/raid/raidToString';
 
-import React from 'react';
 import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
-import type { Student } from '~/types/data';
+import type { GameServer, Student } from '~/types/data';
 import { useTranslation } from 'react-i18next';
 import { difficultyInfo } from '../../../../components/raid/Difficulty';
 import { getBossTypeOptions, type BossTypeSelect } from '../bossType';
 import { countRaidsByBossType, countRaidsByDifficulty } from '../raidFacetCounts';
-import { RaidPicker, type RaidPickerOption } from '../ranking/RaidPicker';
 import { CheckboxSelect, type CheckboxSelectOption } from '~/components/ui/CheckboxSelect';
 import type { Locale } from '~/utils/i18n/config';
 import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
@@ -27,10 +22,15 @@ import type { UsageRankSelection } from '~/utils/studentUsageAssets';
 import { Select } from '~/components/ui/Select';
 import { Button } from '~/components/ui/Button';
 import { ToggleButton } from '~/components/ui/ToggleButton';
+import { Switch } from '~/components/ui/Switch';
+import { LatestOnlyBasis } from '../LatestOnlyBasis';
+import { groupSameBossTerrain } from '../raidKind';
+import { RaidRangeSection } from '../RaidRangeSection';
 
 const RANK_PRESETS = [100, 1000, 5000, 10000];
 
 interface ChartControlsProps {
+  server: GameServer;
   students: Record<number, Student>;
   // Hide the student picker and profile card when the host page already fixes the student
   hideStudentPicker?: boolean;
@@ -47,39 +47,12 @@ function snapRangeToData([start, end]: [number, number], seasons: readonly numbe
   return [Math.min(start, nearest), Math.max(end, nearest)];
 }
 
-const SliderComponent = ({
-  fullXRange,
-  labelMap,
-  xRange,
-  onCommit,
-}: {
-  fullXRange: [number, number];
-  labelMap: Record<number, React.ReactNode>;
-  xRange: [number, number];
-  onCommit: (range: [number, number]) => void;
-}) => (
-  // Commit on release so a range without records can be snapped before it is applied
-  <TooltipSlider
-    range
-    showAllTipsWhileDragging
-    min={fullXRange[0]}
-    max={fullXRange[1]}
-    step={1}
-    labelMap={labelMap}
-    defaultValue={xRange}
-    tipProps={{ overlayInnerStyle: { minHeight: 'auto' } }}
-    onChangeComplete={(value) => {
-      if (Array.isArray(value)) onCommit([value[0], value[1]]);
-    }}
-  />
-);
-
-const ChartControls = ({ students, hideStudentPicker = false, rankFilter }: ChartControlsProps) => {
-  const gmt9 = useRaidDateSetting();
+const ChartControls = ({ server, students, hideStudentPicker = false, rankFilter }: ChartControlsProps) => {
   const { t, i18n } = useTranslation('charts', {
     keyPrefix: 'heatmap.control',
   });
   const { t: t_ui } = useTranslation('ui');
+  const { t: t_ranking } = useTranslation('charts', { keyPrefix: 'ranking.control' });
   const { t: t_g } = useTranslation('game');
   const { t: t_raids } = useTranslation('raidInfo');
   const locale = i18n.language as Locale;
@@ -114,6 +87,8 @@ const ChartControls = ({ students, hideStudentPicker = false, rankFilter }: Char
     raidInfo,
     combatStyleViewMode,
     setCombatStyleViewMode,
+    latestOnly,
+    setLatestOnly,
   } = useChartControlsStore(
     useShallow((state) => ({
       selectedStudentId: state.selectedStudentId,
@@ -142,6 +117,8 @@ const ChartControls = ({ students, hideStudentPicker = false, rankFilter }: Char
       raidInfo: state.raidInfo,
       combatStyleViewMode: state.combatStyleViewMode,
       setCombatStyleViewMode: state.setCombatStyleViewMode,
+      latestOnly: state.latestOnly,
+      setLatestOnly: state.setLatestOnly,
     })),
   );
 
@@ -157,45 +134,24 @@ const ChartControls = ({ students, hideStudentPicker = false, rankFilter }: Char
   const bossTypeOptions = useMemo(() => getBossTypeOptions(locale).map((option) => ({ ...option, count: bossTypeCounts.get(option.value) ?? 0 })), [locale, bossTypeCounts]);
 
   const [tempRankWidth, setTempRankWidth] = useState<number>(rankwidth);
-  // The slider is uncontrolled (defaultValue), so remount it when the range is set from a picker
-  const [sliderKey, setSliderKey] = useState(0);
   const xLabels = getFilteredRaidInfoByDifficulty();
   const formRosterIds = selectedStudentId && isCombatStyleMerged(selectedStudentId) ? getCombatStyleGroupRosterIds(selectedStudentId) : [];
 
-  const labelMap: Record<number, React.ReactNode> = xLabels.reduce<Record<number, React.ReactNode>>((map, raid, index) => {
-    map[index] = raidToStringDated(raid, locale, gmt9);
-    return map;
-  }, {});
-
-  // Only seasons with records can bound the range, so the picked range is never empty
-  const seasonSet = new Set(seasonsWithData);
-  const pickerOptions: RaidPickerOption[] = xLabels.flatMap((raid, index) =>
-    seasonsWithData.length > 0 && !seasonSet.has(index)
-      ? []
-      : [
-          {
-            index,
-            text: `${raid.Id} ${raidToStringDated(raid, locale, gmt9)}`,
-            label: (
-              <>
-                <span className="font-bold text-blue-600 dark:text-blue-400">{raid.Id}</span> {raidToStringDated(raid, locale, gmt9)}
-              </>
-            ),
-          },
-        ],
-  );
   // Mirror the processor: a range without records (e.g. kept from another student) shows every season
   const rangeHasData = seasonsWithData.length === 0 || seasonsWithData.some((x) => x >= xRange[0] && x <= xRange[1]);
   const shownRange: [number, number] = rangeHasData ? xRange : fullXRange;
   const rangeStart = Math.max(fullXRange[0], shownRange[0]);
   const rangeEnd = Math.min(fullXRange[1], shownRange[1]);
-  // Keep the range ordered by moving the opposite handle when the handles would cross
-  const pickRange = (start: number, end: number) => {
-    setXRange([start, end]);
-    setSliderKey((key) => key + 1);
+  // Only seasons with records can bound the range, so the picked range is never empty
+  const selectable = seasonsWithData.length > 0 ? seasonsWithData : xLabels.map((_, position) => position);
+  // Covering every season stores the open-ended default, which also holds for the next student
+  const selectRange = (start: number, end: number) => {
+    const coversAll = start <= (selectable[0] ?? 0) && end >= (selectable.at(-1) ?? 0);
+    setXRange(coversAll ? [0, 999] : snapRangeToData([start, end], seasonsWithData));
   };
-  const pickStart = (next: number) => pickRange(next, Math.max(next, rangeEnd));
-  const pickEnd = (next: number) => pickRange(Math.min(next, rangeStart), next);
+
+  // Every season in range, as the processor counts them
+  const rangePositions = xLabels.flatMap((_, position) => (position >= rangeStart && position <= rangeEnd ? [position] : []));
 
   const handleSelectAllZValues = () => {
     setSelectedZValues(Array.from(availableZValueCounter.keys()));
@@ -378,6 +334,13 @@ const ChartControls = ({ students, hideStudentPicker = false, rankFilter }: Char
                 className="w-32"
               />
             </div>
+            <div className="flex justify-between items-center gap-2">
+              <div className="flex flex-wrap items-center gap-x-1">
+                <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{t_ranking('latest_only')}</span>
+                {latestOnly && <LatestOnlyBasis raidInfo={xLabels} groups={groupSameBossTerrain(xLabels, rangePositions)} />}
+              </div>
+              <Switch checked={latestOnly} onChange={setLatestOnly} aria-label={t_ranking('latest_only')} />
+            </div>
           </div>
         </div>
 
@@ -426,39 +389,7 @@ const ChartControls = ({ students, hideStudentPicker = false, rankFilter }: Char
         </div>
 
         <div>
-          <h3 className="text-sm font-semibold text-neutral-700 dark:text-neutral-200 mb-2">{t('raidRange.title')}</h3>
-          <div className="w-full text-center text-sm text-neutral-700 dark:text-neutral-400 mb-2 transition-colors duration-300 flex flex-col sm:flex-row justify-center">
-            <RaidPicker options={pickerOptions} value={rangeStart} otherValue={rangeEnd} onSelect={pickStart} align="left" ariaLabel={t_ui('start')}>
-              {(chevron) => (
-                <span>
-                  <span className="font-semibold text-blue-600 dark:text-blue-400 transition-colors duration-300">{xLabels[rangeStart]?.Id}</span>
-                  {chevron}
-                  <span className="text-xs text-neutral-500 dark:text-neutral-400 ml-1 transition-colors duration-300">{raidToStringTsx(xLabels[rangeStart], locale, true, false, gmt9)}</span>
-                </span>
-              )}
-            </RaidPicker>
-            <span className="mx-2 font-medium">—</span>
-            <RaidPicker options={pickerOptions} value={rangeEnd} otherValue={rangeStart} onSelect={pickEnd} align="right" ariaLabel={t_ui('end')}>
-              {(chevron) => (
-                <span>
-                  <span className="font-semibold text-blue-600 dark:text-blue-400 transition-colors duration-300">{xLabels[rangeEnd]?.Id}</span>
-                  {chevron}
-                  <span className="text-xs text-neutral-500 dark:text-neutral-400 ml-1 transition-colors duration-300">{raidToStringTsx(xLabels[rangeEnd], locale, true, false, gmt9)}</span>
-                </span>
-              )}
-            </RaidPicker>
-          </div>
-          <SliderComponent
-            key={`${sliderKey}-${rangeHasData}`}
-            fullXRange={fullXRange}
-            labelMap={labelMap}
-            xRange={shownRange}
-            onCommit={(range) => {
-              const snapped = snapRangeToData(range, seasonsWithData);
-              if (snapped[0] !== range[0] || snapped[1] !== range[1]) setSliderKey((key) => key + 1);
-              setXRange(snapped);
-            }}
-          />
+          <RaidRangeSection server={server} raids={xLabels} range={[rangeStart, rangeEnd]} bounds={fullXRange} selectable={selectable} onSelect={selectRange} />
           <hr className="border-neutral-300 dark:border-neutral-700 my-3 transition-colors duration-300" />
         </div>
       </div>

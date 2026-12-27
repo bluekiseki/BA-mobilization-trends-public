@@ -4,7 +4,7 @@ import { ItemIcon } from '../../../components/item/Icon';
 import { useTranslation } from 'react-i18next';
 import { HiArrowNarrowUp } from 'react-icons/hi';
 import type { EventData, IconData, TransactionEntry, StudentData } from '~/types/plannerData';
-import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
+import { getItemSortPriority } from '~/utils/eventPlanner/itemSort';
 import { FUNGIBLE_POOLS, compactSubPool } from '~/utils/groupMaterialNeeds';
 import type { TFunction } from 'i18next';
 import { SegmentedToggle } from '~/components/ui/SegmentedToggle';

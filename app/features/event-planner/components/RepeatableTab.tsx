@@ -12,7 +12,7 @@ import { ItemIcon } from '../../../components/item/Icon';
 import type { StagePrio } from '~/types/eventPlan';
 import type { JSX } from 'react';
 import type { WithNonNullable } from '~/utils/WithNonNullable';
-import { applyRepeatableEventBonus } from '~/features/event-planner/logic/eventBonus';
+import { applyRepeatableEventBonus } from '~/utils/eventPlanner/eventBonus';
 import { Button, buttonClass } from '~/components/ui/Button';
 import { ToggleButton } from '~/components/ui/ToggleButton';
 

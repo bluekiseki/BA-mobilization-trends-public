@@ -8,7 +8,8 @@ import type { GameServer, RaidInfo } from '~/types/data';
 import { calculateScoreFromTime, calculateTimeFromScore } from '~/utils/calculateTimeFromScore';
 import { DIFFICULTY_COLORS } from '~/data/raidInfo';
 import { calculateTimeExpression } from '~/utils/calculateTimeExpression';
-import { FiSearch } from 'react-icons/fi';
+import { FiSearch, FiX } from 'react-icons/fi';
+import { IconButton } from '~/components/ui/IconButton';
 import type { TFunction } from 'i18next';
 
 interface RecordLookupProps {
@@ -16,6 +17,8 @@ interface RecordLookupProps {
   raidInfo: RaidInfo;
   server: GameServer;
   isTotalChart: boolean;
+  /** Reports the rank the current input points at, so the charts below can mark it. */
+  onRankChange: (rank: number | undefined) => void;
 }
 type SearchResultType = 'theoretical' | 'closest' | 'totalSum' | 'exactRank' | 'scoreConversion';
 
@@ -288,8 +291,10 @@ const useRecordSearch = (props: UseRecordSearchProps): SearchResult[] => {
   }, [searchTerm, scores, activeFilters, availableDifficultyOrder, isTotalChart, raidInfo, server, t]);
 };
 
-export const RecordLookup: React.FC<RecordLookupProps> = React.memo(({ scores, raidInfo, server, isTotalChart }) => {
+export const RecordLookup: React.FC<RecordLookupProps> = React.memo(({ scores, raidInfo, server, isTotalChart, onRankChange }) => {
   const { t } = useTranslation('dashboard');
+  const { t: t_ui } = useTranslation('ui');
+  const inputRef = useRef<HTMLInputElement>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilters, setActiveFilters] = useState<Set<string>>(new Set());
   const [isDropdownVisible, setIsDropdownVisible] = useState(false);
@@ -325,6 +330,10 @@ export const RecordLookup: React.FC<RecordLookupProps> = React.memo(({ scores, r
     server,
     t,
   });
+
+  // The first result with a rank is the exact rank, or else the record nearest to the entered score or time.
+  const markedRank = searchResults.find((result) => result.rank !== undefined)?.rank;
+  useEffect(() => onRankChange(markedRank), [markedRank, onRankChange]);
 
   const toggleFilter = (diff: string) => {
     setActiveFilters((prev) => {
@@ -362,11 +371,26 @@ export const RecordLookup: React.FC<RecordLookupProps> = React.memo(({ scores, r
             ))}
 
           <div className="relative grow flex items-center min-w-37.5">
-            <div className="absolute right-1 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-500 pointer-events-none">
-              <FiSearch size={18} />
-            </div>
+            {searchTerm ? (
+              <IconButton
+                label={t_ui('reset')}
+                size="xs"
+                className="absolute right-0 top-1/2 -translate-y-1/2"
+                onClick={() => {
+                  setSearchTerm('');
+                  inputRef.current?.focus();
+                }}
+              >
+                <FiX size={18} />
+              </IconButton>
+            ) : (
+              <div className="absolute right-1 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-500 pointer-events-none">
+                <FiSearch size={18} />
+              </div>
+            )}
 
             <input
+              ref={inputRef}
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { useScheduleDay } from '~/utils/displayTime';
+import { useScheduleDay } from '~/hooks/useDisplayTime';
 import { data, useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import { Trans, useTranslation } from 'react-i18next';
 import 'rc-tooltip/assets/bootstrap.css';

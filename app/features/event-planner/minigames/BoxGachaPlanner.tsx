@@ -9,7 +9,7 @@ import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { useTranslation } from 'react-i18next';
 import type { WithNonNullable } from '~/utils/WithNonNullable';
 import { maxEndRound } from '../logic/maxEndRound';
-import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
+import { getItemSortPriority } from '~/utils/eventPlanner/itemSort';
 import { PlanSettingsBox } from '~/features/event-planner/components/PlanSettingsBox';
 
 /** Sort reward entries by item priority, then by amount (descending) within the same priority. */

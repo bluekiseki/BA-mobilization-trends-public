@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { useScheduleMonthDay } from '~/utils/displayTime';
+import { useScheduleMonthDay } from '~/hooks/useDisplayTime';
 import { Link } from 'react-router';
-import type { ItemSourceKind } from '~/features/event-planner/logic/eventAutoIncome';
-import { renderSourceLabel } from '~/features/event-planner/logic/sourceLabel';
+import type { ItemSourceKind } from '~/utils/eventPlanner/eventAutoIncome';
+import { renderSourceLabel } from '~/components/item/sourceLabel';
 import type { EventItemSources } from '~/hooks/useAutoEventIncome';
 import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
 import { localeLink } from '~/utils/localeLink';

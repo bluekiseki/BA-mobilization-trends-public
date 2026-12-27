@@ -11,7 +11,7 @@ import type { AppHandle } from '~/types/link';
 import { GAMESERVER_LIST, type GameServer } from '~/types/data';
 import { cdn } from '~/utils/cdn';
 import { gameDataFor, type Locale } from '~/utils/i18n/config';
-import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
+import { DEPLOY_BOUND_CACHE_CONTROL } from '~/utils/cacheControl';
 import { localeLink } from '~/utils/localeLink';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
 
@@ -82,7 +82,7 @@ export const handle: AppHandle = {
 export function headers({}: Route.HeadersArgs) {
   if (process.env.NODE_ENV === 'production')
     return {
-      'Cache-Control': CACHE_CONTROL_CONFIG,
+      'Cache-Control': DEPLOY_BOUND_CACHE_CONTROL,
     };
 }
 

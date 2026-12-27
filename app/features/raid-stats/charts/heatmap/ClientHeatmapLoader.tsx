@@ -88,7 +88,7 @@ const ClientHeatmapLoader = ({ server }: { server: GameServer }) => {
       <div className="mb-2 flex justify-end">
         <Open3dButton ready={heatmapReady} />
       </div>
-      <ChartControls students={students} />
+      <ChartControls server={server} students={students} />
       <ChartDataContainer server={server} />
       {server == 'jp' && selectedStudentId && (
         <div className="mt-4 border border-neutral-200 dark:border-neutral-700 rounded-sm">

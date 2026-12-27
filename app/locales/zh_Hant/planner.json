@@ -797,7 +797,7 @@
       "colGifts": "可獲得禮物",
       "colExp": "單次製造EXP",
       "tierBest": "最佳選擇平均",
-      "help": "以所選學生為準，製造此節點一次的期望羈絆EXP（開啟「轉換為喜好禮物」時含轉換價值）。",
+      "help": "製造此節點一次的期望羈絆EXP（開啟「轉換為喜好禮物」時含轉換價值）。",
       "spawnHelp": "每次製造提供的 5 個節點中，此節點出現的機率。",
       "randomPoolNormal": "從 {{count}} 種一般禮物中隨機",
       "randomPoolNormalWithAmount": "從 {{count}} 種一般禮物中隨機 {{amount}}",
@@ -808,6 +808,13 @@
       "amountRange": "{{min}}~{{max}} 個",
       "amountSingle": "{{min}} 個",
       "amountRangeText": "{{min}}~{{max}}",
+      "cumulative": "累積",
+      "craft": "製造",
+      "tierOption": "第 {{tier}} 階段",
+      "scopeSelf": "僅此學生",
+      "scopeOutfits": "包含其他服裝",
+      "scopeGoals": "所有設有目標的學生",
+      "sharedHelp": "禮物以贈送給獲得經驗值最多的學生來計算。",
       "empty": "沒有這名學生偏好的製造禮物"
     },
     "rules": {

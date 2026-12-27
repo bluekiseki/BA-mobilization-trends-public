@@ -84,7 +84,7 @@ export interface PipelineOptions {
   explainKeys?: string[];
   /** Diagnostics: called for every cell after matching with a scorer for any candidate at a pose (icon scale multiplier and extra offset from the used shift). */
   probe?: (
-    cell: import('./types.ts').CellInput,
+    cell: CellInput,
     list: import('../iconMatcher.ts').Ref[],
     shift: { dx: number; dy: number },
     scoreAt: (ref: import('../iconMatcher.ts').Ref, scale: number, dx: number, dy: number) => number,

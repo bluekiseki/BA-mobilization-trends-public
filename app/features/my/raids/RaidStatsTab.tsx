@@ -15,8 +15,8 @@ import type { RaidTrophy } from '~/types/resourcePlan';
 import { useIsDarkState } from '~/store/isDarkState';
 import type { Locale } from '~/utils/i18n/config';
 import { getLocaleShortName } from '~/utils/i18n/config';
-import { formatJfdCoinReward } from '~/features/my/raids/jfdScore';
-import type { RaidOption } from './RaidHistoryTable';
+import { formatJfdCoinReward } from '~/utils/raid/jfdScore';
+import type { RaidOption } from '~/components/raidPlan/RaidHistoryTable';
 import { getEntryTeams, RaidClearOverview, TROPHY_COLOR } from './RaidClearOverview';
 import { armorColors } from '~/components/raid/raidArmor';
 

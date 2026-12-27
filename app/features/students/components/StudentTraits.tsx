@@ -4,7 +4,7 @@ import { type_translation, typecolor } from '~/components/raid/raidToString';
 import { TerrainIconGameStyle, type Terrain } from '~/components/raid/teran';
 import { BULLET_COLORS, SQUAD_TYPE_COLORS } from '~/utils/gameColors';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
-import type { PublicStudent } from '../data/publicStudent';
+import type { PublicStudent } from '~/utils/students/publicStudent';
 
 // Terrain aptitude grades indexed by the data value (0 = D .. 5 = SS)
 export const GRADES = ['D', 'C', 'B', 'A', 'S', 'SS'];

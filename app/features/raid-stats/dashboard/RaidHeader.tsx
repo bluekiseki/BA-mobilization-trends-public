@@ -1,6 +1,6 @@
 // app/components/dashboard/RaidHeader.tsx
 
-import { useScheduleDay } from '~/utils/displayTime';
+import { useScheduleDay } from '~/hooks/useDisplayTime';
 import { useTranslation } from 'react-i18next';
 import type { GameServer, RaidInfo } from '~/types/data';
 import type { ReportEntry } from '../../../types/raidReport';

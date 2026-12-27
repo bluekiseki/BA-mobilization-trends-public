@@ -1,8 +1,6 @@
 //'use client';
 
-import { useScheduleDay } from '~/utils/displayTime';
 import { lazy, Suspense, useState, useMemo, useEffect, useRef } from 'react';
-import 'rc-slider/assets/index.css';
 import type { GameServer, RaidInfo } from '~/types/data';
 import { GAMESERVER_LIST } from '~/types/data';
 import { difficultyInfo } from '~/components/raid/Difficulty';
@@ -10,31 +8,29 @@ import { countRaidsByBossType, countRaidsByDifficulty, countRaidsByKind } from '
 import { CheckboxSelect, type CheckboxSelectOption } from '~/components/ui/CheckboxSelect';
 import { useTranslation } from 'react-i18next';
 import { FiChevronDown, FiChevronUp } from 'react-icons/fi';
-import { getTerrainLabel } from '~/components/raid/teran';
 import { InfoTip } from '~/components/ui/InfoTip';
 import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
-import TooltipSlider from '~/components/ui/TooltipSlider';
-import { raidToStringDated, raidToStringTsx, type_translation_sorted, typecolor, useRaidDateSetting } from '~/components/raid/raidToString';
 import { useDataCache } from '~/hooks/cache';
 import type { Route } from './+types/ranking';
 import { useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import type { AppHandle } from '~/types/link';
-import { getLocaleShortName, gameDataFor, type Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { createLinkHreflang, createMetaDescriptor } from '~/components/shell/head';
 
 import { latestOnlyRaids, processRankingData, type ProcessRankingInput } from '~/features/raid-stats/charts/ranking/processRankingData';
-import { RaidPicker, type RaidPickerOption } from '~/features/raid-stats/charts/ranking/RaidPicker';
+import { LatestOnlyBasis } from '~/features/raid-stats/charts/LatestOnlyBasis';
+import { RaidRangeSection } from '~/features/raid-stats/charts/RaidRangeSection';
 import { matchesRaidKind, type RaidKindSelect } from '~/features/raid-stats/charts/raidKind';
-import { BOSS_TYPES, getRaidArmorTypes, getBossTypeOptions, matchesBossType, type BossType, type BossTypeSelect } from '~/features/raid-stats/charts/bossType';
-import { RankingChart } from '~/features/raid-stats/charts/ranking/chart';
+import { getBossTypeOptions, matchesBossType, type BossTypeSelect } from '~/features/raid-stats/charts/bossType';
+import { RankingChart } from '~/routes/charts/RankingChart';
 import { useView3d } from '~/features/raid-stats/charts/view3d';
 import { ClientOnly } from '~/components/common/ClientOnly';
 import { PlayIcon, StopIcon } from '~/components/common/SvgIcons';
 import { PageHeader } from '~/components/ui/PageHeader';
 import { getInstance } from '~/middleware/i18next';
 import { cdn } from '~/utils/cdn';
-import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
-import { getCurrentGlobalraid } from '~/data/globalRaidDates';
+import { DEPLOY_BOUND_CACHE_CONTROL } from '~/utils/cacheControl';
+import { globalFutureRaidIndex } from '~/features/raid-stats/charts/globalFutureRaidIndex';
 import { type RecruitTypeFilter, type RankStudent, type TacticRoleFilter, type RawRatingData } from '~/features/raid-stats/charts/ranking/types';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
 import { alignCappedRanking, RANKING_LIMITS, type CappedRankingData, type RankingLimit } from '~/features/raid-stats/charts/ranking/rankLimits';
@@ -108,13 +104,11 @@ export const handle: AppHandle = {
 export function headers({}: Route.HeadersArgs) {
   if (process.env.NODE_ENV === 'production')
     return {
-      'Cache-Control': CACHE_CONTROL_CONFIG,
+      'Cache-Control': DEPLOY_BOUND_CACHE_CONTROL,
     };
 }
 
 export default function RankingChartPage() {
-  const day = useScheduleDay();
-  const gmt9 = useRaidDateSetting();
   const [isRelativeMode, setIsRelativeMode] = useState<boolean>(false);
   const [rawRatingData, setRawRatingData] = useState<RawRatingData>({});
   const [studentMap, setStudentMap] = useState<Record<number, RankStudent>>({});
@@ -130,12 +124,6 @@ export default function RankingChartPage() {
   const [allStudents, setAllStudents] = useState<Record<string, RankStudent>>({});
   const [raidInfo, setraidInfo] = useState<RaidInfo[]>([]);
 
-  const glFutureIndex = useMemo(() => {
-    const r = getCurrentGlobalraid()[0];
-    // console.log('r', r);
-    const s = r.startsWith('R') ? Number(r.substring(1)) * 4 - 211 : Number(r.substring(1)) * 4 + 10;
-    return s;
-  }, []);
   const [selectedRaidIds, setSelectedRaidIds] = useState<number[]>([0, 134]);
   const [selectedDifficulties, setSelectedDifficulties] = useState<Set<string>>(new Set(['All']));
   const [selectedBossTypes, setSelectedBossTypes] = useState<Set<BossTypeSelect>>(new Set(['All']));
@@ -143,7 +131,6 @@ export default function RankingChartPage() {
   const [weightGrandAssault, setWeightGrandAssault] = useState(false);
   const [latestOnly, setLatestOnly] = useState(false);
   const [studentReview, setStudentReview] = useState(false);
-  const [showLatestTable, setShowLatestTable] = useState(false);
   const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const currentLocale = useTranslation().i18n.language as Locale;
@@ -210,7 +197,7 @@ export default function RankingChartPage() {
         setStudentMap(nameMap);
         setRawRatingData(ratings);
         setraidInfo(raids);
-        setSelectedRaidIds([locale == 'ja' || server == 'kr' ? 0 : glFutureIndex, raids.length - 1]);
+        setSelectedRaidIds([globalFutureRaidIndex(server, locale) ?? 0, raids.length - 1]);
       } catch (error) {
         console.error('Error fetching data:', error);
       } finally {
@@ -218,7 +205,7 @@ export default function RankingChartPage() {
       }
     };
     void fetchDataAndStudents();
-  }, [fetchData, fetchStudents, fetchRaids, currentLocale, server, locale, glFutureIndex]);
+  }, [fetchData, fetchStudents, fetchRaids, currentLocale, server, locale]);
 
   useEffect(() => {
     if (!cappedPath) return;
@@ -342,26 +329,6 @@ export default function RankingChartPage() {
     [latestOnly, raidInfo, selectedRaidIds, difficultiesToShow, selectedBossTypes, selectedRaidKind],
   );
 
-  // One row per boss and terrain, one column per armor type; a cell holds the season that counts and the earlier ones it replaced
-  const latestRows = useMemo(() => {
-    if (!latestBasis) return [];
-    const rows = new Map<string, { boss: string; locations: string[]; cells: Map<BossType, { kept: RaidInfo; dropped: RaidInfo[] }[]> }>();
-    for (const { indexes } of latestBasis.groups) {
-      const keptRaid = raidInfo[indexes[indexes.length - 1]];
-      const locations = Array.isArray(keptRaid.Location) ? keptRaid.Location : [keptRaid.Location];
-      const boss = keptRaid.Boss;
-      const key = `${boss}|${[...locations].sort().join(',')}`;
-      const row = rows.get(key) ?? { boss, locations, cells: new Map<BossType, { kept: RaidInfo; dropped: RaidInfo[] }[]>() };
-      rows.set(key, row);
-      for (const type of getRaidArmorTypes(keptRaid)) {
-        row.cells.set(type, [...(row.cells.get(type) ?? []), { kept: keptRaid, dropped: indexes.slice(0, -1).map((index) => raidInfo[index]) }]);
-      }
-    }
-    // Sorted by boss name, then terrain
-    const terrainOf = (locations: string[]) => locations.map((location) => getTerrainLabel(location, locale)).join(' / ');
-    return [...rows.values()].sort((a, b) => a.boss.localeCompare(b.boss, locale.replace('_', '-')) || terrainOf(a.locations).localeCompare(terrainOf(b.locations), locale.replace('_', '-')));
-  }, [latestBasis, raidInfo, locale]);
-
   const toFilteredRaidId = (origID: number) => {
     for (let i = 0; i < filteredRaidInfoByDifficulty.length; i++) {
       const raid = filteredRaidInfoByDifficulty[i];
@@ -370,29 +337,13 @@ export default function RankingChartPage() {
     return filteredRaidInfoByDifficulty.length - 1;
   };
 
-  const labelMap: Record<number, React.ReactNode> = filteredRaidInfoByDifficulty.reduce<Record<number, React.ReactNode>>((map, raid) => {
-    map[raid.index] = raidToStringDated(raid, locale, gmt9);
-    return map;
-  }, {});
-
-  const pickerOptions: RaidPickerOption[] = filteredRaidInfoByDifficulty.map((raid) => ({
-    index: raid.index,
-    text: `${raid.Id} ${raidToStringDated(raid, locale, gmt9)}`,
-    label: (
-      <>
-        <span className="font-bold text-blue-600 dark:text-blue-400">{raid.Id}</span> {raidToStringDated(raid, locale, gmt9)}
-      </>
-    ),
-  }));
-
-  // Keep the range ordered by moving the opposite handle when the handles would cross
-  const pickStart = (next: number) => setSelectedRaidIds([next, Math.max(next, selectedRaidIds[1])]);
-  const pickEnd = (next: number) => setSelectedRaidIds([Math.min(next, selectedRaidIds[0]), next]);
-
-  const markMap: Record<number, React.ReactNode> = filteredRaidInfoByDifficulty.reduce<Record<number, React.ReactNode>>((map, raid) => {
-    map[raid.index] = ' ';
-    return map;
-  }, {});
+  // The end takes the last season up to its id, so it never shows a season beyond the counted range
+  const startPosition = Math.max(0, toFilteredRaidId(selectedRaidIds[0]));
+  const endPosition = Math.max(
+    startPosition,
+    filteredRaidInfoByDifficulty.findLastIndex((raid) => raid.index <= selectedRaidIds[1]),
+  );
+  const selectRange = (start: number, end: number) => setSelectedRaidIds([filteredRaidInfoByDifficulty[start].index, filteredRaidInfoByDifficulty[end].index]);
 
   // animation
   useEffect(() => {
@@ -628,58 +579,7 @@ export default function RankingChartPage() {
                   {t('control.student_review')}
                 </label>
               </div>
-              {latestBasis && (
-                <div className="w-full space-y-1 text-xs text-neutral-600 dark:text-neutral-400">
-                  <button
-                    type="button"
-                    onClick={() => setShowLatestTable((open) => !open)}
-                    aria-expanded={showLatestTable}
-                    className="flex items-center gap-1 font-medium text-neutral-700 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white"
-                  >
-                    {t('control.latest_only_basis', { kept: latestBasis.kept.length, dropped: latestBasis.dropped.length })}
-                    {showLatestTable ? <FiChevronUp aria-hidden="true" /> : <FiChevronDown aria-hidden="true" />}
-                  </button>
-                  {showLatestTable && (
-                    <div className="overflow-x-auto rounded-md border border-neutral-200 dark:border-neutral-700">
-                      <table className="w-full min-w-max border-collapse text-left">
-                        <thead className="bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
-                          <tr>
-                            <th className="px-2 py-1 font-medium">{t('control.latest_only_table.boss')}</th>
-                            <th className="px-2 py-1 font-medium">{t('control.latest_only_table.terrain')}</th>
-                            {BOSS_TYPES.map((type) => (
-                              <th key={type} className="px-2 py-1 font-medium" style={{ color: typecolor[type] }}>
-                                {type_translation_sorted[type][getLocaleShortName(locale)]}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {latestRows.map((row) => (
-                            <tr key={`${row.boss}|${row.locations.join(',')}`} className="border-t border-neutral-200 dark:border-neutral-700">
-                              <td className="px-2 py-1 text-neutral-800 dark:text-neutral-200">{row.boss}</td>
-                              <td className="px-2 py-1 whitespace-nowrap">{row.locations.map((location) => getTerrainLabel(location, locale)).join(' / ')}</td>
-                              {BOSS_TYPES.map((type) => (
-                                <td key={type} className="px-2 py-1 whitespace-nowrap align-top">
-                                  {row.cells.get(type)?.map(({ kept, dropped }) => (
-                                    <div key={kept.Id}>
-                                      <span className="font-bold text-blue-600 dark:text-blue-400">{kept.Id}</span> {day(kept.Date)}
-                                      {dropped.length > 0 && (
-                                        <span className="ml-1 text-neutral-400 line-through dark:text-neutral-500" title={t('control.latest_only_table.dropped')}>
-                                          {dropped.map((raid) => raid.Id).join(', ')}
-                                        </span>
-                                      )}
-                                    </div>
-                                  )) ?? <span className="text-neutral-300 dark:text-neutral-600">-</span>}
-                                </td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-              )}
+              {latestBasis && <LatestOnlyBasis raidInfo={raidInfo} groups={latestBasis.groups} />}
             </div>
           )}
         </div>
@@ -688,12 +588,19 @@ export default function RankingChartPage() {
 
         {/* 3. Raid Period Setting Slider Section */}
         <div data-component-name="RankingChartPage_Slider" className="w-full">
-          <div className="flex justify-center items-center gap-x-3 mb-2">
-            <h3 className="font-semibold text-neutral-800 dark:text-white select-none">{t_g('raid')}</h3>
-            <button
-              onClick={() => setIsPlaying(!isPlaying)}
-              disabled={!filteredRaidInfoByDifficulty.length || selectedRaidIds[1] >= filteredRaidInfoByDifficulty[filteredRaidInfoByDifficulty.length - 1].index}
-              className={`
+          <RaidRangeSection
+            raids={filteredRaidInfoByDifficulty}
+            range={[startPosition, endPosition]}
+            bounds={[0, Math.max(0, filteredRaidInfoByDifficulty.length - 1)]}
+            onSelect={selectRange}
+            server={server}
+            liveDrag
+            separator={t('total_x').replace(/{x}/, String(rangeRaids.length))}
+            titleAction={
+              <button
+                onClick={() => setIsPlaying(!isPlaying)}
+                disabled={!filteredRaidInfoByDifficulty.length || selectedRaidIds[1] >= filteredRaidInfoByDifficulty[filteredRaidInfoByDifficulty.length - 1].index}
+                className={`
                   w-5 h-5 flex items-center justify-center rounded-sm transition-colors duration-200
                   bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-700 dark:hover:bg-neutral-600
                   focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-neutral-900
@@ -708,96 +615,12 @@ export default function RankingChartPage() {
                   disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed
                   dark:disabled:bg-neutral-800 dark:disabled:text-neutral-600
                 `}
-              aria-label={isPlaying ? 'Stop' : 'Play'}
-            >
-              <span>{isPlaying ? <StopIcon /> : <PlayIcon />}</span>
-            </button>
-          </div>
-          <div className="px-2 select-none [&_.rc-slider-dot]:hidden">
-            <TooltipSlider
-              range
-              labelMap={labelMap}
-              // min={0}
-              min={filteredRaidInfoByDifficulty.length ? filteredRaidInfoByDifficulty[0].index : 0}
-              // max={filteredRaidInfoByDifficulty.length - 1}
-              max={filteredRaidInfoByDifficulty.length ? filteredRaidInfoByDifficulty[filteredRaidInfoByDifficulty.length - 1].index : 0}
-              // defaultValue={selectedRaidIds.map(v => toFilteredRaidId(v))}
-              value={selectedRaidIds}
-              marks={markMap}
-              step={null}
-              onChange={(value) => {
-                if (Array.isArray(value)) {
-                  setSelectedRaidIds(value);
-                }
-              }}
-            />
-          </div>
-          <div className="flex justify-between items-center text-xs sm:text-sm mt-3 text-neutral-600 dark:text-neutral-400">
-            {filteredRaidInfoByDifficulty.length ? (
-              <>
-                <RaidPicker
-                  options={pickerOptions}
-                  value={filteredRaidInfoByDifficulty[toFilteredRaidId(selectedRaidIds[0])].index}
-                  otherValue={filteredRaidInfoByDifficulty[toFilteredRaidId(selectedRaidIds[1])].index}
-                  onSelect={pickStart}
-                  align="left"
-                  ariaLabel={t_ui('start')}
-                >
-                  {(chevron) => (
-                    <div className="text-left flex flex-col sm:flex-row">
-                      {/* <div className="font-bold text-blue-600 dark:text-blue-400 sm:inline">{raidInfo[selectedRaidIds[0]].Id}</div> */}
-                      <div className="font-bold text-blue-600 dark:text-blue-400 flex items-center gap-0.5">
-                        {filteredRaidInfoByDifficulty[toFilteredRaidId(selectedRaidIds[0])].Id}
-                        {chevron}
-                      </div>
-                      {/* <div className="sm:ml-2 sm:inline">{raidToStringTsx(filteredRaidInfoByDifficulty[Math.max(filteredRaidInfoByDifficulty[0].index, selectedRaidIds[0])], locale, true)}</div> */}
-                      <div className="sm:ml-2 sm:inline">{raidToStringTsx(filteredRaidInfoByDifficulty[toFilteredRaidId(selectedRaidIds[0])], locale, true, false, gmt9)}</div>
-                    </div>
-                  )}
-                </RaidPicker>
-                <div className="font-semibold text-neutral-800 dark:text-white px-2 whitespace-nowrap">
-                  {/* {t('total_x', { 'x': selectedRaidIds[1] - selectedRaidIds[0] + 1 })} -  */}
-                  {t('total_x').replace(
-                    /{x}/,
-                    `${((from: number, to: number) => {
-                      if (!filteredRaidInfoByDifficulty.length) return 0;
-
-                      const filteredMin = filteredRaidInfoByDifficulty[0].index;
-                      if (from < filteredMin && to < filteredMin) return 0;
-
-                      const filteredMax = filteredRaidInfoByDifficulty[filteredRaidInfoByDifficulty.length - 1].index;
-                      if (from > filteredMax && to > filteredMax) return 0;
-
-                      return toFilteredRaidId(to) - toFilteredRaidId(from) + 1;
-                    })(selectedRaidIds[0], selectedRaidIds[1])}`,
-                  )}
-                  {/* {t('total_x')} */}
-                </div>
-                <RaidPicker
-                  options={pickerOptions}
-                  value={filteredRaidInfoByDifficulty[toFilteredRaidId(selectedRaidIds[1])].index}
-                  otherValue={filteredRaidInfoByDifficulty[toFilteredRaidId(selectedRaidIds[0])].index}
-                  onSelect={pickEnd}
-                  align="right"
-                  ariaLabel={t_ui('end')}
-                >
-                  {(chevron) => (
-                    <div className="text-right flex flex-col sm:flex-row">
-                      {/* <div className="font-bold text-blue-600 dark:text-blue-400">{raidInfo[selectedRaidIds[1]].Id}</div> */}
-                      <div className="font-bold text-blue-600 dark:text-blue-400 flex items-center justify-end gap-0.5">
-                        {filteredRaidInfoByDifficulty[toFilteredRaidId(selectedRaidIds[1])].Id}
-                        {chevron}
-                      </div>
-                      {/* <div className="ml-2 sm:inline">{raidToStringTsx(filteredRaidInfoByDifficulty[Math.min(filteredRaidInfoByDifficulty[filteredRaidInfoByDifficulty.length-1].index, selectedRaidIds[1])], locale, true)}</div> */}
-                      <div className="ml-2 sm:inline">{raidToStringTsx(filteredRaidInfoByDifficulty[toFilteredRaidId(selectedRaidIds[1])], locale, true, false, gmt9)}</div>
-                    </div>
-                  )}
-                </RaidPicker>
-              </>
-            ) : (
-              <> {t('total_x').replace(/{x}/, '0')}</>
-            )}
-          </div>
+                aria-label={isPlaying ? 'Stop' : 'Play'}
+              >
+                <span>{isPlaying ? <StopIcon /> : <PlayIcon />}</span>
+              </button>
+            }
+          />
         </div>
       </div>
 

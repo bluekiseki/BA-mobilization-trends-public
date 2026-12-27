@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useTimeZoneOption } from '~/utils/displayTime';
+import { useTimeZoneOption } from '~/hooks/useDisplayTime';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { LuDownload, LuTriangleAlert } from 'react-icons/lu';

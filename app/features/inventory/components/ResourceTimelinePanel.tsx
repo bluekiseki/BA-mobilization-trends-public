@@ -10,7 +10,7 @@ import { meanFromDist } from '~/utils/gachaEngine';
 import { getPercentileFromDist } from '~/utils/elephEligmaCalc';
 import ResourceTimelineChart, { getSourceMeta } from './ResourceTimelineChart';
 import { eventRowId, groupTimelineAnnotations, ResourceEventLogList } from './ResourceEventLog';
-import { useGameDay } from '~/utils/displayTime';
+import { useGameDay } from '~/hooks/useDisplayTime';
 import type { IconInfo, IconInfos } from '~/types/plannerData';
 import { getLocalizeEtcName } from '~/utils/locale';
 import type { Locale } from '~/utils/i18n/config';

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import { useResourcePlanStore } from '~/store/planner/useResourcePlanStore';
-import type { PlannerAssets } from '../logic/usePlannerAssets';
+import type { PlannerAssets } from '~/features/students/hooks/usePlannerAssets';
 import { NO_SCHEDULE, StudentPlanNeeds, type GrowthSchedule } from './StudentPlanNeeds';
 
 // The materials all focus students still need together, as in the growth planner.

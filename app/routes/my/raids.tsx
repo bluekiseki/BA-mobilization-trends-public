@@ -6,9 +6,9 @@ import { HiOutlinePlus, HiOutlineArrowUpTray, HiOutlineArrowDownTray } from 'rea
 import { getInstance } from '~/middleware/i18next';
 import { createLinkHreflang, createMetaDescriptor } from '~/components/shell/head';
 import { RaidHistoryFormModal } from '~/features/my/raids/RaidHistoryFormModal';
-import { RaidHistoryTable } from '~/features/my/raids/RaidHistoryTable';
+import { RaidHistoryTable } from '~/components/raidPlan/RaidHistoryTable';
 import { RaidStatsTab } from '~/features/my/raids/RaidStatsTab';
-import { buildRaidOptions } from '~/features/my/raids/raidOptions';
+import { buildRaidOptions } from '~/utils/raid/raidOptions';
 import { CheckboxSelect, type CheckboxSelectOption } from '~/components/ui/CheckboxSelect';
 import { useAuthStore } from '~/store/authStore';
 import { useRaidHistoryStore } from '~/store/planner/useRaidHistoryStore';

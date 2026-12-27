@@ -5,12 +5,12 @@ import { ItemIcon } from '../../../components/item/Icon';
 import { SimRunButton } from '../components/SimRunButton';
 import { PrecomputedSwitch, usePrecomputedSwitch } from '../components/PrecomputedSwitch';
 import { cachedSim, useSimBundle, useSimSource, type SimMode } from '~/features/event-planner/sim/cachedSim';
-import { cardShopRatesSim, findPrecomputed, simKey } from '~/features/event-planner/sim/simDefs';
+import { cardShopRatesSim, findPrecomputed, simKey } from '~/utils/eventPlanner/sim/simDefs';
 import type { EventData, IconData } from '~/types/plannerData';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { useEventSettings } from '~/features/event-planner/useSettingsStore';
 import { useTranslation } from 'react-i18next';
-import { getItemSortPriority } from '../logic/itemSort';
+import { getItemSortPriority } from '~/utils/eventPlanner/itemSort';
 import { CardShopRateTable } from './CardShopRateTable';
 
 import { type CardShopConfig, type CardShopStrategy } from '~/types/minigame/cardShop';

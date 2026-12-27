@@ -14,7 +14,7 @@ import {
   type RaidSeasonRewards,
 } from '~/utils/itemOutlook';
 import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
-import { hardStageOffers } from '~/features/inventory/logic/supplyOutlook';
+import { hardStageOffers } from '~/utils/inventory/supplyOutlook';
 
 const title = (item: ScheduleItemV2) => item.id;
 

@@ -9,7 +9,7 @@ import { useResourcePlanStore } from '~/store/planner/useResourcePlanStore';
 import { getCombatStylePlanGroupId, getCombatStyleRepresentativeId } from '~/utils/combatStyle';
 import type { Locale } from '~/utils/i18n/config';
 import type { ContentItem, EventData } from '~/types/plannerData';
-import { usePlannerAssets } from '../logic/usePlannerAssets';
+import { usePlannerAssets } from '~/features/students/hooks/usePlannerAssets';
 import { NO_SCHEDULE, StudentPlanNeeds, type GrowthSchedule } from './StudentPlanNeeds';
 import { Button } from '~/components/ui/Button';
 import { IconButton } from '~/components/ui/IconButton';

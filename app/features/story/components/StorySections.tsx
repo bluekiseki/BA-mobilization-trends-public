@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentProps, type MouseEvent, type ReactNode } from 'react';
-import { useScheduleDay } from '~/utils/displayTime';
+import { useScheduleDay } from '~/hooks/useDisplayTime';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { localeLink } from '~/utils/localeLink';

@@ -797,7 +797,7 @@
       "colGifts": "획득 선물",
       "colExp": "1회 제조 EXP",
       "tierBest": "최선 선택 시 평균",
-      "help": "선택 학생 기준, 이 노드를 1회 제조했을 때의 기대 인연 EXP. '선호 선물로 변환' ON이면 변환 가치 반영.",
+      "help": "이 노드를 1회 제조했을 때의 기대 인연 EXP. '선호 선물로 변환' ON이면 변환 가치 반영.",
       "spawnHelp": "제조 시 뜨는 5개 노드에 이 노드가 포함될 확률.",
       "randomPoolNormal": "일반 선물 {{count}}종 중 무작위",
       "randomPoolNormalWithAmount": "일반 선물 {{count}}종 중 무작위 {{amount}}",
@@ -808,6 +808,13 @@
       "amountRange": "{{min}}~{{max}}개",
       "amountSingle": "{{min}}개",
       "amountRangeText": "{{min}}~{{max}}",
+      "cumulative": "누적",
+      "craft": "제조",
+      "tierOption": "{{tier}}단계",
+      "scopeSelf": "현재 학생",
+      "scopeOutfits": "다른 의상 합산",
+      "scopeGoals": "목표 학생 전체",
+      "sharedHelp": "선물은 가장 많이 오르는 학생에게 주는 것으로 계산합니다.",
       "empty": "이 학생이 선호하는 제조 선물이 없습니다"
     },
     "rules": {

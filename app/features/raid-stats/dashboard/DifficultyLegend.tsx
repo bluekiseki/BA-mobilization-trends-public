@@ -8,12 +8,14 @@ interface DifficultyLegendProps {
   // When provided, chips become toggle buttons (e.g. wired to a difficulty visibility setting).
   activeDifficulties?: Set<DifficultyName>;
   onToggle?: (difficulty: DifficultyName) => void;
+  // Shown without a toggle, e.g. a tier a record lookup keeps on the chart.
+  lockedDifficulty?: DifficultyName;
   // Optional per-difficulty number shown beside each chip label.
   counts?: Partial<Record<DifficultyName, number>>;
 }
 
 // Shared color legend for histograms that color bars by difficulty tier.
-export default function DifficultyLegend({ difficulties, activeDifficulties, onToggle, counts }: DifficultyLegendProps) {
+export default function DifficultyLegend({ difficulties, activeDifficulties, onToggle, lockedDifficulty, counts }: DifficultyLegendProps) {
   const { t: t_raidInfo } = useTranslation('raidInfo');
 
   return (
@@ -24,7 +26,7 @@ export default function DifficultyLegend({ difficulties, activeDifficulties, onT
         color: DIFFICULTY_COLORS[name],
         count: counts?.[name],
         active: activeDifficulties ? activeDifficulties.has(name) : true,
-        onClick: onToggle ? () => onToggle(name) : undefined,
+        onClick: onToggle && name !== lockedDifficulty ? () => onToggle(name) : undefined,
       }))}
     />
   );

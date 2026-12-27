@@ -1,7 +1,7 @@
 // Checkpoint snapshots must reflect the cumulative cost/rewards at the exact instant currentLap first
 // reaches each requested value, since resourceApCost.ts's extractDiceRace diffs them to build segments.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { runSimulation } from '~/features/event-planner/logic/diceRaceSim';
+import { runSimulation } from '~/utils/eventPlanner/diceRaceSim';
 import { DefaultDiceRaceSimConfig } from '~/types/minigame/diceRace';
 import type { EventData } from '~/types/plannerData';
 

@@ -5,6 +5,7 @@ import type { Route } from './+types/root';
 import './app.css';
 import { NoScript, Title } from './components/shell/head';
 import { Navigation } from './components/shell/Navigation';
+import { AccountSettingsTab } from '~/features/account/components/AccountSettingsTab';
 import { NavigationProgress } from './components/common/NavigationProgress';
 import { ThemeProvider } from './components/shell/ThemeToggleButton';
 import { CollectedLinks } from './components/shell/CollectedLinks';
@@ -139,7 +140,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <ThemeProvider>
           <NavigationProgress />
           <div className="bg-neutral-50 text-neutral-800 dark:bg-neutral-900 dark:text-white transition-colors duration-300 font-ba">
-            <Navigation />
+            <Navigation accountPanel={<AccountSettingsTab />} />
 
             <main className={isFullWidth ? '' : 'max-w-7xl mx-auto'} style={{ minHeight: 'calc(100vh - 170px)' }}>
               {children}
@@ -191,13 +192,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         {/* </I18nextProvider> */}
         <NoScript />
+        {/* {process.env.NODE_ENV === 'production' && ( */}
+        <ClientOnly>
+          <Suspense fallback={null}>
+            <DynamicDevtoolsdetector />
+          </Suspense>
+        </ClientOnly>
+        {/* )} */}
         {process.env.NODE_ENV === 'production' && (
           <>
             {/* <SpeedInsights /> */}
             {/* <Analytics /> */}
             <ClientOnly>
               <Suspense fallback={null}>
-                <DynamicDevtoolsdetector />
                 <DynamicPostHogInit envData={data?.env} />
               </Suspense>
             </ClientOnly>

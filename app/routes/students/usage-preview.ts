@@ -1,7 +1,7 @@
 import type { LoaderFunctionArgs } from 'react-router';
 import type { StudentUsagePreview } from '~/features/students/components/StudentUsageSummary';
 import { loadStudentPageExtras, loadStudentUsageHighlight } from '~/features/students/data/studentPageExtras.server';
-import { buildStudentDetail, parseSummonCatalog, studentDetailPaths } from '~/features/students/data/studentDetail';
+import { buildStudentDetail, parseSummonCatalog, studentDetailPaths } from '~/utils/students/studentDetail';
 import { fetchStudentJson, loadStudentCatalog } from '~/features/students/data/student.server';
 import { getLocale } from '~/middleware/i18next';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
@@ -12,7 +12,7 @@ export async function loader({ request, params, context }: LoaderFunctionArgs) {
   if (!id || !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) return Response.json(null, { status: 404 });
 
   const locale = getLocale(context) as Locale;
-  const catalog = await loadStudentCatalog(request, locale);
+  const catalog = await loadStudentCatalog(request, locale, id);
   if (!(id in catalog)) return Response.json(null, { status: 404 });
 
   const studentId = Number(id);

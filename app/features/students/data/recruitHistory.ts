@@ -3,7 +3,6 @@ import glPickupCsv from '~/data/kr/schedule/pickup.csv?raw';
 import jpEventCsv from '~/data/jp/schedule/event.csv?raw';
 import glEventCsv from '~/data/kr/schedule/event.csv?raw';
 import eventListJson from '~/data/jp/eventList.json';
-import type { EventListData } from '~/types/eventList';
 import { getPlannerEventName } from '~/utils/eventList';
 import type { Locale } from '~/utils/i18n/config';
 import { parseCsvString } from '~/utils/calender.data';
@@ -102,7 +101,7 @@ export function loadEventRewards(studentId: number, locale: Locale): Record<Recr
       .filter((row) => row.studentId === studentId && row.openTime && row.closeTime)
       .map((row) => ({
         eventId: row.id,
-        name: getPlannerEventName(eventListJson as unknown as EventListData, row.id, locale),
+        name: getPlannerEventName(eventListJson, row.id, locale),
         startTime: row.openTime,
         endTime: row.closeTime,
         rerun: !!row.rerun,

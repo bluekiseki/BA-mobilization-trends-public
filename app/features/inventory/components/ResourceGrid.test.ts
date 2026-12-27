@@ -1,8 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
-import type { DisplayMode, ResourceEntry } from '~/features/inventory/logic/inventoryDashboard';
-import { calcFungibleOwnedByKey, calcFungiblePoolData } from '~/features/inventory/logic/inventoryView';
+import type { DisplayMode, ResourceEntry } from '~/utils/inventory/inventoryDashboard';
+import { calcFungibleOwnedByKey, calcFungiblePoolData } from '~/utils/inventory/inventoryView';
 import type { EventData } from '~/types/plannerData';
 import { ResourceGrid } from './ResourceGrid';
 

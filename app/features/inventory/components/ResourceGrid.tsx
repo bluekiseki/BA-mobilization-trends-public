@@ -1,8 +1,8 @@
 // app/components/planner/inventory/ResourceGrid.tsx
 import { useTranslation } from 'react-i18next';
 import { memo, useEffect, useRef, useState } from 'react';
-import type { ResourceEntry } from '~/features/inventory/logic/inventoryDashboard';
-import { HiddenItemsTile } from './HiddenItemsTile';
+import type { ResourceEntry } from '~/utils/inventory/inventoryDashboard';
+import { HiddenItemsTile } from '~/components/item/HiddenItemsTile';
 import { RESOURCE_GRID_CLASS, resourceGridStyle } from './resourceGridLayout';
 import { ResourceEntryButton, type ResourceDisplayProps } from './ResourceEntryButton';
 import { useResourceIconSize } from './ResourceIconButton';

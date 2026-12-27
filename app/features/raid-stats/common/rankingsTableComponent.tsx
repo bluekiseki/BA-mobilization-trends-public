@@ -9,7 +9,7 @@ import { StudentIcon } from '../../../components/student/studentIcon';
 import { getDifficultyFromScoreAndBoss } from '~/components/raid/Difficulty';
 import { Pagination } from '~/components/ui/Pagination';
 import React from 'react';
-import { AddToPartyPlanButton } from './AddToPartyPlanButton';
+import { AddToPartyPlanButton } from '~/components/raidPlan/AddToPartyPlanButton';
 import { teamsFromReport } from './partyPlanTeams';
 
 export const RankCard: React.FC<{

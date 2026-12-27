@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { useScheduleDay } from '~/utils/displayTime';
+import { useScheduleDay } from '~/hooks/useDisplayTime';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, ReferenceLine, useXAxisScale, useYAxisScale, type TooltipContentProps } from 'recharts';
 import { useTranslation } from 'react-i18next';
 import { createStore, useStore, type StoreApi } from 'zustand';
@@ -20,7 +20,7 @@ import { FaShield } from 'react-icons/fa6';
 import { armorColors, raidArmors } from '~/components/raid/raidArmor';
 import { RaidIndicators } from '~/components/raid/RaidIndicators';
 import type { Terrain } from '~/components/raid/teran';
-import { raidTerrains } from '~/features/students/logic/usageSummary';
+import { raidTerrains } from '~/utils/students/usageSummary';
 import type { DifficultyName } from '~/utils/difficultyPolicy';
 import type { RaidInfo as FullRaidInfo } from '~/types/data';
 

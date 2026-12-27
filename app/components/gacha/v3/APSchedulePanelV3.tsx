@@ -1,5 +1,5 @@
 // app/components/gacha/APSchedulePanelV3.tsx
-import { useScheduleMonthDay } from '~/utils/displayTime';
+import { useScheduleMonthDay } from '~/hooks/useDisplayTime';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaChevronDown } from 'react-icons/fa';

@@ -7,7 +7,7 @@ import type { JankenConfig, MinigameJankenResult } from '~/types/minigame/janken
 import type { MinigameTankResult, TankConfig } from '~/types/minigame/tank';
 import { getStageCost, type FieldEventConfig, type FieldEventResult } from '~/types/minigame/fieldEvent';
 import type { ClueSearchConfig, ClueSearchResult } from '~/types/minigame/clueSearch';
-import { getClueSearchCostModel, searchesForFragments } from '~/features/event-planner/logic/clueSearch';
+import { getClueSearchCostModel, searchesForFragments } from '~/utils/eventPlanner/clueSearch';
 
 type MissionStatus = Record<number, boolean>;
 

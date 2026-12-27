@@ -1,6 +1,6 @@
 import type { ParseKeys, TOptions } from 'i18next';
 import type { DistributionData, TicketBatch } from './gachaEngine';
-import { gmt9Date } from '~/features/inventory/logic/plannerDate';
+import { gmt9Date } from '~/utils/inventory/plannerDate';
 import { getEraidTicketExpiry, getEraidTicketAvailableFrom } from './gachaRules';
 
 export const PYROXENE_PER_EVENT: Record<number, number> = {

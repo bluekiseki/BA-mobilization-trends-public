@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
-import { IconSelect, type IconSelectOption } from '~/features/event-planner/components/IconSelect';
+import { IconSelect, type IconSelectOption } from '~/components/item/IconSelect';
 
 export function NumberFieldV3({
   label,

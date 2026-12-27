@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { getClaimedTotalRewardIds, getTotalRewardItemId } from '~/features/event-planner/logic/planSources/goals';
+import { getClaimedTotalRewardIds, getTotalRewardItemId } from '~/utils/eventPlanner/planSources/goals';
 import { ItemIcon } from '../../../components/item/Icon';
 import type { EventData, IconData } from '~/types/plannerData';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';

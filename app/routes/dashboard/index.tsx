@@ -1,6 +1,6 @@
 // app/routes/dashboard/index.tsx
 
-import { useScheduleDay } from '~/utils/displayTime';
+import { useScheduleDay } from '~/hooks/useDisplayTime';
 import { useState } from 'react';
 import { ClearableInput } from '~/components/ui/ClearableInput';
 import { CheckboxSelect } from '~/components/ui/CheckboxSelect';

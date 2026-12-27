@@ -1,7 +1,7 @@
 // app/components/gacha/PyroTimelineChart.tsx
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useDisplayFormat } from '~/utils/displayTime';
+import { useDisplayFormat } from '~/hooks/useDisplayTime';
 import { Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ComposedChart, Legend, ReferenceLine } from 'recharts';
 import { FaListUl, FaChevronDown, FaChevronUp, FaTimes, FaPlus } from 'react-icons/fa';
 import { PlainNumberInput } from '~/components/ui/PlainNumberInput';

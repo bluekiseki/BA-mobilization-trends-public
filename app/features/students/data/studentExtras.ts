@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { cdn } from '~/utils/cdn';
 import { getPreferredGiftList } from '~/utils/student/giftAffectionList';
 import { gameDataFor, type Locale } from '~/utils/i18n/config';
-import type { PublicStudent } from './publicStudent';
+import type { PublicStudent } from '~/utils/students/publicStudent';
 
 // These files are several MB, so they are read in the browser after the page is shown. Reading them while rendering on the
 // server would exceed the CPU time a request is allowed to use.

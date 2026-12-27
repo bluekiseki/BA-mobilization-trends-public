@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cdn } from '~/utils/cdn';
-import { findPrecomputed, runSimDef, type SimBundle, type SimDef, type SimRunResult } from '~/features/event-planner/sim/simDefs';
+import { findPrecomputed, runSimDef, type SimBundle, type SimDef, type SimRunResult } from '~/utils/eventPlanner/sim/simDefs';
 import { runAsync } from '~/utils/runAsync';
 
 const bundles = new Map<number, Promise<SimBundle>>();

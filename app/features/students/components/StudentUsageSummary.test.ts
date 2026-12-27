@@ -5,7 +5,7 @@ import { I18nextProvider } from 'react-i18next';
 import { beforeAll, describe, expect, it } from 'vitest';
 import korean from '~/locales/ko';
 import type { RaidInfo } from '~/types/data';
-import { buildUsageSummary } from '../logic/usageSummary';
+import { buildUsageSummary } from '~/utils/students/usageSummary';
 import { StudentUsageSummary, type UsageSummaryStudent } from './StudentUsageSummary';
 
 const i18n = createInstance();

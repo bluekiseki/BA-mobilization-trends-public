@@ -3,17 +3,17 @@ import Tooltip from 'rc-tooltip';
 import { FaChevronDown, FaChevronRight, FaSort, FaSortDown, FaSortUp } from 'react-icons/fa6';
 import { IoCloseSharp, IoEllipse, IoTriangle, IoTriangleOutline } from 'react-icons/io5';
 import { useTranslation } from 'react-i18next';
-import type { ResourceEntry } from '~/features/inventory/logic/inventoryDashboard';
-import { TYPE_DISPLAY_ORDER } from '~/features/inventory/logic/inventoryDashboard';
-import { useTypeLabel } from '~/features/inventory/components/InventoryFilterBar';
+import type { ResourceEntry } from '~/utils/inventory/inventoryDashboard';
+import { TYPE_DISPLAY_ORDER } from '~/utils/inventory/inventoryDashboard';
+import { useTypeLabel } from '~/components/item/InventoryFilterBar';
 import { INCOME_KIND_LABEL_KEYS } from '~/components/item/MaterialItemTable';
 import { isCoveredByIncome, type IncomeByKey, type IncomeKind } from '~/utils/itemOutlook';
 import { formatNumber, INCOME_KIND_ORDER } from '~/utils/materialTable';
 import type { ItemType } from '~/utils/itemType';
 import { FUNGIBLE_POOLS } from '~/utils/groupMaterialNeeds';
 import { calculateBlueprintCost, getTierFromEquipmentId } from '~/utils/blueprintUtils';
-import type { SheetPoolTotal } from '~/features/inventory/types';
-import { HiddenItemsTile } from './HiddenItemsTile';
+import type { SheetPoolTotal } from '~/types/inventory';
+import { HiddenItemsTile } from '~/components/item/HiddenItemsTile';
 
 export interface SheetSection {
   key: string;

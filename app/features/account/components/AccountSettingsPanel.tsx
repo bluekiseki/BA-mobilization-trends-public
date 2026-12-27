@@ -1,6 +1,6 @@
-import { useStudentListLink } from '~/features/students/logic/useStudentListLink';
-import { useTimeZoneOption } from '~/utils/displayTime';
-import { ProfileHistory } from '~/features/account/components/ProfileHistory';
+import { useStudentListLink } from '~/hooks/useStudentListLink';
+import { useTimeZoneOption } from '~/hooks/useDisplayTime';
+import { ProfileHistory } from '~/components/account/ProfileHistory';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';

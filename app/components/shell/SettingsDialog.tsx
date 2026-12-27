@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { HiOutlineAdjustmentsHorizontal, HiOutlineComputerDesktop, HiOutlineFlag, HiOutlineMoon, HiOutlineSun, HiOutlineUserCircle, HiOutlineXMark } from 'react-icons/hi2';
 import { HiCode, HiOutlineMail } from 'react-icons/hi';
 import { useAuthStore } from '~/store/authStore';
-import { AccountSettingsTab } from './AccountSettingsTab';
 import { SettingsSection, settingsAction, settingsRow } from './settingsUi';
 import { issuesURL } from '~/data/livedataServer.json';
 import { Switch } from '~/components/ui/Switch';
@@ -134,10 +133,12 @@ interface SettingsDialogProps {
   onOpenBugModal: () => void;
   pressedShortcut: 'undo' | 'redo' | null;
   shortcutError: string;
+  /** Account tab content; the root supplies it because shared components do not import features. */
+  accountPanel: ReactNode;
 }
 
 /** Settings popup: a sidebar on wide screens and a tab strip on narrow ones, one tab per kind of setting. */
-export function SettingsDialog({ tab, onTabChange, onClose, onOpenBugModal, pressedShortcut, shortcutError }: SettingsDialogProps) {
+export function SettingsDialog({ tab, onTabChange, onClose, onOpenBugModal, pressedShortcut, shortcutError, accountPanel }: SettingsDialogProps) {
   const { t } = useTranslation(['ui', 'auth'], { useSuspense: false });
   const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => dialogRef.current?.focus(), []);
@@ -150,7 +151,7 @@ export function SettingsDialog({ tab, onTabChange, onClose, onOpenBugModal, pres
   const panels: Record<SettingsTab, ReactNode> = {
     general: <GeneralPanel onOpenBugModal={onOpenBugModal} onClose={onClose} />,
     history: <EditHistoryPanel pressedShortcut={pressedShortcut} externalError={shortcutError} onClose={onClose} />,
-    account: <AccountSettingsTab />,
+    account: accountPanel,
   };
 
   return createPortal(

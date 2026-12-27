@@ -1,4 +1,4 @@
-import { rememberStudentListSearch } from '~/features/students/logic/studentListQuery';
+import { rememberStudentListSearch } from '~/utils/students/studentListQuery';
 import { CombatTypeIcon } from '~/components/common/CombatTypeIcon';
 import { ClearableInput } from '~/components/ui/ClearableInput';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import type { Route } from './+types/index';
 import { getInstance } from '~/middleware/i18next';
 import { loadStudentSummaries } from '~/features/students/data/student.server';
-import { studentSummary } from '~/features/students/data/publicStudent';
+import { studentSummary } from '~/utils/students/publicStudent';
 import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/components/shell/head';
 import { CombatStylePortrait } from '~/components/student/CombatStylePortrait';
 import { isCombatStyleFormOne } from '~/utils/combatStyle';
@@ -16,13 +16,13 @@ import type { Locale } from '~/utils/i18n/config';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
 import { type_translation, typecolor } from '~/components/raid/raidToString';
 import { getLocaleShortName } from '~/utils/i18n/config';
-import { fetchStudentCatalog, warmStudentSources } from '~/features/students/data/clientStudentData';
+import { fetchStudentCatalog, warmStudentSources } from '~/utils/students/clientStudentData';
 import { SkillFilterGroups } from '~/features/students/skillFilter/SkillFilterGroups';
 import { addSkillOptionCounts, createSkillFilter, createSkillOptionCounts, isSkillFilterActive, matchesSkillFilter } from '~/features/students/skillFilter/skillFilter';
 import { BULLET_COLORS, SQUAD_TYPE_COLORS } from '~/utils/gameColors';
 import type { StudentData } from '~/types/plannerData';
 import { StudentPlanSelect, StudentPlanStars, StudentPlanStats, StudentUnrecruitedLabel } from '~/features/students/components/StudentPlanBadge';
-import { StudentPlanViews, type PlanView } from '~/features/students/components/StudentPlanViews';
+import { StudentPlanViews, type PlanView } from '~/routes/students/StudentPlanViews';
 import ExportImportPanel from '~/components/common/ExportImportPanel';
 import { loadScheduleDataV2 } from '~/utils/calender.data.v2';
 import { StudentFocusNeeds } from '~/features/students/components/StudentFocusNeeds';
@@ -32,23 +32,23 @@ import { GRADES as TERRAIN_GRADES } from '~/features/students/components/Student
 import { matchesProgressFilter, PROGRESS_OPTIONS, PROGRESS_ROWS, progressValue, type ProgressField } from '~/features/students/logic/progressFilter';
 import { CARD_FIELDS } from '~/features/students/logic/cardFields';
 import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
-import { useStudentLink } from '~/features/students/logic/useStudentLink';
-import { useCardFields } from '~/features/students/logic/useCardFields';
+import { useStudentLink } from '~/hooks/useStudentLink';
+import { useCardFields } from '~/features/students/hooks/useCardFields';
 import { TableColumnsMenu } from '~/features/students/spreadsheet/TableColumnsMenu';
-import { usePlanLookup } from '~/features/students/logic/usePlanLookup';
+import { usePlanLookup } from '~/hooks/usePlanLookup';
 import { ATTACK_TYPES, DEFENSE_TYPES } from '~/features/students/logic/studentFilterFields';
 import { studentSearchScore } from '~/features/students/logic/studentSearch';
 import { resolvePlanStats } from '~/utils/student/planStats';
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
-import { usePlannerAssets } from '~/features/students/logic/usePlannerAssets';
+import { usePlannerAssets } from '~/features/students/hooks/usePlannerAssets';
 import { calculatedGrowthNeeds } from '~/utils/calculatedGrowthNeeds';
 import { StarRating } from '~/components/student/StarRating';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
 import type { AppHandle } from '~/types/link';
-import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
+import { DEPLOY_BOUND_CACHE_CONTROL } from '~/utils/cacheControl';
 import { localeLink } from '~/utils/localeLink';
-import { buildRaidOptions } from '~/features/my/raids/raidOptions';
-import { RECRUIT_TYPE_LABEL_KEYS, recruitTypeLabel, recruitTypeOf, type RecruitType } from '~/features/students/logic/recruitType';
+import { buildRaidOptions } from '~/utils/raid/raidOptions';
+import { RECRUIT_TYPE_LABEL_KEYS, recruitTypeLabel, recruitTypeOf, type RecruitType } from '~/utils/students/recruitType';
 import { Button } from '~/components/ui/Button';
 import { Tabs } from '~/components/ui/Tabs';
 import { IconButton } from '~/components/ui/IconButton';
@@ -101,7 +101,7 @@ export async function clientLoader({ request, serverLoader }: Route.ClientLoader
 }
 
 export function headers() {
-  if (process.env.NODE_ENV === 'production') return { 'Cache-Control': CACHE_CONTROL_CONFIG };
+  if (process.env.NODE_ENV === 'production') return { 'Cache-Control': DEPLOY_BOUND_CACHE_CONTROL };
 }
 
 export function meta({ loaderData: data }: Route.MetaArgs) {

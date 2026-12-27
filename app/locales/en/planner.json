@@ -797,7 +797,7 @@
       "colGifts": "Gifts",
       "colExp": "EXP / craft",
       "tierBest": "Best-pick avg",
-      "help": "Expected favor EXP for the selected student from one craft of this node (includes conversion value while \"Convert to Favorite Gifts\" is on).",
+      "help": "Expected favor EXP from one craft of this node (includes conversion value while \"Convert to Favorite Gifts\" is on).",
       "spawnHelp": "Chance this node is among the 5 nodes offered per craft.",
       "randomPoolNormal": "Random from {{count}} normal gifts",
       "randomPoolNormalWithAmount": "Random from {{count}} normal gifts, {{amount}}",
@@ -808,6 +808,13 @@
       "amountRange": "{{min}}-{{max}} pcs",
       "amountSingle": "{{min}} pc",
       "amountRangeText": "{{min}}-{{max}}",
+      "cumulative": "Cumulative",
+      "craft": "Craft",
+      "tierOption": "Stage {{tier}}",
+      "scopeSelf": "This student",
+      "scopeOutfits": "All outfits",
+      "scopeGoals": "All with goals",
+      "sharedHelp": "Each gift counts for the student who gains the most from it.",
       "empty": "No craftable gifts this student prefers"
     },
     "rules": {

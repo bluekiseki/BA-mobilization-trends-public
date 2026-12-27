@@ -8,7 +8,7 @@ import type { Route } from './+types/favor';
 import { getInstance } from '~/middleware/i18next';
 import type { AppHandle } from '~/types/link';
 import { cdn } from '~/utils/cdn';
-import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
+import { DEPLOY_BOUND_CACHE_CONTROL } from '~/utils/cacheControl';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
 
 export function loader({ context }: LoaderFunctionArgs) {
@@ -29,7 +29,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export function headers({}: Route.HeadersArgs) {
   if (process.env.NODE_ENV === 'production')
     return {
-      'Cache-Control': CACHE_CONTROL_CONFIG,
+      'Cache-Control': DEPLOY_BOUND_CACHE_CONTROL,
     };
 }
 

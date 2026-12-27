@@ -1,6 +1,6 @@
 // src/components/ApCalculator.tsx
 
-import { useDateTimeInput, useGameDay } from '~/utils/displayTime';
+import { useDateTimeInput, useGameDay } from '~/hooks/useDisplayTime';
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
@@ -11,7 +11,7 @@ import { getDefaultApConfig, resolveApConfig } from '../../../utils/ApCalculator
 import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { IoIosClose } from 'react-icons/io';
 import { FaRedo } from 'react-icons/fa';
-import { computeDailyAp, gmt9WallClock, gmt9WallClockOf, toGmt9DateString, type DailyBreakdown } from '../logic/apDaily';
+import { computeDailyAp, gmt9WallClock, gmt9WallClockOf, toGmt9DateString, type DailyBreakdown } from '~/utils/eventPlanner/apDaily';
 import { Select } from '~/components/ui/Select';
 import { Button } from '~/components/ui/Button';
 import { IconButton } from '~/components/ui/IconButton';

@@ -7,10 +7,11 @@ import type { PieLabelRenderProps } from 'recharts';
 import { getDifficultyFromScoreAndBoss } from '~/components/raid/Difficulty';
 import { calculateTimeFromScore, getTimeoutFromBoss } from '~/utils/calculateTimeFromScore';
 import type { GameServer } from '~/types/data';
-import { placeBesidePointer } from '~/features/raid-stats/common/tooltipPlacement';
+import { placeBesidePointer } from '~/utils/tooltipPlacement';
 import ReactDOMServer from 'react-dom/server';
 import { ChartTooltipCard } from '../ChartTooltipCard';
 import { ToggleButton } from '~/components/ui/ToggleButton';
+import { DonutRankMarker, rankFraction } from './donutRankMarker';
 
 interface PlayerData {
   rank: number;
@@ -38,6 +39,7 @@ interface ConcentricDonutChartProps {
   boss: string;
   server: GameServer;
   id: string;
+  markedRank: number | undefined;
 }
 
 interface InnerConcentricDonutChartProps extends ConcentricDonutChartProps {
@@ -137,7 +139,7 @@ const TooltipContent = ({ data, fill }: { data: ChartData; fill: string }) => {
   );
 };
 
-export function ConcentricDonutChartItem({ boss, server, id, scores, tierCounter, timeBinMinutes }: InnerConcentricDonutChartProps) {
+export function ConcentricDonutChartItem({ boss, server, id, scores, tierCounter, timeBinMinutes, markedRank }: InnerConcentricDonutChartProps) {
   const [filter, setFilter] = useState<FilterState | null>(null);
   const { t } = useTranslation('dashboard');
   const tooltipRef = useRef<HTMLDivElement>(null);
@@ -175,7 +177,7 @@ export function ConcentricDonutChartItem({ boss, server, id, scores, tierCounter
 
   // 2. Dynamic calculation of data to display when changing filters
   const displayData = useMemo(() => {
-    if (allPlayers.length === 0) return { tier: [], difficulty: [], timeBin: [] };
+    if (allPlayers.length === 0) return { tier: [], difficulty: [], timeBin: [], difficultyPlayers: [], timePlayers: [] };
 
     const addPercentage = (data: ChartData[]) => {
       const total = data.reduce((sum, entry) => sum + entry.value, 0);
@@ -190,6 +192,8 @@ export function ConcentricDonutChartItem({ boss, server, id, scores, tierCounter
     const playersForTime = filter?.type === 'difficulty' ? playersForDifficultyAndBeyond.filter((p) => p.difficulty === filter.value) : playersForDifficultyAndBeyond;
 
     return {
+      difficultyPlayers: playersForDifficultyAndBeyond,
+      timePlayers: playersForTime,
       tier: addPercentage(calculateDistribution(allPlayers, 'tier').sort((a, b) => TIER_ORDER.indexOf(a.name) - TIER_ORDER.indexOf(b.name))),
       difficulty: addPercentage(calculateDistribution(playersForDifficultyAndBeyond, 'difficulty').sort((a, b) => DIFFICULTY_ORDER.indexOf(a.name) - DIFFICULTY_ORDER.indexOf(b.name))),
       timeBin: addPercentage(calculateTimeDistributionByDifficulty(playersForTime)),
@@ -197,6 +201,18 @@ export function ConcentricDonutChartItem({ boss, server, id, scores, tierCounter
   }, [allPlayers, filter]);
 
   const totalDifficultyPlayers = useMemo(() => displayData.difficulty.reduce((sum, entry) => sum + entry.value, 0), [displayData.difficulty]);
+
+  const marks = useMemo(() => {
+    if (markedRank === undefined) return { tier: null, difficulty: null, timeBin: null };
+    return {
+      tier: rankFraction(allPlayers, displayData.tier, (player) => player.tier, markedRank),
+      difficulty: rankFraction(displayData.difficultyPlayers, displayData.difficulty, (player) => player.difficulty, markedRank),
+      timeBin: rankFraction(displayData.timePlayers, displayData.timeBin, (player) => `${player.difficulty}-${player.timeBin}`, markedRank),
+    };
+  }, [allPlayers, displayData, markedRank]);
+
+  // One line for all rings, placed by the outermost one that holds the record.
+  const outerMark = marks.timeBin ?? marks.difficulty ?? marks.tier;
 
   const handleFilter = (type: FilterState['type'], value: string) => {
     if (filter?.type === type && filter?.value === value) setFilter(null);
@@ -248,7 +264,14 @@ export function ConcentricDonutChartItem({ boss, server, id, scores, tierCounter
 
   return (
     <div>
-      <div className="py-4" style={{ width: '100%', height: 'min(600px, 100vw)' }} onMouseMove={handleMouseMove} onMouseLeave={hideTooltip} onTouchMove={hideTooltip} onTouchCancel={hideTooltip}>
+      <div
+        className="py-4 [&_.recharts-surface]:overflow-visible"
+        style={{ width: '100%', height: 'min(600px, 100vw)' }}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={hideTooltip}
+        onTouchMove={hideTooltip}
+        onTouchCancel={hideTooltip}
+      >
         <ResponsiveContainer>
           <PieChart>
             <text
@@ -268,6 +291,7 @@ export function ConcentricDonutChartItem({ boss, server, id, scores, tierCounter
             )}
 
             <Pie
+              isAnimationActive={false}
               data={displayData.tier}
               dataKey="value"
               nameKey="name"
@@ -295,6 +319,7 @@ export function ConcentricDonutChartItem({ boss, server, id, scores, tierCounter
             />
 
             <Pie
+              isAnimationActive={false}
               data={displayData.difficulty}
               dataKey="value"
               nameKey="name"
@@ -324,6 +349,7 @@ export function ConcentricDonutChartItem({ boss, server, id, scores, tierCounter
             />
 
             <Pie
+              isAnimationActive={false}
               data={displayData.timeBin}
               dataKey="value"
               nameKey="name"
@@ -344,6 +370,7 @@ export function ConcentricDonutChartItem({ boss, server, id, scores, tierCounter
                 return <Sector {...props} fill={fill} onMouseEnter={(e) => showTooltip(entry, e, fill)} onMouseLeave={hideTooltip} onTouchStart={(e) => showTooltip(entry, e, fill)} />;
               }}
             />
+            {outerMark !== null && <DonutRankMarker fraction={outerMark} innerRadius="20%" outerRadius="100%" />}
           </PieChart>
         </ResponsiveContainer>
       </div>
@@ -391,7 +418,7 @@ export function ConcentricDonutChartItem({ boss, server, id, scores, tierCounter
   );
 }
 
-const ConcentricDonutChart: React.FC<ConcentricDonutChartProps> = React.memo(({ boss, server, id, scores, tierCounter }: ConcentricDonutChartProps) => {
+const ConcentricDonutChart: React.FC<ConcentricDonutChartProps> = React.memo(({ boss, server, id, scores, tierCounter, markedRank }: ConcentricDonutChartProps) => {
   const [timeBinMinutes, setTimeBinMinutes] = useState<number>(getTimeoutFromBoss(boss));
   const { t } = useTranslation('dashboard');
 
@@ -399,7 +426,7 @@ const ConcentricDonutChart: React.FC<ConcentricDonutChartProps> = React.memo(({ 
     <>
       {/* <h2 className="text-xl font-bold py-2 mx-2 text-center">{t('totalClearStatus')}</h2> */}
       <h3 className="text-sm mb-2">Tip. {t('chartInteractionGuide')}</h3>
-      <ConcentricDonutChartItem boss={boss} server={server} id={id} timeBinMinutes={timeBinMinutes} scores={scores} tierCounter={tierCounter} />
+      <ConcentricDonutChartItem boss={boss} server={server} id={id} timeBinMinutes={timeBinMinutes} scores={scores} tierCounter={tierCounter} markedRank={markedRank} />
 
       <div className="py-4">
         <h3 className="font-bold text-center mb-3">{t('timeIntervalSettings')}</h3>

@@ -6,7 +6,7 @@ import { Tabs } from '~/components/ui/Tabs';
 import type { EventData, IconData, MinigameMission, MinigameTankStage } from '~/types/plannerData';
 import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
-import { getItemSortPriority } from '../logic/itemSort';
+import { getItemSortPriority } from '~/utils/eventPlanner/itemSort';
 import { getRewardBadge } from '../logic/rewardBadge';
 import { defaultTankConfig } from '~/types/minigame/tank';
 import { computeTankResult, getTankGroups, getTankStages, resolveTankGrades } from '~/features/event-planner/logic/planSources/minigames';

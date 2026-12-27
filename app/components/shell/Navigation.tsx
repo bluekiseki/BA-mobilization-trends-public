@@ -1,8 +1,8 @@
-import { useStudentListLink } from '~/features/students/logic/useStudentListLink';
+import { useStudentListLink } from '~/hooks/useStudentListLink';
 import { SettingsMenu } from './SettingsMenu';
 //'use client'
 // app/components/Navigation.tsx
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useRouteLoaderData } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { issuesURL, loginEnabled } from '~/data/livedataServer.json';
@@ -374,7 +374,7 @@ const MobileMoreGroup = ({ locale, pathname, onClose }: { locale: Locale; pathna
 // ==========================================
 // 3. Main Navigation
 // ==========================================
-export const Navigation = () => {
+export const Navigation = ({ accountPanel }: { accountPanel: ReactNode }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isBugModalOpen, setIsBugModalOpen] = useState(false);
   const [isAccountDialogOpen, setIsAccountDialogOpen] = useState(false);
@@ -466,7 +466,7 @@ export const Navigation = () => {
 
             <ThemeDropdown />
             <LocaleDropdown currentLocale={locale} />
-            <SettingsMenu onOpenBugModal={() => setIsBugModalOpen(true)} />
+            <SettingsMenu onOpenBugModal={() => setIsBugModalOpen(true)} accountPanel={accountPanel} />
 
             {/* Account menu (desktop) — mobile folds this into the hamburger menu. Hidden entirely when login is not live and no session exists. */}
             {(user || loginEnabled) && (

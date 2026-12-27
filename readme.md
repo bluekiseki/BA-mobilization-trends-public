@@ -8,7 +8,7 @@ All copyright of <a href='https://bluearchive.jp/' target="_blank" rel="noopener
 
 - Some data from `/public` and `/app/data/` was not included in the repository.
 - The code is updated manually and may differ from the actual live service
-- Only data that can be confirmed or inferred in-game is used.
+- Only data that can be confirmed or inferred through normal gameplay is used.
 
 ## Requirements
 

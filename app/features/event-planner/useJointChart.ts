@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import JointChartWorker from '../../workers/jointChart.worker?worker';
-import type { Ctx } from './logic/resourceApCost';
+import type { Ctx } from '~/utils/eventPlanner/resourceApCost';
 import type { JointChartRequest, JointChartResult, JointChartWorkerRequest, JointChartWorkerResponse } from './logic/jointChart';
 
 interface State {

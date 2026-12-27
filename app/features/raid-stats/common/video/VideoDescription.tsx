@@ -5,7 +5,7 @@ import { segmentTitle, type TitleDictionary } from './titleTranslation';
 import { segmentDescription } from './descriptionTranslation';
 import { linkDescription } from './descriptionLinks';
 import { DescriptionUrl } from './DescriptionUrl';
-import { VideoDialog } from './VideoDialog';
+import { VideoDialog } from '~/components/raidPlan/VideoDialog';
 
 interface VideoDescriptionOptions {
   description?: string | null;

@@ -6,9 +6,9 @@ import {
   type AutoIncomeModel,
   type AutoIncomeResult,
   type ItemSourceSummary,
-} from '../features/event-planner/logic/eventAutoIncome';
+} from '~/utils/eventPlanner/eventAutoIncome';
 import { fetchEventWithCatalog } from '../features/event-planner/logic/fetchEventData';
-import type { SimBundle } from '../features/event-planner/sim/simDefs';
+import type { SimBundle } from '~/utils/eventPlanner/sim/simDefs';
 import type { EventData } from '../types/plannerData';
 import { cdn } from '../utils/cdn';
 

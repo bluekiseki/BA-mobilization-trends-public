@@ -1,6 +1,6 @@
 import type { IconInfos } from '~/types/plannerData';
 import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
-import type { PurchasePanelEntry } from '~/features/inventory/types';
+import type { PurchasePanelEntry } from '~/types/inventory';
 import { GAME_DAY_OFFSET_MS, type ScheduleBarItem } from '~/features/inventory/logic/scheduleBar';
 import { getShopItemType, splitItemKey, type ItemType } from '~/utils/itemType';
 

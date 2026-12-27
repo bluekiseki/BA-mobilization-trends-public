@@ -21,7 +21,7 @@ import { sortChangelog } from '~/utils/changelog';
 import changelogJson from '~/data/changelog.json';
 import { type StatusRaid, getBossName, extractLocations, extractBossKeyAndArmorType } from '~/features/home/homeStatus';
 import { toLocations } from '~/utils/raidLocation';
-import { getEventPickupStudentIds } from '~/features/home/eventPickups';
+import { getEventPickupStudentIds } from '~/utils/eventPickups';
 
 const eventListJson = eventListJsonRaw as unknown as EventListData;
 // ─── Constants ──────────────────────────────────────────────────────────

@@ -2,7 +2,7 @@
 // optimizer helpers. Rolls are forced to 1 (Math.random -> 0) so every non-fixed roll advances exactly one tile.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { recommendFixedDiceRouting, getRecommendInputKey, getSimInputKey, getDiceRaceGoalIssue } from '~/features/event-planner/minigames/DiceRacePlanner';
-import { runSimulation } from '~/features/event-planner/logic/diceRaceSim';
+import { runSimulation } from '~/utils/eventPlanner/diceRaceSim';
 import { DefaultDiceRaceSimConfig, type DiceRaceSimConfig } from '~/types/minigame/diceRace';
 import type { EventData } from '~/types/plannerData';
 

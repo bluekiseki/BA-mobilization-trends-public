@@ -67,7 +67,7 @@ async function main() {
   };
 
   const ctx = { baseUrl: siteConfig.productionUrl };
-  const { getLocaleDirectoryName, gameDataFor } = await load('app/utils/i18n/config.ts');
+  const { getLocaleDir, gameDataFor } = await load('app/utils/i18n/config.ts');
 
   const eventList = await readRepoJson('app/data/jp/eventList.json');
   const [globalIcons, favorStories] = await Promise.all([readPublicJson('ew/icon_info.json'), readPublicJson('schaledb.com/student_favor_stories_parsed.json')]);
@@ -113,8 +113,7 @@ async function main() {
   }
 
   for (const lang of meta.TEXT_FEED_LANGS) {
-    const short = getLocaleDirectoryName(lang);
-    const resources = (await load(`app/locales/${short}/index.ts`)).default;
+    const resources = (await load(`app/locales/${getLocaleDir(lang)}/index.ts`)).default;
     const i18n = i18next.createInstance();
     await i18n.init({ lng: lang, fallbackLng: 'en', resources: { [lang]: resources }, ns: Object.keys(resources), interpolation: { escapeValue: false } });
 
@@ -151,7 +150,7 @@ async function main() {
     }
   }
 
-  await writeFile(path.join(publicDir, 'llms.txt'), feeds.buildLlmsTxt(ctx));
+  await writeFile(path.join(publicDir, 'llms.txt'), feeds.buildLlmsTxt(ctx, siteConfig.repositoryURL));
   console.log(`[text-feeds] wrote llms.txt + ${written} files under public/txt (inputs: ${sources.local} local, ${sources.cdn} from CDN, ${sources.missing} missing)`);
 }
 

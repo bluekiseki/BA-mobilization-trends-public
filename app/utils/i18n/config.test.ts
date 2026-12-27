@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import bossData from '~/data/bossdata.json';
 import koGame from '~/locales/ko/game.json';
-import { createGameDataResolver, defaultGameLocale, GAME_LOCALES, gameDataFor, gameDataForLanguage, getLocaleShortName, readGameLocale, setGameLocaleReader } from './config';
+import {
+  createGameDataResolver,
+  defaultGameLocale,
+  GAME_LOCALES,
+  gameDataFor,
+  gameDataForLanguage,
+  getLocaleDir,
+  getLocaleShortName,
+  matchSiteLocale,
+  readGameLocale,
+  setGameLocaleReader,
+} from './config';
 import { getlocaleMethond, getStageHint } from '../locale';
 import { getBossLabel } from './bossLabels';
 import { exSkillAtLevel } from '../student/engrave';
@@ -43,6 +54,14 @@ describe('game data selection', () => {
     const skill = { Desc: 'base' };
     expect(exSkillAtLevel(10002, skill, 6, 'es')).toEqual(exSkillAtLevel(10002, skill, 6, 'en'));
     expect(gameDataFor('es')).toEqual(gameDataFor('en'));
+  });
+
+  it('matches Portuguese preferences and keeps game data in English', () => {
+    expect(matchSiteLocale('pt')).toBe('pt-BR');
+    expect(matchSiteLocale('pt_PT')).toBe('pt-BR');
+    expect(getLocaleShortName('pt-BR')).toBe('en');
+    expect(getLocaleDir('pt-BR')).toBe('pt_BR');
+    expect(gameDataFor('pt-BR')).toEqual(gameDataFor('en'));
   });
 
   it('allows a new catalog before other data sources are available', () => {

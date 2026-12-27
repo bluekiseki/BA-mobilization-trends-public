@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { getMissionTypes } from '~/features/event-planner/logic/planSources/goals';
+import { getMissionTypes } from '~/utils/eventPlanner/planSources/goals';
 import { ItemIcon } from '../../../components/item/Icon';
 import type { EventData, IconData } from '~/types/plannerData';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';

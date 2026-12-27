@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { computeJointChart, type JointChartRequest } from './jointChart';
-import type { JointGoalPlan, ResourceApIndex } from './resourceApCost';
+import type { JointGoalPlan, ResourceApIndex } from '~/utils/eventPlanner/resourceApCost';
 
 const request: JointChartRequest = {
   activeKey: 'Item_26016',

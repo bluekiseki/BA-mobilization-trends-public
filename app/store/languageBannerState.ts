@@ -21,7 +21,7 @@ export const useLanguageBannerStore = create<LanguageBannerState>()(
       setHasHydrated: (state) => set({ _hasHydrated: state }),
     }),
     {
-      name: 'language-banner-storage-h-en-ko-ja-zh_Hant',
+      name: 'language-banner-storage-h-en-ko-ja-zh_Hant-pt_BR',
       storage: createJSONStorage(() => localStorage),
       // Callback executed once storage is fully loaded
       onRehydrateStorage: () => (state) => {

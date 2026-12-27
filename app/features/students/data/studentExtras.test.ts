@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { publicStudentSchema } from './publicStudent';
+import { publicStudentSchema } from '~/utils/students/publicStudent';
 import { buildStudentExtras } from './studentExtras';
 
 const student = publicStudentSchema.parse({

@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { useScheduleDay } from '~/utils/displayTime';
+import { useScheduleDay } from '~/hooks/useDisplayTime';
 import { useState, type ReactNode } from 'react';
 import { FiChevronDown } from 'react-icons/fi';
 import { useTranslation } from 'react-i18next';

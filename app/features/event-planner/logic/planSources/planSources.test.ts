@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InteractiveWorldRaidConfig } from '~/types/minigame/interactiveWorldRaid';
-import type { RoundInfo } from '~/features/event-planner/logic/roadPuzzleSim';
+import type { RoundInfo } from '~/utils/eventPlanner/roadPuzzleSim';
 import { calcPyroCost, computeIwrTicketSupply, computeIwrTicketsNeeded } from './interactiveWorldRaid';
 import { getRoadPuzzleSelection } from './roadPuzzle';
 

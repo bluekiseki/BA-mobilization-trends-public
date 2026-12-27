@@ -9,12 +9,12 @@ import { SimulationResultDisplay } from './dreamMaker/SimulationResultDisplay';
 import type { Locale } from '~/utils/i18n/config';
 import { getlocaleMethond } from '../../../utils/locale';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
-import { defaultDreamMakerConfig, type DreamMakerPlannerProps, type DreamMakerResult, type DreamMakerStrategy, type DreamMakerTab } from './dreamMaker/type';
+import { defaultDreamMakerConfig, type DreamMakerPlannerProps, type DreamMakerResult, type DreamMakerStrategy, type DreamMakerTab } from '~/types/dreamMaker';
 import { useEventSettings } from '~/features/event-planner/useSettingsStore';
 import 'rc-tooltip/assets/bootstrap.css';
 import Tooltip from 'rc-tooltip';
 import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
-import { applyRepeatableEventBonus } from '~/features/event-planner/logic/eventBonus';
+import { applyRepeatableEventBonus } from '~/utils/eventPlanner/eventBonus';
 
 // --- React Component ---
 export const DreamMakerPlanner = ({ eventId, eventData, iconData, onCalculate, remainingCurrency, totalBonus }: DreamMakerPlannerProps) => {

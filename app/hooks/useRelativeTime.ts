@@ -1,7 +1,7 @@
 import { useEffect, useReducer } from 'react';
 import { getRelativeTime } from '../utils/time';
 import { DEFAULT_LOCALE, type Locale } from '../utils/i18n/config';
-import { useTimeZoneOption } from '../utils/displayTime';
+import { useTimeZoneOption } from '~/hooks/useDisplayTime';
 
 /**
  * React wrapper around the pure `getRelativeTime`. Re-renders on an interval so a

@@ -1,6 +1,6 @@
 import { equipmentId, UW_FIRING_PIN_BASE_ID, UW_MATERIAL_SERIES } from '~/data/growthData';
-import { BD_NOTE_GRADE_LABEL, BD_NOTE_SCHOOLS, getBdNoteItemKey, type BdNoteGrade } from '~/features/inventory/logic/bdNoteSchool';
-import type { ResourceEntry } from '~/features/inventory/logic/inventoryDashboard';
+import { BD_NOTE_GRADE_LABEL, BD_NOTE_SCHOOLS, getBdNoteItemKey, type BdNoteGrade } from '~/utils/inventory/bdNoteSchool';
+import type { ResourceEntry } from '~/utils/inventory/inventoryDashboard';
 import { EQUIP_CATEGORIES } from '~/features/inventory/logic/inventoryPageLogic';
 import { getOpartItemKey, listOpartSeriesBases, OPART_TIERS, type OpartTier } from '~/features/inventory/logic/opartSeries';
 import { equipmentTypeToBlueprint } from '~/utils/blueprintUtils';

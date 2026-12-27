@@ -1,6 +1,6 @@
 import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
 import type { EventPlan } from '~/types/eventPlan';
-import { scheduleMs } from '~/features/inventory/logic/plannerDate';
+import { scheduleMs } from '~/utils/inventory/plannerDate';
 import { normalizeBluprintToEquipment } from '~/utils/blueprintUtils';
 import {
   DEFAULT_RAID_CONFIG,

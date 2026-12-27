@@ -12,10 +12,10 @@ import type { EventData, IconData, TreasureRound } from '~/types/plannerData';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 
 import { useTranslation } from 'react-i18next';
-import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
+import { getItemSortPriority } from '~/utils/eventPlanner/itemSort';
 import { type TreasureSimConfig, type TreasureStrategy, type TreasureGoal, DefaultTreasureSimConfig } from '~/types/minigame/treasure';
-import { certainOpenChargeCountOf } from '~/features/event-planner/logic/treasureSimulation';
-import { findPrecomputed, treasureRoundSim, type TreasureCertainOpenMode } from '~/features/event-planner/sim/simDefs';
+import { certainOpenChargeCountOf } from '~/utils/eventPlanner/treasureSimulation';
+import { findPrecomputed, treasureRoundSim, type TreasureCertainOpenMode } from '~/utils/eventPlanner/sim/simDefs';
 import { getTreasureRoundArgs, getTreasureSettingsKey, hasTreasureCertainOpen, treasureRoundOutcome } from '~/features/event-planner/logic/planSources/simMinigames';
 import { useEventSettings } from '~/features/event-planner/useSettingsStore';
 import { cachedSimAll, minPrecomputedRuns, useSimBundle, useSimSource, type SimMode } from '~/features/event-planner/sim/cachedSim';

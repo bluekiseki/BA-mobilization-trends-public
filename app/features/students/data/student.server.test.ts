@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadStudentDetail } from './student.server';
-import { publicStudentSchema, skillDescription } from './publicStudent';
+import { publicStudentSchema, skillDescription } from '~/utils/students/publicStudent';
 
 const student = {
   Id: 10000,

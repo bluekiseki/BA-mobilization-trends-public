@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { getClueSearchCostModel, searchesForFragments } from '~/features/event-planner/logic/clueSearch';
-import { getLoadedEvent, loadEventsFromCdn } from './loadEventsFromCdn';
+import { getClueSearchCostModel, searchesForFragments } from '~/utils/eventPlanner/clueSearch';
+import { getLoadedEvent, loadEventsFromCdn } from '~/features/event-planner/logic/loadEventsFromCdn';
 
 vi.hoisted(() => vi.stubEnv('VITE_USE_CDN', 'true'));
 

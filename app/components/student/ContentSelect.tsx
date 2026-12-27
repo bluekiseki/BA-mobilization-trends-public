@@ -1,4 +1,4 @@
-import { IconSelect } from '~/features/event-planner/components/IconSelect';
+import { IconSelect } from '~/components/item/IconSelect';
 import type { ContentItem } from '~/types/plannerData';
 
 /** The schedule content (raid, grand assault, ...) a goal is tied to, picked from the shared dropdown. An empty value means none yet. */

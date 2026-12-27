@@ -8,11 +8,11 @@ import { useEventSettings } from '~/features/event-planner/useSettingsStore';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 
 import { useTranslation } from 'react-i18next';
-import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
+import { getItemSortPriority } from '~/utils/eventPlanner/itemSort';
 import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
 import { Tabs } from '~/components/ui/Tabs';
 import { type ClueSearchConfig, defaultClueSearchConfig } from '~/types/minigame/clueSearch';
-import { getClueSearchCostModel, searchesForFragments } from '~/features/event-planner/logic/clueSearch';
+import { getClueSearchCostModel, searchesForFragments } from '~/utils/eventPlanner/clueSearch';
 import { getItemName } from '../../../utils/locale';
 import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { Button } from '~/components/ui/Button';

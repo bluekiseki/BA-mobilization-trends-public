@@ -3,7 +3,7 @@ import { loadScheduleDataV2 } from '~/utils/calender.data.v2';
 import type { Locale } from '~/utils/i18n/config';
 import { loadRaidFullInfos } from '~/utils/loadRaidInfo';
 import { usageRaidKey } from '~/utils/studentUsageAssets';
-import type { StudentTab } from '../logic/studentTab';
+import type { StudentTab } from '~/utils/students/studentTab';
 import { loadEventRewards, loadRecruitHistory } from './recruitHistory';
 import { loadJpUsageSummary } from './usageSummary.server';
 

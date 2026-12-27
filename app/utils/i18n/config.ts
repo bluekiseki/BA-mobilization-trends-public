@@ -15,18 +15,13 @@ export function matchSiteLocale(value: string | undefined): Locale | undefined {
   return SUPORTED_LOCALES.find((locale) => locale === language);
 }
 
-// Locale directory names can differ from site locale codes (zh-Hant, pt-BR).
-export const getLocaleDirectoryName = (locale: Locale) => {
-  if (locale === 'zh-Hant') return 'zh_Hant';
-  if (locale === 'pt-BR') return 'pt_BR';
-  return locale;
-};
+// Folder of the locale under app/locales.
+export const getLocaleDir = (locale: Locale) => locale.replace('-', '_');
 
-// Game datasets do not have Portuguese yet, so use their English labels and names.
+// Languages without their own game labels use the English ones.
 export const getLocaleShortName = (locale: Locale): LocaleShortName => {
   if (locale === 'zh-Hant') return 'zh_Hant';
-  if (locale === 'pt-BR') return 'en';
-  return locale;
+  return locale === 'pt-BR' ? 'en' : locale;
 };
 
 // Game labels and video glossaries have their own set of translations.

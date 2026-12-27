@@ -1,6 +1,6 @@
 // src/components/EventInfo.tsx
 
-import { useDisplayFormat } from '~/utils/displayTime';
+import { useDisplayFormat } from '~/hooks/useDisplayTime';
 import { useMemo, useState, useEffect } from 'react';
 import { ClearableInput } from '~/components/ui/ClearableInput';
 import { Link } from 'react-router';

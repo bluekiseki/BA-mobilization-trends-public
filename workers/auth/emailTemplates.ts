@@ -2,12 +2,14 @@ import enJson from '~/locales/en/auth.json';
 import koJson from '~/locales/ko/auth.json';
 import jaJson from '~/locales/ja/auth.json';
 import zhHantJson from '~/locales/zh_Hant/auth.json';
+import ptBrJson from '~/locales/pt_BR/auth.json';
 
 const localeMap = {
   en: enJson,
   ko: koJson,
   ja: jaJson,
   'zh-Hant': zhHantJson,
+  'pt-BR': ptBrJson,
 } as const;
 
 type Locale = keyof typeof localeMap;

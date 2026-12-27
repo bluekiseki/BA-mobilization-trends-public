@@ -1,6 +1,6 @@
 // Hex grid SVG renderer for Road Puzzle maps (pointy-top hexes, offset coords).
 // Side numbering matches the solver: 1=UL, 2=UR, 3=R, 4=LR, 5=LL, 6=L
-import type { PathStep } from '~/features/event-planner/logic/solveRoadPuzzle';
+import type { PathStep } from '~/utils/eventPlanner/solveRoadPuzzle';
 import type { Grid } from '~/types/minigame/roadPuzzle';
 
 const HEX_R = 18; // circumradius (center to vertex)

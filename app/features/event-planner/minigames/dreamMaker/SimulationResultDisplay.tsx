@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ItemIcon } from '../../../../components/item/Icon';
 import { getlocaleMethond } from '../../../../utils/locale';
 import type { Locale } from '~/utils/i18n/config';
-import type { AvgPtDisplayMode, DreamMakerSimResult } from './type';
+import type { AvgPtDisplayMode, DreamMakerSimResult } from '~/types/dreamMaker';
 
 interface SimulationResultDisplayProps {
   result: DreamMakerSimResult;

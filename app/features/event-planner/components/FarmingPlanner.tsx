@@ -13,14 +13,14 @@ import { Tabs } from '~/components/ui/Tabs';
 import { FaRedo, FaRedoAlt, FaRegStar } from 'react-icons/fa';
 import type { IconType } from 'react-icons/lib';
 import type { StagePrio } from '~/types/eventPlan';
-import type { FarmingTab } from './FarmingPlannerTypes';
+import type { FarmingTab } from '~/types/farmingPlanner';
 import { RepeatableTab } from './RepeatableTab';
 import { OnetimeTab } from './OnetimeTab';
 import type { WithNonNullable } from '~/utils/WithNonNullable';
 import { ItemIcon } from '../../../components/item/Icon';
 import { getLocalizeEtcName } from '../../../utils/locale';
 import type { Locale } from '~/utils/i18n/config';
-import { applyRepeatableEventBonus } from '~/features/event-planner/logic/eventBonus';
+import { applyRepeatableEventBonus } from '~/utils/eventPlanner/eventBonus';
 import { Button, buttonClass } from '~/components/ui/Button';
 import { ToggleButton } from '~/components/ui/ToggleButton';
 

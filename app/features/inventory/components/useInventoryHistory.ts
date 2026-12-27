@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { buildDisplayInventory } from '~/features/inventory/logic/inventoryView';
-import { gmt9Date } from '~/features/inventory/logic/plannerDate';
+import { buildDisplayInventory } from '~/utils/inventory/inventoryView';
+import { gmt9Date } from '~/utils/inventory/plannerDate';
 import type { ResourceSnapshot } from '~/features/inventory/logic/resourceTimeline';
 import { useSyncStore } from '~/store/syncStore';
 import type { IconInfos } from '~/types/plannerData';

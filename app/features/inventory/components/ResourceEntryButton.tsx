@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { EventData, IconData } from '~/types/plannerData';
-import { getDisplayAmount, type DisplayMode, type ResourceEntry } from '~/features/inventory/logic/inventoryDashboard';
+import { getDisplayAmount, type DisplayMode, type ResourceEntry } from '~/utils/inventory/inventoryDashboard';
 import { ResourceIconButton } from './ResourceIconButton';
 
 /** How the flat grid and the matrices show an item: the compared numbers and what a click does. */

@@ -1,9 +1,9 @@
 // Chart-side glue around the joint model: picks the AP range and draws the plan as an AP-vs-target curve. Pure and
 // DOM-free so the panel and its web worker share one implementation.
 
-import type { JointCurvePoint } from './jointGoalCurve';
-import { planAmountAt } from './jointPlan';
-import type { Ctx, JointGoalPlan, ResourceApIndex } from './resourceApCost';
+import type { JointCurvePoint } from '~/utils/eventPlanner/jointGoalCurve';
+import { planAmountAt } from '~/utils/eventPlanner/jointPlan';
+import type { Ctx, JointGoalPlan, ResourceApIndex } from '~/utils/eventPlanner/resourceApCost';
 
 // Budgets probed when deciding how far to widen the chart.
 const JOINT_PROBE_POINTS = 7;

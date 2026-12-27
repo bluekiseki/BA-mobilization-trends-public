@@ -1,5 +1,17 @@
 [
   {
+    "date": "2026-12-27",
+    "changes": {
+      "en": ["[Issue #16] [PR #17] Added Portuguese (Brazil) as a site language"],
+      "ko": ["[Issue #16] [PR #17] 사이트 언어에 포르투갈어(브라질) 추가"],
+      "ja": ["[Issue #16] [PR #17] サイトの言語にポルトガル語(ブラジル)を追加"],
+      "zh-Hant": ["[Issue #16] [PR #17] 網站語言新增葡萄牙文（巴西）"],
+      "pt-BR": ["[Issue #16] [PR #17] Adicionado o português (Brasil) como idioma do site"]
+    }
+  ,
+    "to": ["https://github.com/bluekiseki/BA-mobilization-trends-public/pull/17"]
+  },
+  {
     "date": "2026-12-26",
     "changes": {
       "en": ["Settings: Added separate language options for the site and game data"],

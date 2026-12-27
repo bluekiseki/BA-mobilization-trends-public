@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Kbd } from '~/components/ui/Kbd';
 import { HiOutlineArrowUturnLeft, HiOutlineArrowUturnRight, HiOutlineChevronDown } from 'react-icons/hi2';
 import { SettingsSection, settingsAction } from './settingsUi';
-import { openProfileHistory } from '~/features/account/components/ProfileHistory';
+import { openProfileHistory } from '~/components/account/ProfileHistory';
 import { replayLocalHistory, selectLocalHistory } from '~/store/history/actions';
 import { EditingSaveStatus } from './SyncStatusIndicator';
 import { editHistory, type HistoryEntry } from '~/store/history/history';

@@ -1,4 +1,4 @@
-import { useStudentListLink } from '~/features/students/logic/useStudentListLink';
+import { useStudentListLink } from '~/hooks/useStudentListLink';
 // app/routes/home.tsx
 import { useState } from 'react';
 import { RemainingTime } from '~/components/common/RemainingTime';

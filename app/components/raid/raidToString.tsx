@@ -2,7 +2,7 @@ import type { RaidInfo } from '~/types/data';
 import { useAppPreferencesStore } from '~/store/useAppPreferencesStore';
 import { useIsHydrated } from '~/hooks/useIsHydrated';
 import { CONTENT_START, formatDisplayDate } from '~/utils/displayTime';
-import { scheduleMs } from '~/features/inventory/logic/plannerDate';
+import { scheduleMs } from '~/utils/inventory/plannerDate';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
 import { buildGameLabelMap, combatTypeKeys } from '~/utils/i18n/gameLabels';
 import { difficultyInfo } from './Difficulty';

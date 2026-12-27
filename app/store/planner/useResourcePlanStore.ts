@@ -5,7 +5,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { isoAddDays } from '~/utils/dateUtils';
 import { DEFAULT_RAID_CONFIG, JFD_DEFAULT_COINS } from '~/data/raidCoinData';
 import { DEFAULT_DUNGEON_SETTINGS } from '~/utils/dungeonTickets';
-import type { CoinShopItem } from '~/data/elephSources';
+import type { CoinShopItem } from '~/types/coinShop';
 import type { RaidDetailConfig, ResourcePlanData, ResourcePlanEvent, StageFarmingPlan, StudentTargetGoal } from '~/types/resourcePlan';
 
 // ─── State shape ──────────────────────────────────────────────────────────────

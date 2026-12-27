@@ -1,6 +1,6 @@
 import { parseCsvString } from '~/utils/calender.data';
 import bountyShopStudentsCsvRaw from '~/data/bountyShopStudents.csv?raw';
-import type { CoinShopItem } from '~/data/elephSources';
+import type { CoinShopItem } from '~/types/coinShop';
 
 // Student eleph offers of the Bounty Shop (Item_61), one row per student.
 // jp / kr columns: the KST date (YYYY-MM-DD) the offer first became purchasable on that server;

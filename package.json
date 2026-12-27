@@ -1,11 +1,11 @@
 {
   "name": "yuzutrends",
-  "version": "0.5.4-20261226",
+  "version": "0.5.5-20261227",
   "private": true,
   "sideEffects": false,
   "type": "module",
   "scripts": {
-    "build": "node scripts/generate-sitemap.mjs && node scripts/generate-search-index.mjs && node scripts/generate-locale-static.mjs && node scripts/generate-ranking-limits.mjs && node scripts/generate-text-feeds.mjs && CF_PAGES_COMMIT_SHA=$CF_PAGES_COMMIT_SHA react-router build",
+    "build": "node scripts/generate-sitemap.mjs && node scripts/generate-search-index.mjs && node scripts/generate-locale-static.mjs && node scripts/generate-ranking-limits.mjs && node scripts/generate-text-feeds.mjs && node scripts/fetch-student-bundle.mjs && CF_PAGES_COMMIT_SHA=$CF_PAGES_COMMIT_SHA react-router build",
     "copy-ort-wasm": "node scripts/copy-ort-wasm.mjs",
     "dev": "node scripts/generate-locale-static.mjs && node scripts/generate-search-index.mjs && node scripts/generate-ranking-limits.mjs && node scripts/generate-text-feeds.mjs && node scripts/copy-ort-wasm.mjs && react-router dev --host",
     "dev:cdn": "node scripts/generate-locale-static.mjs && node scripts/generate-ranking-limits.mjs && node scripts/generate-text-feeds.mjs && VITE_USE_CDN=true react-router dev --host",

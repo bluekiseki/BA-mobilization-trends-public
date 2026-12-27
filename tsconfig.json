@@ -11,7 +11,9 @@
     "jsx": "react-jsx",
     "rootDirs": [".", "./.react-router/types"],
     "paths": {
-      "~/*": ["./app/*"]
+      "~/*": ["./app/*"],
+      // three.js is loaded from the CDN at runtime; only its types are installed.
+      "three": ["./node_modules/@types/three/index.d.ts"]
     },
     "esModuleInterop": true,
     "verbatimModuleSyntax": true,

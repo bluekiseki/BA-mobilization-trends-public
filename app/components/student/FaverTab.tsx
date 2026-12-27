@@ -18,6 +18,8 @@ import type { EventData, IconData, StudentData } from '~/types/plannerData';
 import { GiftStudentSheet, getPreferenceIcon, type GiftEntry } from './GiftStudentSheet';
 import { buildGiftToStudentsMap, type GiftStudentEntry } from '../../utils/student/giftStudents';
 import { CraftNodeRecommendations } from './CraftNodeRecommendations';
+import { useCraftNodeTiers } from './useCraftNodeTiers';
+import { Select } from '~/components/ui/Select';
 import { BondStatGain } from './BondStatGain';
 
 import { ItemIcon } from '../item/Icon';
@@ -247,6 +249,13 @@ export const AffectionTab = ({
     [plan, ownedGifts, giftAffectionList, selectionBoxCount, giftRule, maxPointsById, convertMode, stoneLimit],
   );
 
+  // Crafts up to one stage that would cover the deficit, at the best-pick average of all its stages for this student
+  const selfGiftLists = useMemo(() => [giftAffectionList], [giftAffectionList]);
+  const { byTier } = useCraftNodeTiers(selfGiftLists, convertMode !== 'off', giftRule, maxPointsById);
+  const [craftTier, setCraftTier] = useState(3);
+  // An earlier stage still counts when the chosen one has no node worth listing
+  const tierExp = byTier.findLast(([tier]) => tier <= craftTier)?.[1].cumulativeExpected ?? 0;
+
   // Gifts the rule withholds stay visible (dimmed) so entered counts never seem to vanish.
   const skippedIds = useMemo(() => new Set(giftAffectionList.filter((g) => !isGivenGift(g, giftRule, maxPointsById)).map((g) => g.id)), [giftAffectionList, giftRule, maxPointsById]);
   const displayedGifts = useMemo(() => (hideNonPreferred ? giftAffectionList.filter(isPreferredGift) : giftAffectionList), [giftAffectionList, hideNonPreferred]);
@@ -325,6 +334,23 @@ export const AffectionTab = ({
                   <span className="text-sm font-bold tabular-nums">
                     {result.scheduleCount.toLocaleString()}
                     <span className="text-[10px] font-normal text-neutral-400 ml-0.5">{t_ui('runsUnit')}</span>
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {t('affectionTab.craftNodes.craft')}
+                    <Select size="xs" value={craftTier} onChange={(e) => setCraftTier(Number(e.target.value))} aria-label={t('affectionTab.craftNodes.title')}>
+                      {[1, 2, 3].map((tier) => (
+                        <option key={tier} value={tier}>
+                          {t('affectionTab.craftNodes.tierOption', { tier })}
+                        </option>
+                      ))}
+                    </Select>
+                    {tierExp > 0 && <span className="whitespace-nowrap tabular-nums text-neutral-300 dark:text-neutral-600">+{tierExp.toFixed(1)}</span>}
+                  </span>
+                  <span className="text-sm font-bold tabular-nums">
+                    {tierExp > 0 ? Math.ceil(result.deficitExp / tierExp).toLocaleString() : '-'}
+                    <span className="text-[10px] font-normal text-neutral-400 ml-0.5">{t('affectionTab.units.times')}</span>
                   </span>
                 </div>
               </div>
@@ -565,11 +591,9 @@ export const AffectionTab = ({
             <div className="grid grid-cols-[repeat(auto-fill,4.5rem)] justify-between gap-x-2 gap-y-5">
               {/* The selection box is owned stock like the gifts, so it is entered in the same grid */}
               <div className="flex w-full flex-col gap-1">
-                <div className="relative mx-auto aspect-square w-14 overflow-hidden rounded-md [--item-icon-size:100%]">
+                <div className="relative mx-auto mb-auto aspect-square w-14 overflow-hidden rounded-md [--item-icon-size:100%]">
                   <ItemIcon type="Item" itemId={String(SELECTION_BOX_ID)} amount={0} size={13} eventData={eventData} iconData={iconData} />
                 </div>
-                {/* The full name wraps to two lines rather than being cut off */}
-                <div className="mb-auto line-clamp-2 break-keep text-center text-[10px] leading-3 text-neutral-500 dark:text-neutral-400">{t('affectionTab.labels.choiceBox')}</div>
                 <GiftCounter value={selectionBoxCount} onChange={handleUpdateSelectionBox} readOnly={currentReadOnly} label={t('affectionTab.labels.choiceBox')} />
               </div>
               {displayedGifts.map((gift) => (
@@ -629,7 +653,19 @@ export const AffectionTab = ({
         onCancel={() => setConfirmReset(false)}
       />
 
-      <CraftNodeRecommendations giftAffectionList={giftAffectionList} eventData={eventData} iconData={iconData} locale={locale} simulateCrafting={simulateCrafting} compact={compactCraftNodes} />
+      <CraftNodeRecommendations
+        giftRule={giftRule}
+        maxPointsById={maxPointsById}
+        settingsLabel={optionsSummary}
+        giftAffectionList={giftAffectionList}
+        studentId={plan.studentId}
+        allStudents={allStudents}
+        eventData={eventData}
+        iconData={iconData}
+        locale={locale}
+        simulateCrafting={simulateCrafting}
+        compact={compactCraftNodes}
+      />
     </div>
   );
 };

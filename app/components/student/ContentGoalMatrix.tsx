@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { useScheduleDay } from '~/utils/displayTime';
+import { useScheduleDay } from '~/hooks/useDisplayTime';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaHeart } from 'react-icons/fa';
@@ -20,7 +20,7 @@ import { planHasGrowthTarget } from '~/utils/calculatedGrowthNeeds';
 import { uwMaxLevelMap } from '~/utils/student/const';
 import { RAID_GOAL_PREFIX, raiseGrowthPlansToRaidGoals, type PlanTargetGoal } from '~/utils/raidPlanGoals';
 import { GOAL_FACTORS, GoalFactorFilter, type GoalFactor } from '~/components/student/GoalFactorFilter';
-import { HiddenItemsTile } from '~/features/inventory/components/HiddenItemsTile';
+import { HiddenItemsTile } from '~/components/item/HiddenItemsTile';
 import { contentAnchorId } from '~/components/student/ContentGroupedStudentView';
 import { useContentGoalGroups } from './useContentGoalGroups';
 

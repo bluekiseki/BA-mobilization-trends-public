@@ -50,7 +50,7 @@ import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import { ConfirmDialog } from '~/components/ui/ConfirmDialog';
 import { StudentReviewButton, StudentReviewProvider } from '~/features/students/components/StudentReviewButton';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
-import { gmt9Date, scheduleMs } from '~/features/inventory/logic/plannerDate';
+import { gmt9Date, scheduleMs } from '~/utils/inventory/plannerDate';
 
 export type { PyroxeneConfig } from '~/utils/pyroxeneCalc';
 

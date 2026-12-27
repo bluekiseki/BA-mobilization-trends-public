@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { HiOutlineCog6Tooth } from 'react-icons/hi2';
-import { ProfileHistoryDialog } from '~/features/account/components/ProfileHistory';
+import { ProfileHistoryDialog } from '~/components/account/ProfileHistory';
 import { replayLocalHistory } from '~/store/history/actions';
 import { editHistory } from '~/store/history/history';
 import { hasPersistenceFailures, persistenceRevision, subscribePersistence } from '~/store/history/localPersistence';
@@ -10,7 +10,7 @@ import { SUPORTED_LOCALES } from '~/utils/i18n/config';
 import { SettingsDialog, type SettingsTab } from './SettingsDialog';
 
 /** Header settings button. It stays mounted so the undo/redo shortcuts work while the popup is closed. */
-export function SettingsMenu({ onOpenBugModal }: { onOpenBugModal: () => void }) {
+export function SettingsMenu({ onOpenBugModal, accountPanel }: { onOpenBugModal: () => void; accountPanel: ReactNode }) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const [, refresh] = useReducer((value) => value + 1, 0);
@@ -103,7 +103,9 @@ export function SettingsMenu({ onOpenBugModal }: { onOpenBugModal: () => void })
         <HiOutlineCog6Tooth aria-hidden="true" className="text-xl" strokeWidth={1.5} />
         {notice && <span className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-amber-500" />}
       </button>
-      {open && <SettingsDialog tab={tab} onTabChange={setTab} onClose={close} onOpenBugModal={onOpenBugModal} pressedShortcut={pressedShortcut} shortcutError={shortcutError} />}
+      {open && (
+        <SettingsDialog tab={tab} onTabChange={setTab} onClose={close} onOpenBugModal={onOpenBugModal} pressedShortcut={pressedShortcut} shortcutError={shortcutError} accountPanel={accountPanel} />
+      )}
       <ProfileHistoryDialog />
     </>
   );

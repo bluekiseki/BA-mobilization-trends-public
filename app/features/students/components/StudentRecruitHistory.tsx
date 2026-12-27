@@ -1,5 +1,5 @@
 import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
-import { useScheduleDay } from '~/utils/displayTime';
+import { useScheduleDay } from '~/hooks/useDisplayTime';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { serverLabel } from '../logic/serverLabel';

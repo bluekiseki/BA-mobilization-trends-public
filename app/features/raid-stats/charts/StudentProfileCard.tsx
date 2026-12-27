@@ -1,5 +1,5 @@
 import { CombatTypeIcon } from '~/components/common/CombatTypeIcon';
-import { summonsOf, useSummonCatalog } from '~/features/students/data/useSummons';
+import { summonsOf, useSummonCatalog } from '~/hooks/useSummons';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';

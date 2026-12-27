@@ -1,5 +1,5 @@
 import { StudentIcon } from '~/components/student/studentIcon';
-import { usePlanLookup } from '~/features/students/logic/usePlanLookup';
+import { usePlanLookup } from '~/hooks/usePlanLookup';
 import { isUnrecruited } from '~/utils/student/recruitState';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -20,7 +20,7 @@ import {
 import { SearchableDropdown } from '~/components/ui/SearchableDropdown';
 import { useIsDarkState } from '~/store/isDarkState';
 import { RaidIndicators } from '~/components/raid/RaidIndicators';
-import { recruitTypeLabel, recruitTypeOf } from '~/features/students/logic/recruitType';
+import { recruitTypeLabel, recruitTypeOf } from '~/utils/students/recruitType';
 import { estimateRaidClearTimes } from '~/utils/calculateTimeFromScore';
 import { formatTimeToTimestamp } from '~/utils/time';
 import { type_translation } from '~/components/raid/raidToString';

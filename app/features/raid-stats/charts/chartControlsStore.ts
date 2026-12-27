@@ -17,6 +17,8 @@ interface State {
   histogramMode: 'percent' | 'absolute';
   hideXThreshold: number;
   xRange: [number, number];
+  /** Count only the latest season of each boss and terrain within xRange */
+  latestOnly: boolean;
   fullXRange: [number, number];
   /** Seasons with records under the current filters, regardless of xRange */
   seasonsWithData: number[];
@@ -39,6 +41,7 @@ interface Actions {
   setHistogramMode: (mode: 'percent' | 'absolute') => void;
   setHideXThreshold: (threshold: number) => void;
   setXRange: (range: [number, number]) => void;
+  setLatestOnly: (latestOnly: boolean) => void;
   setSelectedDifficulties: (difficulties: Set<DifficultySelect>) => void;
   setSelectedBossTypes: (types: Set<BossTypeSelect>) => void;
   setCombatStyleViewMode: (mode: 'separate' | 'combined') => void;
@@ -56,6 +59,7 @@ const initialState: State = {
   histogramMode: 'absolute',
   hideXThreshold: 0,
   xRange: [0, 999],
+  latestOnly: false,
   fullXRange: [0, 999],
   seasonsWithData: [],
   availableZValueCounter: new Map<number, number>(),
@@ -83,6 +87,7 @@ export const useChartControlsStore = create<State & Actions>()(
     setHistogramMode: (mode) => set({ histogramMode: mode }),
     setHideXThreshold: (threshold) => set({ hideXThreshold: threshold }),
     setXRange: (range) => set({ xRange: range }),
+    setLatestOnly: (latestOnly) => set({ latestOnly }),
     setSelectedDifficulties: (difficulties) => set({ selectedDifficulties: difficulties }),
     setSelectedBossTypes: (types) => set({ selectedBossTypes: types }),
     setCombatStyleViewMode: (mode) => set({ combatStyleViewMode: mode }),
@@ -118,7 +123,7 @@ export const useChartControlsStore = create<State & Actions>()(
       set({ raidInfo });
     },
     fetchAndProcessChartData: async (server, fetchAndProcessWithCache, locale, rankLimit) => {
-      const { selectedStudentId, rankWidth, hideXThreshold, xRange, heatmapMode, histogramMode, selectedDifficulties, combatStyleViewMode, getFilteredRaidInfoByDifficulty } = get();
+      const { selectedStudentId, rankWidth, hideXThreshold, xRange, latestOnly, heatmapMode, histogramMode, selectedDifficulties, combatStyleViewMode, getFilteredRaidInfoByDifficulty } = get();
 
       const xLabels = getFilteredRaidInfoByDifficulty();
 
@@ -140,6 +145,7 @@ export const useChartControlsStore = create<State & Actions>()(
           rankLimit,
           hideXThreshold,
           xRange,
+          latestOnly,
           heatmapMode,
           histogramMode,
           selectedDifficulties,

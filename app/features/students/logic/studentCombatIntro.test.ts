@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summonDisplay, summonSchema, type PublicSkill } from '../data/publicStudent';
+import { summonDisplay, summonSchema, type PublicSkill } from '~/utils/students/publicStudent';
 import { dealerExTarget, supporterIntroEffects } from './studentCombatIntro';
 
 const skill = (fields: Partial<PublicSkill> = {}): PublicSkill => ({ Name: 'Skill', Desc: '', Parameters: [], ...fields });

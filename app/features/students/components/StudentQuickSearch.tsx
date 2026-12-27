@@ -5,7 +5,7 @@ import { SearchableDropdown } from '~/components/ui/SearchableDropdown';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
 import { studentSearchScore } from '~/features/students/logic/studentSearch';
-import { studentPath, type StudentTab } from '~/features/students/logic/studentTab';
+import { studentPath, type StudentTab } from '~/utils/students/studentTab';
 import { cdn } from '~/utils/cdn';
 import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { localeLink } from '~/utils/localeLink';

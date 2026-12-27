@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { DifficultyName } from '~/utils/difficultyPolicy';
-import { placeBesidePointer } from '~/features/raid-stats/common/tooltipPlacement';
+import { placeBesidePointer } from '~/utils/tooltipPlacement';
 import { DifficultyNames } from './DifficultyNames';
 import { GradeTooltipRows, gradeTooltipClassName, TooltipTotals } from './GradeTooltipRows';
 

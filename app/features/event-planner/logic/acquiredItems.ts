@@ -1,15 +1,15 @@
 import type { TransactionEntry, TransactionItemAmount } from '~/types/plannerData';
-import type { FarmingResult } from '~/features/event-planner/components/FarmingPlannerTypes';
+import type { FarmingResult } from '~/types/farmingPlanner';
 import type { BoxGachaResult } from '~/types/minigame/boxGacha';
 import type { CardShopRates } from '~/types/minigame/cardShop';
 import type { CustomGameResult } from '~/types/minigame/customGame';
 import type { DiceRaceResult } from '~/types/minigame/diceRace';
 import type { FortuneGachaResult } from '~/types/minigame/fortuneGacha';
 import type { TreasureResult } from '~/types/minigame/treasure';
-import type { MissionResult } from '~/features/event-planner/types';
-import type { ShopResult } from '~/features/event-planner/types';
-import type { TotalRewardResult } from '~/features/event-planner/types';
-import type { DreamMakerResult } from '~/features/event-planner/minigames/dreamMaker/type';
+import type { MissionResult } from '~/types/eventPlanner';
+import type { ShopResult } from '~/types/eventPlanner';
+import type { TotalRewardResult } from '~/types/eventPlanner';
+import type { DreamMakerResult } from '~/types/dreamMaker';
 import type { CardMatchResult } from '~/types/minigame/cardMatch';
 import type { MinigameCCGResult } from '../../../types/minigame/ccg';
 import type { MinigameDefenseResult } from '../../../types/minigame/defense';
@@ -19,7 +19,7 @@ import type { InteractiveWorldRaidResult } from '../../../types/minigame/interac
 import type { RoadPuzzleResult } from '../../../types/minigame/roadPuzzle';
 import type { MinigameJankenResult } from '../../../types/minigame/janken';
 import type { MinigameTankResult } from '../../../types/minigame/tank';
-import type { calculateLocation } from '~/features/event-planner/logic/locationPlanner';
+import type { calculateLocation } from '~/utils/eventPlanner/locationPlanner';
 
 export interface AcquiredItemsInput {
   finalCardFlips: number;

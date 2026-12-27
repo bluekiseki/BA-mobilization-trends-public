@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { readInventoryPreferences, type InventoryPreferences, type InventoryPreferenceFilter } from '../logic/viewPreferences';
+import { readInventoryPreferences, type InventoryPreferences, type InventoryPreferenceFilter } from '~/utils/inventory/viewPreferences';
 
 const storageKey = 'inventory-view-preferences-v1';
 const emptyPreferences = readInventoryPreferences(null);

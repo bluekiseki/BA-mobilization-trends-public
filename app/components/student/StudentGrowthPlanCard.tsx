@@ -38,10 +38,10 @@ import { getGiftAffectionList } from '../../utils/student/giftAffectionList';
 import { getCombatStyleGroupRosterIds, getCombatStyleRepresentativeId, getCombatStylePlanGroupId } from '~/utils/combatStyle';
 import { Link } from 'react-router';
 import { ContentSelect } from '~/components/student/ContentSelect';
-import { contentRefFor } from '~/features/students/logic/contentItems';
+import { contentRefFor } from '~/utils/students/contentItems';
 import type { ContentRef } from '~/types/resourcePlan';
-import { StudentChip } from '~/features/raid-stats/live/RaidPlanSection';
-import { hasStudents } from '~/features/my/raids/raidTeamUtils';
+import { StudentChip } from '~/components/raidPlan/RaidPlanSection';
+import { hasStudents } from '~/utils/raid/raidTeamUtils';
 import { useRaidPlanStore } from '~/store/planner/useRaidPlanStore';
 import { useTargetGoalsWithRaidPlans } from '~/hooks/useRaidPlanTargetGoals';
 import {

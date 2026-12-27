@@ -11,7 +11,7 @@ import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
 import { getItemTitle } from '~/utils/scheduleDisplay';
 import { buildUwDemandFromPlans, calcUwMaterialXp } from '~/utils/uwMaterialXp';
 import type { Locale } from '~/utils/i18n/config';
-import type { PlannerAssets } from '../logic/usePlannerAssets';
+import type { PlannerAssets } from '~/features/students/hooks/usePlannerAssets';
 
 // Raid, multifloor and event schedule of a server; the raids and events also feed the income estimate
 export interface GrowthSchedule {

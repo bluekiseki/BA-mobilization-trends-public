@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaChevronDown, FaChevronRight } from 'react-icons/fa6';
-import { useScheduleDay } from '~/utils/displayTime';
+import { useScheduleDay } from '~/hooks/useDisplayTime';
 import { ItemIcon } from './Icon';
 import type { MaterialDetailLevel } from './MaterialLevelToggle';
 import { getItemName } from '~/utils/locale';

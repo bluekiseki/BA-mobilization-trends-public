@@ -7,6 +7,7 @@ interface GrandAssaultTotalScoreAnalysisProps {
   boss: string;
   server: GameServer;
   id: string;
+  markedRank: number | undefined;
 }
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
@@ -26,11 +27,12 @@ import type { TierName } from '~/features/raid-stats/dashboard/types/eraidAnalys
 import { type_translation_tab } from '~/components/raid/raidToString';
 import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { getLocaleShortName, type Locale } from '~/utils/i18n/config';
-import { placeBesidePointer } from '~/features/raid-stats/common/tooltipPlacement';
+import { placeBesidePointer } from '~/utils/tooltipPlacement';
 import { ChartTooltipCard } from '../ChartTooltipCard';
 import { Select } from '~/components/ui/Select';
 import { Button } from '~/components/ui/Button';
 import { IconButton } from '~/components/ui/IconButton';
+import { DonutRankMarker, rankFraction } from './donutRankMarker';
 
 // Same hue family as the score bracket the combination belongs to; combinations inside one bracket alternate lighter/darker.
 const SHADE_STEPS = [0, 0.22, -0.22, 0.4, -0.4, 0.55, -0.55];
@@ -108,7 +110,7 @@ const TooltipContent = ({ data }: { data: ChartData }) => {
   );
 };
 
-export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, server, id }: GrandAssaultTotalScoreAnalysisProps) {
+export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, server, id, markedRank }: GrandAssaultTotalScoreAnalysisProps) {
   const { t, i18n } = useTranslation('dashboard');
   const { t: t_game } = useTranslation('game');
   const locale = getLocaleShortName(i18n.language as Locale);
@@ -238,10 +240,13 @@ export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, 
         }))
       : data;
   };
+  const tierRingPlayers = useMemo(
+    () => (donutFilter.grouping === 'actual' && bracketContext ? allPlayers.filter((player) => getBracketFromTotalScore(player.totalScore) === bracketContext) : allPlayers),
+    [allPlayers, donutFilter.grouping, bracketContext],
+  );
   const donutTierData = useMemo(() => {
-    const scopedPlayers = donutFilter.grouping === 'actual' && bracketContext ? allPlayers.filter((player) => getBracketFromTotalScore(player.totalScore) === bracketContext) : allPlayers;
     const tierCounts = new Map<string, number>();
-    for (const player of scopedPlayers) {
+    for (const player of tierRingPlayers) {
       tierCounts.set(player.tier, (tierCounts.get(player.tier) || 0) + 1);
     }
     const result = Array.from(tierCounts.entries())
@@ -252,8 +257,8 @@ export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, 
       }))
       .sort((a, b) => TIER_ORDER.indexOf(a.name) - TIER_ORDER.indexOf(b.name));
 
-    return addPercentage(result, scopedPlayers.length);
-  }, [allPlayers, donutFilter.grouping, bracketContext]);
+    return addPercentage(result, tierRingPlayers.length);
+  }, [tierRingPlayers]);
 
   // 3-2. Doughnut: Primary filtering based on the selected tier
   const donutFilteredPlayers = useMemo(() => {
@@ -304,6 +309,16 @@ export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, 
   const donutData = useMemo(() => {
     return { tier: donutTierData, group: donutFilter.grouping === 'actual' ? actualGroups : donutGroupData };
   }, [donutTierData, donutGroupData, donutFilter.grouping, actualGroups]);
+
+  const tierMark = useMemo(() => (markedRank === undefined ? null : rankFraction(tierRingPlayers, donutTierData, (player) => player.tier, markedRank)), [tierRingPlayers, donutTierData, markedRank]);
+  // Actual combinations are not contiguous in rank, so only the bracket ring can be marked.
+  const groupMark = useMemo(
+    () =>
+      markedRank === undefined || donutFilter.grouping === 'actual' ? null : rankFraction(donutFilteredPlayers, donutGroupData, (player) => getBracketFromTotalScore(player.totalScore), markedRank),
+    [donutFilteredPlayers, donutGroupData, donutFilter.grouping, markedRank],
+  );
+
+  const outerMark = groupMark ?? tierMark;
 
   const setTooltipContent = (data: ChartData) => {
     const tooltipNode = tooltipRef.current;
@@ -448,7 +463,13 @@ export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, 
           </div>
         </div>
 
-        <div ref={containerRef} className="relative" style={{ width: '100%', height: 'min(600px, 100vw)' }} onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave}>
+        <div
+          ref={containerRef}
+          className="relative [&_.recharts-surface]:overflow-visible"
+          style={{ width: '100%', height: 'min(600px, 100vw)' }}
+          onMouseMove={handleMouseMove}
+          onMouseLeave={handleMouseLeave}
+        >
           {donutFilter.grouping === 'actual' && analysis.status !== 'ready' && (
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/85 dark:bg-neutral-900/85 text-sm" role="status">
               {analysis.status === 'error' ? (
@@ -463,6 +484,7 @@ export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, 
           <ResponsiveContainer>
             <PieChart>
               <Pie
+                isAnimationActive={false}
                 data={donutData.tier}
                 dataKey="value"
                 nameKey="name"
@@ -495,6 +517,7 @@ export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, 
                 }}
               />
               <Pie
+                isAnimationActive={false}
                 data={donutData.group}
                 dataKey="value"
                 nameKey="name"
@@ -524,6 +547,7 @@ export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, 
                   );
                 }}
               />
+              {outerMark !== null && <DonutRankMarker fraction={outerMark} innerRadius="30%" outerRadius="90%" />}
             </PieChart>
           </ResponsiveContainer>
 
@@ -646,6 +670,7 @@ export default function GrandAssaultTotalScoreAnalysis({ fullData, tierCounter, 
                 */}
           <HistogramAnalysis
             allPlayers={allPlayers}
+            markedRank={markedRank}
             tierCounter={tierCounter}
             actualSelection={actualSelection}
             actualColor={selectedCombination ? actualColors.get(selectedCombination) : undefined}

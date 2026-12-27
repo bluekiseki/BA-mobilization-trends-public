@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useGameDay } from '~/utils/displayTime';
+import { useGameDay } from '~/hooks/useDisplayTime';
 import { StudentAvatar } from './StudentAvatar';
 import { useTranslation } from 'react-i18next';
 import { formatAnnotationAmount, type TimelineAnnotation } from '~/features/inventory/logic/resourceTimeline';

@@ -7,7 +7,7 @@ import type { ContentItem } from '~/types/plannerData';
 import type { GrowthPlan } from '~/types/growthPlan';
 import { getCombatStylePlanGroupId } from '~/utils/combatStyle';
 import { findRaidPlanPeriod, gmt9Today, raiseGrowthPlansToRaidGoals, resolveRaidPlanGoals } from '~/utils/raidPlanGoals';
-import type { PlannerAssets } from '../logic/usePlannerAssets';
+import type { PlannerAssets } from '~/features/students/hooks/usePlannerAssets';
 import { StudentPlanNeeds, type GrowthSchedule } from './StudentPlanNeeds';
 
 // The materials the party plans still need in total: each student is raised only as far as the plans ask

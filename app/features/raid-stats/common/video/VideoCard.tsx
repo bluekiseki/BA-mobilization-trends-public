@@ -17,7 +17,7 @@ import type { VideoEntry, VideoStudent } from './types';
 import type { JpPartyIndex, JpRankContext } from './useJpRankStats';
 import { DescriptionButton, useVideoDescription } from './VideoDescription';
 import { hasVideoPartyInfo } from './videoFilters';
-import { AddToPartyPlanButton } from '../AddToPartyPlanButton';
+import { AddToPartyPlanButton } from '~/components/raidPlan/AddToPartyPlanButton';
 import { teamsFromVideoParties } from '../partyPlanTeams';
 import { VideoRankStats } from './VideoRankStats';
 import { VideoTitle } from './VideoTitle';

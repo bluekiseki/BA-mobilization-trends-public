@@ -10,9 +10,9 @@ import {
   buildResourceApIndex,
   ALL_FIRST_CLAIMED_ID,
   type ApSegment,
-} from '~/features/event-planner/logic/resourceApCost';
+} from '~/utils/eventPlanner/resourceApCost';
 import type { EventData } from '~/types/plannerData';
-import { getLoadedEvent, loadEventsFromCdn } from './loadEventsFromCdn';
+import { getLoadedEvent, loadEventsFromCdn } from '~/features/event-planner/logic/loadEventsFromCdn';
 
 vi.hoisted(() => vi.stubEnv('VITE_USE_CDN', 'true'));
 

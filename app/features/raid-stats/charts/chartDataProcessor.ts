@@ -1,5 +1,6 @@
 // app/utils/chartDataProcessor.ts
 
+import { latestPerBossTerrain } from './raidKind';
 import { raidToString } from '../../../components/raid/raidToString';
 import { difficultyInfo, type DifficultyName } from '~/utils/difficultyPolicy';
 import type { ChartData, GameServer, RaidInfoFiltered } from '~/types/data';
@@ -15,6 +16,7 @@ export interface ProcessChartDataParams {
   rankLimit?: UsageRankLimit;
   hideXThreshold: number;
   xRange: [number, number];
+  latestOnly?: boolean;
   heatmapMode: 'absolute' | 'percent';
   histogramMode: 'absolute' | 'percent';
   selectedDifficulties: Set<string>;
@@ -73,6 +75,7 @@ export const processChartData = ({
   rankLimit,
   hideXThreshold,
   xRange,
+  latestOnly = false,
   heatmapMode,
   histogramMode,
   selectedDifficulties,
@@ -133,6 +136,10 @@ export const processChartData = ({
   const hasData = minX !== Infinity;
   const fullXRange: [number, number] = [hasData ? minX : 0, Math.max(maxX, 0)];
   maxX = Math.max(maxX, 0);
+  // The seasons that count, as on the ranking chart: those in range, thinned to the latest per boss and terrain
+  // Bounded by the drawn span: a season past the last record has no column and must not replace an earlier one
+  const inRange = xLabels.flatMap((_, x) => (x >= Math.max(rangeStart, fullXRange[0]) && x <= Math.min(rangeEnd, fullXRange[1]) ? [x] : []));
+  const counted = latestOnly ? latestPerBossTerrain(xLabels, inRange) : new Set(inRange);
   const nx = maxX + 1;
   const nb = maxY > 0 ? Math.floor((maxY - 1) / rankWidth) + 1 : 0;
 
@@ -148,7 +155,7 @@ export const processChartData = ({
       const sx = tx[i];
       if (sx > maxSeason || xPos[sx] < 0) continue;
       const x = xPos[sx];
-      if (ty[i] > lastRanks[x] || !includeDifficulty[td[i]] || x < rangeStart || x > rangeEnd) continue;
+      if (ty[i] > lastRanks[x] || !includeDifficulty[td[i]] || !counted.has(x)) continue;
       const cell = x * nb + Math.floor((ty[i] - 1) / rankWidth);
       total[cell]++;
       const zCount = countByZ.get(tz[i]);
@@ -168,7 +175,7 @@ export const processChartData = ({
 
   const allX: number[] = [];
   for (let x = fullXRange[0]; x < nx; x++) {
-    if (xOverTotals[x] >= hideXThreshold && x >= rangeStart && x <= rangeEnd) allX.push(x);
+    if (xOverTotals[x] >= hideXThreshold && counted.has(x)) allX.push(x);
   }
   const allBins: number[] = []; // Higher rank bins on top
   for (let b = nb - 1; b >= 0; b--) {

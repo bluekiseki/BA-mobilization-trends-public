@@ -685,7 +685,7 @@ const PAGES: [string, string][] = [
   ['/developers', 'Plain-text feed documentation'],
 ];
 
-export function buildLlmsTxt(ctx: FeedContext): string {
+export function buildLlmsTxt(ctx: FeedContext, repositoryURL: string): string {
   const feedLines = TEXT_FEEDS.map((f) => {
     return `- [${f.title}](${ctx.baseUrl}${f.example}): \`${f.path}\` - ${f.desc} Updated ${f.update}.${f.source ? ` Source: ${f.source}.` : ''}`;
   });
@@ -715,6 +715,13 @@ export function buildLlmsTxt(ctx: FeedContext): string {
       '## Pages',
       '',
       ...PAGES.map(([path, desc]) => `- [${path}](${ctx.baseUrl}${path}): ${desc}`),
+      '',
+      '## Other information',
+      '',
+      `- [Source code on GitHub](${repositoryURL})`,
+      '- To convert between Total Assault scores and clear times, see `app/utils/calculateTimeFromScore.ts`.',
+      '- To calculate student upgrade costs for levels, skills, equipment, and unique weapons, see `app/utils/calculatedGrowthNeeds.ts`.',
+      '- To calculate how many Eleph you need and how much Eligma they cost, see `app/utils/elephEligmaCalc.ts`.',
       '',
     ].join('\n') + '\n'
   );

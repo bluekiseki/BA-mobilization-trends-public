@@ -13,7 +13,7 @@ import {
   type TreasureCertainOpenMode,
   type TreasureRoundArgs,
   type TreasureRoundStats,
-} from '~/features/event-planner/sim/simDefs';
+} from '~/utils/eventPlanner/sim/simDefs';
 
 // --- Treasure hunt ---
 

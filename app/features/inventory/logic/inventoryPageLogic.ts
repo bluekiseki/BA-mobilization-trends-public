@@ -3,7 +3,7 @@ import { getItemName } from '~/utils/locale';
 import type { IconInfos, Student } from '~/types/plannerData';
 import type { GrowthPlan } from '~/store/planner/useGlobalStore';
 import type { StudentTargetGoal } from '~/types/resourcePlan';
-import type { PurchasePanelEntry } from '~/features/inventory/types';
+import type { PurchasePanelEntry } from '~/types/inventory';
 import { calcElephNeeded } from '~/utils/elephEligmaCalc';
 import { EXPERT_PERMIT_SHOP_EXCLUDED_IDS, EXPERT_PERMIT_ELEPH_COST, EXPERT_PERMIT_ELIGMA, type ExpertPermitStudentType } from '~/data/elephSources';
 

@@ -1,7 +1,7 @@
 // app/components/gacha/APSchedulePanel.tsx
 // Event schedule list with AP override dropdowns — extracted from IncomePlannerPanel.
 
-import { useScheduleMonthDay } from '~/utils/displayTime';
+import { useScheduleMonthDay } from '~/hooks/useDisplayTime';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaCalendarAlt } from 'react-icons/fa';

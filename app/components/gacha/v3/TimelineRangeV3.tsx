@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useGameDay } from '~/utils/displayTime';
+import { useGameDay } from '~/hooks/useDisplayTime';
 import { useTranslation } from 'react-i18next';
 import { Area, CartesianGrid, ComposedChart, Label, Line, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { SheetSvgIcon } from '~/components/common/SheetIcon';

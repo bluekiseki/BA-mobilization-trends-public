@@ -1,15 +1,15 @@
 // Every planner source of one event, computed from the saved plan so the totals do not depend on which tab is open.
 import { useEffect, useMemo, useState } from 'react';
 import type { EventData, StudentData } from '~/types/plannerData';
-import type { TotalBonusMap } from '~/features/event-planner/types';
+import type { TotalBonusMap } from '~/types/eventPlanner';
 import type { AcquiredItemsInput } from '~/features/event-planner/logic/acquiredItems';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import { useEventSettings } from '~/features/event-planner/useSettingsStore';
 import { useSimBundle } from '~/features/event-planner/sim/cachedSim';
-import { cardShopRatesSim, diceRaceArgs, diceRaceSim, findPrecomputed, fortuneGachaSim, simKey } from '~/features/event-planner/sim/simDefs';
+import { cardShopRatesSim, diceRaceArgs, diceRaceSim, findPrecomputed, fortuneGachaSim, simKey } from '~/utils/eventPlanner/sim/simDefs';
 import { calculatedGrowthNeeds } from '~/utils/calculatedGrowthNeeds';
-import { computeFarmingResult, computeMissionResult, computeTotalRewardResult, type PlannerStage } from '~/features/event-planner/logic/planSources/goals';
+import { computeFarmingResult, computeMissionResult, computeTotalRewardResult, type PlannerStage } from '~/utils/eventPlanner/planSources/goals';
 import {
   computeBoxGachaResult,
   computeCcgResult,
@@ -21,8 +21,8 @@ import {
 } from '~/features/event-planner/logic/planSources/minigames';
 import { computeIwrResult } from '~/features/event-planner/logic/planSources/interactiveWorldRaid';
 import { computeRoadPuzzleResult, solveRoadPuzzleMaps } from '~/features/event-planner/logic/planSources/roadPuzzle';
-import { buildRoundInfos } from '~/features/event-planner/logic/roadPuzzleSim';
-import type { SolveResult } from '~/features/event-planner/logic/solveRoadPuzzle';
+import { buildRoundInfos } from '~/utils/eventPlanner/roadPuzzleSim';
+import type { SolveResult } from '~/utils/eventPlanner/solveRoadPuzzle';
 import {
   computeCardMatchResult,
   computeFortuneGachaResult,

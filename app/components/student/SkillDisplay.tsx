@@ -22,7 +22,7 @@ export const formatSkillBuffDesc = (str: string, t: (key: string, options: { def
 const buffIconHtml = (sheet: IconSheet, id: string): string => {
   const style = iconSheetStyle(sheet, id);
   if (!style) return '';
-  const css = `background-image:${String(style.backgroundImage)};background-size:${String(style.backgroundSize)};background-position:${String(style.backgroundPosition)};background-repeat:no-repeat`;
+  const css = `background-image:${style.backgroundImage};background-size:${style.backgroundSize};background-position:${style.backgroundPosition};background-repeat:no-repeat`;
   return `<span role="img" aria-hidden="true" class="mr-0.5 inline-block aspect-47/54 h-[1.2em] align-text-bottom" style="${css}"></span>`;
 };
 

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { StackChart3D, type Stack3DBar } from '../StackChart3D.client';
 import { difficultiesInRankRange, raidDifficulties } from './DifficultyNames';
 import { barFieldings, formatHeatmapRank, HeatmapBarTooltipContent, HeatmapCellTooltipContent } from './HeatmapCellTooltip';
-import type { HeatmapSeries } from './HeatmapChart';
+import type { HeatmapSeries } from './heatmapSeries';
 
 interface Heatmap3DProps {
   chart: HeatmapSeries;

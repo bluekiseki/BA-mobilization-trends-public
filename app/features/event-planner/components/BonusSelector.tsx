@@ -1,6 +1,6 @@
 // src/components/BonusSelector.tsx
 
-import { calculateBonusMap } from '~/features/event-planner/logic/eventBonus';
+import { calculateBonusMap } from '~/utils/eventPlanner/eventBonus';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiTrendingUp } from 'react-icons/fi';
@@ -8,7 +8,7 @@ import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import { CombatStylePortrait } from '~/components/student/CombatStylePortrait';
 import type { EventData, IconData, StudentData } from '~/types/plannerData';
-import type { TotalBonusMap } from '~/features/event-planner/types';
+import type { TotalBonusMap } from '~/types/eventPlanner';
 import type { WithNonNullable } from '~/utils/WithNonNullable';
 import { Button } from '~/components/ui/Button';
 import { ToggleButton } from '~/components/ui/ToggleButton';

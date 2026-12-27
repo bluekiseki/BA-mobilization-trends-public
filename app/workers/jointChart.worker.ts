@@ -1,4 +1,4 @@
-import { buildResourceApIndex, type ResourceApIndex } from '../features/event-planner/logic/resourceApCost';
+import { buildResourceApIndex, type ResourceApIndex } from '~/utils/eventPlanner/resourceApCost';
 import { computeJointChart, type JointChartRequest, type JointChartWorkerRequest, type JointChartWorkerResponse } from '../features/event-planner/logic/jointChart';
 
 let index: ResourceApIndex | null = null;

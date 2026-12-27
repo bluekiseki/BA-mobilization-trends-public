@@ -4,6 +4,7 @@ import en from '~/locales/en/jukebox.json';
 import ja from '~/locales/ja/jukebox.json';
 import ko from '~/locales/ko/jukebox.json';
 import zhHant from '~/locales/zh_Hant/jukebox.json';
+import ptBr from '~/locales/pt_BR/jukebox.json';
 import { loadScheduleDataV2 } from './calender.data.v2';
 import { SUPORTED_LOCALES } from './i18n/config';
 import { getItemTitle } from './scheduleDisplay';
@@ -13,6 +14,7 @@ const resources = {
   ko: { jukebox: ko },
   ja: { jukebox: ja },
   'zh-Hant': { jukebox: zhHant },
+  'pt-BR': { jukebox: ptBr },
 };
 
 describe('main story schedule titles', () => {

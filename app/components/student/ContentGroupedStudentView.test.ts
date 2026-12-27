@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import ContentGroupedStudentView from './ContentGroupedStudentView';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('~/utils/displayTime', () => ({ useScheduleDay: () => (date: string) => date }));
+vi.mock('~/hooks/useDisplayTime', () => ({ useScheduleDay: () => (date: string) => date }));
 vi.mock('./useContentGoalGroups', () => ({
   useContentGoalGroups: () => ({
     groups: [{ key: 'raid-1_end', date: '2026-12-31', label: 'Raid 1', timing: 'end', contentId: 'raid-1', entries: [] }],

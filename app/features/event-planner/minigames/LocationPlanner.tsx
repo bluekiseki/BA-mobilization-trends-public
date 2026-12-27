@@ -6,7 +6,7 @@ import { getItemName, getLocalizeEtcName } from '~/utils/locale';
 import type { EventData, IconData } from '~/types/plannerData';
 import type { LocationConfig } from '~/types/minigame/location';
 import type { Locale } from '~/utils/i18n/config';
-import { createLocationAutoConfig, getLocationMaxRuns, type LocationResult } from '~/features/event-planner/logic/locationPlanner';
+import { createLocationAutoConfig, getLocationMaxRuns, type LocationResult } from '~/utils/eventPlanner/locationPlanner';
 import { Button } from '~/components/ui/Button';
 
 type Props = {

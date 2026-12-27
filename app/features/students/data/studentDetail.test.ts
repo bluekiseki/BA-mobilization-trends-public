@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildStudentDetail, parseSummonCatalog } from './studentDetail';
+import { buildStudentDetail, parseSummonCatalog } from '~/utils/students/studentDetail';
 import { loadStudentDetail } from './student.server';
 
 const student = {

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FiRotateCcw } from 'react-icons/fi';
 import { NumberStepper } from '~/components/ui/NumberStepper';
 import type { MapData } from '~/data/roadPuzzleMaps';
-import { solveRoadPuzzle, type SolveResult } from '~/features/event-planner/logic/solveRoadPuzzle';
+import { solveRoadPuzzle, type SolveResult } from '~/utils/eventPlanner/solveRoadPuzzle';
 import { useIsDarkState } from '~/store/isDarkState';
 import { RoadPuzzleMapView } from './RoadPuzzleMapView';
 import { IconButton } from '~/components/ui/IconButton';

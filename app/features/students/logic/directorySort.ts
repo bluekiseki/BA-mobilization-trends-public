@@ -1,6 +1,6 @@
 import type { GrowthPlan } from '~/types/growthPlan';
 import type { PlanStatKey } from '~/utils/student/planStats';
-import type { studentSummary } from '../data/publicStudent';
+import type { studentSummary } from '~/utils/students/publicStudent';
 
 type Summary = ReturnType<typeof studentSummary>;
 

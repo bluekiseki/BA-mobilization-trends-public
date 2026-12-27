@@ -4,7 +4,7 @@ import type { CampaignData, CampaignStage, IconInfos, Student } from '~/types/pl
 import type { ScheduleItemV2 } from '~/utils/calender.data.v2';
 import type { GrowthPlan } from '~/store/planner/useGlobalStore';
 import type { StudentTargetGoal } from '~/types/resourcePlan';
-import type { PurchasePanelEntry } from '~/features/inventory/types';
+import type { PurchasePanelEntry } from '~/types/inventory';
 import { normalizeBluprintToEquipment } from '~/utils/blueprintUtils';
 import {
   EXPERT_PERMIT_SHOP_EXCLUDED_IDS,

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import type { AutoIncomeApSettings } from '~/features/event-planner/logic/eventAutoIncome';
-import type { DefaultLeftoverDest } from '~/features/inventory/logic/supplyOutlook';
+import type { AutoIncomeApSettings } from '~/utils/eventPlanner/eventAutoIncome';
+import type { DefaultLeftoverDest } from '~/utils/inventory/supplyOutlook';
 import type { ResourcePlanData, TempAutoEventIncomeV1 } from '~/types/resourcePlan';
 import { TACTICAL_RELAY_MAX_DIFFICULTY } from '~/data/tacticalRelayDrops';
 import { DEFAULT_DUNGEON_SETTINGS, scrimmageApSpend, type DungeonMode, type DungeonSettings } from '~/utils/dungeonTickets';

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useTimeZoneOption } from '~/utils/displayTime';
+import { useTimeZoneOption } from '~/hooks/useDisplayTime';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '~/components/ui/ConfirmDialog';
 import { describeUserAgent } from '~/features/account/logic/userAgent';

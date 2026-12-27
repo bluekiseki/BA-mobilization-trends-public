@@ -1,8 +1,9 @@
 // app/components/planner/resources/ItemPurchasePanel.tsx
-import type { PurchasePanelEntry } from '~/features/inventory/types';
+import type { PurchasePanelEntry } from '~/types/inventory';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { COIN_SHOP_BY_COIN_KEY, type CoinItemId, type CoinShopItem } from '~/data/elephSources';
+import { COIN_SHOP_BY_COIN_KEY, type CoinItemId } from '~/data/elephSources';
+import type { CoinShopItem } from '~/types/coinShop';
 import { useResourcePlanStore } from '~/store/planner/useResourcePlanStore';
 import { /*monthPurchaseTotal,*/ type ResourcePlanEvent } from '~/features/inventory/logic/resourceTimeline';
 import { NumberStepper } from '~/components/ui/NumberStepper';

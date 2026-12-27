@@ -48,7 +48,7 @@ import { calculatedGrowthNeeds } from '~/utils/calculatedGrowthNeeds';
 import { maxPotential, uwLevelForStar, type PlanTargetGoal } from '~/utils/raidPlanGoals';
 import type { StudentData } from '~/types/plannerData';
 import { splitItemKey } from '~/utils/itemType';
-import { todayGmt9Date } from '~/features/inventory/logic/plannerDate';
+import { todayGmt9Date } from '~/utils/inventory/plannerDate';
 import type { StudentGoalStatus, TacticalCoinStatus } from './GoalStatusSummary';
 
 // ── Constants (moved from Resources.tsx) ─────────────────────────────────────

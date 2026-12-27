@@ -17,9 +17,9 @@ import type { AppHandle, AppUIMatch } from '~/types/link';
 import { cdn } from '~/utils/cdn';
 import { EventPlannerLoader } from '~/features/event-planner/components/EventPlannerLoader';
 import { fetchEventWithCatalog } from '~/features/event-planner/logic/fetchEventData';
-import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
+import { DEPLOY_BOUND_CACHE_CONTROL } from '~/utils/cacheControl';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
-import { getEventPickupStudentIds } from '~/features/home/eventPickups';
+import { getEventPickupStudentIds } from '~/utils/eventPickups';
 
 const fetchEventSeasonData = async (eventId: number) => {
   try {
@@ -105,7 +105,7 @@ export const handle: AppHandle = {
 export function headers({}: Route.HeadersArgs) {
   if (process.env.NODE_ENV === 'production')
     return {
-      'Cache-Control': CACHE_CONTROL_CONFIG,
+      'Cache-Control': DEPLOY_BOUND_CACHE_CONTROL,
     };
 }
 

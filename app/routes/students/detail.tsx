@@ -5,21 +5,21 @@ import { HiArrowLeft, HiExternalLink } from 'react-icons/hi';
 import type { Route } from './+types/detail';
 import { getInstance } from '~/middleware/i18next';
 import { getCombatStyleRepresentativeId } from '~/utils/combatStyle';
-import { recruitTypeLabel, recruitTypeOf } from '~/features/students/logic/recruitType';
+import { recruitTypeLabel, recruitTypeOf } from '~/utils/students/recruitType';
 import { StudentArtPanel } from '~/features/students/components/StudentArtPanel';
 import { StudentRecruitHistory } from '~/features/students/components/StudentRecruitHistory';
 import { loadStudentDetail } from '~/features/students/data/student.server';
 import { loadStudentPageExtras, loadStudentUsageHighlight } from '~/features/students/data/studentPageExtras.server';
 import type { StudentPageExtras } from '~/features/students/data/studentPageExtras.server';
-import { loadClientStudentSources } from '~/features/students/data/clientStudentData';
-import { buildStudentDetail } from '~/features/students/data/studentDetail';
+import { loadClientStudentSources } from '~/utils/students/clientStudentData';
+import { buildStudentDetail } from '~/utils/students/studentDetail';
 import { useStudentExtras } from '~/features/students/data/studentExtras';
 import { StudentAffectionSection, StudentSkillsSection } from '~/features/students/components/StudentPublicSections';
 import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/components/shell/head';
-import { buildContentItems } from '~/features/students/logic/contentItems';
+import { buildContentItems } from '~/utils/students/contentItems';
 import { ClientOnly } from '~/components/common/ClientOnly';
 import { StudentGrowthSection } from '~/features/students/components/StudentGrowthSection';
-import { StudentUsageSection } from '~/features/students/components/StudentUsageSection';
+import { StudentUsageSection } from '~/routes/students/StudentUsageSection';
 import { StudentUsageSummary } from '~/features/students/components/StudentUsageSummary';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import { localeLink } from '~/utils/localeLink';
@@ -28,12 +28,12 @@ import { StudentTraits } from '~/features/students/components/StudentTraits';
 import { StudentQuickSearch } from '~/features/students/components/StudentQuickSearch';
 import { BULLET_COLORS } from '~/utils/gameColors';
 import { DEFAULT_LOCALE, SUPORTED_LOCALES, type Locale } from '~/utils/i18n/config';
-import { parseStudentTab, rememberStudentTab, studentPath } from '~/features/students/logic/studentTab';
-import { useStudentLink } from '~/features/students/logic/useStudentLink';
-import { useStudentListLink } from '~/features/students/logic/useStudentListLink';
+import { parseStudentTab, rememberStudentTab, studentPath } from '~/utils/students/studentTab';
+import { useStudentLink } from '~/hooks/useStudentLink';
+import { useStudentListLink } from '~/hooks/useStudentListLink';
 import { studentSheetPreloadLinks } from '~/utils/iconSheet';
 import type { AppHandle } from '~/types/link';
-import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
+import { DEPLOY_BOUND_CACHE_CONTROL } from '~/utils/cacheControl';
 import i18next from 'i18next';
 import { Kbd } from '~/components/ui/Kbd';
 import { tabClass } from '~/components/ui/Tabs';
@@ -42,7 +42,7 @@ import { isView3dPath } from '~/features/raid-stats/charts/view3d';
 export { shouldRevalidateExceptView3d as shouldRevalidate } from '~/features/raid-stats/charts/view3d';
 
 // Pulls in the story data, so it only loads when the tab is opened
-const StudentScenarioSection = lazy(() => import('~/features/students/components/StudentScenarioSection').then((m) => ({ default: m.StudentScenarioSection })));
+const StudentScenarioSection = lazy(() => import('~/routes/students/StudentScenarioSection').then((m) => ({ default: m.StudentScenarioSection })));
 
 // The growth plan and the stories belong to the primary combat style, so the secondary form's tabs open on the primary one.
 // The 3D view belongs to the statistics tab.
@@ -117,7 +117,7 @@ export async function clientLoader({ url, params, serverLoader }: Route.ClientLo
 }
 
 export function headers() {
-  if (process.env.NODE_ENV === 'production') return { 'Cache-Control': CACHE_CONTROL_CONFIG };
+  if (process.env.NODE_ENV === 'production') return { 'Cache-Control': DEPLOY_BOUND_CACHE_CONTROL };
 }
 
 export function meta({ loaderData: data }: Route.MetaArgs) {

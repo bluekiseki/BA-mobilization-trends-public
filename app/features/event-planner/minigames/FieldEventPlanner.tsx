@@ -12,7 +12,7 @@ import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import type { EventData, IconData, FieldQuestItem } from '~/types/plannerData';
 import { useEventSettings } from '~/features/event-planner/useSettingsStore';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
-import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
+import { getItemSortPriority } from '~/utils/eventPlanner/itemSort';
 import { type FieldEventConfig, defaultFieldEventConfig, getStageCost } from '~/types/minigame/fieldEvent';
 import type { WithNonNullable } from '~/utils/WithNonNullable';
 import { Select } from '~/components/ui/Select';

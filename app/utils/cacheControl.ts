@@ -59,3 +59,13 @@ export const LIVE_CACHE_CONTROL = cacheHeader({
   staleWhileRevalidate: '2h',
   staleIfError: '1d',
 });
+
+// For pages that need not be fresh: their server output changes with a deployment or a data upload, not with the
+// current time. A data upload alone does not change the cache key, so it can take up to 12h to show.
+// The Worker cache key carries the commit, so a deployment replaces them. Browser: 10m, Cloudflare Edge: 12h
+export const DEPLOY_BOUND_CACHE_CONTROL = cacheHeader({
+  maxAge: '10m',
+  sMaxage: '12h',
+  staleWhileRevalidate: '4h',
+  staleIfError: '7d',
+});

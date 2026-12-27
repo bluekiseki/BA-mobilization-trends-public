@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useGameDay } from '~/utils/displayTime';
+import { useGameDay } from '~/hooks/useDisplayTime';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine, ReferenceArea, ReferenceDot } from 'recharts';
 import { formatAnnotationAmount, type ResourceBandPoint, type ResourcePastPoint, type TimelineAnnotation } from '~/features/inventory/logic/resourceTimeline';
 

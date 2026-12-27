@@ -23,6 +23,7 @@ interface RaidClearStatusGraphProps {
   boss: string;
   server: GameServer;
   id: string;
+  markedRank: number | undefined;
 }
 
 // Helper function to find a "nice" clean number for the bin size (e.g., multiples of 6000 for 1 minute, or 1000 for 10s)
@@ -54,7 +55,7 @@ const generateDefaultSettings = (): DifficultySettings => {
   return settings;
 };
 
-export default function RaidClearStatusGraph({ scores, tierCounter, boss, server, id }: RaidClearStatusGraphProps) {
+export default function RaidClearStatusGraph({ scores, tierCounter, boss, server, id, markedRank }: RaidClearStatusGraphProps) {
   const [scale, setScale] = useState(1);
   const [isSettingsVisible, setIsSettingsVisible] = useState(false);
   const [difficultySettings, setDifficultySettings] = useState<DifficultySettings>(generateDefaultSettings());
@@ -69,12 +70,22 @@ export default function RaidClearStatusGraph({ scores, tierCounter, boss, server
     setRankRange({ min: 1, max: tierCounter[4] });
   }, [scores, boss, server, id]);
 
+  // A looked-up record must be on the chart, so the rank range and difficulty filter widen to include it until the lookup is cleared.
+  const markedScore = markedRank === undefined ? undefined : scores[markedRank - 1];
+  const markedDifficulty = markedScore === undefined ? undefined : getDifficultyFromScoreAndBoss(markedScore, server, id);
+  const shownMin = markedScore === undefined ? rankRange.min : Math.min(rankRange.min, markedRank ?? rankRange.min);
+  const shownMax = markedScore === undefined || !rankRange.max ? rankRange.max : Math.max(rankRange.max, markedRank ?? rankRange.max);
+  const shownSettings = useMemo(
+    () => (markedDifficulty ? { ...difficultySettings, [markedDifficulty]: { ...difficultySettings[markedDifficulty], isVisible: true } } : difficultySettings),
+    [difficultySettings, markedDifficulty],
+  );
+
   const { scoresByDifficulty, ranksByDifficulty } = useMemo(() => {
     const ranksByDifficulty: Record<string, number[]> = {};
     const dataByDiff: Record<string, number[]> = {};
-    for (let rank = Math.max(1, Math.ceil(rankRange.min)); rank <= scores.length; rank++) {
+    for (let rank = Math.max(1, Math.ceil(shownMin)); rank <= scores.length; rank++) {
       const score = scores[rank - 1];
-      if (rankRange.max && rank > rankRange.max) break;
+      if (shownMax && rank > shownMax) break;
 
       const difficulty = getDifficultyFromScoreAndBoss(score, server, id);
       const timeInSeconds = calculateTimeFromScore(score, boss, server, id);
@@ -85,19 +96,19 @@ export default function RaidClearStatusGraph({ scores, tierCounter, boss, server
       }
     }
     return { scoresByDifficulty: dataByDiff, ranksByDifficulty };
-  }, [scores, boss, server, id, rankRange.min, rankRange.max]);
+  }, [scores, boss, server, id, shownMin, shownMax]);
 
-  const visibilityKey = difficultyInfo.map(({ name }) => (difficultySettings[name]?.isVisible ? '1' : '0')).join('');
+  const visibilityKey = difficultyInfo.map(({ name }) => (shownSettings[name]?.isVisible ? '1' : '0')).join('');
 
   useEffect(() => {
     if (!scoresByDifficulty || Object.keys(scoresByDifficulty).length === 0) return;
 
-    const rankRange_max = rankRange.max || 20000;
+    const rankRange_max = shownMax || 20000;
     const pixelsPerBin = window.innerWidth < 640 ? 3 : 10;
     const binAllCnt = (window.innerWidth - 50) / pixelsPerBin;
     // Share the bin budget among visible difficulties only, so hiding some widens the bins' resolution for the rest
-    const visibleItemCnt = difficultyInfo.reduce((sum, { name }) => (difficultySettings[name]?.isVisible ? sum + (scoresByDifficulty[name]?.length ?? 0) : sum), 0);
-    const itemAllCnt = visibleItemCnt > 0 ? visibleItemCnt : rankRange_max - rankRange.min + 1;
+    const visibleItemCnt = difficultyInfo.reduce((sum, { name }) => (shownSettings[name]?.isVisible ? sum + (scoresByDifficulty[name]?.length ?? 0) : sum), 0);
+    const itemAllCnt = visibleItemCnt > 0 ? visibleItemCnt : rankRange_max - shownMin + 1;
 
     const newSettings = { ...difficultySettings };
     let hasChanges = false;
@@ -144,12 +155,12 @@ export default function RaidClearStatusGraph({ scores, tierCounter, boss, server
       setDifficultySettings(newSettings);
     }
     // Depend on visibility only (not binSize/timeout, which this effect writes) to avoid update loops
-  }, [scoresByDifficulty, rankRange.min, rankRange.max, visibilityKey]);
+  }, [scoresByDifficulty, shownMin, shownMax, visibilityKey]);
 
   const series = useMemo(() => {
     const groups: DifficultySeries[] = [];
     for (const { name: difficulty } of difficultyInfo) {
-      const settings = difficultySettings[difficulty];
+      const settings = shownSettings[difficulty];
       const values = scoresByDifficulty[difficulty];
       if (!values?.length) continue;
       const zero = calculateScoreFromTime(0, difficulty, boss, server, id);
@@ -170,9 +181,11 @@ export default function RaidClearStatusGraph({ scores, tierCounter, boss, server
       });
     }
     return groups;
-  }, [scoresByDifficulty, ranksByDifficulty, difficultySettings, boss, server, id]);
+  }, [scoresByDifficulty, ranksByDifficulty, shownSettings, boss, server, id]);
 
   const { points, timeWidths, canHalve, canDouble } = useMemo(() => buildDifficultyBins(series, scale), [series, scale]);
+
+  const record = markedRank === undefined || markedScore === undefined || !markedDifficulty ? undefined : { rank: markedRank, score: markedScore, difficulty: markedDifficulty };
 
   const handleRankChange = (type: 'min' | 'max', value: number) => {
     const numValue = value || 0;
@@ -181,9 +194,12 @@ export default function RaidClearStatusGraph({ scores, tierCounter, boss, server
 
   // Only the tiers shown by default (and that actually have data) get a legend chip - clicking one
   // flips the same `isVisible` setting the panel below edits.
-  const legendDifficulties = useMemo(() => DEFAULT_VISIBLE_DIFFICULTIES.filter((name) => (scoresByDifficulty[name]?.length ?? 0) > 0), [scoresByDifficulty]);
+  const legendDifficulties = useMemo(
+    () => difficultyInfo.map(({ name }) => name).filter((name) => (DEFAULT_VISIBLE_DIFFICULTIES.includes(name) || name === markedDifficulty) && (scoresByDifficulty[name]?.length ?? 0) > 0),
+    [scoresByDifficulty, markedDifficulty],
+  );
 
-  const activeDifficulties = useMemo(() => new Set(legendDifficulties.filter((name) => difficultySettings[name]?.isVisible)), [legendDifficulties, difficultySettings]);
+  const activeDifficulties = useMemo(() => new Set(legendDifficulties.filter((name) => shownSettings[name]?.isVisible)), [legendDifficulties, shownSettings]);
 
   // Number of players per tier within the selected rank range.
   const legendCounts = useMemo(
@@ -209,11 +225,11 @@ export default function RaidClearStatusGraph({ scores, tierCounter, boss, server
       <div>
         <h3 className="text-xl font-bold text-center mb-2">{t('clearTimeDistribution')}</h3>
         <div className="mb-2">
-          <DifficultyLegend difficulties={legendDifficulties} activeDifficulties={activeDifficulties} onToggle={toggleDifficultyVisibility} counts={legendCounts} />
+          <DifficultyLegend difficulties={legendDifficulties} activeDifficulties={activeDifficulties} onToggle={toggleDifficultyVisibility} lockedDifficulty={markedDifficulty} counts={legendCounts} />
         </div>
         <div className="-mx-4 sm:mx-0">
           {points.length > 0 ? (
-            <DifficultyHistogram overview height={500} chartData={points} controls={{ canHalve, canDouble, onScale: (factor) => setScale(scale * factor) }} />
+            <DifficultyHistogram overview record={record} height={500} chartData={points} controls={{ canHalve, canDouble, onScale: (factor) => setScale(scale * factor) }} />
           ) : (
             <div className="text-center text-neutral-500 py-10">{t('noData')}</div>
           )}
@@ -242,7 +258,7 @@ export default function RaidClearStatusGraph({ scores, tierCounter, boss, server
               />
             </div>
           </div>
-          <DifficultySettingsPanel settings={difficultySettings} timeWidths={timeWidths} onChange={setDifficultySettings} onWidthChange={() => setScale(1)} />
+          <DifficultySettingsPanel settings={difficultySettings} lockedDifficulty={markedDifficulty} timeWidths={timeWidths} onChange={setDifficultySettings} onWidthChange={() => setScale(1)} />
         </div>
       )}
     </div>

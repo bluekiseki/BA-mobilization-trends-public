@@ -1,7 +1,7 @@
 import type { EventData } from '~/types/plannerData';
 import type { DiceRaceSimConfig } from '~/types/minigame/diceRace';
 import type { WithNonNullable } from '~/utils/WithNonNullable';
-import { runSimulation } from '~/features/event-planner/logic/diceRaceSim';
+import { runSimulation } from '~/utils/eventPlanner/diceRaceSim';
 
 // Fixed-dice tile recommendation ("auto select") for the dice race. Deterministic (fixed seeds), so the precompute
 // script can reproduce what the button picks.

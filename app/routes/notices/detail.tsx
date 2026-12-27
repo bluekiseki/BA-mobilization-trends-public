@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useTimeZoneOption } from '~/utils/displayTime';
+import { useTimeZoneOption } from '~/hooks/useDisplayTime';
 import { type LoaderFunctionArgs } from 'react-router';
 import { useLoaderData, useSearchParams, Link } from 'react-router';
 import { useTranslation } from 'react-i18next';

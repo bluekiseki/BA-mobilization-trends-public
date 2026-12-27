@@ -9,7 +9,7 @@ import type { EventData, IconData, MinigameJankenStage, StageReward } from '~/ty
 import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { usePlanForEvent } from '~/store/planner/useEventPlanStore';
 import { defaultJankenConfig } from '~/types/minigame/janken';
-import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
+import { getItemSortPriority } from '~/utils/eventPlanner/itemSort';
 import { Button } from '~/components/ui/Button';
 import { Tabs } from '~/components/ui/Tabs';
 import { Select } from '~/components/ui/Select';

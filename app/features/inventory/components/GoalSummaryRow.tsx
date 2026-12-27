@@ -1,4 +1,4 @@
-import type { SummaryPoolStat } from '~/features/inventory/types';
+import type { SummaryPoolStat } from '~/types/inventory';
 import { useTranslation } from 'react-i18next';
 import { InfoTip } from '~/components/ui/InfoTip';
 import { IconImage } from '~/components/item/IconImage';

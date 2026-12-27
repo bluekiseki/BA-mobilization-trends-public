@@ -7,7 +7,7 @@ import { DEFAULT_RELAY_SETTINGS, setAutoIncomeDefaultLeftover, updateAutoIncomeD
 import { useResourcePlanStore } from '~/store/planner/useResourcePlanStore';
 import type { GiftRule } from '~/utils/student/affectionCalc';
 import { isIncomeAssumed } from '~/utils/itemOutlook';
-import { DEFAULT_LEFTOVER_DESTS, type DefaultLeftoverDest } from '~/features/inventory/logic/supplyOutlook';
+import { DEFAULT_LEFTOVER_DESTS, type DefaultLeftoverDest } from '~/utils/inventory/supplyOutlook';
 import { INCOME_KIND_LABEL_KEYS } from '~/components/item/MaterialItemTable';
 import { TACTICAL_RELAY_MAX_DIFFICULTY, TACTICAL_RELAY_RUN_AP } from '~/data/tacticalRelayDrops';
 import { jfdCoinLevel, RAID_DIFFICULTIES, TROPHY_TIER, type DifficultyName } from '~/data/raidCoinData';

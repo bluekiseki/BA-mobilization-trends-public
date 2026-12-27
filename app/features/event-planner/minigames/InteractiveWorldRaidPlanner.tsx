@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { FiAlertTriangle, FiEye, FiEyeOff } from 'react-icons/fi';
 import { ItemIcon } from '../../../components/item/Icon';
 import { getLocalizeEtcName } from '../../../utils/locale';
-import { getItemSortPriority } from '~/features/event-planner/logic/itemSort';
+import { getItemSortPriority } from '~/utils/eventPlanner/itemSort';
 import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { getBossLabel } from '~/utils/i18n/bossLabels';
 import { PlainNumberInput } from '~/components/ui/PlainNumberInput';

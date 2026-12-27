@@ -1,8 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useView3d } from '../view3d';
-import type { RaidInfo } from '~/types/data';
-import type { DifficultyName } from '~/utils/difficultyPolicy';
 import { difficultiesInRankRange, raidDifficulties } from './DifficultyNames';
 import { useIsDarkState } from '~/store/isDarkState';
 import { HiChevronDown } from 'react-icons/hi2';
@@ -11,20 +9,7 @@ import { RankTotalsChart } from './RankTotalsChart';
 import { ClientOnly } from '../../../../components/common/ClientOnly';
 import { getBackgroundRatingColor } from '~/utils/raid/report';
 import { barFieldings, formatHeatmapRank, HeatmapBarTooltip, HeatmapCellTooltip, type HeatmapBarSelection, type HeatmapCellSelection } from './HeatmapCellTooltip';
-
-export interface HeatmapSeries {
-  x: string[];
-  y: string[];
-  z: (number | null)[][];
-  breakdowns: { grade: number; counts: number[][] }[];
-  raidLabels: string[];
-  /** Per selected grade, in stacking order. */
-  bars: { grade: number; top: number[]; right: number[] }[];
-  /** Per raid (column), its clear counts by difficulty; they place each rank bin within the difficulties. */
-  raidCnts: (RaidInfo['Cnt'] | undefined)[];
-  /** Difficulties the chart counts, under the difficulty filter */
-  includedDifficulties: ReadonlySet<DifficultyName>;
-}
+import type { HeatmapSeries } from './heatmapSeries';
 
 /**
  * Bar traces follow the heatmap trace, so curve number `n` maps to `barTraces[n - 1]`.
