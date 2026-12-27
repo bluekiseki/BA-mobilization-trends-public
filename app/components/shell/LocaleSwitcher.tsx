@@ -10,6 +10,7 @@ import { languageName as englishName } from '~/locales/en/ui.json';
 import { languageName as japaneseName } from '~/locales/ja/ui.json';
 import { languageName as koreanName } from '~/locales/ko/ui.json';
 import { languageName as traditionalChineseName } from '~/locales/zh_Hant/ui.json';
+import { languageName as brazilianPortugueseName } from '~/locales/pt_BR/ui.json';
 import { useOutsideClick } from '~/hooks/useOutsideClick';
 
 export const languageNames: Record<Locale, string> = {
@@ -17,6 +18,7 @@ export const languageNames: Record<Locale, string> = {
   ko: koreanName,
   ja: japaneseName,
   'zh-Hant': traditionalChineseName,
+  'pt-BR': brazilianPortugueseName,
 };
 
 export const LOCALES = SUPORTED_LOCALES.map((value) => ({ value, label: languageNames[value] }));

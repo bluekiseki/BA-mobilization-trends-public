@@ -1,0 +1,172 @@
+{
+  "header": {
+    "title": "Planejador de recursos de evolução",
+    "description": "Estime os ganhos de Eleph, Eligma e moedas para atingir as metas de evolução das suas alunas."
+  },
+  "horizon": {
+    "oneMonth": "1 mês",
+    "threeMonths": "3 meses",
+    "fourMonths": "4 meses",
+    "sixMonths": "6 meses",
+    "oneYear": "1 ano"
+  },
+  "tabs": {
+    "resources": "Recursos",
+    "income": "Fontes e gastos",
+    "students": "Previsão de Eleph e Eligma necessários",
+    "studentsShort": "Metas"
+  },
+  "incomeTabHint": "Selecione um recurso monitorado acima para configurar fontes de ganhos, compras e planos de farm.",
+  "planStatus": {
+    "summary": "{{atRisk}} em risco · {{covered}} precisam de Eligma · {{onTrack}} no prazo",
+    "summaryWithDeadline": "{{atRisk}} em risco · {{covered}} precisam de Eligma · {{onTrack}} no prazo · {{noDeadline}} sem prazo",
+    "emptyState": "Adicione metas para as alunas e verifique se os ganhos de Eleph serão suficientes ou se será necessário usar Eligma.",
+    "statusCovered": "Coberto por Eligma",
+    "statusOnTrack": "No prazo",
+    "statusNoDeadline": "Sem prazo",
+    "noDeadlineDate": "Sem prazo",
+    "needsFromEligma": "Eleph a obter com Eligma",
+    "costsEligma": "Custo em Eligma",
+    "naturalEleph": "Eleph obtido sem Eligma",
+    "eligmaShort": "Faltam {{amount}} Eligma",
+    "eligmaLeft": "Sobram {{amount}} Eligma",
+    "resourceRisks": "Riscos de falta de recursos",
+    "tacticalCoin": "Tactical Challenge Coin",
+    "apPurchaseDays_one": "Compras de AP em {{count}} dia",
+    "apPurchaseDays_other": "Compras de AP em {{count}} dias",
+    "apPlanGains": "Ganhos de AP planejados",
+    "lowestBalance": "Menor saldo",
+    "shortOn": "Saldo insuficiente em {{date}}"
+  },
+  "studentGoals": {
+    "byStudent": "Por aluna",
+    "bySchedule": "Por cronograma",
+    "activePlans": "Alunas com planos ativos",
+    "noStudentSelected": "Nenhuma aluna selecionada",
+    "selectStudentHint": "Selecione o Eleph de uma aluna entre os itens monitorados acima para visualizar e editar suas metas."
+  },
+  "trackedItems": {
+    "neededMaterials": "Materiais necessários",
+    "title": "Itens monitorados",
+    "searchPlaceholder": "Buscar itens ou nomes alternativos de alunas...",
+    "activeTarget": "Meta ativa",
+    "noGoalsSet": "Nenhuma meta de conteúdo definida. Adicione metas na seção Metas das alunas abaixo.",
+    "displayByGrowthPlan": "Exibir por plano de evolução",
+    "greyOutUnplannedStudents": "Escurecer alunas não recrutadas",
+    "studentCount_one": "aluna",
+    "studentCount_other": "alunas"
+  },
+  "income": {
+    "sectionTitle": "Fontes de ganhos · {{section}}",
+    "defaultCoinsPerRun": "Moedas por tentativa (padrão)",
+    "coinsPerRun": "moedas/tentativa (3 tentativas por dia)",
+    "perPeriodOverride": "Configuração específica do período:",
+    "removeOverride": "Remover configuração específica",
+    "override": "Personalizar",
+    "noDefaultSet": "Sem configuração padrão — este período não será monitorado.",
+    "usingDefaultConfig": "Usando a configuração padrão.",
+    "defaultAllPeriods": "Padrão (todos os períodos)",
+    "weeklyMax": "Máximo semanal",
+    "dailyMode": "Diário",
+    "weeklyIncome": "Ganhos semanais",
+    "permitsPerWeek": "Expert Permits/semana",
+    "dailyInputHint": "Informe os valores diários no calendário da seção Cronograma abaixo.",
+    "defaultMaxFloor": "Andar alcançado em Final Restriction Release (todas as temporadas)",
+    "noMfPeriods": "Nenhum período de Talents Unlock WB no cronograma."
+  },
+  "elephCard": {
+    "contentMode": "Conteúdo",
+    "timingStart": "Início",
+    "timingEnd": "Fim",
+    "selectContent": "— Selecionar conteúdo —",
+    "finalGoal": "Meta final",
+    "by": "Até",
+    "noGoalsSet": "Nenhuma meta definida",
+    "goalsCount_one": "{{count}} meta · {{eleph}} Eleph no total",
+    "goalsCount_other": "{{count}} metas · {{eleph}} Eleph no total",
+    "setGoalsBelow": "Defina as metas abaixo",
+    "current": "Atual",
+    "target": "Meta",
+    "remove": "Remover",
+    "intermediateGoals": "Metas intermediárias",
+    "addGoal": "Adicionar meta",
+    "noGoalsYet": "Nenhuma meta definida. Adicione uma meta para planejar seus gastos de Eleph.",
+    "currentEleph": "Eleph disponível",
+    "gachaAvg": "Média do gacha",
+    "gachaAvgValue": "~{{value}} no total"
+  },
+  "pvp": {
+    "rankingTier": "Faixa do ranking",
+    "defenseWins": "Vitórias na defesa/dia (0–10)",
+    "plusCoinsPerDay": "+{{coins}} moedas/dia",
+    "extraWeeklyIncome": "Ganhos extras semanais",
+    "miscSources": "Outras fontes",
+    "daily": "Diariamente:",
+    "weekly": "Semanalmente:"
+  },
+  "raid": {
+    "killDifficulty": "Dificuldade máxima",
+    "normal": "Normal:",
+    "premium": "Premium:"
+  },
+  "panel": {
+    "gachaSimulation": "Simulação de gacha",
+    "noSimDataPre": "Sem dados de simulação.",
+    "noSimDataPost": "primeiro.",
+    "planAt": "Planeje em",
+    "eventIncome": "Ganhos de eventos (do planejador de eventos)",
+    "noEventDataPre": "Nenhum ganho de evento vinculado.",
+    "goToEventPlanner": "Configure o planejador de eventos",
+    "noEventDataPost": "para incluir os recursos obtidos nos eventos.",
+    "coinShopNote": "Configure as compras em lojas de moedas e de Expert Permits, além das tentativas de fases no modo Hard, na seção Cronograma abaixo."
+  },
+  "schedule": {
+    "title": "Cronograma de gastos",
+    "previousMonth": "Mês anterior",
+    "nextMonth": "Próximo mês",
+    "returnToCurrentMonth": "Voltar ao mês atual do plano",
+    "dragHint": "Arraste as células de datas horizontalmente ou toque em uma barra do cronograma para selecionar um intervalo. O gesto deve começar na horizontal para ser reconhecido.<br/>Use as teclas <kbd>←</kbd> / <kbd>→</kbd> ou os botões na tela para alternar entre os meses.<br/>As compras mensais da loja são registradas no primeiro dia selecionado de cada mês."
+  },
+  "stageFarming": {
+    "runsPerDay": "tentativas/dia",
+    "remove": "Remover",
+    "runsScheduled_one": "{{count}} tentativa agendada",
+    "runsScheduled_other": "{{count}} tentativas agendadas"
+  },
+  "purchasePanel": {
+    "shopNotOpen": "Loja ainda fechada · disponível a partir de {{date}}",
+    "targetReached": "Meta atingida"
+  },
+  "eventLabels": {
+    "title": "{{title}}",
+    "raidBoss": "Total Assault {{boss}}",
+    "eraidBoss": "Grand Assault {{boss}}",
+    "mfBoss": "Final Restriction Rls. {{boss}}",
+    "jfdSeason": "Joint Firing Drill S{{season}}",
+    "shopRefresh": "Atualização da loja ×{{count}}",
+    "purchaseFrom": "Troca de {{item}}",
+    "growthSpendStudent": "{{students}} - {{item}}",
+    "growthSpendEleph": "{{item}} — gasto para atingir a meta",
+    "growthSpendElephEligma": "Gasto para atingir a meta (necessários: {{needed}} · faltam: {{shortfall}} → {{eligma}} Eligma)",
+    "growthSpendElephShort": "Gasto para atingir a meta (necessários: {{needed}} · faltam: {{shortfall}})",
+    "growthSpendDefault": "Gastos de evolução",
+    "elephGoalReached": "{{studentName}} - Eleph (meta atingida)",
+    "goalLabel": "(Meta)",
+    "coinShopAuto": "Loja de Joint Firing Drill (compra automática)"
+  },
+  "assumeAll": {
+    "title": "Ganhos previstos",
+    "raid": "Recompensas de Total Assault (conclusões, pontuação acumulada e ranking)",
+    "eraid": "Recompensas de Grand Assault (conclusões, pontuação acumulada e ranking)",
+    "jfd": "Coletar as recompensas das tentativas de Joint Firing Drill",
+    "eventTitle": "Ganhos de eventos",
+    "eventMode": {
+      "planner": "Usar os resultados do planejador de eventos",
+      "auto": "Estimar eventos não planejados com a calculadora de eficiência de recursos",
+      "autoAll": "Estimar todos os eventos com a calculadora de eficiência de recursos"
+    }
+  },
+  "autoBuy": {
+    "jfd": "Comprar o máximo mensal na loja de Joint Firing Drill"
+  }
+}

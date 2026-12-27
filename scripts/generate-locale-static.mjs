@@ -9,14 +9,14 @@
 //   (filename minus extension = namespace name).
 import { readdir, readFile, writeFile, rm, mkdir } from 'node:fs/promises';
 
-import { getLocaleShortName, SUPORTED_LOCALES as LOCALES } from '../app/utils/i18n/config.ts';
+import { getLocaleDirectoryName, SUPORTED_LOCALES as LOCALES } from '../app/utils/i18n/config.ts';
 const localesDir = new URL('../app/locales/', import.meta.url);
 const outDir = new URL('../public/locales/', import.meta.url);
 
 let totalFiles = 0;
 
 for (const locale of LOCALES) {
-  const localeDir = new URL(`${getLocaleShortName(locale)}/`, localesDir);
+  const localeDir = new URL(`${getLocaleDirectoryName(locale)}/`, localesDir);
   const localeOutDir = new URL(`${locale}/`, outDir);
   await rm(localeOutDir, { recursive: true, force: true });
   await mkdir(localeOutDir, { recursive: true });

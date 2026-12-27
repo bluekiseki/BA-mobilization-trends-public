@@ -1,0 +1,108 @@
+{
+  "title": "Guia de gacha de Blue Archive",
+  "meta_description": "Saiba quem recrutar em Blue Archive, como funciona a garantia e quantos Pyroxenes guardar para o próximo banner.",
+  "back_to_planner": "Voltar ao planejador",
+  "guide_published_label": "Publicado em:",
+  "guide_updated_label": "Última atualização:",
+  "intro": "Um guia rápido para escolher banners e economizar Pyroxenes.",
+  "goal": {
+    "title": "O que mais importa para você?",
+    "fun_label": "Quero minha aluna favorita.",
+    "fun_body": "Reserve alguns Pyroxenes para o Fes e use o restante nas suas favoritas.",
+    "raid_label": "Quero melhorar minha pontuação no Total Assault.",
+    "raid_body": "Priorize as alunas de suporte. Para causar dano, você pode pegar emprestada uma atacante que já esteja com tudo no máximo."
+  },
+  "priority": {
+    "title": "1. Quem recrutar primeiro para o Total Assault",
+    "order": "Está com poucos Pyroxenes? Siga esta ordem de prioridade.",
+    "tier1": "Suportes do Fes",
+    "tier2": "Atacantes do Fes",
+    "tier3": "Suportes essenciais",
+    "normal_dealer": "As atacantes do recrutamento padrão costumam perder espaço rapidamente. Se você só precisa de uma delas para a raid atual, pegue-a emprestada.",
+    "fes_dealer": "As atacantes do Fes costumam permanecer relevantes por mais tempo. Recrute-as durante o Fes e invista nelas quando tiver os materiais necessários.",
+    "ranking_pre": "Confira o",
+    "ranking_link1": "ranking de frequência de uso",
+    "ranking_mid": "ou consulte",
+    "ranking_link2": "o histórico de participação de uma aluna nas raids",
+    "ranking_post": "."
+  },
+  "selection_ticket": {
+    "title": "1-1. Quando usar um ticket de seleção de 3★",
+    "b1": "Se o ticket inclui a aluna de suporte que você deseja, comprá-lo costuma sair mais barato do que comprar Pyroxenes para tentar recrutá-la.",
+    "b2": "Se pretende recrutar em outro banner antes de o ticket expirar, faça esses recrutamentos primeiro.",
+    "b3": "Use o ticket agora se a aluna puder ajudar você a alcançar a Platina ou concluir uma dificuldade maior no Total Assault ou no Grand Assault."
+  },
+  "eligma": {
+    "title": "2. Eligma",
+    "warning": "Guarde seu Eligma até atingir o nível máximo.",
+    "detail": "Antes de gastar Eligma para aumentar as estrelas de uma aluna, verifique se é possível obter seu Eleph nas fases. Eligma é um recurso difícil de repor. A maior parte vem dos recrutamentos, com pequenas quantidades adicionais obtidas em eventos.",
+    "leveling": "Se estiver faltando dano, priorize aumentar o nível das alunas e de suas habilidades. Cada nível abaixo do recomendado reduz o dano em 2 pontos percentuais, até uma diferença de 30 níveis. Com 10 níveis a menos, você já perde 20% do dano.",
+    "exception": "Uma exceção que vale considerar desde cedo é elevar a Hanako (Swimsuit) para UE2."
+  },
+  "strategy": {
+    "title": "3. Como economizar para um banner",
+    "pool": "No começo, é comum não possuir várias das alunas recomendadas em um guia de raid. Reserve recursos para aquelas que são difíceis de substituir.",
+    "focus": "Se você realmente deseja uma aluna, reserve recursos para 200 recrutamentos. Fazer “só 10 recrutamentos” em cada banner consome suas reservas rapidamente.",
+    "fes_400": "Se ainda está montando suas equipes, considere guardar recursos para 400 recrutamentos no seu primeiro Fes. A chance de obter uma aluna de 3★ dobra para 6%, e essa é a única ocasião para recrutar alunas do Fes. As recompensas das missões iniciais podem cobrir boa parte desses recrutamentos."
+  },
+  "charge": {
+    "title": "4. Como funciona a garantia",
+    "b1": "Cada recrutamento adiciona 1 ponto ao contador de garantia (Recruitment Stack).",
+    "b2": "Ao chegar a 100, você recebe uma aluna de 3★, com 50% de chance de ser a aluna em destaque.",
+    "b3": "Ao chegar a 200, você recebe a aluna em destaque.",
+    "b4": "Obter a aluna em destaque redefine o contador. Se ela vier no 90º recrutamento, serão necessários mais 100 recrutamentos para alcançar o próximo Half Pity."
+  },
+  "carryover": {
+    "title": "4-1. O contador passa para o próximo banner?",
+    "b1": "Sim, caso o banner termine antes de você obter a aluna em destaque.",
+    "b2": "Os banners limitados e os padrão possuem contadores separados. Se um banner limitado terminar com 80 pontos no contador, faltarão 20 recrutamentos para alcançar o Half Pity no próximo banner limitado.",
+    "b3": "Alguns banners, como o de Recrutamento de Arquivo, não transferem o contador."
+  },
+  "ticket_bonus": {
+    "title": "4-2. Pontos de recrutamento (Mileage)",
+    "b1": "Cada recrutamento concede pontos, mesmo após obter a aluna em destaque.",
+    "b2": "Os pontos são zerados quando o banner termina.",
+    "b3": "Você recebe um ticket de 10 recrutamentos ao atingir 70, 130, 150, 170, 270, 330, 350 e 370 recrutamentos.",
+    "b4": "Antes de parar, confira quanto falta para o próximo ticket. Se conseguiu a aluna no 65º recrutamento, bastam mais cinco para receber um ticket de 10 recrutamentos."
+  },
+  "free100": {
+    "title": "5. 100 recrutamentos gratuitos",
+    "b1": "Os 100 recrutamentos gratuitos são válidos para o banner limitado imediatamente anterior ou posterior ao Fes.",
+    "b2": "Use-os antes que esse banner termine. Eles expiram e não podem ser guardados para o Fes."
+  },
+  "odds": {
+    "title": "6. Probabilidades e custos em Pyroxenes",
+    "row1_label": "Chance de obter a aluna em destaque em até 100 recrutamentos",
+    "row1_value": "~75%",
+    "row2_label": "Chance de obter as duas alunas em destaque em até 200 recrutamentos",
+    "row2_value": "~66%",
+    "row3_label": "Pyroxenes necessários para 200 recrutamentos usando os tickets do Mileage",
+    "row3_value": "19.200",
+    "note": "Ao atingir 170 recrutamentos, você já terá recebido quatro tickets de 10 recrutamentos. Eles cobrem 40 dos 200 recrutamentos. Os 160 restantes custam 120 Pyroxenes cada."
+  },
+  "glossary": {
+    "title": "7. Glossário do gacha",
+    "ceiling_term": "Garantia (Pity)",
+    "ceiling_desc": "Quando o contador chega a 200, você recebe a aluna em destaque.",
+    "half_ceiling_term": "Garantia parcial (Half Pity)",
+    "half_ceiling_desc": "Ao chegar a 100, você recebe uma aluna de 3★. A chance de ser a aluna em destaque é de 50%.",
+    "charge_term": "Contador de recrutamento (Recruitment Stack)",
+    "charge_desc": "É o contador da garantia. Aumenta em um ponto a cada recrutamento e volta a zero quando você obtém a aluna em destaque.",
+    "pull10_term": "Recrutamento de 10 (10-pull)",
+    "pull10_desc": "Dez recrutamentos realizados de uma só vez.",
+    "pickup_term": "Destaque (Pick-Up)",
+    "pickup_desc": "Banner em que uma aluna possui uma chance maior de aparecer (0,7%). Se você deseja essa aluna, é aqui que deve tentar recrutá-la.",
+    "fes_term": "Banner do Fes",
+    "fes_desc": "Banner de aniversário ou meio aniversário com o dobro da chance habitual de obter uma aluna de 3★ (6%).",
+    "limited_term": "Banner limitado",
+    "limited_desc": "Apresenta uma aluna que não entra no recrutamento padrão. Se perder a oportunidade, você terá que esperar o banner retornar.",
+    "archive_term": "Banner de Arquivo",
+    "archive_desc": "Banner permanente em que você escolhe qual aluna antiga terá uma chance maior de aparecer. As alunas de 3★ do Recrutamento de Arquivo não aparecem em outros banners.",
+    "rerun_term": "Rerun",
+    "rerun_desc": "Banner ou evento que volta a ficar disponível."
+  },
+  "mapping": {
+    "title": "8. Como usar o planejador",
+    "body": "No modo mínimo, escolha suas alunas e execute a simulação. Para definir um orçamento, alterne para o modo padrão. Se quiser tentar recrutar uma aluna apenas quando sobrarem Pyroxenes, marque-a como opcional."
+  }
+}

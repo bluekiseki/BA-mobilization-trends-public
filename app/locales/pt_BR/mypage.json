@@ -1,0 +1,265 @@
+{
+  "externalEdit": {
+    "copyPrompt": "Prompt de edição",
+    "copied": "Prompt copiado",
+    "copyFailed": "Não foi possível copiar",
+    "description": "Copie um prompt de edição e cole-o em uma ferramenta de IA externa junto com o JSON exportado."
+  },
+  "raids": {
+    "title": "Meus registros de conclusão",
+    "description": "Salve seus registros de conclusão de Total Assault, Grand Assault, Joint Firing Drill e Final Restriction Release.",
+    "noGuide": "Concluído sem guia",
+    "floor": "Andar",
+    "notes": "Notas",
+    "rankText": "#{{rank}}",
+    "importSuccess": "Registros carregados: {{count}}.",
+    "action": {
+      "import": "Importar JSON",
+      "export": "Exportar JSON",
+      "addRecord": "Adicionar registro",
+      "editRecord": "Editar registro",
+      "deleteRecord": "Apagar registro"
+    },
+    "warning": {
+      "deviceOnly": "Salvo apenas neste dispositivo.",
+      "syncSuffix": " para sincronizar entre dispositivos."
+    },
+    "tabs": {
+      "records": "Registros",
+      "stats": "Estatísticas"
+    },
+    "filters": {
+      "showing": "Exibindo {{visible}} de {{total}}",
+      "sort": "Ordenar",
+      "sortByDateDesc": "Data (mais recente)",
+      "sortByDateAsc": "Data (mais antiga)",
+      "sortByAddedDesc": "Data de adição (mais recente)",
+      "sortByAddedAsc": "Data de adição (mais antiga)"
+    },
+    "error": {
+      "invalidFormat": "Formato de registro de raid inválido.",
+      "importFailed": "Falha ao carregar o arquivo JSON.",
+      "noRaidSelected": "Selecione uma raid.",
+      "scoreInvalid": "A pontuação deve ser um número inteiro não negativo.",
+      "scoreOptionalInvalid": "A pontuação deve ficar em branco ou ser um número inteiro não negativo.",
+      "rankInvalid": "A classificação deve ficar em branco ou ser um número inteiro positivo.",
+      "floorInvalid": "O andar de Final Restriction Release deve estar entre 1 e 124.",
+      "guideLinkInvalid": "O link do guia deve começar com http:// ou https://.",
+      "armorGuideLinkInvalid": "O link do guia para este tipo de armadura deve começar com http:// ou https://.",
+      "assistDuplicate": "Esta aluna já foi mobilizada como emprestada nesta raid.",
+      "assistDuplicateArmor": "Esta aluna já foi mobilizada como emprestada para este tipo de armadura.",
+      "studentDuplicate": "A mesma aluna não pode ser incluída duas vezes.",
+      "studentDuplicateWithoutAssist": "A mesma aluna só pode ser incluída novamente se for emprestada."
+    },
+    "table": {
+      "empty": "Nenhum registro salvo ainda."
+    },
+    "modal": {
+      "add": "Adicionar registro de conclusão",
+      "edit": "Editar registro de conclusão",
+      "clearTimeLabel": "Tempo de conclusão {{time}}",
+      "difficultyCombo": "Combinação de dificuldades",
+      "rankPlaceholder": "Não informado",
+      "armorScore": "Pontuação por armadura",
+      "armorDifficulty": "Dificuldade por armadura",
+      "party": "Equipe {{n}}",
+      "jfdStage": "Fase {{n}}",
+      "deleteParty": "Apagar equipe",
+      "addParty": "Adicionar equipe",
+      "armorGuideLink": "Link do guia por armadura",
+      "armorNotes": "Notas por armadura",
+      "guideLink": "Link do guia"
+    },
+    "plan": {
+      "title": "Planos de equipe",
+      "hint": "Registre com antecedência possíveis equipes para os próximos Total Assault, Grand Assault e outros modos. As estrelas e a UE das alunas nas equipes incluídas são aplicadas automaticamente às metas do cronograma correspondente.",
+      "addPlan": "Adicionar plano",
+      "selectRaid": "Selecionar evento no cronograma",
+      "noRaidToAdd": "Nenhum evento disponível para adicionar ao plano.",
+      "addParty": "Adicionar equipe candidata",
+      "partyName": "Equipe candidata {{n}}",
+      "partyNamePlaceholder": "Nome da equipe candidata",
+      "duplicateParty": "Duplicar equipe candidata",
+      "deleteParty": "Apagar equipe candidata",
+      "deletePlan": "Excluir plano",
+      "included": "Incluir no plano",
+      "phaseUpcoming": "Em breve",
+      "phaseOngoing": "Em andamento",
+      "phaseEnded": "Encerrado",
+      "serverMismatch": "Contabilizado nas metas apenas quando o plano de recursos usa o servidor {{server}}.",
+      "endedNote": "Eventos encerrados são excluídos das metas e dos cálculos.",
+      "empty": "Nenhum plano definido.",
+      "addFromRecord": "Adicionar ao plano de equipe",
+      "addToServer": "Adicionar ao plano de evolução do servidor {{server}}",
+      "copyParty": "Copiar equipe",
+      "toggleParty": "Expandir / recolher",
+      "addedToServer": "Adicionado ao plano de evolução do servidor {{server}}",
+      "selectTeams": "Equipes a adicionar",
+      "raiseTarget": "O plano de equipe exige uma evolução superior à meta final. Deseja ajustar a meta final para atender ao plano?",
+      "raiseTargetAction": "Aumentar meta final",
+      "totalNeeds": "Materiais para os planos de equipe",
+      "growthNeeded": "{{count}} de {{total}} alunas precisam evoluir",
+      "growthDone": "Nenhuma aluna precisa evoluir",
+      "growthCompare": "Comparação de evolução",
+      "partyGoal": "Meta da equipe",
+      "onlyGrowing": "Apenas alunas que precisam evoluir",
+      "recruitNeeded": "Faltam {{count}} para recrutar",
+      "recruitMissing": "Não recrutada"
+    },
+    "slotPicker": {
+      "clearSlot": "Limpar slot",
+      "assistConflict": "Já mobilizada como emprestada",
+      "mulligan": "Mulligan",
+      "expandOptional": "▼ Informar equipamentos e habilidades (opcional)",
+      "collapseOptional": "▲ Recolher equipamentos e habilidades",
+      "notesPlaceholder": "(opcional)",
+      "confirmAndNext": "Confirmar e avançar para o próximo slot",
+      "nextParty": "Avançar para a próxima equipe"
+    },
+    "stats": {
+      "overview": {
+        "title": "Visão geral das conclusões",
+        "typeFilter": "Tipo",
+        "yearFilter": "Ano",
+        "allTypes": "Todos os tipos",
+        "allYears": "Todos os anos",
+        "cleared": "{{done}}/{{total}} concluídos",
+        "unrecorded": "Sem registro",
+        "breakdown": "Detalhamento das conclusões",
+        "coins": "{{coins}} moedas",
+        "showMore": "Mostrar mais {{count}}",
+        "showLess": "Mostrar menos",
+        "played": "Jogados"
+      },
+      "totalRecords": "Registros",
+      "uniqueStudents": "Alunas mobilizadas",
+      "assistCount": "Alunas emprestadas",
+      "noData": "Não há dados disponíveis.",
+      "content": "Conteúdo",
+      "boss": "Chefe",
+      "armor": "Armadura",
+      "rankValue": "#{{rank}}",
+      "starLabel": "{{n}}★",
+      "weaponLabel": "WP{{n}}",
+      "floorLabel": "Andar {{floor}}",
+      "starDist": "Distribuição de estrelas",
+      "levelDist": "Distribuição de níveis",
+      "assistTimes": "Empréstimos ×{{count}}",
+      "studentDeployment": "Mobilização de alunas",
+      "totalDeployments": "{{count}} mobilizações",
+      "scoreLabel": "Pontuação {{score}}",
+      "rankLabel": "Posição {{rank}}",
+      "scoreChart": {
+        "title": "Evolução da pontuação em Total Assault e Grand Assault",
+        "desc": "Alterne entre pontuação e classificação. A cor de cada ponto indica o nível do troféu.",
+        "emptyScore": "Nenhum registro de pontuação corresponde aos filtros selecionados.",
+        "emptyRank": "Nenhum registro de classificação corresponde aos filtros selecionados.",
+        "showEmpty": "Mostrar temporadas sem registro"
+      },
+      "jfdChart": {
+        "title": "Evolução da pontuação em Joint Firing Drill",
+        "desc": "Os registros de JFD são exibidos em um gráfico separado.",
+        "empty": "Nenhum registro de Joint Firing Drill encontrado."
+      },
+      "usageChart": {
+        "title": "Alunas mais mobilizadas",
+        "desc": "Filtre por tipo de conteúdo e situação de empréstimo.",
+        "empty": "Nenhum registro de mobilização de alunas corresponde aos filtros selecionados."
+      },
+      "restrictionChart": {
+        "title": "Progresso em Final Restriction Release",
+        "desc": "Consulte o progresso por andar ou tempo de conclusão.",
+        "empty": "Nenhum registro de Final Restriction Release corresponde aos filtros selecionados."
+      },
+      "countTimes": "×{{count}}"
+    }
+  },
+  "gacha": {
+    "title": "Meu histórico de recrutamento",
+    "description": "Registre os resultados dos seus recrutamentos e descubra se sua sorte é realmente boa (ou ruim).",
+    "importInvalid": "O formato JSON do histórico de recrutamento é inválido.",
+    "source": {
+      "normal": "Recrutamento normal",
+      "halfPity": "Half Pity (100 recrutamentos)",
+      "hardPity": "Pity (200 recrutamentos)",
+      "pointExchange": "Troca de pontos de recrutamento"
+    },
+    "bannerType": {
+      "chargeSystem": "Recruitment Stack",
+      "pointSystem": "Pontos de recrutamento"
+    },
+    "tabs": {
+      "studentStats": "Estatísticas das alunas"
+    },
+    "studentStats": {
+      "mostRecruited": "Top 3 alunas mais recrutadas",
+      "recordedThreeStarNote": "Com base nas alunas 3★ registradas",
+      "allAcquisitions": "Todos",
+      "excludePityExchange": "Excluir Pity e trocas"
+    },
+    "summary": {
+      "heading": "Resumo geral do histórico",
+      "totalPulls": "Total de recrutamentos",
+      "recordedBanners": "Recrutamentos registrados",
+      "threeStarAcquired": "Alunas 3★ recrutadas",
+      "pickupAcquired": "Alunas em destaque recrutadas",
+      "newRecruits": "{{n}} novas alunas",
+      "pickupShareOfThreeStar": "{{percent}}% de 3★"
+    },
+    "records": {
+      "empty": "Nenhum registro de recrutamento salvo ainda.",
+      "unknownBanner": "Banner desconhecido",
+      "entryMeta": "{{date}} · <1>{{pulls}} recrutamentos</1> · {{threeStar}} × 3★ · metas: {{goal}}",
+      "goalPulls": "meta atingida no recrutamento {{count}}",
+      "edit": "Editar"
+    },
+    "stats": {
+      "scopeHeading": "Escopo das estatísticas",
+      "scopeAll": "Histórico completo",
+      "scopeBanner": "Banner específico",
+      "methodInfo": "Método de cálculo",
+      "median": "Mediana",
+      "topPercent": "Top %",
+      "topPercentLowerTitle": "Probabilidade de atingir a mesma meta com menos recrutamentos",
+      "topPercentHigherTitle": "Probabilidade de obter mais do que isso nas mesmas condições",
+      "distributionAria": "Probabilidade e distribuição acumulada de {{title}}",
+      "pointAria": "Probabilidade de {{value}}{{unit}}: {{percent}}%",
+      "byBanner": "Sorte por banner",
+      "threeStarTitle": "Alunas 3★ recrutadas",
+      "threeStarSubtitle": "{{pulls}} recrutamentos elegíveis · distribuição binomial",
+      "threeStarDescription": "Apenas os resultados de recrutamento normal são contabilizados. Half Pity, Pity e trocas de pontos de recrutamento são excluídos.",
+      "goalTicketsTitle": "Recrutamentos utilizados para atingir a meta",
+      "goalTicketsSubtitle": "{{n}} alunas-alvo",
+      "goalTicketsDescription": "São contabilizados apenas os banners em que a meta foi atingida. Se o número de recrutamentos até a meta estiver definido, considera-se apenas essa quantidade. Recrutamentos adicionais, por exemplo, para completar um spark intencional, são excluídos.",
+      "halfPityTitle": "Alunas em destaque obtidas no Half Pity",
+      "halfPitySubtitle": "{{hit}} / {{total}} · distribuição binomial",
+      "halfPityDescription": "Calculado considerando 50% de chance de obter a aluna em destaque em cada Half Pity."
+    },
+    "form": {
+      "addTitle": "Adicionar registro de recrutamento",
+      "editTitle": "Editar registro de recrutamento",
+      "bannerLabel": "Selecionar banner",
+      "bannerSearchPlaceholder": "Buscar pelo nome da aluna ou pela data",
+      "goalPullCountLabel": "Recrutamentos até atingir a meta",
+      "goalPullCountPlaceholder": "Por padrão, usa o total de recrutamentos",
+      "initialChargeLabel": "Recruitment Stack inicial",
+      "initialChargeNormalLabel": "Recruitment Stack inicial (Normal)",
+      "initialChargeLimitedLabel": "Recruitment Stack inicial (Limited)",
+      "resultsHeading": "Resultados 3★",
+      "selectBannerFirst": "Selecione um banner primeiro.",
+      "unknownStudent": "Aluna #{{id}}",
+      "deleteResult": "Excluir resultado 3★",
+      "errorNoBanner": "Selecione um banner.",
+      "errorPullCount": "O total de recrutamentos deve ser um número inteiro igual ou superior a 1.",
+      "errorGoalPullCount": "O número de recrutamentos até a meta deve ser um inteiro entre 1 e o total de recrutamentos.",
+      "errorInitialCharge": "O Recruitment Stack inicial deve estar entre 0 e 199.",
+      "errorGuaranteed": "O número de resultados garantidos excede o total de recrutamentos.",
+      "errorDuplicateFirst": "Cada aluna só pode ser registrada uma vez como primeira obtenção.",
+      "errorPickupNotInBanner": "A aluna em destaque deve fazer parte deste banner.",
+      "errorGoalNotInBanner": "As alunas-alvo devem fazer parte deste banner.",
+      "errorPickupMustBeGoal": "Uma aluna obtida como destaque deve estar incluída entre as alunas-alvo.",
+      "errorNoPointExchange": "Não é possível registrar trocas de pontos de recrutamento no sistema Recruitment Stack.",
+      "errorNoPity": "Não é possível registrar Half Pity ou Pity no antigo sistema de pontos de recrutamento."
+    }
+  }
+}
