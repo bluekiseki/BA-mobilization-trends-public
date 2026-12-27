@@ -1,6 +1,6 @@
 export const COOKIE_NAME = 'NEXT_LOCALE';
 export const DEFAULT_LOCALE = 'en';
-export const SUPORTED_LOCALES = ['en', 'ko', 'ja', 'zh-Hant'] as const;
+export const SUPORTED_LOCALES = ['en', 'ko', 'ja', 'zh-Hant', 'pt-BR'] as const;
 export type Locale = (typeof SUPORTED_LOCALES)[number];
 
 // Match regional browser and profile preferences without applying the game language override.
@@ -11,10 +11,23 @@ export function matchSiteLocale(value: string | undefined): Locale | undefined {
   if (exact) return exact;
   const language = normalized.split('-')[0];
   if (language === 'zh') return 'zh-Hant';
+  if (language === 'pt') return 'pt-BR';
   return SUPORTED_LOCALES.find((locale) => locale === language);
 }
 
-export const getLocaleShortName = (locale: Locale) => (locale === 'zh-Hant' ? 'zh_Hant' : locale);
+// Locale directory names can differ from site locale codes (zh-Hant, pt-BR).
+export const getLocaleDirectoryName = (locale: Locale) => {
+  if (locale === 'zh-Hant') return 'zh_Hant';
+  if (locale === 'pt-BR') return 'pt_BR';
+  return locale;
+};
+
+// Game datasets do not have Portuguese yet, so use their English labels and names.
+export const getLocaleShortName = (locale: Locale): LocaleShortName => {
+  if (locale === 'zh-Hant') return 'zh_Hant';
+  if (locale === 'pt-BR') return 'en';
+  return locale;
+};
 
 // Game labels and video glossaries have their own set of translations.
 export const SUPORTED_SHORT_LOCALES = ['en', 'ko', 'ja', 'zh_Hant'] as const;

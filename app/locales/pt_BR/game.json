@@ -1,0 +1,168 @@
+{
+  "boss": {
+    "EN0008": "The Fury of Set",
+    "EN0009": "Chokmah",
+    "EN0010": "Gebura",
+    "EN0011": "Tiphareth",
+    "EN0013": "Yesod",
+    "Hieronymus": "Hieronymus",
+    "Binah": "Binah",
+    "Kaitenger": "KAITEN FX Mk.0",
+    "EN0005": "Gregorius",
+    "Perorozilla": "Perorozilla",
+    "ShiroKuro": "Shiro&Kuro",
+    "HoverCraft": "HoverCraft",
+    "Chesed": "Chesed",
+    "Goz": "Goz",
+    "HOD": "HOD",
+    "EN0006": "Kurokage",
+    "Kether": "Kether",
+    "EN0015": "Malkuth",
+    "EN0020": "Decagrammaton",
+    "EN0022": "Drumbarka",
+    "EN0023": "Nightmare Train"
+  },
+  "raid": "Total Assault",
+  "eraid": "Grand Assault",
+  "raidShort": "TA",
+  "eraidShort": "GA",
+  "raidAndEraid": "Raids",
+  "campaign": "Campanha",
+  "multifloor": "Final Restriction Rls.",
+  "fest": "Fest",
+  "limited": "Limitado",
+  "jfd": "Joint Firing Drill",
+  "jfdShort": "JFD",
+  "multifloorShort": "FRR",
+  "jfds": {
+    "shooting": "Shooting Test",
+    "defense": "Defense Test",
+    "breakthrough": "Breakthrough Test",
+    "escort": "Escort Test"
+  },
+  "tacticalRelay": "Virtual Aptitude Test",
+  "tacticalChallenge": "Tactical Challenge",
+  "expertPermit": "Expert Permit",
+  "event": "Evento",
+  "schedule": "Cronograma",
+  "difficulty": "Dificuldade",
+  "boss_armor_type": "Tipo de armadura do chefe",
+  "combatType": {
+    "LightArmor": {
+      "full": "Light Armor",
+      "short": "Light"
+    },
+    "HeavyArmor": {
+      "full": "Heavy Armor",
+      "short": "Heavy"
+    },
+    "Unarmed": {
+      "full": "Special Armor",
+      "short": "Special"
+    },
+    "ElasticArmor": {
+      "full": "Elastic Armor",
+      "short": "Elastic"
+    },
+    "CompositeArmor": {
+      "full": "Composite Armor",
+      "short": "Composite"
+    },
+    "Explosion": {
+      "full": "Explosive"
+    },
+    "Pierce": {
+      "full": "Piercing"
+    },
+    "Mystic": {
+      "full": "Mystic"
+    },
+    "Sonic": {
+      "full": "Sonic"
+    },
+    "Chemical": {
+      "full": "Chemical"
+    }
+  },
+  "terrain": {
+    "Outdoor": "Outdoor",
+    "Indoor": "Indoor",
+    "Street": "Street"
+  },
+  "difficulties": {
+    "lunatic": "Lunatic",
+    "torment": "Torment",
+    "insane": "Insane",
+    "extreme": "Extreme",
+    "hardcore": "Hardcore",
+    "veryhard": "Very Hard",
+    "hard": "Hard",
+    "normal": "Normal"
+  },
+  "pickup": "Pick-Up",
+  "skill": {
+    "ex": "EX",
+    "normal": "Normal",
+    "passive": "Passiva",
+    "sub": "Sub"
+  },
+  "story": "História",
+  "rerun": "Rerun",
+  "tactic_role": "Função",
+  "tactic_roles": {
+    "all": "Todos",
+    "damageDealer": "Attacker",
+    "healer": "Healer",
+    "supporter": "Supporter",
+    "tanker": "Tanker",
+    "vehicle": "T.S"
+  },
+  "squad_type": {
+    "main": "Striker",
+    "support": "Special"
+  },
+  "equipments": {
+    "hat": "Chapéu",
+    "shoes": "Sapatos",
+    "gloves": "Luvas",
+    "hairpin": "Presilha",
+    "bag": "Bolsa",
+    "watch": "Relógio",
+    "charm": "Amuleto",
+    "badge": "Emblema",
+    "necklace": "Colar"
+  },
+  "uniqueWeapon": "Exclusive Weapon",
+  "gear": "Unique Gear",
+  "level": "Nível",
+  "cost": "Custo",
+  "rank": "Classificação",
+  "starRank": "Raridade",
+  "hp": "HP",
+  "atk": "ATK",
+  "heal": "Cura",
+  "ue": "UE",
+  "school": "Escola",
+  "equipment": "Equipamento",
+  "skills": "Habilidades",
+  "potential": "Potential Unlock",
+  "engrave": "Deep Consultation",
+  "affection": "Nível de afinidade",
+  "affectionShort": "Afinidade",
+  "eleph": "Eleph",
+  "eligma": "Eligma",
+  "pyroxene": "Pyroxene",
+  "report": "Relatório",
+  "gift": "Presente",
+  "trophy": "Troféu",
+  "credit": "Créditos",
+  "coin": "Moeda",
+  "equipEnh": "Pedra de aprimoramento",
+  "opart": "Oparts",
+  "pyro_unit": "Pyro",
+  "limitedShort": "Lim.",
+  "difficultyShort": "Dif.",
+  "recruitNormal": "Padrão",
+  "recruitArchive": "Arquivo",
+  "recruitWelfare": "Gratuita"
+}

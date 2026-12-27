@@ -1,0 +1,44 @@
+{
+  "title": "Arquivo de avisos",
+  "subtitle": "Consulte atualizações e avisos de todos os servidores.",
+  "servers": {
+    "ALL": "Todos",
+    "KR": "Coreia",
+    "Global": "Global",
+    "JP": "Japão",
+    "TW": "Taiwan"
+  },
+  "types": {
+    "ALL": "Todos",
+    "VIDEO": "Vídeo",
+    "ETC": "Outros"
+  },
+  "searchPlaceholder": "Pesquisar pelo título do aviso...",
+  "sort": {
+    "new": "Mais recentes primeiro",
+    "modified": "Modificados recentemente"
+  },
+  "noResults": "Nenhum resultado encontrado.",
+  "postedAt": "Publicado",
+  "modifiedAt": "Modificado",
+  "prev": "Anterior",
+  "next": "Próximo",
+  "backToList": "Voltar à lista de avisos",
+  "firstCrawled": "Primeira coleta",
+  "apiCreated": "Criado",
+  "apiModified": "Modificado",
+  "copy": "Copiar",
+  "noContent": "Nenhum conteúdo disponível.",
+  "historyTitle": "Histórico de edições",
+  "currentlyViewing": "Visualizando agora",
+  "latestVersion": "Versão mais recente",
+  "versionId": "ID da versão: {{id}}",
+  "changeRecorded": "Alteração registrada.",
+  "notFound": "Aviso não encontrado.",
+  "viewAll": "Ver todos os avisos",
+  "viewDiff": "Comparar alterações",
+  "viewFull": "Ver conteúdo completo",
+  "titleChanged": "Título alterado",
+  "diffStatsLines": "linhas",
+  "diffStatsChars": "caracteres"
+}

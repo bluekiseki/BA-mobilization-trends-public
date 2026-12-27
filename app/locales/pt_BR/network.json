@@ -1,0 +1,54 @@
+{
+  "title": "Análise da rede de mobilização de alunas",
+  "description": "Descubra quais alunas são frequentemente utilizadas em conjunto e identifique aquelas que desempenham um papel central nas composições de equipes de raid.",
+  "loadingAssets": "Carregando recursos iniciais...",
+  "fullPage": "Página completa →",
+  "sidebarTabs": {
+    "filter": "Filtros",
+    "search": "Buscar",
+    "rankings": "Ranking",
+    "detail": "Detalhes"
+  },
+  "controls": {
+    "range": "Período",
+    "from": "De",
+    "to": "Até",
+    "seasonsInRange": "{{count}} temporadas no período",
+    "type": "Tipo",
+    "rankCutoff": "Limite de classificação",
+    "topRank": "Top {{value}}",
+    "minEdgeWeight": "Peso mínimo da conexão: {{value}}",
+    "maxStudents": "Máximo de alunas: {{value}}",
+    "topNPerNode": "Top N conexões por nó",
+    "on": "Ativado",
+    "off": "Desativado"
+  },
+  "ranking": {
+    "pageRank": "PageRank",
+    "pageRankDesc": "PageRank: mede a centralidade considerando a importância das alunas utilizadas em conjunto, não apenas a frequência de uso. Conexões com alunas mais bem classificadas aumentam a pontuação.",
+    "betweenness": "Centralidade de intermediação",
+    "betweennessDesc": "Mede a frequência com que uma aluna está nos caminhos mais curtos entre outras duas. Valores elevados indicam que ela atua como uma ponte entre diferentes composições de equipes. Sua remoção pode fragmentar a rede de conexões.",
+    "strength": "Força",
+    "strengthDesc": "Soma dos pesos de todas as conexões de uma aluna. É a medida mais direta da frequência geral de mobilização em conjunto.",
+    "degree": "Grau",
+    "degreeDesc": "Número de alunas distintas com as quais foi mobilizada. Um grau elevado indica presença em diversas composições de equipes, sendo um bom indicador de versatilidade."
+  },
+  "nodeDetail": {
+    "clickToSeeDetails": "Clique em um nó para ver os detalhes",
+    "appearances": "{{count}} mobilizações",
+    "coOccurrences": "Mobilizações em conjunto",
+    "noConnections": "Nenhuma conexão na visualização atual",
+    "viewProfile": "Ver perfil e estatísticas da aluna"
+  },
+  "canvas": {
+    "recentSeasons": "Últimas 14 temporadas combinadas",
+    "nodesStat": "{{nodes}} alunas · {{edges}} conexões",
+    "focus": "Foco:",
+    "instructionsHint": "Clique em um nó para focar · Arraste para mover · Role para ajustar o zoom",
+    "selectSeasons": "Selecione as temporadas na aba Filtros para começar.",
+    "noMatches": "Nenhum dado corresponde aos filtros atuais."
+  },
+  "search": {
+    "noResults": "Nenhum resultado encontrado"
+  }
+}

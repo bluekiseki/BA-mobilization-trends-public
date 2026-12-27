@@ -45,7 +45,7 @@ async function main() {
       returnEmptyString: true,
       // Refresh cached translations with each deployment so newly added keys are available.
       // In dev the commit hash does not change when uncommitted locale files change, so use a fresh value to bypass stale browser caches.
-      backend: { loadPath: cdn(`/locales/{{lng}}/{{ns}}.json?v=${import.meta.env.DEV ? Date.now() : __COMMIT_SHA__}`) },
+      backend: { loadPath: cdn(`/locales/{{lng}}/{{ns}}.json?v=${import.meta.env.DEV ? Date.now() : __COMMIT_SHA__}`, true) },
     });
 
   startTransition(() => {

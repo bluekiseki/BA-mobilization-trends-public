@@ -1,0 +1,123 @@
+{
+  "title": "Player de trilhas sonoras",
+  "description": "Pesquise as faixas numeradas de Blue Archive.",
+  "filter_title": "Filtro de spoilers",
+  "actions": {
+    "view_details": "Ver detalhes",
+    "hide_details": "Ocultar detalhes",
+    "show_story_names": "Mostrar títulos das histórias",
+    "hide_story_names": "Ocultar títulos das histórias",
+    "view_all_details": "Expandir todos os detalhes",
+    "hide_all_details": "Recolher todos os detalhes",
+    "deselect_all_searched": "Desmarcar todas as alunas encontradas",
+    "select_all_searched": "Selecionar todas as alunas encontradas",
+    "view_on_wiki": "Reprodução indisponível — consultar na Blue Archive Wiki"
+  },
+  "selection": {
+    "main_story": "Selecionar histórias principais",
+    "event_story": "Selecionar eventos",
+    "favor_story": "Selecionar histórias de afinidade",
+    "memorial": "Selecionar Memorial Lobby"
+  },
+  "search": {
+    "placeholder": "Pesquisar por título, compositor, uso...",
+    "student_name": "Pesquisar pelo nome da aluna...",
+    "no_results": "Nenhum resultado encontrado. Configure os filtros de spoilers para exibir os resultados."
+  },
+  "studentCount": "{count} alunas",
+  "itemCount": "{count} itens",
+  "player": {
+    "previous": "Faixa anterior",
+    "next": "Próxima faixa",
+    "play": "Reproduzir",
+    "pause": "Pausar",
+    "expand": "Expandir",
+    "minimize": "Minimizar"
+  },
+  "playback": {
+    "options": "Opções de reprodução",
+    "play_random": "Reproduzir aleatoriamente",
+    "autoplay": "Reprodução automática",
+    "autoplay_next": "Reproduzir próxima faixa automaticamente",
+    "autoplay_scroll": "Rolagem automática durante a reprodução",
+    "repeat_current": "Repetir faixa atual",
+    "stop_after": "Parar após",
+    "advanced": "Opções avançadas",
+    "order": "Ordem de reprodução",
+    "order_random": "Aleatória",
+    "order_sequential": "Por número",
+    "order_random_unique": "Aleatória (sem repetições)",
+    "id_range": "Intervalo de números",
+    "id_range_from": "Número inicial",
+    "id_range_to": "Número final",
+    "id_range_clear": "Limpar"
+  },
+  "status": {
+    "error": "Ocorreu um erro."
+  },
+  "meta": {
+    "rank": "rank_",
+    "episode": "(Episódio {{x}})",
+    "bgm_list_title": "Lista de BGM",
+    "sort_ascending": "Crescente",
+    "sort_descending": "Decrescente",
+    "sort_order": "Ordem de classificação"
+  },
+  "category": {
+    "work": "Missões",
+    "group_story": "Histórias de grupo",
+    "mini_story": "Mini-histórias",
+    "work_story": "Histórias de trabalho",
+    "other": "Outros (interface, etc.)"
+  },
+  "prefix": {
+    "main_story": "[Principal]",
+    "event_story": "[Evento]",
+    "favor_story": "[Afinidade]",
+    "memorial": "[Memorial]",
+    "work": "[Missão]",
+    "ui": "[UI]",
+    "raid": "[T. Assault]",
+    "limitraid": "[Final Restriction Release]",
+    "group_story": "[Grupo]",
+    "mini_story": "[Mini]",
+    "work_story": "[Trabalho]"
+  },
+  "main_story": {
+    "prologue": "Prologue",
+    "vol1_ch1": "Act 1, Vol. 1, Ch. 1, Strange Days for the Task Force",
+    "vol1_ch2": "Act 1, Vol. 1, Ch. 2, Things Lost and Others Held On To",
+    "vol1_ch3": "Act 1, Vol. 1, Ch. 3, Traces of a Dream",
+    "vol2_ch1": "Act 1, Vol. 2, Ch. 1, Retromania",
+    "vol2_ch2": "Act 1, Vol. 2, Ch. 2, The Romance of Friendship, Courage, and Light",
+    "vol3_ch1": "Act 1, Vol. 3, Ch. 1, Make-up Work Club, Here We Go!",
+    "vol3_ch2": "Act 1, Vol. 3, Ch. 2, Paradise Paradox",
+    "vol3_ch3": "Act 1, Vol. 3, Ch. 3, Our Stories",
+    "vol3_ch4": "Act 1, Vol. 3, Ch. 4, Kyrie of the Forgotten Gods",
+    "vol4_ch1": "Act 1, Vol. 4, Ch. 1, RABBIT Squad, Begin Operation!",
+    "vol4_ch2": "Act 1, Vol. 4, Ch. 2, We Were RABBITs!",
+    "vol5_ch1": "Act 1, Vol. 5, Ch. 1, Like the Flower That Wishes to Bloom",
+    "vol5_ch2": "Act 1, Vol. 5, Ch. 2, To You, Who's Trying to Bloom Alone",
+    "vol6_ch1": "Act 1, Vol. 6, Ch. 1, Sights Beyond the Boundary",
+    "vol6_ch2": "Act 1, Vol. 6, Ch. 2, Saying Goodbye to Yesterday",
+    "vol6_ch3": "Act 1, Vol. 6, Ch. 3, Ecclesia for the Future Left Behind",
+    "ex_deca_ch0": "Act 1, Vol. Ex. Decagrammaton, Ch.1 Snake of Wisdom",
+    "ex_deca_ch1": "Act 1, Vol. Ex. Decagrammaton, Ch.2 Flaming Sword",
+    "ex_deca_ch2": "Act 1, Vol. Ex. Decagrammaton, Ch.3 The Sky of Unity",
+    "final_ch1": "Act 1, Final Episode, Ch. 1, Operation Recapture Schale",
+    "final_ch2": "Act 1, Final Episode, Ch. 2, Operational Plan: Nisir's Summit",
+    "final_ch3": "Act 1, Final Episode, Ch. 3, The Ark of Atrahasis Conquest",
+    "final_ch4": "Act 1, Final Episode, Ch. 4, Phrenapates Showdown",
+    "part2_prologue": "Act 2, Prologue",
+    "part2_vol0_ch1": "Act 2, Vol. 0, Ch.1, A Spring Day Full of Almond Blossoms",
+    "part2_vol1_ch1": "Act 2, Vol. 1, Ch.1, Glory to Gehenna!",
+    "part2_vol1_ch2": "Act 2, Vol. 1, Ch.2, As We Become the Flame",
+    "part2_vol2_ch1": "Act 2, Vol. 2, Ch.1, The Horizon in Your Eyes",
+    "part2_ex_lore_ch1": "Act 2, Vol. Ex. Lore Pursuit, Ch. 1, High Noon Haze",
+    "part2_ex_lore_ch2": "Act 2, Vol. Ex. Lore Pursuit, Ch. 2, What's Inside the Drum Barrel",
+    "part2_ex_lore_ch3": "Act 2, Vol. Ex. Lore Pursuit, Ch. 3, The Train in a Dream"
+  },
+  "named_events": {
+    "valentine": "Valentine's Day"
+  }
+}
