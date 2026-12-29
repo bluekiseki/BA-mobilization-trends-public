@@ -95,6 +95,7 @@
       "close": "Fechar",
       "typeBug": "Relatar bug",
       "typeSuggestion": "Sugerir funcionalidade",
+      "typeTranslation": "Sugerir correção de tradução ou novo idioma",
       "inputTitle": "Digite o título",
       "inputDesc": "Descreva os detalhes",
       "inputEmail": "E-mail para resposta (opcional)",
@@ -107,7 +108,7 @@
       "hostingNotice": "Este site usa hospedagem gratuita e pode apresentar indisponibilidade ou falhas ocasionais.",
       "analysisNotice": "Se quiser analisar o site, clone o repositório do GitHub e execute-o localmente. A CDN já permite acesso via CORS a partir de localhost:5173.",
       "cdnUsageNotice": "Os recursos da CDN podem ser usados gratuitamente no desenvolvimento de outros sites. Credite a fonte (algumas informações podem ser imprecisas) e utilize cache para evitar sobrecarga. A estrutura pode mudar sem aviso prévio, e não assumimos responsabilidade.",
-      "bugReportNotice": "Parece que você entende de código. Se encontrar um bug, relate-o pelo GitHub Issues."
+      "bugReportNotice": "Obrigado pelo interesse neste projeto!\nSe encontrar um bug, relate-o pelo GitHub Issues. {{issuesURL}}\nPull requests com funcionalidades que você gostaria de ver também são bem-vindos."
     },
     "yesterday": "Ontem",
     "today": "Hoje",

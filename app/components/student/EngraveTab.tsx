@@ -2,44 +2,12 @@ import { useTranslation } from 'react-i18next';
 import { ENGRAVE_TOPIC_ENDS } from '~/data/engraveData';
 import { useGlobalStore, type GrowthPlan } from '~/store/planner/useGlobalStore';
 import type { EventData, IconData, Student } from '~/types/plannerData';
-import { calcEngraveEleph, calcEngraveNeeds, engraveMaxOf, engraveStatGain } from '~/utils/student/engrave';
+import { calcEngraveEleph, calcEngraveNeeds, engraveGains, engraveMaxOf } from '~/utils/student/engrave';
 import { useCurrentLockHint } from './CurrentLockToggle';
+import { EngraveStatLabel } from './EngraveStatLabel';
 import { EditableLevelDisplay } from './EditableLevelDisplay';
 import { GrowthRangeSlider, moveGrowthRange, type GrowthRangeValue } from './GrowthRangeSlider';
 import { InlineCostHint } from './InlineCostHint';
-
-// Raw stat name -> label key. "_Coefficient" and the names listed in PERCENT_STATS are in 1/10000.
-const STAT_LABEL_KEYS: Record<string, string> = {
-  MaxHP: 'stat:Buff_MAXHP',
-  AttackPower: 'stat:Buff_ATK',
-  DefensePower: 'stat:Buff_DEF',
-  HealPower: 'stat:Buff_HealPower',
-  DodgePoint: 'stat:Buff_Dodge',
-  RegenCost: 'stat:Buff_CostRegen',
-  EnhanceExDamageRate: 'stat:Buff_EnhanceExDamageRate',
-  EnhanceBasicsDamageRate: 'stat:Buff_EnhanceBasicsDamageRate',
-  ExtendBuffDuration: 'stat:Buff_ExtendBuffDuration',
-  ExtendDebuffDuration: 'stat:Buff_ExtendDebuffDuration',
-  ExtendCrowdControlDuration: 'stat:Buff_ExtendCrowdControlDuration',
-  HealRate: 'engraveTab.stats.healRate',
-  AddDamageRatioSynergyBulletType: 'engraveTab.stats.synergyDamage',
-  AddStreetTerrainFactor: 'engraveTab.stats.streetDamage',
-  AddOutdoorTerrainFactor: 'engraveTab.stats.outdoorDamage',
-  AddIndoorTerrainFactor: 'engraveTab.stats.indoorDamage',
-  ReduceResistDamagedRate: 'engraveTab.stats.resistReduction',
-  AddSummonedObstacleDamagedRatio: 'engraveTab.stats.coverReduction',
-};
-const PERCENT_STATS = new Set([
-  'EnhanceExDamageRate',
-  'EnhanceBasicsDamageRate',
-  'HealRate',
-  'AddDamageRatioSynergyBulletType',
-  'AddStreetTerrainFactor',
-  'AddOutdoorTerrainFactor',
-  'AddIndoorTerrainFactor',
-  'ReduceResistDamagedRate',
-  'AddSummonedObstacleDamagedRatio',
-]);
 
 interface EngraveTabProps {
   plan: GrowthPlan;
@@ -54,7 +22,7 @@ interface EngraveTabProps {
 
 export const EngraveTab = ({ plan, studentInfo, iconData, eventData, currentLocked = false, currentReadOnly = false }: EngraveTabProps) => {
   const lockHint = useCurrentLockHint(currentReadOnly);
-  const { t } = useTranslation(['planner', 'game', 'stat', 'ui']);
+  const { t } = useTranslation(['planner', 'ui']);
   const updateGrowthRange = useGlobalStore((state) => state.updateGrowthRange);
   if (plan.studentId === null) return null;
 
@@ -66,16 +34,7 @@ export const EngraveTab = ({ plan, studentInfo, iconData, eventData, currentLock
   const eleph = calcEngraveEleph(value.current, value.target);
   if (eleph > 0) needs[`Item_${plan.studentId}`] = eleph;
 
-  // A stat raised both by a flat amount and by a percentage takes one row; the two cannot be added up
-  const gains = new Map<string, { flat: number; percent: number }>();
-  for (const [stat, amount] of Object.entries(engraveStatGain(plan.studentId, value.current, value.target))) {
-    const [name = '', kind] = stat.split('_');
-    const gain = gains.get(name) ?? { flat: 0, percent: 0 };
-    if (kind === 'Coefficient' || PERCENT_STATS.has(name)) gain.percent += amount / 100;
-    else gain.flat += amount;
-    gains.set(name, gain);
-  }
-  const formatGain = ({ flat, percent }: { flat: number; percent: number }) => [flat ? `+${flat.toLocaleString()}` : '', percent ? `+${percent.toLocaleString()}%` : ''].filter(Boolean).join(', ');
+  const gains = engraveGains(plan.studentId, value.current, value.target);
 
   return (
     <div className="flex flex-col gap-2 py-1 text-neutral-700 dark:text-neutral-200">
@@ -116,10 +75,12 @@ export const EngraveTab = ({ plan, studentInfo, iconData, eventData, currentLock
       />
       {gains.size > 0 && (
         <dl className="mt-2 grid grid-cols-1 gap-x-8 gap-y-0.5 text-xs sm:grid-cols-2 lg:grid-cols-3">
-          {[...gains].map(([stat, gain]) => (
-            <div key={stat} className="flex justify-between gap-2">
-              <dt className="text-neutral-500 dark:text-neutral-400">{t(STAT_LABEL_KEYS[stat] ?? stat, { defaultValue: stat })}</dt>
-              <dd className="font-mono text-blue-600 dark:text-blue-400">{formatGain(gain)}</dd>
+          {[...gains].map(([stat, parts]) => (
+            <div key={stat} className="flex items-center justify-between gap-2">
+              <dt className="text-neutral-500 dark:text-neutral-400">
+                <EngraveStatLabel stat={stat} />
+              </dt>
+              <dd className="font-mono text-blue-600 dark:text-blue-400">{parts.join(', ')}</dd>
             </div>
           ))}
         </dl>

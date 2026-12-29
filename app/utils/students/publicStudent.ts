@@ -86,6 +86,8 @@ export const publicStudentSchema = z.object({
   FavorAlts: z.array(z.number()).default([]),
   // The unique weapon raises one terrain grade
   Weapon: z.object({ AdaptationType: z.enum(['Street', 'Outdoor', 'Indoor']).nullish(), AdaptationValue: z.number().nullish() }).nullish(),
+  // An empty object when the student has no bond gear
+  Gear: z.object({ Name: z.string().optional() }).nullish(),
   Skills: z.object({
     Ex: exSchema.optional(),
     Public: publicSchema.optional(),
@@ -116,6 +118,7 @@ export const studentSummarySchema = publicStudentSchema.pick({
   OutdoorBattleAdaptation: true,
   IndoorBattleAdaptation: true,
   Weapon: true,
+  Gear: true,
   DefaultOrder: true,
   BirthDay: true,
   CharHeightMetric: true,
@@ -143,6 +146,7 @@ export function studentSummary(student: StudentSummary) {
     OutdoorBattleAdaptation,
     IndoorBattleAdaptation,
     Weapon,
+    Gear,
     DefaultOrder,
     BirthDay,
     CharHeightMetric,
@@ -168,6 +172,7 @@ export function studentSummary(student: StudentSummary) {
     OutdoorBattleAdaptation,
     IndoorBattleAdaptation,
     Weapon,
+    HasGear: Boolean(Gear?.Name),
     DefaultOrder,
     BirthDay,
     CharHeightMetric,

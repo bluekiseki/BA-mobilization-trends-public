@@ -214,7 +214,8 @@ export function StudentUsageSummary({
   const { t: raidInfo } = useTranslation('raidInfo');
   const { t: stat } = useTranslation('stat');
   const short = getLocaleShortName(locale);
-  const isPortuguese = String(locale).toLowerCase().split(/[-_]/)[0] === 'pt';
+  // Portuguese puts the adjective after the role, so the space goes before it.
+  const versatileFollowsRole = locale === 'pt-BR';
   const list = new Intl.ListFormat(locale);
   const joinNodes = (nodes: ReactNode[]) =>
     list.formatToParts(nodes.map((_, index) => String(index))).map(({ type, value }, index) => <Fragment key={index}>{type === 'element' ? nodes[Number(value)] : value}</Fragment>);
@@ -225,8 +226,7 @@ export function StudentUsageSummary({
   const attack = type_translation[student.BulletType as keyof typeof type_translation]?.[short] ?? student.BulletType;
   const roleKey = student.TacticRole.charAt(0).toLowerCase() + student.TacticRole.slice(1);
   const role = game(`tactic_roles.${roleKey}`, { defaultValue: student.TacticRole }).replace(/\.$/, '');
-  const profileType = isPortuguese && type === '4' ? '0' : type;
-  const profileValues = { type: recruitTypeLabel(profileType, (key) => game(key)), attack, role };
+  const profileValues = { type: recruitTypeLabel(type, (key) => game(key)), attack, role };
   const versatile =
     summary.platinumBossCount >= 5 ? (
       <SummaryTooltip state={tooltipState} interaction={tooltipInteraction} title={t('versatileEvidence', { count: summary.platinumBossCount })}>
@@ -276,9 +276,9 @@ export function StudentUsageSummary({
           <>
             {versatile && (
               <>
-                {isPortuguese ? ' ' : null}
+                {versatileFollowsRole ? ' ' : null}
                 {versatile}
-                {!isPortuguese && (short === 'ko' || short === 'en') ? ' ' : null}
+                {!versatileFollowsRole && (short === 'ko' || short === 'en') ? ' ' : null}
               </>
             )}
           </>

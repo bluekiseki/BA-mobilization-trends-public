@@ -39,6 +39,7 @@ import { usePlanLookup } from '~/hooks/usePlanLookup';
 import { ATTACK_TYPES, DEFENSE_TYPES } from '~/features/students/logic/studentFilterFields';
 import { studentSearchScore } from '~/features/students/logic/studentSearch';
 import { resolvePlanStats } from '~/utils/student/planStats';
+import { ENGRAVE_STAT_LABEL_KEYS, engraveStatNames } from '~/utils/student/engrave';
 import { useGlobalStore } from '~/store/planner/useGlobalStore';
 import { usePlannerAssets } from '~/features/students/hooks/usePlannerAssets';
 import { calculatedGrowthNeeds } from '~/utils/calculatedGrowthNeeds';
@@ -117,7 +118,7 @@ const fieldClass =
 
 export default function StudentDirectory() {
   const { students, locale, schedules, raidOptions } = useLoaderData<typeof loader>();
-  const { t } = useTranslation(['students', 'ui', 'planner']);
+  const { t } = useTranslation(['students', 'ui', 'planner', 'stat']);
   const { t: club } = useTranslation('club');
   const { t: game } = useTranslation('game');
   const { t: charts } = useTranslation('charts');
@@ -171,6 +172,7 @@ export default function StudentDirectory() {
   }, [skillOpen, statSortActive, catalog, locale]);
   const typeLabel = (value: string) => type_translation[value as keyof typeof type_translation]?.[getLocaleShortName(locale)] ?? value;
   const roleLabel = (value: string) => game(`tactic_roles.${value.charAt(0).toLowerCase() + value.slice(1)}`, { defaultValue: value });
+  const { planOf, plans } = usePlanLookup();
   // Each chip filter is a URL param so the filtered list survives reloads and back navigation.
   const chipFilters = [
     { key: 'school', label: t('school'), field: (s: (typeof students)[number]) => s.School, format: (v: string) => club(v, { defaultValue: v }) },
@@ -220,6 +222,16 @@ export default function StudentDirectory() {
       format: (v: string) => `${v}★`,
       icon: (v: string) => <StarRating n={Number(v)} size={22} />,
     },
+    {
+      key: 'gear',
+      label: t('ui:history.detailFields.gear'),
+      // A row of the level and bond group; that group needs a plan, so without one this is a button of its own
+      group: plans.length > 0 ? 'progress' : undefined,
+      rowLabel: t('ui:history.detailFields.gear'),
+      field: (s: (typeof students)[number]) => (s.HasGear ? 'yes' : 'no'),
+      order: ['yes', 'no'],
+      format: (v: string) => (v === 'yes' ? t('gearAvailable') : t('ui:none')),
+    },
     ...(
       [
         ['urban', 'Street', 'StreetBattleAdaptation'],
@@ -241,6 +253,14 @@ export default function StudentDirectory() {
       fixedOptions: ['5', '4', '3', '2', '1', '0'],
       format: (v: string) => TERRAIN_GRADES[Number(v)] ?? '-',
     })),
+    {
+      key: 'engrave',
+      label: game('engrave'),
+      field: (s: (typeof students)[number]) => engraveStatNames(s.Id),
+      order: Object.keys(ENGRAVE_STAT_LABEL_KEYS),
+      matchAll: true,
+      format: (v: string) => t(ENGRAVE_STAT_LABEL_KEYS[v] ?? v, { defaultValue: v }),
+    },
   ].map(
     (filter: {
       key: string;
@@ -250,27 +270,29 @@ export default function StudentDirectory() {
       group?: string;
       groupLabel?: string;
       rowLabel?: string;
-      field: (s: (typeof students)[number]) => string;
+      // A student with several values matches any of them
+      field: (s: (typeof students)[number]) => string | readonly string[];
       format: (v: string) => string;
       icon?: (v: string) => ReactNode;
       color?: (v: string) => string | undefined;
       order?: readonly string[];
       matches?: (s: (typeof students)[number], v: string) => boolean;
       fixedOptions?: readonly string[];
+      // Chosen options must all match instead of any of them
+      matchAll?: boolean;
     }) => {
-      const options = filter.fixedOptions ?? [...new Set(students.map(filter.field))].sort((a, b) => rankIn(filter.order, a) - rankIn(filter.order, b) || (a < b ? -1 : a > b ? 1 : 0));
-      const test = (s: (typeof students)[number], v: string) => (filter.matches ? filter.matches(s, v) : filter.field(s) === v);
+      const options = filter.fixedOptions ?? [...new Set(students.flatMap(filter.field))].sort((a, b) => rankIn(filter.order, a) - rankIn(filter.order, b) || (a < b ? -1 : a > b ? 1 : 0));
+      const test = (s: (typeof students)[number], v: string) => (filter.matches ? filter.matches(s, v) : [filter.field(s)].flat().includes(v));
       return { ...filter, options, selected: splitSelected(params.get(filter.key), options), test };
     },
   );
-  const baseFiltered = students.filter(
-    (student) => chipFilters.every((filter) => filter.selected.length === 0 || filter.selected.some((v) => filter.test(student, v))) && studentSearchScore(student, query, matcher) > 0,
-  );
+  const passesRow = (row: Pick<(typeof chipFilters)[number], 'selected' | 'test' | 'matchAll'>, student: (typeof students)[number]) =>
+    row.selected.length === 0 || (row.matchAll ? row.selected.every((v) => row.test(student, v)) : row.selected.some((v) => row.test(student, v)));
+  const baseFiltered = students.filter((student) => chipFilters.every((filter) => passesRow(filter, student)) && studentSearchScore(student, query, matcher) > 0);
   const skillActive = isSkillFilterActive(skillFilter);
   const sort = parseDirectorySort(params.get('sort'));
   // Plan sorts start with the highest value; the toggle flips whichever direction the sort starts in
   const reversed = (params.get('desc') === '1') !== (PLAN_SORTS.includes(sort) || sort in PLAN_STAT_SORTS);
-  const { planOf, plans } = usePlanLookup();
   const studentLink = useStudentLink(locale);
   const { fields: cardFields, toggle: toggleCardField } = useCardFields();
   const [cardFieldsOpen, setCardFieldsOpen] = useState(false);
@@ -310,6 +332,7 @@ export default function StudentDirectory() {
       icon: star ? (v: string) => <StarRating n={Number(v)} size={22} /> : undefined,
       color: undefined,
       labelIcon: undefined,
+      matchAll: undefined,
       test: (s: (typeof students)[number], v: string) => {
         const plan = planOf(s.Id);
         return plan !== undefined && progressValue(plan, row.side, row.field) === v;
@@ -318,7 +341,8 @@ export default function StudentDirectory() {
   });
   const progressChosen = Object.fromEntries(progressRows.map((row) => [row.key, row.selected]));
   const progressActive = progressRows.some((row) => row.selected.length > 0);
-  const filterRows = [...chipFilters, ...progressRows];
+  // Bond gear follows the level and bond rows it is grouped with
+  const filterRows = [...chipFilters.filter((row) => row.key !== 'gear'), ...progressRows, ...chipFilters.filter((row) => row.key === 'gear')];
   const needsOpen = params.get('needs') === '1';
   // The count on the materials toggle needs the catalog, which is fetched only when someone is in focus
   const growthPlans = useGlobalStore((state) => state.growthPlans);
@@ -385,9 +409,9 @@ export default function StudentDirectory() {
     planTargetHeal: `${t('ui:target')} ${stat('Buff_HealPower')}`,
   };
   // Each chip shows how many students it would match together with every other condition, so options of the same row
-  // are counted without that row's own choice (choosing one more option of a row widens it).
+  // are counted without that row's own choice (choosing one more option of a row widens it), except in a row that
+  // matches all of its options (one more narrows it).
   // Only the open group shows chips, so only its rows are counted.
-  const passesRow = (row: (typeof filterRows)[number], student: (typeof students)[number]) => row.selected.length === 0 || row.selected.some((v) => row.test(student, v));
   // Whether a student passes every condition except `skip` (one chip row, or the plan filter)
   const passesOthers = (student: (typeof students)[number], skip: (typeof filterRows)[number] | 'mine') =>
     filterRows.every((other) => other === skip || passesRow(other, student)) &&
@@ -397,7 +421,7 @@ export default function StudentDirectory() {
   const countOptions = (row: (typeof filterRows)[number]) => {
     const counts = new Map<string, number>();
     for (const student of students) {
-      if (!passesOthers(student, row)) continue;
+      if (!passesOthers(student, row) || (row.matchAll && !passesRow(row, student))) continue;
       for (const option of row.options) if (row.test(student, option)) counts.set(option, (counts.get(option) ?? 0) + 1);
     }
     return counts;
@@ -668,7 +692,9 @@ export default function StudentDirectory() {
         {(filtersOpen || activeFilters > 0) && (
           <div className="flex min-h-7 flex-wrap items-center gap-2" aria-label={t('activeFilters')}>
             {[
-              ...filterRows.filter((filter) => filter.selected.length > 0).map((filter) => ({ key: filter.key, label: `${filter.label}: ${filter.selected.map(filter.format).join(' / ')}` })),
+              ...filterRows
+                .filter((filter) => filter.selected.length > 0)
+                .map((filter) => ({ key: filter.key, label: `${filter.label}: ${filter.selected.map(filter.format).join(filter.matchAll ? ' + ' : ' / ')}` })),
               ...(planFilter !== 'all' ? [{ key: 'mine', label: t(`planFilters.${planFilter}`) }] : []),
               ...(skillActive ? [{ key: 'skill', label: t('skillFilter') }] : []),
             ].map((filter) => (
@@ -789,7 +815,6 @@ export default function StudentDirectory() {
           view={planView}
           shownIds={new Set(filtered.map((student) => student.Id))}
           order={filtered.map((student) => student.Id)}
-          listSearch={listSearch}
           schedules={schedules}
           raidOptions={raidOptions}
           today={new Date().toISOString().slice(0, 10)}
@@ -813,7 +838,7 @@ export default function StudentDirectory() {
                 key={student.Id}
                 className="relative flex flex-col overflow-hidden rounded border border-neutral-200 hover:border-ba-btn-blue focus-within:border-ba-btn-blue dark:border-neutral-700"
               >
-                <Link to={studentLink(student.Id)} prefetch="intent" state={{ listSearch }} className="flex flex-col focus-visible:outline-2 focus-visible:outline-ba-btn-blue">
+                <Link to={studentLink(student.Id)} prefetch="intent" className="flex flex-col focus-visible:outline-2 focus-visible:outline-ba-btn-blue">
                   <div className="relative aspect-square w-full bg-neutral-100 dark:bg-neutral-800">
                     <div className={`h-full w-full ${dimmed(student.Id) ? 'opacity-40' : ''}`}>
                       <CombatStylePortrait studentId={student.Id} alt="" />

@@ -475,10 +475,11 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
       if (plan.studentId == null) continue;
       const pieceKey = `Item_${plan.studentId}`;
       const { star, uw } = plan.current;
-      let { level, equipment, ex, normal, passive, sub, affection, potential, uwLevel } = plan.current;
+      let { level, equipment, gear, ex, normal, passive, sub, affection, potential, engrave, uwLevel } = plan.current;
       for (const goal of resolvedGoalsByStudent[plan.studentId] ?? []) {
         const nextLevel = Math.max(level, goal.targetLevel ?? 0);
         const nextEquipment = equipment.map((tier, index) => Math.max(tier, goal.targetEquipment?.[index] ?? 0)) as [number, number, number];
+        const nextGear = Math.max(gear ?? 0, goal.targetGear ?? 0);
         const skills = {
           ex: Math.max(ex, goal.targetSkills?.ex ?? 0),
           normal: Math.max(normal, goal.targetSkills?.normal ?? 0),
@@ -488,29 +489,46 @@ export function useResourceProjection(options: UseResourceProjectionOptions): Re
         const nextUwLevel = uwLevelForStar(Math.max(uw, goal.targetUw), uwLevel);
         const nextAffection = Math.max(affection, goal.targetAffection ?? 0);
         const nextPotential = maxPotential(potential, goal.targetPotential) ?? potential;
+        const nextEngrave = Math.max(engrave ?? 0, goal.targetEngrave ?? 0);
         const step: GrowthPlan = {
           ...plan,
-          current: { ...plan.current, star, uw, uwLevel, level, equipment, ex, normal, passive, sub, affection, potential },
-          target: { ...plan.current, star, uw, uwLevel: nextUwLevel, level: nextLevel, equipment: nextEquipment, ...skills, affection: nextAffection, potential: nextPotential },
+          current: { ...plan.current, star, uw, uwLevel, level, equipment, gear, ex, normal, passive, sub, affection, potential, engrave },
+          target: {
+            ...plan.current,
+            star,
+            uw,
+            uwLevel: nextUwLevel,
+            level: nextLevel,
+            equipment: nextEquipment,
+            gear: nextGear,
+            ...skills,
+            affection: nextAffection,
+            potential: nextPotential,
+            engrave: nextEngrave,
+          },
         };
         // What this goal raises, named in the log row so it is clear where the spend comes from
         const raised = [
           nextLevel > level ? tGame('level') : null,
           nextEquipment.some((tier, index) => tier > equipment[index]) ? tGame('equipment') : null,
+          nextGear > (gear ?? 0) ? tGame('gear') : null,
           skills.ex > ex || skills.normal > normal || skills.passive > passive || skills.sub > sub ? tGame('skills') : null,
           nextAffection > affection ? tGame('affection') : null,
           nextUwLevel > uwLevel ? tGame('uniqueWeapon') : null,
           nextPotential.hp > potential.hp || nextPotential.atk > potential.atk || nextPotential.heal > potential.heal ? tGame('potential') : null,
+          nextEngrave > (engrave ?? 0) ? tGame('engrave') : null,
         ]
           .filter((name): name is string => name !== null)
           .join(' · ');
-        ({ level, equipment, ex, normal, passive, sub, affection, potential, uwLevel } = {
+        ({ level, equipment, gear, ex, normal, passive, sub, affection, potential, engrave, uwLevel } = {
           uwLevel: nextUwLevel,
           level: nextLevel,
           equipment: nextEquipment,
+          gear: nextGear,
           ...skills,
           affection: nextAffection,
           potential: nextPotential,
+          engrave: nextEngrave,
         });
         if (!goal.resolvedDate) continue;
         for (const [itemKey, amount] of Object.entries(calculatedGrowthNeeds([step], studentData))) {

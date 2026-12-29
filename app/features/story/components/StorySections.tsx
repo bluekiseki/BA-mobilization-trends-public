@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { localeLink } from '~/utils/localeLink';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import { collapseSameDate, SERVER_LABELS, SERVERS, type Release, type SeriesReleases } from '../logic/releaseDates';
-import { archiveImageUrl } from '~/utils/archiveImage';
+import { archiveImageUrls } from '~/utils/archiveImage';
 import { seriesSlug } from '../logic/slugs';
 import { categoryLabel, characterLabel, searchableCharacters } from '../logic/storyIndex';
 import type { StoryIndex, StoryLang } from '../logic/types';
@@ -50,23 +50,22 @@ export function CategoryPill({ category, lang = 'en' }: { category: string; lang
 // Official announcement images. All are shown at one 16:9 size: a small one in lists, a larger one on detail pages.
 const IMAGE_SIZES = { thumb: 'w-32 sm:w-44', detail: 'w-full max-w-sm' };
 
-// Shows the archived copy of an image and falls back to the original address when the archive does not have it.
+// Tries the archived copies of an image in turn, then the original address when the archive does not have it.
 function ArchivedImage({ url, className }: { url: string; className: string }) {
-  const [src, setSrc] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [sources, setSources] = useState<string[]>([]);
   useEffect(() => {
     let current = true;
-    setFailed(false);
-    archiveImageUrl(url).then(
-      (archived) => current && setSrc(archived),
-      () => current && setFailed(true),
+    archiveImageUrls(url).then(
+      (archived) => current && setSources([...archived, url]),
+      () => current && setSources([url]),
     );
     return () => {
       current = false;
     };
   }, [url]);
-  if (!src && !failed) return <div className={className} />;
-  return <img src={failed || !src ? url : src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} className={className} />;
+  if (sources.length === 0) return <div className={className} />;
+  const handleError = () => setSources((left) => (left.length > 1 ? left.slice(1) : left));
+  return <img src={sources[0]} alt="" loading="lazy" referrerPolicy="no-referrer" onError={handleError} className={className} />;
 }
 
 const PATTERN_FILLS = ['', 'fill-neutral-200 dark:fill-neutral-700', 'fill-neutral-300 dark:fill-neutral-600', 'fill-ba-btn-blue/60 dark:fill-ba-btn-blue-dark/50'];

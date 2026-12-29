@@ -2,6 +2,8 @@ export const COOKIE_NAME = 'NEXT_LOCALE';
 export const DEFAULT_LOCALE = 'en';
 export const SUPORTED_LOCALES = ['en', 'ko', 'ja', 'zh-Hant', 'pt-BR'] as const;
 export type Locale = (typeof SUPORTED_LOCALES)[number];
+// Languages whose student, event planner and dashboard pages are rendered at build time. The others are rendered per request.
+export const PRERENDERED_LOCALES = SUPORTED_LOCALES.filter((locale) => locale !== 'pt-BR');
 
 // Match regional browser and profile preferences without applying the game language override.
 export function matchSiteLocale(value: string | undefined): Locale | undefined {

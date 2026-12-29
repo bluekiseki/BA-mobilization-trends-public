@@ -25,21 +25,26 @@ function pathExtension(url: string): string {
   return ARCHIVE_EXTENSIONS.has(ext) ? `.${ext}` : '';
 }
 
-const cache = new Map<string, Promise<string>>();
+const cache = new Map<string, Promise<string[]>>();
 
-/** Matches the image archive's key: sha256 of the normalized URL, first 16 bytes as hex. */
-export function archiveImageUrl(src: string): Promise<string> {
+/**
+ * Addresses to try in order. The key is the sha256 of the normalized URL, first 16 bytes as hex.
+ * PNG and GIF sources are mostly stored as WebP, a few with their own extension.
+ */
+export function archiveImageUrls(src: string): Promise<string[]> {
   let found = cache.get(src);
   if (!found) {
-    found = computeArchiveUrl(src);
+    found = computeArchiveUrls(src);
     cache.set(src, found);
   }
   return found;
 }
 
-async function computeArchiveUrl(src: string): Promise<string> {
+async function computeArchiveUrls(src: string): Promise<string[]> {
   const normalized = normalizeImageUrl(src);
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalized));
   const hex = Array.from(new Uint8Array(digest).slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
-  return `https://${archiveDomain}/img/${hex}${pathExtension(normalized)}`;
+  const ext = pathExtension(normalized);
+  const extensions = ext === '.png' || ext === '.gif' ? ['.webp', ext] : [ext];
+  return extensions.map((extension) => `https://${archiveDomain}/img/${hex}${extension}`);
 }

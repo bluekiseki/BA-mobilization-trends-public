@@ -6,6 +6,8 @@ import { defineConfig } from 'vite';
 // import tsconfigPaths from 'vite-tsconfig-paths';
 import { domain } from './app/data/livedataServer.json' with { type: 'json' };
 import { cloudflare } from '@cloudflare/vite-plugin';
+import { authWorker } from './auth.config.ts';
+import { DEFAULT_LOCALE, PRERENDERED_LOCALES } from './app/utils/i18n/config.ts';
 import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
@@ -64,6 +66,15 @@ function workerCoepMiddleware() {
   };
 }
 
+// Pages rendered at build time are static files, but the Worker has to answer them: it adds the session and renders
+// the variants the files do not cover (see workers/prerendered.ts).
+// Set here and not in cloudflare.config.ts: the Cloudflare plugin adds every file that one imports to `server.fs.deny`,
+// so the Workers could not load the locale list in dev.
+const prerenderedRoutes = PRERENDERED_LOCALES.flatMap((locale) => {
+  const prefix = locale === DEFAULT_LOCALE ? '' : `/${locale}`;
+  return [`${prefix}/students*`, `${prefix}/planner/event/*`, `${prefix}/dashboard/*`];
+});
+
 let commitHash = 'dev';
 try {
   commitHash = execSync('git rev-parse --short HEAD').toString().trim();
@@ -71,13 +82,16 @@ try {
   console.warn("Unable to get Git commit hash, replace with 'dev'.");
 }
 
-export default defineConfig(({ isSsrBuild, command }) => ({
+export default defineConfig(({ isSsrBuild, command, mode }) => ({
   plugins: [
     command === 'serve' && textFeedHeadersMiddleware(),
     command === 'serve' && workerCoepMiddleware(),
     cloudflare({
+      config: (loaded) => ({ ...loaded, worker: { ...loaded.worker, assets: { ...loaded.worker.assets, runWorkerFirst: prerenderedRoutes } } }),
       viteEnvironment: { name: 'ssr' },
-      ...(command === 'serve' ? { auxiliaryWorkers: [{ configPath: './wrangler.auth.jsonc' }] } : {}),
+      // Keep the existing local D1/R2 data; `cf d1 ... --local` needs `--persist-to .wrangler/state`.
+      persistState: { path: '.wrangler/state' },
+      ...(command === 'serve' ? { auxiliaryWorkers: [{ config: authWorker(mode) }] } : {}),
     }), // for cloudflare
     tailwindcss(),
     reactRouter(),

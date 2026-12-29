@@ -98,8 +98,8 @@ export const VideoCard: React.FC<{
   const renderStudent = (student: VideoStudent, sIdx: number) => <VideoPartyStudent key={sIdx} student={student} name={studentData[student.id]?.Name ?? student.name_en} card={card} />;
 
   // One dialog per card; the buttons below only open it.
-  const description = useVideoDescription({ description: video.description, title: video.title, url: video.url, dict: descriptionDict });
-  const descriptionButton = description.has ? <DescriptionButton onClick={description.open} /> : null;
+  const description = useVideoDescription({ description: video.description, tactic: video.tactic, title: video.title, url: video.url, dict: descriptionDict });
+  const descriptionButton = description.has ? <DescriptionButton onClick={description.open} hasTactic={description.hasTactic} /> : null;
 
   const planMenu = (
     <AddToPartyPlanButton
@@ -203,12 +203,14 @@ export const VideoCard: React.FC<{
               <a href={video.url} target="_blank" rel="noopener noreferrer">
                 <VideoTitle title={video.title} dict={titleDict} className="inline" />
               </a>
-              <span className={`float-right ml-2 ${card ? '' : 'hidden sm:block'}`}>{description.has && <DescriptionButton onClick={description.open} inline />}</span>
+              <span className={`float-right ml-2 ${card ? '' : 'hidden sm:block'}`}>
+                {description.has && <DescriptionButton onClick={description.open} hasTactic={description.hasTactic} inline />}
+              </span>
             </div>
           </div>
 
           {/* Without a party strip the narrow layout puts the description button under the title */}
-          {!card && !hasVideoPartyInfo(video) && video.description && <div className="flex justify-end sm:hidden">{descriptionButton}</div>}
+          {!card && !hasVideoPartyInfo(video) && description.has && <div className="flex justify-end sm:hidden">{descriptionButton}</div>}
         </div>
       </div>
 

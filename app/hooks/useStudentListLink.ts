@@ -14,7 +14,12 @@ function subscribe(notify: () => void) {
 
 const serverSearch = () => '';
 
+// The remembered search of the student list; empty in the server HTML, so cached pages stay the same for everyone
+export function useStudentListSearch() {
+  return useSyncExternalStore(subscribe, readStudentListSearch, serverSearch);
+}
+
 export function useStudentListLink(locale: Locale) {
-  const search = useSyncExternalStore(subscribe, readStudentListSearch, serverSearch);
+  const search = useStudentListSearch();
   return localeLink(locale, '/students') + (search ? `?${search}` : '');
 }

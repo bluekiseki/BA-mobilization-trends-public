@@ -102,7 +102,7 @@ describe('title translation', () => {
   });
 
   it('translates EX cost', () => {
-    expect(render('10.5コスト必須 低コスト編成', 'ko')).toBe('10.5 [코스트]必須 低[코스트] [편성]');
+    expect(render('10.5コスト必須 低コスト編成', 'ko')).toBe('10.5 [코스트] [필수] 低[코스트] [편성]');
   });
 
   it('translates clear', () => {
@@ -129,6 +129,6 @@ describe('title translation', () => {
   });
 
   it('derives costume words from student names', () => {
-    expect(render('自前水着', 'ko')).toBe('自前[수영복]');
+    expect(render('自前水着', 'ko')).toBe('[자체 보유] [수영복]');
   });
 });

@@ -534,6 +534,7 @@ export const CompositionDetailView: React.FC<{
             {/* YouTube search component */}
             <YouTubeSearchGenerator
               raidInfo={raidInfo}
+              server={server}
               showType={raidInfo.Type ? true : false}
               partyStudentIds={entries[0].t.map((team) => [...team.m, ...team.s].filter((c): c is NonNullable<typeof c> => !!c?.id).map((c) => c.id))}
             />

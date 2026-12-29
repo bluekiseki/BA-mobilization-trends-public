@@ -1,14 +1,14 @@
 // app/components/dashboard/YouTubeSearchGenerator.tsx
 
 import { useMemo, useState, useEffect } from 'react';
-import { FiYoutube, FiClipboard, FiCheck } from 'react-icons/fi';
-import type { RaidInfo, Student } from '~/types/data';
-import { getLocaleShortName, gameDataForLanguage, GAME_LOCALES, SUPORTED_SHORT_LOCALES, type Locale, type GameLocale, type LocaleShortName } from '~/utils/i18n/config';
+import { FiYoutube, FiClipboard, FiCheck, FiEdit2, FiX } from 'react-icons/fi';
+import type { GameServer, RaidInfo, Student } from '~/types/data';
+import { getLocaleShortName, gameDataForLanguage, selectedGameLocale, GAME_LOCALES, SUPORTED_SHORT_LOCALES, type Locale, type GameLocale, type LocaleShortName } from '~/utils/i18n/config';
 import { bossNames } from '~/utils/i18n/bossLabels';
 import { useTranslation } from 'react-i18next';
 import { isTotalAssault } from '../../../utils/raid/report';
 import { type_translation } from '../../../components/raid/raidToString';
-import { getGmt9Time } from '~/data/globalRaidDates';
+import { getGmt9Time, getOtherServerRaidStart } from '~/data/globalRaidDates';
 import { cdn } from '~/utils/cdn';
 import { toLocations } from '~/utils/raidLocation';
 import { terrain_translation } from '~/components/raid/teran';
@@ -17,12 +17,16 @@ import { ToggleButton } from '~/components/ui/ToggleButton';
 import { Dialog } from '~/components/ui/Dialog';
 import { Button } from '~/components/ui/Button';
 import { IconButton } from '~/components/ui/IconButton';
+import StudentSearchDropdown from '~/components/student/StudentSearchDropdown';
+import { SheetIcon } from '~/components/common/SheetIcon';
 
 // --- Props ---
 export type DefenseType = 'LightArmor' | 'HeavyArmor' | 'Unarmed' | 'ElasticArmor' | 'CompositeArmor';
 
 interface YouTubeSearchGeneratorProps {
   raidInfo: RaidInfo;
+  /** Server the raid belongs to. */
+  server: GameServer;
   showType: boolean | (DefenseType | undefined)[];
   /** Party member IDs to include in search query. Each inner array is one party. */
   partyStudentIds?: number[][];
@@ -38,6 +42,14 @@ export const raid_translation: Record<string, Record<LocaleShortName, string>> =
 };
 
 const defense_type_translation = type_translation;
+
+// How video titles say a student is not used
+const withoutStudent: Record<LocaleShortName, (name: string) => string> = {
+  en: (name) => `no ${name}`,
+  ko: (name) => `${name} 없이`,
+  ja: (name) => `${name}なし`,
+  zh_Hant: (name) => `無${name}`,
+};
 
 export const attack_type_translation: Record<string, Record<LocaleShortName, string>> = {
   LightArmor: { en: 'Explosive', ko: '폭발', ja: '爆発', zh_Hant: '爆炸' },
@@ -66,7 +78,7 @@ function convertLocale(searchString: string, trans: Record<string, Record<Locale
 }
 
 // --- Component ---
-export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, size = 'sm' }: YouTubeSearchGeneratorProps) {
+export function YouTubeSearchGenerator({ raidInfo, server, showType, partyStudentIds, size = 'sm' }: YouTubeSearchGeneratorProps) {
   const { t, i18n } = useTranslation('dashboard', {
     keyPrefix: 'searchYouTube',
   });
@@ -86,30 +98,33 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
   // Manages a single selected defense type when defense types are provided as an array
   const [selectedDefenseType, setSelectedDefenseType] = useState<DefenseType | null>(Array.isArray(showType) && showType.length > 0 && showType[0] !== undefined ? showType[0] : null);
 
-  const [includeTerrain, setIncludeTerrain] = useState(true);
+  const [includeTerrain, setIncludeTerrain] = useState(false);
   const [includeDefense, setIncludeDefense] = useState(false);
   const [includeAttack, setIncludeAttack] = useState(true);
   const [copied, setCopied] = useState(false);
   const [includeDateRange, setIncludeDateRange] = useState(true);
   const [includeStudents, setIncludeStudents] = useState(true);
-  const [studentNameMap, setStudentNameMap] = useState<Record<number, string>>({});
+  const [periodServer, setPeriodServer] = useState<GameServer>(server);
+  // `without` searches for clears that leave the student out, `exact` quotes the term so that results must contain it
+  const [addedStudents, setAddedStudents] = useState<{ id: number; without: boolean; exact: boolean }[]>([]);
+  const [catalogs, setCatalogs] = useState<Partial<Record<GameLocale, Record<number, Student>>>>({});
+  // A hand edit holds only while the generated query it was made from stays the same
+  const [edit, setEdit] = useState<{ base: string; text: string } | null>(null);
 
-  // Fetch localized student names when partyStudentIds provided and language changes
+  // The picker lists students in the game language, the query names them in the search language
+  const pickerLang = selectedGameLocale(locale);
+
   useEffect(() => {
-    if (!partyStudentIds || partyStudentIds.length === 0) return;
-    const shortLang = gameDataForLanguage(searchLang).students;
-    fetch(cdn(`/schaledb.com/${shortLang}.students.min.json`))
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!data) return;
-        const map: Record<number, string> = {};
-        for (const [id, student] of Object.entries(data as Record<number, Student>)) {
-          map[Number(id)] = student.Name;
-        }
-        setStudentNameMap(map);
-      })
-      .catch(() => {});
-  }, [partyStudentIds, searchLang]);
+    if (!isOpen) return;
+    for (const lang of new Set([pickerLang, searchLang])) {
+      fetch(cdn(`/schaledb.com/${gameDataForLanguage(lang).students}.students.min.json`))
+        .then((res): Promise<Record<number, Student>> | null => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data) setCatalogs((prev) => ({ ...prev, [lang]: data }));
+        })
+        .catch(console.error);
+    }
+  }, [isOpen, pickerLang, searchLang]);
 
   // Reset selectedDefenseType when showType props change
   useEffect(() => {
@@ -124,10 +139,14 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
     return Object.keys(raidInfo.Cnt).filter((v) => v !== 'All');
   }, [raidInfo]);
 
+  const otherStart = useMemo(() => (isOpen ? getOtherServerRaidStart(server, raidInfo.Id) : undefined), [isOpen, server, raidInfo.Id]);
+  const usesOtherPeriod = periodServer !== server && otherStart !== undefined;
+
   const dateRangeStrings = useMemo(() => {
     if (!raidInfo.Date) return null;
     try {
-      const raidStart = !raidInfo.Date.includes(' ') ? new Date(raidInfo.Date + 'T09:00:00') : new Date(getGmt9Time(raidInfo.Date));
+      const ownStart = !raidInfo.Date.includes(' ') ? new Date(raidInfo.Date + 'T09:00:00') : new Date(getGmt9Time(raidInfo.Date));
+      const raidStart = usesOtherPeriod ? new Date(otherStart) : ownStart;
       const startDate = new Date(raidStart);
       const endDate = new Date(raidStart);
 
@@ -146,7 +165,7 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
       console.error('Error parsing raid date:', raidInfo.Date, e);
       return null;
     }
-  }, [raidInfo.Date]);
+  }, [raidInfo.Date, usesOtherPeriod, otherStart]);
 
   const difficultyColumns = searchableDifficulties.length === 8 ? 'grid-cols-3' : 'grid-cols-2 min-[380px]:grid-cols-4';
 
@@ -183,14 +202,15 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
       parts.push(searchDifficulty);
     }
 
-    // 6. Student names
-    if (includeStudents && partyStudentIds && partyStudentIds.length > 0) {
-      for (const party of partyStudentIds) {
-        for (const id of party) {
-          const name = studentNameMap[id];
-          if (name) parts.push(name);
-        }
-      }
+    // 6. Student names: the party's, then the ones added by search
+    const partyIds = includeStudents ? (partyStudentIds?.flat() ?? []) : [];
+    // A searched student replaces the same one in the party
+    const students = [...partyIds.filter((id) => !addedStudents.some((v) => v.id === id)).map((id) => ({ id, without: false, exact: false })), ...addedStudents];
+    for (const { id, without, exact } of students) {
+      const name = catalogs[searchLang]?.[id]?.Name;
+      if (!name) continue;
+      const term = without ? withoutStudent[gameDataForLanguage(searchLang).textKey](name) : name;
+      parts.push(exact ? `"${term}"` : term);
     }
 
     // 7. Date Range
@@ -215,10 +235,12 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
     selectedDefenseType,
     includeStudents,
     partyStudentIds,
-    studentNameMap,
+    addedStudents,
+    catalogs,
   ]);
 
-  const searchQuery = searchParts.join(' ');
+  const generatedQuery = searchParts.join(' ');
+  const searchQuery = edit?.base === generatedQuery ? edit.text : generatedQuery;
 
   // --- Handlers ---
   const handleCopyToClipboard = () => {
@@ -252,18 +274,51 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
       {isOpen && (
         <Dialog title={t('title')} onClose={() => setIsOpen(false)} className="max-h-[85dvh] text-left sm:max-w-md">
           <div className="min-h-0 overflow-y-auto p-4">
-            {/* Search Query Preview */}
-            <div className="p-3 mb-4 bg-neutral-100 dark:bg-neutral-800 rounded-lg text-center text-sm text-neutral-700 dark:text-neutral-300 wrap-anywhere text-balance">
-              {searchParts.map((part, index) => (
-                <span key={index}>
-                  {index > 0 && ' '}
-                  <span className={part === dateRangeStrings?.after || part === dateRangeStrings?.before ? 'whitespace-nowrap' : undefined}>{part}</span>
-                </span>
-              ))}
-            </div>
+            {/* Search query, editable by hand */}
+            <label className="mb-4 flex cursor-text items-start gap-2 rounded-lg border border-neutral-300 bg-neutral-100 p-3 focus-within:border-blue-500 dark:border-neutral-600 dark:bg-neutral-800">
+              <textarea
+                value={searchQuery}
+                onChange={(event) => setEdit({ base: generatedQuery, text: event.target.value.replace(/\n/g, ' ') })}
+                aria-label={t('title')}
+                rows={2}
+                className="field-sizing-content min-w-0 flex-1 resize-none bg-transparent text-center text-base text-neutral-700 outline-none sm:text-sm dark:text-neutral-300"
+              />
+              <FiEdit2 aria-hidden className="mt-0.5 shrink-0 text-neutral-500 dark:text-neutral-400" />
+            </label>
 
             {/* Options Panel */}
             <div className="space-y-4">
+              {/* Add students by name */}
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">{t('student_name')}</span>
+                <StudentSearchDropdown
+                  students={catalogs[pickerLang] ?? {}}
+                  selectedStudentId={null}
+                  setSelectedStudentId={(id) => setAddedStudents((list) => (list.some((v) => v.id === id) ? list : [...list, { id, without: false, exact: false }]))}
+                  hideLavel
+                  clearOnSelect
+                />
+                {addedStudents.map(({ id, without, exact }) => (
+                  <div key={id} className="flex items-center gap-1.5">
+                    <span className="size-8 shrink-0 overflow-hidden rounded-full">
+                      <SheetIcon sheet="student" id={id} alt="" />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm text-neutral-800 dark:text-neutral-200" title={catalogs[pickerLang]?.[id]?.Name}>
+                      {catalogs[pickerLang]?.[id]?.Name}
+                    </span>
+                    <ToggleButton active={exact} onClick={() => setAddedStudents((list) => list.map((v) => (v.id === id ? { ...v, exact: !exact } : v)))}>
+                      {t_ui('required')}
+                    </ToggleButton>
+                    <ToggleButton active={without} onClick={() => setAddedStudents((list) => list.map((v) => (v.id === id ? { ...v, without: !without } : v)))}>
+                      {t_ui('none')}
+                    </ToggleButton>
+                    <IconButton label={t_ui('delete')} onClick={() => setAddedStudents((list) => list.filter((v) => v.id !== id))}>
+                      <FiX />
+                    </IconButton>
+                  </div>
+                ))}
+              </div>
+
               {/* Language Selection */}
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">{t_ui('searchLanguage')}</span>
@@ -334,6 +389,22 @@ export function YouTubeSearchGenerator({ raidInfo, showType, partyStudentIds, si
                   )}
                 </div>
               </div>
+
+              {/* The same raid runs at a different time on each server */}
+              {includeDateRange && otherStart !== undefined && (
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">{t_ui('period')}</span>
+                  <SegmentedToggle
+                    fill
+                    options={[
+                      { value: 'jp', label: 'JP' },
+                      { value: 'kr', label: 'GL' },
+                    ]}
+                    value={periodServer}
+                    onChange={setPeriodServer}
+                  />
+                </div>
+              )}
             </div>
 
             {/* Action Buttons */}

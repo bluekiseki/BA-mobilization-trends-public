@@ -2,6 +2,7 @@
 
 import { cdn } from '~/utils/cdn.js';
 import wasmInit, { gacha_run_charge_chunk, gacha_run_chunk } from './gacha_engine_pkg.js';
+import { GACHA_WASM_PATH } from './gacha_engine_wasm_path';
 
 const CHUNK_SIZE = 10_000_000;
 let initialized = false;
@@ -37,7 +38,7 @@ export type WorkerOutMsg =
 self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
   try {
     if (!initialized) {
-      await wasmInit({ module_or_path: cdn('/wasm/gacha_engine_bg.wasm', true) });
+      await wasmInit({ module_or_path: cdn(GACHA_WASM_PATH, true) });
       initialized = true;
     }
 

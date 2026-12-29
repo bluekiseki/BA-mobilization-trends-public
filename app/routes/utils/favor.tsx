@@ -169,10 +169,13 @@ export const FavorPlannerPage = () => {
     );
   }, [selectedStudentId, savedPlanUuid]);
 
-  // Restore the selection from #<id> once the student data has loaded.
+  // Once the student data has loaded, restore the selection from #<id>, or pick a random student.
   useEffect(() => {
-    const id = Number(window.location.hash.slice(1));
-    if (selectedStudentId === null && allStudents[id]) handleStudentSelect(id);
+    if (selectedStudentId !== null) return;
+    const ids = Object.keys(allStudents);
+    if (ids.length === 0) return;
+    const hashId = Number(window.location.hash.slice(1));
+    handleStudentSelect(allStudents[hashId] ? hashId : Number(ids[Math.floor(Math.random() * ids.length)]));
   }, [allStudents, selectedStudentId, handleStudentSelect]);
 
   const handlePlanChange = useCallback((field: string, value: string | number | boolean) => {

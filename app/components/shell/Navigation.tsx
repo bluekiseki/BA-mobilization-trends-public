@@ -27,6 +27,8 @@ import { useAuthStore } from '~/store/authStore';
 import { AccountMenu } from './AccountMenu';
 import { AccountPanel } from './AccountPanel';
 import { SyncStatusDot } from './SyncStatusIndicator';
+import { IconButton } from '~/components/ui/IconButton';
+import { useHomeShortcuts } from '~/store/homeShortcuts';
 import { Kbd } from '~/components/ui/Kbd';
 import { SiteSearch } from './SiteSearch';
 
@@ -43,7 +45,7 @@ interface NavLink {
 const navLinks: NavLink[] = [
   { key: 'dashboard', label: 'dashboard', path: (c: string | null) => `/dashboard/${c || 'jp'}`, regex: /\/dashboard\/(kr|jp)/ },
   { key: 'ranking', label: 'ranking', path: (c: string | null) => `/charts/${c || 'jp'}/ranking`, regex: /\/charts\/(kr|jp)\/ranking(\/3d)?$/ },
-  { key: 'heatmap', label: 'students', path: () => '/students/10000?tab=stats', regex: /\/charts\/(kr|jp)\/heatmap(\/3d)?$|\/students\/[^/]+/ },
+  { key: 'students', label: 'students', path: () => '/students', regex: /^(?:\/(?!planner\/)[^/]+)?\/students(?:\/|$)|\/charts\/(kr|jp)\/heatmap(\/3d)?$/ },
 ];
 
 // ==========================================
@@ -292,7 +294,7 @@ const MobilePlannerGroup = ({ locale, pathname, onClose }: { locale: Locale; pat
   const { t: t_ui } = useTranslation('ui');
   const studentListLink = useStudentListLink(locale);
   const { t: t_mypage } = useTranslation('mypage');
-  const isPlannerActive = /\/planner\/|\/students$|\/utils\/favor|\/my\/(raids|gacha)/.test(pathname);
+  const isPlannerActive = /\/planner\/|\/utils\/favor|\/my\/(raids|gacha)/.test(pathname);
 
   const plannerItems = [
     { key: 'event', to: '/planner/event', label: t('eventPlanner') },
@@ -378,7 +380,9 @@ export const Navigation = ({ accountPanel }: { accountPanel: ReactNode }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isBugModalOpen, setIsBugModalOpen] = useState(false);
   const [isAccountDialogOpen, setIsAccountDialogOpen] = useState(false);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const isSearchOpen = useHomeShortcuts((s) => s.searchOpen);
+  const setIsSearchOpen = useHomeShortcuts((s) => s.setSearchOpen);
+  const visit = useHomeShortcuts((s) => s.visit);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const { t, i18n } = useTranslation('common', { keyPrefix: 'navigation' });
   const { t: t_c } = useTranslation('common');
@@ -386,7 +390,15 @@ export const Navigation = ({ accountPanel }: { accountPanel: ReactNode }) => {
   const { t: t_auth } = useTranslation('auth');
   const locale = i18n.language as Locale;
   const { pathname } = useLocation();
+  const eventName = useRouteLoaderData<{ eventName: string }>('routes/planner/EventPage')?.eventName;
   useLeaveIsolatedDocument(pathname);
+  useEffect(() => {
+    const prefix = localeLink(locale, '/').replace(/\/$/, '');
+    const path = pathname.slice(prefix.length);
+    if (!/^\/(dashboard|charts|students|calendar|planner|utils|live|notices|scanner)(\/|$)/.test(path)) return;
+    const label = eventName || document.title.split(' | ')[0].trim();
+    if (label) visit(locale, { to: pathname, label });
+  }, [eventName, locale, pathname, visit]);
   const user = useAuthStore((s) => s.user);
 
   const headerRef = useRef<HTMLElement>(null);
@@ -417,7 +429,7 @@ export const Navigation = ({ accountPanel }: { accountPanel: ReactNode }) => {
     currentServer = null;
   }
 
-  const isPlannerActive = /\/planner\/|\/students$|\/utils\/favor|\/my\/(raids|gacha)/.test(pathname);
+  const isPlannerActive = /\/planner\/|\/utils\/favor|\/my\/(raids|gacha)/.test(pathname);
   const activeLinkStyle = "relative after:content-[''] after:absolute after:left-0 after:bottom-[2px] after:w-full after:h-[4px] after:bg-yellow-500 after:-z-10 dark:after:bg-ba-btn-yellow";
 
   return (
@@ -456,7 +468,7 @@ export const Navigation = ({ accountPanel }: { accountPanel: ReactNode }) => {
           </nav>
 
           {/* Right: Utilities (Icons common to desktop & mobile) */}
-          <div className="flex items-center gap-3 sm:gap-5">
+          <div className="flex items-center gap-2 sm:gap-4">
             {/* Show desktop toggle switch only if server selection is available on the current page */}
             {currentServer && (
               <div className="hidden lg:block">
@@ -464,6 +476,16 @@ export const Navigation = ({ accountPanel }: { accountPanel: ReactNode }) => {
               </div>
             )}
 
+            <IconButton
+              label={t_ui('siteSearchPlaceholder')}
+              aria-haspopup="dialog"
+              onClick={() => {
+                closeMobileMenu();
+                setIsSearchOpen(true);
+              }}
+            >
+              <HiOutlineMagnifyingGlass className="text-lg" />
+            </IconButton>
             <ThemeDropdown />
             <LocaleDropdown currentLocale={locale} />
             <SettingsMenu onOpenBugModal={() => setIsBugModalOpen(true)} accountPanel={accountPanel} />
@@ -510,7 +532,9 @@ export const Navigation = ({ accountPanel }: { accountPanel: ReactNode }) => {
                 className="flex h-9 items-center gap-2 rounded border border-neutral-300 px-2.5 text-left text-sm text-neutral-500 dark:border-neutral-700 dark:text-neutral-400"
               >
                 <HiOutlineMagnifyingGlass className="shrink-0 text-base" />
-                <span className="truncate">{t_ui('siteSearchPlaceholder')}</span>
+                <span className="truncate" title={t_ui('siteSearchPlaceholder')}>
+                  {t_ui('siteSearchPlaceholder')}
+                </span>
                 <Kbd aria-hidden className="ml-auto max-sm:hidden">
                   /
                 </Kbd>

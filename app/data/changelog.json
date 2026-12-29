@@ -1,5 +1,17 @@
 [
   {
+    "date": "2026-12-29",
+    "changes": {
+      "en": [
+        "YouTube search: You can now edit the search query, add students to include or leave out, and search by the JP or GL raid period",
+        "Relationship Rank Calculator: A random student is now selected when you open the page"
+      ],
+      "ko": ["YouTube 검색: 검색어 직접 수정, 포함하거나 제외할 학생 추가, 일섭·글로벌 개최 기간 선택 기능 추가", "인연 랭크 계산기: 처음 열 때 무작위 학생을 선택"],
+      "ja": ["YouTube検索: 検索ワードの直接編集、含める・除外する生徒の追加、日本版・グローバル版の開催期間の選択に対応", "絆ランク計算機: ページを開くとランダムな生徒を選択"],
+      "zh-Hant": ["YouTube 搜尋：可直接編輯搜尋字詞、新增要包含或排除的學生，並選擇日版或國際版的舉辦期間", "羈絆等級計算機：開啟頁面時隨機選擇一名學生"]
+    }
+  },
+  {
     "date": "2026-12-27",
     "changes": {
       "en": ["[Issue #16] [PR #17] Added Portuguese (Brazil) as a site language"],
@@ -7,8 +19,7 @@
       "ja": ["[Issue #16] [PR #17] サイトの言語にポルトガル語(ブラジル)を追加"],
       "zh-Hant": ["[Issue #16] [PR #17] 網站語言新增葡萄牙文（巴西）"],
       "pt-BR": ["[Issue #16] [PR #17] Adicionado o português (Brasil) como idioma do site"]
-    }
-  ,
+    },
     "to": ["https://github.com/bluekiseki/BA-mobilization-trends-public/pull/17"]
   },
   {

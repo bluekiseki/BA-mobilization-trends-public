@@ -194,7 +194,7 @@ export function GanttChart({ data, controller, mode, className }: GanttChartProp
 
             {nowMarkerLeft !== null && (
               <div className="absolute top-0 h-full w-0.5 bg-red-500 z-30 shadow-[0_0_8px_rgba(239,68,68,0.6)]" style={{ left: nowMarkerLeft }}>
-                <div className="sticky top-0 -ml-8 text-[10px] font-bold text-white bg-red-500 px-1.5 py-0.5 rounded-sm">NOW</div>
+                <div className="sticky top-0 -ml-8 text-[10px] font-bold text-white bg-red-500 px-1.5 py-0.5 rounded-sm">{t_ui('current')}</div>
               </div>
             )}
           </div>

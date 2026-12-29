@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { SearchableDropdown } from '~/components/ui/SearchableDropdown';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
+import { useStudentListSearch } from '~/hooks/useStudentListLink';
 import { studentSearchScore } from '~/features/students/logic/studentSearch';
+import { readStudentListSearch, rememberStudentListSearch } from '~/utils/students/studentListQuery';
 import { studentPath, type StudentTab } from '~/utils/students/studentTab';
 import { cdn } from '~/utils/cdn';
 import { gameDataFor, type Locale } from '~/utils/i18n/config';
@@ -12,11 +14,15 @@ import { localeLink } from '~/utils/localeLink';
 import type { StudentData } from '~/types/plannerData';
 
 // Jump to another student from the detail page. The catalog is only fetched once the input is focused.
-export function StudentQuickSearch({ locale, tab, listState }: { locale: Locale; tab: StudentTab; listState: unknown }) {
+// The text is the `q` of the remembered list search, so the list and this box always show the same one.
+export function StudentQuickSearch({ locale, tab }: { locale: Locale; tab: StudentTab }) {
   const { t } = useTranslation('students');
   const navigate = useNavigate();
   const matcher = useSearchMatcher(locale);
-  const [query, setQuery] = useState('');
+  const listSearch = useStudentListSearch();
+  // Typed text is also kept here so the box still works when storage is unavailable
+  const [typed, setTyped] = useState<string | null>(null);
+  const query = typed ?? new URLSearchParams(listSearch).get('q') ?? '';
   const [open, setOpen] = useState(false);
   // Keyed by locale so a client-side language switch refetches instead of searching stale names.
   const [loaded, setLoaded] = useState<{ locale: Locale; data: StudentData } | null>(null);
@@ -56,7 +62,11 @@ export function StudentQuickSearch({ locale, tab, listState }: { locale: Locale;
       <SearchableDropdown
         value={query}
         onChange={(value) => {
-          setQuery(value);
+          setTyped(value);
+          const next = new URLSearchParams(readStudentListSearch());
+          if (value) next.set('q', value);
+          else next.delete('q');
+          rememberStudentListSearch(next.toString());
           setOpen(true);
         }}
         isOpen={open && !!q}
@@ -79,9 +89,8 @@ export function StudentQuickSearch({ locale, tab, listState }: { locale: Locale;
         onSelectIndex={(index) => {
           const student = results[index];
           if (!student) return;
-          setQuery('');
           setOpen(false);
-          void navigate(localeLink(locale, studentPath(student.Id, tab)), { state: listState });
+          void navigate(localeLink(locale, studentPath(student.Id, tab)));
         }}
       />
     </div>

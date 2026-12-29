@@ -17,7 +17,8 @@ export interface TierCuts {
   scores: Record<string, Record<string, number>>;
 }
 
-export const tierCutsUrl = (server: GameServer, id: string) => cdn(`/w/v2/${server}/${v2Folder(id)}/tiers.json`);
+export const tierCutsPath = (server: GameServer, id: string) => `/w/v2/${server}/${v2Folder(id)}/tiers.json`;
+export const tierCutsUrl = (server: GameServer, id: string) => cdn(tierCutsPath(server, id));
 
 export async function fetchTierCuts(url: string, signal?: AbortSignal): Promise<TierCuts> {
   const res = await fetch(url, { signal });

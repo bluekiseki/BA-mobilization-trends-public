@@ -30,7 +30,7 @@ export function videoIdFromUrl(url: string): string | null {
 }
 
 function withOrigin(video: VideoEntry, origin: VideoOrigin): VideoEntry {
-  return { ...video, videoId: video.videoId ?? videoIdFromUrl(video.url) ?? video.url, origin };
+  return { ...video, has_tl: video.has_tl || Boolean(video.tactic?.trim()), videoId: video.videoId ?? videoIdFromUrl(video.url) ?? video.url, origin };
 }
 
 /** Legacy per-raid file: a plain array of parsed videos. */
@@ -114,6 +114,8 @@ export function mergeVideoLists(local: VideoEntry[], remote: VideoEntry[]): Vide
       ...existing,
       title: incoming.title || existing.title,
       description: incoming.description || existing.description,
+      tactic: existing.tactic || incoming.tactic,
+      has_tl: existing.has_tl || incoming.has_tl,
       channel_name: incoming.channel_name || existing.channel_name,
       score: existing.score ?? incoming.score,
       difficulty: existing.difficulty || incoming.difficulty,

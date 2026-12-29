@@ -22,7 +22,7 @@ interface Props {
   contentItems: ContentItem[];
   growthPlans: GrowthPlan[];
   allStudents: Record<string | number, Student>;
-  detailLinks?: { studentLink: (id: number) => string; listSearch: string };
+  detailLinks?: { studentLink: (id: number) => string };
   matchesStudent?: (student: Student | undefined) => boolean;
   // Party plans shown inside the group of their raid: the content ids that have plans and their rendering
   planContentIds?: readonly string[];
@@ -150,13 +150,7 @@ export default function ContentGroupedStudentView({ contentItems, growthPlans, a
                       </>
                     );
                     return detailLinks ? (
-                      <Link
-                        key={key}
-                        to={detailLinks.studentLink(studentId)}
-                        prefetch="intent"
-                        state={{ listSearch: detailLinks.listSearch }}
-                        className={`${className} focus-visible:outline-2 focus-visible:outline-ba-btn-blue`}
-                      >
+                      <Link key={key} to={detailLinks.studentLink(studentId)} prefetch="intent" className={`${className} focus-visible:outline-2 focus-visible:outline-ba-btn-blue`}>
                         {icon}
                       </Link>
                     ) : (

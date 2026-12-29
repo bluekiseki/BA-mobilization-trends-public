@@ -12,6 +12,8 @@ export interface VideoEntry {
   score?: number;
   difficulty: string;
   has_tl: boolean;
+  /** Timeline text of the clear: the order and timing of skills. Only locally analyzed files carry it. */
+  tactic?: string | null;
   boss_types: string[];
   is_target_type: boolean;
   num_parties: number;

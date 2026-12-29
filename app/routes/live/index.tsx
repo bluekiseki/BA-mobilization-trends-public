@@ -149,7 +149,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
     return data({
       locale,
       siteTitle: i18n.t('common:title'),
-      pageTitle: i18n.t('dashboardIndex:liveBetaTitle'),
+      pageTitle: i18n.t('dashboard:shorttitle'),
       description: i18n.t('liveDashboard:description'),
       raidType: isRaid ? i18n.t('game:raid') : i18n.t('game:eraid'),
       raidInfos,
@@ -222,7 +222,7 @@ export default function LiveDashboardPage() {
 
   const [studentData, setStudentData] = useState<Record<string, Student>>({});
   const fetchStudents = useDataCacheJson<Record<string, Student>>();
-  const { t: t_d, i18n } = useTranslation('dashboardIndex');
+  const { t: t_d, i18n } = useTranslation('dashboard');
   const { t } = useTranslation('liveDashboard');
   const { t: tg } = useTranslation('game');
   const { t: t_ui } = useTranslation('ui');
@@ -269,7 +269,7 @@ export default function LiveDashboardPage() {
     <main className="px-4 py-2 sm:p-4 lg:p-8 space-y-4 bg-neutral-50 dark:bg-neutral-900">
       <header className="flex flex-col items-center gap-3 border-b border-neutral-200 pb-3 text-center dark:border-neutral-700 md:flex-row md:items-center md:justify-between md:gap-6 md:text-left">
         <div className="w-full min-w-0 md:w-auto md:justify-self-start">
-          <div className="text-xs text-neutral-500 dark:text-neutral-400">{t_d('liveBetaTitle')}</div>
+          <div className="text-xs text-neutral-500 dark:text-neutral-400">{t_d('shorttitle')}</div>
           <div className="flex flex-col items-center gap-y-2 md:flex-row md:flex-wrap md:gap-x-3">
             <h1 className="text-3xl font-extrabold leading-tight text-neutral-900 dark:text-white">{raidInfos[0].Boss}</h1>
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -282,7 +282,7 @@ export default function LiveDashboardPage() {
               <span className="inline-block rounded-full bg-neutral-200 px-2.5 py-0.5 text-xs font-semibold text-neutral-800 dark:bg-neutral-700 dark:text-neutral-200">
                 {getMostDifficultLevel(raidInfos[0])}
               </span>
-              <YouTubeSearchGenerator raidInfo={raidInfos[0]} showType={raidInfos.every((v) => v.Type != undefined) ? raidInfos.map((v) => v.Type) : false} />
+              <YouTubeSearchGenerator raidInfo={raidInfos[0]} server={server} showType={raidInfos.every((v) => v.Type != undefined) ? raidInfos.map((v) => v.Type) : false} />
             </div>
           </div>
         </div>

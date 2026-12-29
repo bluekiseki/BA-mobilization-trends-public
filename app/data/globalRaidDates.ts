@@ -1,6 +1,9 @@
 import krRaidCsvRaw from '~/data/kr/schedule/raid.csv?raw';
 import krEraidCsvRaw from '~/data/kr/schedule/eraid.csv?raw';
+import jpRaidCsvRaw from '~/data/jp/schedule/raid.csv?raw';
+import jpEraidCsvRaw from '~/data/jp/schedule/eraid.csv?raw';
 import { parseCsvString } from '~/utils/calender.data';
+import type { GameServer } from '~/types/data';
 
 const DIFF_ID_GL_JP = 3;
 
@@ -62,4 +65,26 @@ export function getCurrentGlobalraid(): string[] {
 
   // 5. Sort both schedules by start time (ascending) and return only the ID string array
   return upcomingEvents.sort((a, b) => a.startTime - b.startTime).map((event) => event.id);
+}
+
+type SeasonRow = { season: number; startTime: string; boss?: string; boss1?: string };
+
+/** Start of the same raid on the other server, or undefined when it has none that already started. */
+export function getOtherServerRaidStart(server: GameServer, raidId: string): number | undefined {
+  const isTotal = raidId.startsWith('R');
+  const jp = parseCsvString<SeasonRow>(isTotal ? jpRaidCsvRaw : jpEraidCsvRaw);
+  const kr = parseCsvString<SeasonRow>(isTotal ? krRaidCsvRaw : krEraidCsvRaw);
+  const [own, other] = server === 'jp' ? [jp, kr] : [kr, jp];
+  // Raid ids follow the season numbers of their own server
+  const season = Number(raidId.slice(1));
+  const boss = (row: SeasonRow) => row.boss ?? row.boss1;
+  const ownRow = own.find((row) => row.season === season);
+  if (!ownRow) return undefined;
+  // The servers do not always run bosses in the same order, so take the nearest season with the same boss
+  const offset = isTotal ? DIFF_ID_GL_JP : 0;
+  const expected = server === 'jp' ? season - offset : season + offset;
+  const distance = (row: SeasonRow) => Math.abs(row.season - expected);
+  const match = other.filter((row) => boss(row) === boss(ownRow) && distance(row) <= DIFF_ID_GL_JP).sort((a, b) => distance(a) - distance(b))[0];
+  const start = match && getGmt9Time(match.startTime);
+  return start !== undefined && start <= Date.now() ? start : undefined;
 }

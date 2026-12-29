@@ -18,12 +18,12 @@ export class WasmStats {
  * Raw recruit-charge simulation for debug/testing (single banner, no strategy logic).
  */
 export function gacha_run_charge_chunk(
-  grade3_ids: Uint32Array,
-  grade2_ids: Uint32Array,
-  grade1_ids: Uint32Array,
-  fes_ids: Uint32Array,
-  fes_excluded_ids: Uint32Array,
-  banner_pickup_ids: Uint32Array,
+  grade3_ids: Uint32Array | number[],
+  grade2_ids: Uint32Array | number[],
+  grade1_ids: Uint32Array | number[],
+  fes_ids: Uint32Array | number[],
+  fes_excluded_ids: Uint32Array | number[],
+  banner_pickup_ids: Uint32Array | number[],
   pickup_id: number,
   is_fes: boolean,
   pull_count: number,
@@ -36,12 +36,12 @@ export function gacha_run_charge_chunk(
  * Raw pull simulation for debug/testing (single banner, no strategy logic).
  */
 export function gacha_run_chunk(
-  grade3_ids: Uint32Array,
-  grade2_ids: Uint32Array,
-  grade1_ids: Uint32Array,
-  fes_ids: Uint32Array,
-  fes_excluded_ids: Uint32Array,
-  banner_pickup_ids: Uint32Array,
+  grade3_ids: Uint32Array | number[],
+  grade2_ids: Uint32Array | number[],
+  grade1_ids: Uint32Array | number[],
+  fes_ids: Uint32Array | number[],
+  fes_excluded_ids: Uint32Array | number[],
+  banner_pickup_ids: Uint32Array | number[],
   pickup_id: number,
   is_fes: boolean,
   pull_count: number,
@@ -59,7 +59,7 @@ export function simulate_strategies_chunk(
   banner_pools_json: string,
   sim_count: number,
   rng_seed: bigint,
-  initial_owned_ids: Uint32Array,
+  initial_owned_ids: Uint32Array | number[],
   ticket_batches_json: string,
   consume_expiring_tickets: boolean,
   initial_charge_normal: number,
@@ -70,6 +70,19 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
   readonly memory: WebAssembly.Memory;
+  readonly __wbg_get_wasmstats_charge: (a: number) => number;
+  readonly __wbg_get_wasmstats_grade1: (a: number) => number;
+  readonly __wbg_get_wasmstats_grade2: (a: number) => number;
+  readonly __wbg_get_wasmstats_grade3: (a: number) => number;
+  readonly __wbg_get_wasmstats_pickup: (a: number) => number;
+  readonly __wbg_get_wasmstats_total: (a: number) => number;
+  readonly __wbg_set_wasmstats_charge: (a: number, b: number) => void;
+  readonly __wbg_set_wasmstats_grade1: (a: number, b: number) => void;
+  readonly __wbg_set_wasmstats_grade2: (a: number, b: number) => void;
+  readonly __wbg_set_wasmstats_grade3: (a: number, b: number) => void;
+  readonly __wbg_set_wasmstats_pickup: (a: number, b: number) => void;
+  readonly __wbg_set_wasmstats_total: (a: number, b: number) => void;
+  readonly __wbg_wasmstats_free: (a: number, b: number) => void;
   readonly gacha_run_charge_chunk: (
     a: number,
     b: number,
@@ -123,25 +136,12 @@ export interface InitOutput {
     l: number,
     m: number,
   ) => [number, number];
-  readonly __wbg_get_wasmstats_charge: (a: number) => number;
-  readonly __wbg_get_wasmstats_grade1: (a: number) => number;
-  readonly __wbg_get_wasmstats_grade2: (a: number) => number;
-  readonly __wbg_get_wasmstats_grade3: (a: number) => number;
-  readonly __wbg_get_wasmstats_pickup: (a: number) => number;
-  readonly __wbg_get_wasmstats_total: (a: number) => number;
-  readonly __wbg_set_wasmstats_charge: (a: number, b: number) => void;
-  readonly __wbg_set_wasmstats_grade1: (a: number, b: number) => void;
-  readonly __wbg_set_wasmstats_grade2: (a: number, b: number) => void;
-  readonly __wbg_set_wasmstats_grade3: (a: number, b: number) => void;
-  readonly __wbg_set_wasmstats_pickup: (a: number, b: number) => void;
-  readonly __wbg_set_wasmstats_total: (a: number, b: number) => void;
-  readonly __wbg_wasmstats_free: (a: number, b: number) => void;
   readonly wasmstats_new: () => number;
   readonly wasmstats_student_counts_json: (a: number) => [number, number];
   readonly __wbindgen_externrefs: WebAssembly.Table;
   readonly __wbindgen_malloc: (a: number, b: number) => number;
-  readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
   readonly __wbindgen_free: (a: number, b: number, c: number) => void;
+  readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
   readonly __wbindgen_start: () => void;
 }
 

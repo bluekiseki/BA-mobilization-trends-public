@@ -52,7 +52,7 @@
   { "path": "/planner/resources", "name": "common:navigation.inventory", "search": false, "aliases": [], "sitemap": { "changefreq": "monthly", "priority": "0.5" } },
 
   { "path": "/planner/inventory", "name": "common:navigation.inventory", "aliases": ["inventory", "resource", "item", "재화", "아이템", "인벤"] },
-  { "path": "/live", "name": "dashboardIndex:liveBetaTitle", "aliases": ["live", "realtime", "실시간", "총력전", "대결전"] },
+  { "path": "/live", "name": "dashboardIndex:liveBetaTitle", "search": false },
   { "path": "/my/raids", "name": "mypage:raids.title", "aliases": ["record", "history", "기록", "총력전"] },
   { "path": "/my/gacha", "name": "mypage:gacha.title", "aliases": ["record", "history", "gacha", "기록", "모집"] },
   { "path": "/settings", "name": "ui:settings", "aliases": ["settings", "account", "계정"] }

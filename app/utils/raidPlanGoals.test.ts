@@ -4,17 +4,21 @@ import type { RaidPlan } from '~/types/raidPlan';
 import type { StudentTargetGoal } from '~/types/resourcePlan';
 import {
   buildRaidPlanGoals,
+  changedGearOf,
   collectRaidPlanStarGoals,
   getRaidPlanDeadline,
   getRaidPlanPhase,
   gmt9Today,
   findRaidPlanPeriod,
   mergeRaidPlanGoals,
+  raiseGrowthPlansToRaidGoals,
   resolveRaidPlanGoals,
   raidGoalId,
   suggestPartyStudentBuild,
 } from './raidPlanGoals';
 import { buildGrowthPlanForStudent } from './growthPlanFactory';
+import { calculatedGrowthNeeds } from './calculatedGrowthNeeds';
+import type { Student } from '~/types/plannerData';
 
 const team = (m: (RaidHistoryStudent | null)[], s: (RaidHistoryStudent | null)[] = []): RaidHistoryTeam => ({ m, s });
 const period = { startDate: '2026-05-10', endDate: '2026-05-17' };
@@ -212,7 +216,7 @@ describe('suggestPartyStudentBuild', () => {
       equipment: [7, 6, 5],
       skills: { ex: 3, normal: 4, passive: 1, sub: 1 },
       affection: 20,
-      include: { equipment: false, skills: false, affection: false, potential: false },
+      include: { equipment: false, gear: false, skills: false, affection: false, potential: false, engrave: false },
     });
   });
 
@@ -224,7 +228,7 @@ describe('suggestPartyStudentBuild', () => {
       weaponStar: 2,
       level: 80,
       equipment: [7, 8, 5],
-      include: { equipment: true, skills: false, affection: false, potential: false },
+      include: { equipment: true, gear: false, skills: false, affection: false, potential: false, engrave: false },
     });
   });
 
@@ -247,5 +251,53 @@ describe('suggestPartyStudentBuild', () => {
     expect(unrecruited.level).toBeUndefined();
     expect(unrecruited.equipment).toBeUndefined();
     expect(suggest([], []).star).toBeUndefined();
+  });
+});
+
+describe('raiseGrowthPlansToRaidGoals', () => {
+  it('counts the bond gear materials of the highest tier the parties ask for', () => {
+    const saved = buildGrowthPlanForStudent(1, 3, 3, true, 'saved');
+    const asked = plan([{ id: 'a', included: true, teams: [team([{ id: 1, star: 3, gear: 1 }]), team([{ id: 1, star: 3, gear: 2 }])] }]);
+    const goals = resolveRaidPlanGoals([asked], 'kr', '2026-05-01', () => period);
+    expect(goals[1][0].targetGear).toBe(2);
+    const raised = raiseGrowthPlansToRaidGoals([saved], goals, {});
+    expect(raised[0].target.gear).toBe(2);
+    const student = { Equipment: ['Hat', 'Hairpin', 'Watch'], Gear: { Name: '', Desc: '', TierUpMaterial: [[5001]], TierUpMaterialAmount: [[4]] } } as Student;
+    expect(calculatedGrowthNeeds(raised, { 1: student })).toMatchObject({ Item_5001: 4 });
+    // A plan already at the tier needs nothing more
+    expect(calculatedGrowthNeeds([{ ...raised[0], current: { ...raised[0].current, gear: 2 } }], { 1: student }).Item_5001).toBeUndefined();
+  });
+
+  it('raises the deep consultation level, and leaves a plan that is already there untouched', () => {
+    const saved = buildGrowthPlanForStudent(1, 3, 3, true, 'saved');
+    const goalOf = (targetEngrave: number) => ({ 1: [{ id: raidGoalId('p1'), targetStar: 3, targetUw: 0, targetEngrave }] });
+    const [raised] = raiseGrowthPlansToRaidGoals([saved], goalOf(10), {});
+    expect(raised.target.engrave).toBe(10);
+    expect(calculatedGrowthNeeds([raised], { 1: { Equipment: ['Hat', 'Hairpin', 'Watch'], BulletType: 'Explosion' } as Student }).Item_10010001).toBeGreaterThan(0);
+    expect(raiseGrowthPlansToRaidGoals([saved], goalOf(0), {})[0].target).toEqual(saved.target);
+  });
+
+  it('raises a plan saved under the other combat style instead of adding a second plan', () => {
+    const saved = buildGrowthPlanForStudent(10099, 3, 3, true, 'saved');
+    const goals = { 10098: [{ id: raidGoalId('p1'), targetStar: 5, targetUw: 0, targetLevel: 90 }] };
+    const raised = raiseGrowthPlansToRaidGoals([saved], goals, {});
+    expect(raised).toHaveLength(1);
+    expect(raised[0]).toMatchObject({ uuid: 'saved', studentId: 10099, target: { star: 5, level: 90 } });
+  });
+});
+
+describe('changedGearOf', () => {
+  const current = buildGrowthPlanForStudent(1, 3, 3, true, 'saved').current;
+  const goal = (id: string, extra: { targetGear?: number; targetEngrave?: number }) => ({ id, targetStar: 3, targetUw: 0, ...extra });
+
+  it('shows bond gear and deep consultation on every goal that has them once any goal raises them', () => {
+    expect(changedGearOf([goal('a', { targetGear: 0, targetEngrave: 0 }), goal('b', { targetGear: 2, targetEngrave: 10 })], current)).toEqual({
+      a: { gear: 0, engrave: 0 },
+      b: { gear: 2, engrave: 10 },
+    });
+  });
+
+  it('leaves them out when no goal differs from the current state', () => {
+    expect(changedGearOf([goal('a', { targetGear: 0, targetEngrave: 0 })], current)).toEqual({ a: {} });
   });
 });

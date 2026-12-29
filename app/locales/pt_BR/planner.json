@@ -808,6 +808,13 @@
       "amountRange": "{{min}}-{{max}} pcs",
       "amountSingle": "{{min}} pc",
       "amountRangeText": "{{min}}-{{max}}",
+      "cumulative": "Acumulado",
+      "craft": "Fabricação",
+      "tierOption": "Tier {{tier}}",
+      "scopeSelf": "Esta aluna",
+      "scopeOutfits": "Todos os trajes",
+      "scopeGoals": "Todas com metas",
+      "sharedHelp": "Cada presente conta para a aluna que mais se beneficia dele.",
       "empty": "Nenhum presente fabricável é preferido por esta aluna."
     },
     "rules": {

@@ -1,11 +1,11 @@
 import { studentTablePath, usageRaidInfoPath, usageRaidKey } from '~/utils/studentUsageAssets';
 import type { GameServer, RaidInfo } from '~/types/data';
 import { parseTable, type ColumnTable } from '~/utils/columnTable';
-import { getCombatStyleGroupRosterIds, getCombatStyleRepresentativeId } from '~/utils/combatStyle';
-import type { Locale } from '~/utils/i18n/config';
+import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { rankRecentFieldings } from '../logic/usageRanking';
-import { buildUsageSummary, isAwaitingUsageData, recentUsageBoards, type UsageSummary } from '~/utils/students/usageSummary';
+import { recentUsageBoards, type UsageSummary } from '~/utils/students/usageSummary';
 import { fetchStudentAsset, fetchStudentJson } from './student.server';
+import { buildUsageHighlight } from './usageHighlight';
 
 const TABLE_CACHE_TTL = 300_000;
 // Bounded so an isolate that serves many students does not keep every table in memory
@@ -44,22 +44,32 @@ async function loadFieldingRanks(request: Request, raidInfo: RaidInfo[]) {
   return ranks;
 }
 
-export async function loadJpUsageSummary(request: Request, locale: Locale, studentId: number, releaseDate?: string): Promise<UsageSummary | null> {
+// Prepared before the build by scripts/fetch-student-bundle.mjs, by game language; as new as the last deployment.
+const bundledHighlights = import.meta.glob<Record<string, UsageSummary>>('/app/data/studentBundle/usage/*.json', { import: 'default' });
+
+async function loadBundledUsageHighlight(locale: Locale, studentId: number): Promise<UsageSummary | null> {
+  if (import.meta.env.DEV) return null;
+  const byLanguage = await bundledHighlights[`/app/data/studentBundle/usage/${studentId}.json`]?.();
+  return byLanguage?.[gameDataFor(locale).stats] ?? null;
+}
+
+/** The JP statistics highlight; null when it is unavailable. */
+export async function loadUsageHighlight(request: Request, locale: Locale, studentId: number): Promise<UsageSummary | null> {
+  const bundled = await loadBundledUsageHighlight(locale, studentId);
+  if (bundled) return bundled;
   try {
     const raidInfo = (await fetchStudentJson(request, usageRaidInfoPath('jp', locale), true)) as RaidInfo[];
-    const now = new Date();
-    const { latest } = recentUsageBoards(raidInfo);
-    if (!latest) return null;
-    // Released after the latest board: there is nothing to read yet
-    if (isAwaitingUsageData(latest, releaseDate)) return buildUsageSummary({ tables: [], raidInfo, releaseDate, now });
-
-    const tables = Promise.all(getCombatStyleGroupRosterIds(studentId).map((id) => loadStudentTable(request, 'jp', id)));
-    const [studentTables, ranks] = await Promise.all([tables, loadFieldingRanks(request, raidInfo).catch(() => undefined)]);
-    const summary = buildUsageSummary({ tables: studentTables, raidInfo, releaseDate, now });
-    if (summary && summary.equivalentUses > 0) summary.fieldingRank = ranks?.get(getCombatStyleRepresentativeId(studentId));
-    return summary;
+    return await buildUsageHighlight({ raidInfo, loadTable: (id) => loadStudentTable(request, 'jp', id), loadRanks: () => loadFieldingRanks(request, raidInfo) }, studentId);
   } catch {
     // The public profile remains available if the statistics assets fail to load.
     return null;
   }
+}
+
+/**
+ * The highlight a student page is rendered with: only one prepared before the build, so that the page never waits for the
+ * statistics. Null for a student left out there. Development has no build, so it is computed for the request.
+ */
+export function loadPageUsageHighlight(request: Request, locale: Locale, studentId: number): Promise<UsageSummary | null> {
+  return import.meta.env.DEV ? loadUsageHighlight(request, locale, studentId) : loadBundledUsageHighlight(locale, studentId);
 }

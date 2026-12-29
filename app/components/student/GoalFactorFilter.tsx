@@ -4,7 +4,7 @@ import { ChipIconFilter, ChipItemIcon } from '~/components/common/ChipItemIcon';
 import { chipClass } from '~/components/item/InventoryFilterBar';
 import type { EventData, IconData } from '~/types/plannerData';
 
-export const GOAL_FACTORS = ['star', 'uwLevel', 'level', 'skills', 'equipment', 'potential', 'affection'] as const;
+export const GOAL_FACTORS = ['star', 'uwLevel', 'level', 'skills', 'equipment', 'potential', 'engrave', 'affection'] as const;
 export type GoalFactor = (typeof GOAL_FACTORS)[number];
 
 // A typical growth item of each factor (never credits), as the inventory filter shows its types
@@ -15,6 +15,7 @@ const FACTOR_ITEM: Record<GoalFactor, [type: string, id: string]> = {
   skills: ['Item', '3012'],
   equipment: ['Equipment', '4'],
   potential: ['Item', '2002'],
+  engrave: ['Item', '10010001'],
   affection: ['Item', '5997'],
 };
 
@@ -38,6 +39,7 @@ export function GoalFactorFilter({ shown, onToggle, onShowAll, eventData, iconDa
     skills: t_g('skills'),
     equipment: t_g('equipment'),
     potential: t_p('potentialTab.title'),
+    engrave: t_g('engrave'),
     affection: t_g('affection'),
   };
   return (

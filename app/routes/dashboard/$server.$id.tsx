@@ -19,6 +19,7 @@ import { createLinkHreflang, createLocalizedUrl, createMetaDescriptor } from '~/
 import type { AppHandle } from '~/types/link';
 import { useDataCacheJson } from '~/hooks/useDataCacheJson';
 import { fetchTierCuts, fullDataUrl, loadFullData, loadTierCuts, tierCutsUrl, type TierCuts } from '~/features/raid-stats/dashboard/fullData';
+import { loadBundledTierCuts } from '~/features/raid-stats/dashboard/tierCuts.server';
 import OverviewDashboardUI from '~/features/raid-stats/dashboard/OverviewDashboardUI';
 import TierSummary from '~/features/raid-stats/dashboard/TierSummary';
 import { getInstance } from '~/middleware/i18next';
@@ -129,7 +130,8 @@ export async function loader({ context, params, request }: LoaderFunctionArgs) {
   };
 
   // The header tier card is rendered on the server from this small file. On failure or timeout the client fetches it instead.
-  const tiers = await fetchTierCuts(new URL(tierCutsUrl(server as GameServer, id), request.url).href, AbortSignal.timeout(1500)).catch(() => null);
+  const tiers =
+    (await loadBundledTierCuts(server as GameServer, id)) ?? (await fetchTierCuts(new URL(tierCutsUrl(server as GameServer, id), request.url).href, AbortSignal.timeout(1500)).catch(() => null));
 
   return data({
     tiers,

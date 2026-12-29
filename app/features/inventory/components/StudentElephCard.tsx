@@ -333,6 +333,7 @@ export default function StudentElephCard({ studentId, studentName, plan, simStat
   const { t } = useTranslation('resources');
   const { t: tMypage, i18n } = useTranslation('mypage');
   const { t: tStudents } = useTranslation('students');
+  const { t: tGame } = useTranslation('game');
   const { materialInventory, updateMaterialInventory, updatePlan, addPlanForStudent } = useGlobalStore();
   const { targetGoals, setFinalGoal } = useResourcePlanStore();
   const [showPending, setShowPending] = useState(false);
@@ -491,15 +492,17 @@ export default function StudentElephCard({ studentId, studentName, plan, simStat
             const item = contentItems.find((c) => c.id === goal.contentRef?.id);
             const gear = changedGear[goal.id];
             return (
-              <div key={goal.id} className="flex items-center gap-2">
+              <div key={goal.id} className="flex flex-wrap items-center gap-x-2">
                 <StarRating n={toStarValue(goal.targetStar, goal.targetUw)} />
                 {goal.targetLevel ? <span className="text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">Lv.{goal.targetLevel}</span> : null}
                 {gear?.equipment ? <span className="text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">{gear.equipment.map((tier) => (tier ? `T${tier}` : '-')).join(' ')}</span> : null}
+                {gear?.gear !== undefined ? <span className="text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">{`${tGame('gear')} ${gear.gear ? `T${gear.gear}` : '-'}`}</span> : null}
                 {gear?.skills ? (
                   <span className="text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">
                     {gear.skills.ex}/{gear.skills.normal}/{gear.skills.passive}/{gear.skills.sub}
                   </span>
                 ) : null}
+                {gear?.engrave !== undefined ? <span className="text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">{`${tGame('engrave')} ${gear.engrave}`}</span> : null}
                 {item && (
                   <span className="min-w-0 truncate text-[11px] text-neutral-500 dark:text-neutral-400" title={`${item.prefix}${item.season} ${item.bossTitle}`}>
                     {item.prefix}

@@ -2,7 +2,7 @@ import { cdn } from '~/utils/cdn';
 import { gameDataFor, type Locale } from '~/utils/i18n/config';
 import { gzipDecodeStream } from '~/utils/xorProcess';
 import { studentSummarySchema, type StudentSummary } from '~/utils/students/publicStudent';
-import { buildStudentDetail, parseFullArtIndex, parsePosterIndex, parseSummonCatalog, studentDetailPaths } from '~/utils/students/studentDetail';
+import { buildStudentDetail, parseFullArtIndex, parsePosterIndex, parseSummonCatalog, studentDetailPaths, type StudentDetail } from '~/utils/students/studentDetail';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 // The catalog is kept as it was read: checking every student against the schema costs more CPU than a request may use,
@@ -55,13 +55,13 @@ export async function fetchStudentAsset(request: Request, path: string, compress
   return compressed ? new Response(gzipDecodeStream(response.body)) : response;
 }
 
-// Files scripts/fetch-student-bundle.mjs copied in before the build. Each is its own module, read when first asked
-// for; these are as new as the last deployment. A file that is not here is read at runtime.
-const bundledFiles = import.meta.glob<unknown>('/app/data/studentBundle/**/*.json', { import: 'default' });
+// Files scripts/fetch-student-bundle.mjs prepared before the build: finished profiles and listings, so a request does not
+// parse a whole catalog. Each is its own module, read when first asked for; these are as new as the last deployment.
+// What is not here (a student published after it) is built at runtime from the catalog.
+const bundledDetails = import.meta.glob<Record<string, StudentDetail>>('/app/data/studentBundle/detail/*.json', { import: 'default' });
+const bundledLists = import.meta.glob<StudentSummary[]>('/app/data/studentBundle/list/*.json', { import: 'default' });
 
-export async function fetchStudentJson(request: Request, path: string, compressed = false, skipBundle = false): Promise<unknown> {
-  const bundled = import.meta.env.DEV || skipBundle ? undefined : bundledFiles[`/app/data/studentBundle${path}`];
-  if (bundled) return bundled();
+export async function fetchStudentJson(request: Request, path: string, compressed = false): Promise<unknown> {
   const url = new URL(path, request.url).href;
   const cached = assetCache.get(url);
   if (cached && cached.expires > Date.now()) return cached.value;
@@ -84,19 +84,19 @@ export async function fetchStudentJson(request: Request, path: string, compresse
   return value;
 }
 
-// Cached by fetchStudentJson. A student the caller asks for but the bundled file lacks was published after the last
-// deployment, so the file is then read at runtime.
-export async function loadStudentCatalog(request: Request, locale: Locale, requiredId?: string): Promise<Record<string, unknown>> {
-  const path = studentDetailPaths(locale).catalog;
-  let json = await fetchStudentJson(request, path);
-  if (requiredId && isRecord(json) && !Object.hasOwn(json, requiredId)) json = await fetchStudentJson(request, path, false, true);
+// Cached by fetchStudentJson.
+async function loadStudentCatalog(request: Request, locale: Locale): Promise<Record<string, unknown>> {
+  const json = await fetchStudentJson(request, studentDetailPaths(locale).catalog);
   if (!isRecord(json)) throw new Response('Student data unavailable', { status: 503 });
   return json;
 }
 
 /** The listing fields of every student, read once per cache period. */
 export async function loadStudentSummaries(request: Request, locale: Locale): Promise<StudentSummary[]> {
-  const key = `${new URL(request.url).origin}:${gameDataFor(locale).students}`;
+  const language = gameDataFor(locale).students;
+  const bundled = import.meta.env.DEV ? undefined : bundledLists[`/app/data/studentBundle/list/${language}.json`];
+  if (bundled) return bundled();
+  const key = `${new URL(request.url).origin}:${language}`;
   const cached = summaryCache.get(key);
   if (cached && cached.expires > Date.now()) return cached.value;
   const catalog = await loadStudentCatalog(request, locale);
@@ -108,14 +108,16 @@ export async function loadStudentSummaries(request: Request, locale: Locale): Pr
   return value;
 }
 
-export async function loadStudentDetail(request: Request, locale: Locale, id: string | undefined) {
+export async function loadStudentDetail(request: Request, locale: Locale, id: string | undefined): Promise<StudentDetail> {
   if (!id || !/^[1-9]\d*$/.test(id)) throw new Response('Student not found', { status: 404 });
+  const bundled = import.meta.env.DEV ? undefined : (await bundledDetails[`/app/data/studentBundle/detail/${id}.json`]?.())?.[gameDataFor(locale).students];
+  if (bundled) return bundled;
   // The catalog and the small enrichment files are independent, so they are fetched together instead of one after the other.
   // Optional enrichment must not prevent the public profile from loading. The large ones (stories, jukebox, item icons) are
   // read in the browser, see studentExtras.ts.
   const paths = studentDetailPaths(locale);
   const [catalog, [posterIndex, fullArtIndex, summons]] = await Promise.all([
-    loadStudentCatalog(request, locale, id),
+    loadStudentCatalog(request, locale),
     Promise.allSettled([
       fetchStudentJson(request, paths.posters).then(parsePosterIndex),
       fetchStudentJson(request, paths.fullArt).then(parseFullArtIndex),

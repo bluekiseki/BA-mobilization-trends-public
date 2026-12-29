@@ -985,7 +985,7 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
                           const partiesOpen = openPartyGoals.has(goal.id);
                           return (
                             <div key={goal.id} className="space-y-1">
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-x-2">
                                 <StarRating n={toSV(goal.targetStar, goal.targetUw)} />
                                 {goal.targetLevel ? <span className="text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">Lv.{goal.targetLevel}</span> : null}
                                 {changedGear[goal.id]?.equipment ? (
@@ -993,10 +993,16 @@ export const StudentGrowthPlanCard = ({ plan, allStudents, contentItems = [], ev
                                     {changedGear[goal.id]?.equipment?.map((tier) => (tier ? `T${tier}` : '-')).join(' ')}
                                   </span>
                                 ) : null}
+                                {changedGear[goal.id]?.gear !== undefined ? (
+                                  <span className="text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">{`${t('game:gear')} ${changedGear[goal.id]?.gear ? `T${changedGear[goal.id]?.gear}` : '-'}`}</span>
+                                ) : null}
                                 {changedGear[goal.id]?.skills ? (
                                   <span className="text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">
                                     {changedGear[goal.id]?.skills?.ex}/{changedGear[goal.id]?.skills?.normal}/{changedGear[goal.id]?.skills?.passive}/{changedGear[goal.id]?.skills?.sub}
                                   </span>
+                                ) : null}
+                                {changedGear[goal.id]?.engrave !== undefined ? (
+                                  <span className="text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">{`${t('game:engrave')} ${changedGear[goal.id]?.engrave}`}</span>
                                 ) : null}
                                 {item && (
                                   <span className="min-w-0 truncate text-[11px] text-neutral-500 dark:text-neutral-400" title={`${item.prefix}${item.season} ${item.bossTitle}`}>

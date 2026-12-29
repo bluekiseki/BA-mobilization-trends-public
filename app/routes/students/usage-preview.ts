@@ -1,29 +1,16 @@
 import type { LoaderFunctionArgs } from 'react-router';
 import type { StudentUsagePreview } from '~/features/students/components/StudentUsageSummary';
-import { loadStudentPageExtras, loadStudentUsageHighlight } from '~/features/students/data/studentPageExtras.server';
-import { buildStudentDetail, parseSummonCatalog, studentDetailPaths } from '~/utils/students/studentDetail';
-import { fetchStudentJson, loadStudentCatalog } from '~/features/students/data/student.server';
+import { loadStudentDetail } from '~/features/students/data/student.server';
+import { loadUsageHighlight } from '~/features/students/data/usageSummary.server';
 import { getLocale } from '~/middleware/i18next';
 import { CACHE_CONTROL_CONFIG } from '~/utils/cacheControl';
 import type { Locale } from '~/utils/i18n/config';
 
 export async function loader({ request, params, context }: LoaderFunctionArgs) {
-  const id = params.studentId;
-  if (!id || !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) return Response.json(null, { status: 404 });
-
   const locale = getLocale(context) as Locale;
-  const catalog = await loadStudentCatalog(request, locale, id);
-  if (!(id in catalog)) return Response.json(null, { status: 404 });
-
-  const studentId = Number(id);
-  const paths = studentDetailPaths(locale);
-  const [summonCatalog, summary] = await Promise.all([
-    fetchStudentJson(request, paths.summons)
-      .then(parseSummonCatalog)
-      .catch(() => null),
-    loadStudentUsageHighlight(request, locale, studentId, 'info', loadStudentPageExtras(locale, studentId, 'info')),
-  ]);
-  const { student, summons } = buildStudentDetail({ catalog, posterIndex: null, fullArtIndex: null, summons: summonCatalog }, id);
+  // Throws a 404 response for an unknown student
+  const { student, summons } = await loadStudentDetail(request, locale, params.studentId);
+  const summary = await loadUsageHighlight(request, locale, student.Id);
   const {
     IsLimited,
     BulletType,

@@ -10,7 +10,7 @@ export const TEXT_FEED_LANGS = SUPORTED_LOCALES;
 export type TextFeedLang = (typeof TEXT_FEED_LANGS)[number];
 
 // Static feeds are plain files served by the edge (no Worker invocation, no limit needed).
-// Only the dynamic notices feed is rate limited; keep in sync with wrangler.jsonc ratelimits.
+// Only the dynamic notices feed is rate limited; keep in sync with cloudflare.config.ts rate limit binding.
 // The site's "kr" data is the Global server (KR merged into Global); feeds expose it as "gl".
 export const feedServerName = (server: 'jp' | 'kr'): 'jp' | 'gl' => (server === 'kr' ? 'gl' : 'jp');
 

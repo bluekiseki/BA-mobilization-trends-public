@@ -65,11 +65,13 @@ export function PartyGrowthDialog({ open, onClose, title, rows, students, render
                   // Equipment and skills are optional on a party student: shown on both cells only when the party raises them
                   const skillsOf = (block: Pick<typeof current, 'ex' | 'normal' | 'passive' | 'sub'>) => [block.ex, block.normal, block.passive, block.sub];
                   const equipmentRaised = differs(target.equipment, current.equipment);
+                  const gearRaised = (target.gear ?? 0) > (current.gear ?? 0);
                   const skillsRaised = differs(skillsOf(target), skillsOf(current));
                   // Level is shown the same way: only when the party raises it
                   const levelRaised = target.level !== current.level;
                   const uwLevelRaised = target.uw > 0 && target.uwLevel !== current.uwLevel;
                   const affectionRaised = target.affection > current.affection;
+                  const engraveRaised = (target.engrave ?? 0) > (current.engrave ?? 0);
                   const potentialRaised = differs(potentialOf(target), potentialOf(current));
                   return (
                     <tr key={studentId}>
@@ -98,7 +100,9 @@ export function PartyGrowthDialog({ open, onClose, title, rows, students, render
                             uwLevel={uwLevelToShow(current.uw, uwLevelRaised ? current.uwLevel : undefined)}
                             affection={affectionRaised ? current.affection : undefined}
                             potential={potentialRaised ? current.potential : undefined}
+                            engrave={engraveRaised ? (current.engrave ?? 0) : undefined}
                             equipment={equipmentRaised ? current.equipment : undefined}
+                            gear={gearRaised ? (current.gear ?? 0) : undefined}
                             skills={skillsRaised ? { ex: current.ex, normal: current.normal, passive: current.passive, sub: current.sub } : undefined}
                           />
                         )}
@@ -111,7 +115,9 @@ export function PartyGrowthDialog({ open, onClose, title, rows, students, render
                           uwLevel={uwLevelToShow(target.uw, uwLevelRaised ? target.uwLevel : undefined)}
                           affection={affectionRaised ? target.affection : undefined}
                           potential={potentialRaised ? target.potential : undefined}
+                          engrave={engraveRaised ? target.engrave : undefined}
                           equipment={equipmentRaised ? target.equipment : undefined}
+                          gear={gearRaised ? target.gear : undefined}
                           skills={skillsRaised ? { ex: target.ex, normal: target.normal, passive: target.passive, sub: target.sub } : undefined}
                           dim={!grow}
                         />
@@ -153,7 +159,7 @@ export function GrowthLine({ growth, onCompare }: { growth: { grow: number; tota
         </button>
       )}
       {/* With only a few students to grow, naming them saves opening the comparison */}
-      {growth.grow > 0 && growth.grow <= MAX_NAMED && <span className="text-neutral-500 dark:text-neutral-400">{`(${growth.names.join(', ')})`}</span>}
+      {growth.grow > 0 && growth.grow <= MAX_NAMED && <span className="ml-1 text-neutral-500 dark:text-neutral-400">{`(${growth.names.join(', ')})`}</span>}
       {/* Assists are borrowed and a planned recruit is already counted: only students with no plan at all still have to be recruited */}
       {growth.recruit > 0 && <span className="ml-2 font-medium text-amber-600 dark:text-amber-400">{t('raids.plan.recruitNeeded', { count: growth.recruit })}</span>}
     </div>

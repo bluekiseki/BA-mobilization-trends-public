@@ -15,6 +15,7 @@ const base = {
   OutdoorBattleAdaptation: 0,
   IndoorBattleAdaptation: 0,
   Weapon: null,
+  HasGear: false,
   AttackPower100: 0,
   MaxHP100: 0,
   DefensePower100: 0,

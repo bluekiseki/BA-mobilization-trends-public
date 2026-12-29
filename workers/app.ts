@@ -5,11 +5,14 @@ import { injectSessionData } from './session-inject';
 import { createInternalSessionRequest } from '../app/utils/internalSessionRequest';
 import { getLiveDataVersion } from './liveDataVersion';
 import { handleTextFeed, isTextFeedPath } from './textFeedGuard';
+import { servePrerendered } from './prerendered';
 import routeConfig from '../app/routes';
 import { CLEAR_HTTP_CACHE_PATH, readGameLocale, setGameLocaleReader, SUPORTED_LOCALES, type GameLocale, type Locale } from '../app/utils/i18n/config';
 
 // Matches /live and /<locale>/live (the .data suffix is stripped by the caller before testing).
 const LIVE_PATH_RE = new RegExp(`^/(?:(?:${SUPORTED_LOCALES.join('|')})/)?live/?$`);
+
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 const gameLocale = new AsyncLocalStorage<GameLocale | undefined>();
 setGameLocaleReader(() => gameLocale.getStore());
@@ -128,6 +131,19 @@ export default {
       const context = new RouterContextProvider();
       context.set(CloudflareContext, { cloudflare: { env, ctx } });
       return render(context);
+    }
+
+    const prerendered = await servePrerendered(request, env, preference);
+    if (prerendered) return hasSessionCookie ? injectSessionData(prerendered, request, env) : prerendered;
+
+    // The build renders its pages through this Worker, asking for them with a trailing slash. They are rendered at the
+    // address visitors use, and not through the cache, where an earlier local build may have left a page.
+    // Only on the build's own server: a visitor could send the header to have every page rendered anew.
+    if (LOCAL_HOSTNAMES.has(url.hostname) && request.headers.get('X-React-Router-Prerender') === 'yes') {
+      const context = new RouterContextProvider();
+      context.set(CloudflareContext, { cloudflare: { env, ctx } });
+      url.pathname = pathname.replace(/(.)\/$/, '$1');
+      return requestHandler(new Request(url, request), context);
     }
 
     const cacheUrl = new URL(request.url);

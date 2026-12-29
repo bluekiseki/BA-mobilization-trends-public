@@ -1,27 +1,30 @@
 import { useEffect, useState } from 'react';
-import { archiveImageUrl, isArchivable } from '~/utils/archiveImage';
+import { archiveImageUrls, isArchivable } from '~/utils/archiveImage';
 
 interface NoticeImgProps {
   src: string;
   className?: string;
 }
 
-/** Shows the original image and falls back to the archived copy once if it fails to load. */
+/** Shows the original image and tries the archived copies in turn if it fails to load. */
 export function NoticeImg({ src, className }: NoticeImgProps) {
   const [current, setCurrent] = useState(src);
-  const [fellBack, setFellBack] = useState(false);
+  const [tried, setTried] = useState(0);
 
   useEffect(() => {
     setCurrent(src);
-    setFellBack(false);
+    setTried(0);
   }, [src]);
 
   const handleError = () => {
-    if (fellBack || !isArchivable(src)) return;
-    setFellBack(true);
+    if (!isArchivable(src)) return;
     // Hashing can fail outside secure contexts; the image then stays broken.
-    archiveImageUrl(src)
-      .then(setCurrent)
+    archiveImageUrls(src)
+      .then((urls) => {
+        if (tried >= urls.length) return;
+        setCurrent(urls[tried]);
+        setTried(tried + 1);
+      })
       .catch(() => undefined);
   };
 

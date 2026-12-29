@@ -570,7 +570,7 @@ export function useRaidPlanLayout({
         />
         {selected ? (
           <SearchableSelect
-            className="relative min-w-0 max-w-full flex-1 max-sm:static! sm:max-w-md"
+            className="relative min-w-0 max-w-full flex-1 max-sm:static! sm:max-w-lg"
             options={choiceOptions(choices, modeLabel, t_c('pred'), day)}
             value={selected.key}
             onSelect={setChoiceKey}

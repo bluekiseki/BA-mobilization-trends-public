@@ -91,3 +91,70 @@ export function engraveStatGain(studentId: number, from: number, to: number): Re
   });
   return gain;
 }
+
+// Raw stat names in 1/10000, besides every "_Coefficient"
+const PERCENT_STATS = new Set([
+  'EnhanceExDamageRate',
+  'EnhanceBasicsDamageRate',
+  'HealRate',
+  'AddDamageRatioSynergyBulletType',
+  'AddStreetTerrainFactor',
+  'AddOutdoorTerrainFactor',
+  'AddIndoorTerrainFactor',
+  'ReduceResistDamagedRate',
+  'AddSummonedObstacleDamagedRatio',
+]);
+
+/**
+ * Bonuses of levels `from + 1` to `to` as text per stat, such as ["+1,597", "+4%"]. A stat raised both by a flat amount and by a
+ * percentage has two entries, because the two cannot be added up.
+ */
+export function engraveGains(studentId: number, from: number, to: number): Map<string, string[]> {
+  const sums = new Map<string, { flat: number; percent: number }>();
+  for (const [stat, amount] of Object.entries(engraveStatGain(studentId, from, to))) {
+    const [name = '', kind] = stat.split('_');
+    const sum = sums.get(name) ?? { flat: 0, percent: 0 };
+    if (kind === 'Coefficient' || PERCENT_STATS.has(name)) sum.percent += amount / 100;
+    else sum.flat += amount;
+    sums.set(name, sum);
+  }
+  // A fixed locale, so the server and the browser write the same text
+  const format = (value: number) => `+${value.toLocaleString('en-US')}`;
+  return new Map([...sums].map(([name, { flat, percent }]) => [name, [flat ? format(flat) : '', percent ? `${format(percent)}%` : ''].filter(Boolean)]));
+}
+
+/** Label key of each raw stat name (without its "_Base"/"_Coefficient" suffix), in display order. */
+export const ENGRAVE_STAT_LABEL_KEYS: Record<string, string> = {
+  MaxHP: 'stat:Buff_MAXHP',
+  AttackPower: 'stat:Buff_ATK',
+  DefensePower: 'stat:Buff_DEF',
+  HealPower: 'stat:Buff_HealPower',
+  DodgePoint: 'stat:Buff_Dodge',
+  RegenCost: 'stat:Buff_CostRegen',
+  EnhanceExDamageRate: 'stat:Buff_EnhanceExDamageRate',
+  EnhanceBasicsDamageRate: 'stat:Buff_EnhanceBasicsDamageRate',
+  ExtendBuffDuration: 'stat:Buff_ExtendBuffDuration',
+  ExtendDebuffDuration: 'stat:Buff_ExtendDebuffDuration',
+  ExtendCrowdControlDuration: 'stat:Buff_ExtendCrowdControlDuration',
+  HealRate: 'planner:engraveTab.stats.healRate',
+  AddDamageRatioSynergyBulletType: 'planner:engraveTab.stats.synergyDamage',
+  AddStreetTerrainFactor: 'planner:engraveTab.stats.streetDamage',
+  AddOutdoorTerrainFactor: 'planner:engraveTab.stats.outdoorDamage',
+  AddIndoorTerrainFactor: 'planner:engraveTab.stats.indoorDamage',
+  ReduceResistDamagedRate: 'planner:engraveTab.stats.resistReduction',
+  AddSummonedObstacleDamagedRatio: 'planner:engraveTab.stats.coverReduction',
+};
+
+/** Id on the `buff` icon sheet for a raw stat name, or null for a stat that has no buff icon. The buff labels are named after their icons. */
+export const engraveStatIcon = (stat: string): string | null => {
+  const key = ENGRAVE_STAT_LABEL_KEYS[stat];
+  return key?.startsWith('stat:') ? key.slice('stat:'.length) : null;
+};
+
+const trackStatNames = data.tracks.map((levels) => [...new Set(levels.flat().map((stat) => stat.split('_')[0]))]);
+
+/** Raw stat names raised anywhere in the 45 levels; flat and percentage bonuses of a stat count as one. */
+export function engraveStatNames(studentId: number): readonly string[] {
+  const student = data.students[studentId];
+  return student ? trackStatNames[student.track] : [];
+}

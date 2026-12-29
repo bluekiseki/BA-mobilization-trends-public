@@ -60,6 +60,67 @@ const sharedLabels: Partial<Record<TermKey, GlossaryConcept['label']>> = {
   perorozilla: bossNames.Perorozilla,
 };
 
+// Skill timeline wording. Only the Japanese forms are matched: the others are ordinary words elsewhere.
+const timelineTerms = new Set<string>([
+  'instant',
+  'fastest',
+  'charge',
+  'cancel',
+  'fireAll',
+  'activation',
+  'launch',
+  'hitTiming',
+  'normalAttack',
+  'inRange',
+  'afterNs',
+  'afterAa',
+  'phaseChange',
+  'remaining',
+  'restart',
+  'manual',
+  'pauseSpam',
+  'giveUp',
+  'finalShot',
+  'controlSpeed',
+  'immediateShot',
+  'trigger',
+  'applied',
+  'timeSpecified',
+  'movement',
+  'nearby',
+  'barrage',
+  'bomb',
+  'cover',
+  'approx',
+  'omit',
+  'failure',
+  'caution',
+  'orAbove',
+  'finally',
+  'basicAttack',
+  'bond',
+  'deepConsultation',
+  'notOwned',
+  'owned',
+  'recruitBanner',
+  'damage',
+  'buff',
+  'gearItem',
+  'skill',
+  'squad',
+  'mandatory',
+  'substitute',
+  'selfOwned',
+  'borrowed',
+  'luckyRoll',
+  'solo',
+  'farming',
+  'training',
+  'reference',
+  'beginner',
+  'attacker',
+] satisfies TermKey[]);
+
 /** Raid video matching needs labels and aliases from every supported locale. */
 export const TITLE_GLOSSARY: Record<string, GlossaryConcept> = Object.fromEntries(
   (Object.keys(enGlossary) as TermKey[]).map((key) => {
@@ -68,8 +129,10 @@ export const TITLE_GLOSSARY: Record<string, GlossaryConcept> = Object.fromEntrie
     const label = Object.fromEntries(SUPORTED_SHORT_LOCALES.map((locale) => [locale, localizedGlossaries[locale][key]?.label ?? sharedLabel?.[locale] ?? englishLabel])) as GlossaryConcept['label'];
     const aliases = Object.fromEntries(SUPORTED_SHORT_LOCALES.map((locale) => [locale, localizedGlossaries[locale][key]?.aliases ?? []]));
 
-    // These labels are ambiguous as inputs and are only used when rendering the result.
-    const outputOnlyLabels: TermLocale[] | undefined = key === 'blueArchiveShort' ? ['en', 'zh_Hant'] : undefined;
+    // These labels are only used when rendering the result: they are ambiguous as inputs, or, like the English
+    // AUTO of the battle button, are read as they are in every language.
+    const outputOnlyLabels: TermLocale[] | undefined =
+      key === 'blueArchiveShort' ? ['en', 'zh_Hant'] : key === 'auto' || key === 'fullAuto' ? ['en'] : timelineTerms.has(key) ? ['en', 'ko', 'zh_Hant'] : undefined;
     return [key, { label, aliases, outputOnlyLabels }];
   }),
 );

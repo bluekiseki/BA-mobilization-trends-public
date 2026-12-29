@@ -77,4 +77,6 @@ export function buildStudentDetail({ catalog, posterIndex, fullArtIndex, summons
   };
 }
 
+export type StudentDetail = ReturnType<typeof buildStudentDetail>;
+
 const studentSummaryOf = (student: z.infer<typeof publicStudentSchema> | undefined) => (student ? [studentSummary(student)] : []);

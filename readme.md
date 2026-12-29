@@ -20,9 +20,9 @@ All copyright of <a href='https://bluearchive.jp/' target="_blank" rel="noopener
 
 - Node.js >= 24
 - `pnpm`
-- Rust nightly toolchain
+- Rust stable toolchain (1.101.0)
 - Rust target: `wasm32-unknown-unknown`
-- `wasm-pack` 0.13.1
+- `wasm-pack` 0.15.2
 
 ### Local Development
 
@@ -35,10 +35,14 @@ chmod +x ./wasm/gacha-engine/build.sh
 
 pnpm install
 pnpm react-router typegen
-pnpx wrangler types
+pnpm cf-typegen
 
 pnpm copy-ort-wasm
-pnpm exec wrangler d1 execute DB --local --file=db/notices/schema.sql
-pnpm exec wrangler d1 migrations apply ba_user --local
+
+# Create the local D1 tables. Skipping this fails with "D1_ERROR: no such table: posts".
+# The ids are the placeholders in cloudflare.config.example.ts; if you changed them in cloudflare.config.ts, use yours.
+pnpm exec cf d1 raw 00000000-0000-4000-8000-000000000001 --local --persist-to .wrangler/state --sql "$(cat db/notices/schema.sql)"
+pnpm exec cf d1 migrations apply 00000000-0000-4000-8000-000000000002 --local --persist-to .wrangler/state --dir db/auth
+
 pnpm dev:cdn
 ```

@@ -79,9 +79,11 @@ Student object schema:
 - mulliganIndex: optional integer 0-9.
 - level: optional integer 1-90.
 - equipment: optional tuple of exactly three integers, each 0-10.
+- gear: optional integer 0-2, the bond gear tier. Only for students that have bond gear.
 - skills: optional object with exactly these integer fields: ex 1-6 (6 only for students whose EX skill cap is raised), normal 0-10, passive 0-10, sub 0-10.
 - affection: optional integer 1-100.
 - potential: optional object with exactly these integer fields: hp 0-25, atk 0-25, heal 0-25.
+- engrave: optional integer 0-46, the deep consultation level (46 only for students whose EX skill cap can be raised).
 - notes: optional string, max 200 characters.`;
 
 export const GACHA_HISTORY_EXTERNAL_EDIT_PROMPT = `Yuzu Trends Blue Archive recruitment-history JSON format:

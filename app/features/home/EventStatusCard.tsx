@@ -48,7 +48,7 @@ export function EventCard({ event, server, locale }: { event: StatusEvent | null
           </span>
         )}
       </div>
-      <p className="text-sm font-semibold text-neutral-800 dark:text-neutral-100 line-clamp-2 leading-snug grow" title={event.name}>
+      <p className="text-base font-bold text-neutral-800 dark:text-neutral-100 line-clamp-2 leading-snug grow" title={event.name}>
         {event.name}
       </p>
       <div className="flex items-center">

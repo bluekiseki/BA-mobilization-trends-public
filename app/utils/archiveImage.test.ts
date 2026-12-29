@@ -1,32 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { archiveImageUrl, isArchivable, normalizeImageUrl } from './archiveImage';
+import { archiveImageUrls, isArchivable, normalizeImageUrl } from './archiveImage';
 
 const IMG = 'https://a.test/img/hero.jpg';
 
-describe('archiveImageUrl', () => {
+describe('archiveImageUrls', () => {
   it('hashes the normalized URL, first 16 bytes of sha256', async () => {
-    expect(await archiveImageUrl(IMG)).toMatch(/^https:\/\/[^/]+\/img\/eb28b3847ddd7d08a7fcbf169f2f8a47\.jpg$/);
+    expect(await archiveImageUrls(IMG)).toEqual([expect.stringMatching(/^https:\/\/[^/]+\/img\/eb28b3847ddd7d08a7fcbf169f2f8a47\.jpg$/)]);
   });
 
   it('treats a protocol-relative URL as https', async () => {
-    expect(await archiveImageUrl('//a.test/img/hero.jpg')).toBe(await archiveImageUrl(IMG));
+    expect(await archiveImageUrls('//a.test/img/hero.jpg')).toEqual(await archiveImageUrls(IMG));
   });
 
   it('trims surrounding whitespace', async () => {
-    expect(await archiveImageUrl(`  ${IMG}\n`)).toBe(await archiveImageUrl(IMG));
+    expect(await archiveImageUrls(`  ${IMG}\n`)).toEqual(await archiveImageUrls(IMG));
   });
 
   it('keeps http and https distinct', async () => {
-    expect(await archiveImageUrl(IMG.replace('https', 'http'))).not.toBe(await archiveImageUrl(IMG));
+    expect(await archiveImageUrls(IMG.replace('https', 'http'))).not.toEqual(await archiveImageUrls(IMG));
   });
 
-  it('lowercases the path extension and ignores the query', async () => {
-    expect(await archiveImageUrl('https://a.test/x/IMG.PNG')).toMatch(/\.png$/);
-    expect(await archiveImageUrl('https://a.test/x/img?file=a.png')).toMatch(/img\/[0-9a-f]{32}$/);
+  it('tries WebP before the original extension for PNG and GIF', async () => {
+    expect(await archiveImageUrls('https://a.test/x/IMG.PNG')).toEqual([expect.stringMatching(/\.webp$/), expect.stringMatching(/\.png$/)]);
+    expect(await archiveImageUrls('https://a.test/x/a.gif')).toEqual([expect.stringMatching(/\.webp$/), expect.stringMatching(/\.gif$/)]);
   });
 
-  it('omits unknown extensions', async () => {
-    expect(await archiveImageUrl('https://a.test/x/img.bmp')).toMatch(/img\/[0-9a-f]{32}$/);
+  it('omits unknown extensions and ignores the query', async () => {
+    expect(await archiveImageUrls('https://a.test/x/img.bmp')).toEqual([expect.stringMatching(/img\/[0-9a-f]{32}$/)]);
+    expect(await archiveImageUrls('https://a.test/x/img?file=a.png')).toEqual([expect.stringMatching(/img\/[0-9a-f]{32}$/)]);
   });
 });
 

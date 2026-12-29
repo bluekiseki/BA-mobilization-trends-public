@@ -2,6 +2,7 @@
 
 import { cdn } from '~/utils/cdn.js';
 import wasmInit, { simulate_strategies_chunk } from './gacha_engine_pkg.js';
+import { GACHA_WASM_PATH } from './gacha_engine_wasm_path';
 import type { SimChunkAcc, SimMetricBucket } from '~/utils/gachaEngine';
 
 export type SimWorkerInMsg = {
@@ -27,7 +28,7 @@ let initialized = false;
 self.onmessage = async (e: MessageEvent<SimWorkerInMsg>) => {
   try {
     if (!initialized) {
-      await wasmInit({ module_or_path: cdn('/wasm/gacha_engine_bg.wasm', true) });
+      await wasmInit({ module_or_path: cdn(GACHA_WASM_PATH, true) });
       initialized = true;
     }
 

@@ -52,7 +52,7 @@ export default function RaidHeader({ raidInfo, server, isGrandAssault, allData, 
             </span>
           )}
 
-          <YouTubeSearchGenerator raidInfo={raidInfo} showType={showType || false} size="md" />
+          <YouTubeSearchGenerator raidInfo={raidInfo} server={server} showType={showType || false} size="md" />
         </div>
 
         <h1 className="text-4xl font-extrabold text-neutral-900 dark:text-white">

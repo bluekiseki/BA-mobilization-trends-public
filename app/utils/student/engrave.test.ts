@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calcEngraveEleph, calcEngraveNeeds, engraveMaxOf, engraveStatGain, exMaxLevelOf, exSkillAtLevel, exSkillMaterials } from './engrave';
+import { calcEngraveEleph, calcEngraveNeeds, engraveMaxOf, engraveStatGain, engraveStatNames, exMaxLevelOf, exSkillAtLevel, exSkillMaterials } from './engrave';
 
 describe('deep consultation', () => {
   it('sums the materials of all 45 levels in the color of the attack type', () => {
@@ -29,6 +29,12 @@ describe('deep consultation', () => {
     expect(all.AttackPower_Coefficient).toBe(500);
     expect(all.AddStreetTerrainFactor_Base).toBe(1000);
     expect(engraveStatGain(10000, 45, 46)).toEqual({});
+  });
+
+  it('lists each raised stat once, whether flat or a percentage', () => {
+    const gained = Object.keys(engraveStatGain(10000, 0, 45)).map((stat) => stat.split('_')[0]);
+    expect([...engraveStatNames(10000)].sort()).toEqual([...new Set(gained)].sort());
+    expect(engraveStatNames(1)).toEqual([]);
   });
 });
 

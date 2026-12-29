@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useScheduleDay } from '~/hooks/useDisplayTime';
 import { useTranslation } from 'react-i18next';
+import { HiOutlineCalendarDays, HiOutlineEye, HiOutlineEyeSlash, HiOutlineTag } from 'react-icons/hi2';
 import { characterPath, seriesPath, StoryLink, storyPath } from '~/features/story/components/StorySections';
 import { useStoryIndex } from '~/features/story/components/useStoryIndex';
 import { useStorySettings } from '~/features/story/components/useStorySettings';
@@ -10,6 +11,7 @@ import { serverLabel } from '~/features/students/logic/serverLabel';
 import { type AppearanceScope, favorStoryIds, isStoryReleased, studentAppearances, studentCharacterKeys } from '~/features/story/logic/appearances';
 import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
 import { Button } from '~/components/ui/Button';
+import { Switch } from '~/components/ui/Switch';
 
 export interface FavorStoryInfo {
   rank: number;
@@ -41,6 +43,7 @@ export function StudentScenarioSection({ studentId, favorStories, globalReleased
   const [server, setServer] = useState<'jp' | 'gl'>(locale === 'ja' ? 'jp' : 'gl');
   const [scope, setScope] = useState<AppearanceScope>('student');
   const [sort, setSort] = useState<'category' | 'date'>('category');
+  const [showSummaries, setShowSummaries] = useState(false);
   // JP is the leading server, so only GL/KR has stories that are not out yet
   const hideUnreleased = server === 'gl';
   const { index, releases, error } = useStoryIndex();
@@ -67,7 +70,10 @@ export function StudentScenarioSection({ studentId, favorStories, globalReleased
       <div className="space-y-3 py-6 text-sm">
         <h2 className="text-xl font-bold">{t('scenarioGateTitle')}</h2>
         <p className="text-neutral-600 dark:text-neutral-400">{t('scenarioGateBody')}</p>
-        <Button onClick={() => setSpoilers(true)}>{t('scenarioReveal')}</Button>
+        <Button onClick={() => setSpoilers(true)}>
+          <HiOutlineEye aria-hidden size={14} />
+          {t('scenarioReveal')}
+        </Button>
       </div>
     );
   }
@@ -98,13 +104,19 @@ export function StudentScenarioSection({ studentId, favorStories, globalReleased
           </StoryLink>
           {showCategory && <span className="ml-2 whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400">{categoryLabel(row.category, lang)}</span>}
         </p>
-        <p className="flex flex-wrap gap-x-2 gap-y-1 text-xs">
-          {row.stories.map((story) => (
-            <StoryLink key={story.id} className="text-blue-600 hover:underline dark:text-blue-400" to={storyPath(index, story.id, '')}>
-              {episodeRange(story.position, story.position, lang)}
-            </StoryLink>
-          ))}
-        </p>
+        <ul className={showSummaries ? 'space-y-1' : 'flex flex-wrap gap-x-2 gap-y-1 text-xs'}>
+          {row.stories.map((story) => {
+            const summary = showSummaries ? summaryParts(index.stories[story.id], lang).join(' ') : '';
+            return (
+              <li key={story.id}>
+                <StoryLink className="text-xs text-blue-600 hover:underline dark:text-blue-400" to={storyPath(index, story.id, '')}>
+                  {episodeRange(story.position, story.position, lang)}
+                </StoryLink>
+                {summary && <p className="text-neutral-600 dark:text-neutral-400">{summary}</p>}
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </li>
   );
@@ -112,8 +124,12 @@ export function StudentScenarioSection({ studentId, favorStories, globalReleased
   return (
     <div className="space-y-6 py-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-neutral-600 dark:text-neutral-400">
-        <Button onClick={() => setSpoilers(false)}>{t('scenarioHide')}</Button>
+        <Button onClick={() => setSpoilers(false)}>
+          <HiOutlineEyeSlash aria-hidden size={14} />
+          {t('scenarioHide')}
+        </Button>
         <SegmentedToggle options={(['jp', 'gl'] as const).map((value) => ({ value, label: serverLabel(value) }))} value={server} onChange={setServer} />
+        <Switch checked={showSummaries} onChange={setShowSummaries} label={t('scenarioSummary')} />
       </div>
 
       <section id="bond" className="scroll-mt-24 space-y-3">
@@ -124,7 +140,7 @@ export function StudentScenarioSection({ studentId, favorStories, globalReleased
           <ol className="text-sm lg:columns-2 lg:gap-x-8">
             {favorStories.map((info, at) => {
               const story = index.stories[bondIds[at] ?? ''];
-              const summary = story ? summaryParts(story, lang).join(' ') : '';
+              const summary = showSummaries && story ? summaryParts(story, lang).join(' ') : '';
               return (
                 <li key={info.rank} className="flex break-inside-avoid gap-3 border-t border-neutral-200 py-2 dark:border-neutral-700">
                   <span className="w-24 shrink-0 whitespace-nowrap tabular-nums text-neutral-500 dark:text-neutral-400">
@@ -173,14 +189,29 @@ export function StudentScenarioSection({ studentId, favorStories, globalReleased
           />
           <SegmentedToggle
             options={[
-              { value: 'category', label: t('scenarioSortCategory') },
-              { value: 'date', label: t('scenarioSortDate') },
+              {
+                value: 'category',
+                label: (
+                  <>
+                    <HiOutlineTag aria-hidden size={14} />
+                    {t('scenarioSortCategory')}
+                  </>
+                ),
+              },
+              {
+                value: 'date',
+                label: (
+                  <>
+                    <HiOutlineCalendarDays aria-hidden size={14} />
+                    {t('scenarioSortDate')}
+                  </>
+                ),
+              },
             ]}
             value={sort}
             onChange={setSort}
           />
         </div>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">{t('scenarioAppearNote')}</p>
         {sort === 'date' && byDate.length ? (
           <ul className="text-sm">{byDate.map((row) => renderRow(row, true))}</ul>
         ) : groups.length ? (

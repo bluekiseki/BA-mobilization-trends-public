@@ -62,7 +62,7 @@ These colors are **modeled on the in-game look of Blue Archive**. Always prefer 
 
 ### Deploy
 
-- **Auth Worker** (on changes): `pnpm wrangler deploy --config wrangler.auth.jsonc`
+- **Auth Worker** (on changes): `pnpm deploy:auth` (config: `auth.config.ts`)
 - **Main Worker**: Deployed automatically via Cloudflare Pages CI
 
 ## Local instructions

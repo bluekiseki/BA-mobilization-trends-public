@@ -38,19 +38,26 @@ export interface RaidPlanStarGoal {
   targetLevel?: number;
   /** Optional extras of the party's students: the highest equipment tier per slot and skill level. */
   targetEquipment?: [number, number, number];
+  /** Bond gear tier. */
+  targetGear?: number;
   targetSkills?: RaidPlanSkills;
   /** Bond rank and potential levels of the party's students, highest of each. */
   targetAffection?: number;
   targetPotential?: RaidPlanPotential;
+  /** Deep consultation level. */
+  targetEngrave?: number;
 }
 
 /** A goal derived from a party plan: the stored goal shape plus the level the party needs (shown only). */
 export type PlanTargetGoal = StudentTargetGoal & {
   targetLevel?: number;
   targetEquipment?: [number, number, number];
+  targetGear?: number;
   targetSkills?: RaidPlanSkills;
   targetAffection?: number;
   targetPotential?: RaidPlanPotential;
+  /** Deep consultation level. */
+  targetEngrave?: number;
 };
 
 export type RaidPlanGoalDraft = Omit<PlanTargetGoal, 'id'>;
@@ -123,17 +130,21 @@ function higherStarGoal(a: RaidPlanStarGoal, b: RaidPlanStarGoal): RaidPlanStarG
   const best = rank(b) > rank(a) ? b : a;
   const level = maxRank(a.targetLevel, b.targetLevel);
   const equipment = maxEquipment(a.targetEquipment, b.targetEquipment);
+  const gear = maxRank(a.targetGear, b.targetGear);
   const skills = maxSkills(a.targetSkills, b.targetSkills);
   const affection = maxRank(a.targetAffection, b.targetAffection);
+  const engrave = maxRank(a.targetEngrave, b.targetEngrave);
   const potential = maxPotential(a.targetPotential, b.targetPotential);
   return {
     targetStar: best.targetStar,
     targetUw: best.targetUw,
     ...(level !== undefined ? { targetLevel: level } : {}),
     ...(equipment ? { targetEquipment: equipment } : {}),
+    ...(gear !== undefined ? { targetGear: gear } : {}),
     ...(skills ? { targetSkills: skills } : {}),
     ...(affection !== undefined ? { targetAffection: affection } : {}),
     ...(potential ? { targetPotential: potential } : {}),
+    ...(engrave !== undefined ? { targetEngrave: engrave } : {}),
   };
 }
 
@@ -153,17 +164,21 @@ export function collectRaidPlanStarGoals(plan: RaidPlan): Map<number, RaidPlanSt
         const level = Math.max(student.level ?? 0, existing?.targetLevel ?? 0);
         const best = !existing || rank(goal) > rank(existing) ? goal : existing;
         const equipment = maxEquipment(existing?.targetEquipment, student.equipment);
+        const gear = maxRank(existing?.targetGear, student.gear);
         const skills = maxSkills(existing?.targetSkills, student.skills);
         const affection = maxRank(existing?.targetAffection, student.affection);
+        const engrave = maxRank(existing?.targetEngrave, student.engrave);
         const potential = maxPotential(existing?.targetPotential, student.potential);
         result.set(student.id, {
           targetStar: best.targetStar,
           targetUw: best.targetUw,
           ...(level > 0 ? { targetLevel: Math.min(100, level) } : {}),
           ...(equipment ? { targetEquipment: equipment } : {}),
+          ...(gear !== undefined ? { targetGear: gear } : {}),
           ...(skills ? { targetSkills: skills } : {}),
           ...(affection !== undefined ? { targetAffection: affection } : {}),
           ...(potential ? { targetPotential: potential } : {}),
+          ...(engrave !== undefined ? { targetEngrave: engrave } : {}),
         });
       }
     }
@@ -240,9 +255,11 @@ function currentStarGoal({ current, recruited }: GrowthPlan): RaidPlanStarGoal {
     ...star,
     targetLevel: current.level,
     targetEquipment: current.equipment,
+    targetGear: current.gear,
     targetSkills: { ex: current.ex, normal: current.normal, passive: current.passive, sub: current.sub },
     targetAffection: current.affection,
     targetPotential: current.potential,
+    targetEngrave: current.engrave ?? 0,
   };
 }
 
@@ -272,9 +289,11 @@ export function suggestPartyStudentBuild(
   const earlier = Object.entries(resolveRaidPlanGoals(earlierPlans, server, today, periodOf)).flatMap(([id, goals]) => (getCombatStylePlanGroupId(Number(id)) === groupId ? goals : []));
   const include = {
     equipment: earlier.some((goal) => goal.targetEquipment),
+    gear: earlier.some((goal) => goal.targetGear !== undefined),
     skills: earlier.some((goal) => goal.targetSkills),
     affection: earlier.some((goal) => goal.targetAffection !== undefined),
     potential: earlier.some((goal) => goal.targetPotential),
+    engrave: earlier.some((goal) => goal.targetEngrave !== undefined),
   };
   const known: RaidPlanStarGoal[] = [...(own ? [currentStarGoal(own)] : []), ...earlier];
   if (known.length === 0) return { id: studentId, include };
@@ -286,9 +305,11 @@ export function suggestPartyStudentBuild(
     weaponStar: best.targetUw,
     level: best.targetLevel,
     equipment: best.targetEquipment,
+    gear: best.targetGear,
     skills: best.targetSkills,
     affection: best.targetAffection,
     potential: best.targetPotential,
+    engrave: best.targetEngrave,
     include,
   };
 }
@@ -324,12 +345,12 @@ export function raiseGrowthPlansToRaidGoals(growthPlans: GrowthPlan[], goals: Re
     byPlanId.set(groupId, [...(byPlanId.get(groupId) ?? []), ...raidGoals]);
   }
   if (byPlanId.size === 0) return growthPlans;
-  const known = new Set(growthPlans.map((plan) => plan.studentId));
+  const known = new Set(growthPlans.flatMap((plan) => (plan.studentId == null ? [] : [getCombatStylePlanGroupId(plan.studentId)])));
   const missing = [...byPlanId.keys()]
     .filter((studentId) => !known.has(studentId))
     .map((studentId) => buildGrowthPlanForStudent(studentId, students[studentId]?.StarGrade ?? 1, students[studentId]?.StarGrade ?? 1, true, `raid-plan-${studentId}`));
   return [...growthPlans, ...missing].map((plan) => {
-    const list = plan.studentId == null ? undefined : byPlanId.get(plan.studentId);
+    const list = plan.studentId == null ? undefined : byPlanId.get(getCombatStylePlanGroupId(plan.studentId));
     if (!list) return plan;
     const target = { ...plan.target };
     for (const goal of list) {
@@ -340,6 +361,7 @@ export function raiseGrowthPlansToRaidGoals(growthPlans: GrowthPlan[], goals: Re
       target.uwLevel = uwLevelForStar(target.uw, target.uwLevel);
       target.level = Math.max(target.level, goal.targetLevel ?? 0);
       if (goal.targetEquipment) target.equipment = target.equipment.map((value, index) => Math.max(value, goal.targetEquipment?.[index] ?? 0)) as [number, number, number];
+      if (goal.targetGear !== undefined) target.gear = Math.max(target.gear ?? 0, goal.targetGear);
       if (goal.targetSkills) {
         target.ex = Math.max(target.ex, goal.targetSkills.ex);
         target.normal = Math.max(target.normal, goal.targetSkills.normal);
@@ -347,6 +369,8 @@ export function raiseGrowthPlansToRaidGoals(growthPlans: GrowthPlan[], goals: Re
         target.sub = Math.max(target.sub, goal.targetSkills.sub);
       }
       if (goal.targetAffection !== undefined) target.affection = Math.max(target.affection, goal.targetAffection);
+      // Written only when raised: a plan without the field stays as it is
+      if ((goal.targetEngrave ?? 0) > (target.engrave ?? 0)) target.engrave = goal.targetEngrave;
       if (goal.targetPotential)
         target.potential = {
           hp: Math.max(target.potential.hp, goal.targetPotential.hp),
@@ -358,46 +382,65 @@ export function raiseGrowthPlansToRaidGoals(growthPlans: GrowthPlan[], goals: Re
   });
 }
 
-type GearState = { equipment: readonly [number, number, number]; ex: number; normal: number; passive: number; sub: number };
+type GearState = { equipment: readonly [number, number, number]; gear?: number; ex: number; normal: number; passive: number; sub: number; engrave?: number };
+
+export interface ChangedGear {
+  equipment?: [number, number, number];
+  gear?: number;
+  skills?: RaidPlanSkills;
+  engrave?: number;
+}
 
 /**
- * The equipment and skills worth showing on a list of goals (in due order): every goal that has them once any goal differs from the closest earlier state that has them.
- * A goal without equipment or skills has nothing to compare, and unchanged ones are left out so rows do not repeat the same values.
+ * The equipment, bond gear, skills and deep consultation level worth showing on a list of goals (in due order): every goal that has one once any goal differs from the closest earlier state that has it.
+ * A goal without a value has nothing to compare, and unchanged ones are left out so rows do not repeat the same values.
  */
-export function changedGearOf(goals: readonly PlanTargetGoal[], current: GearState | undefined): Record<string, { equipment?: [number, number, number]; skills?: RaidPlanSkills }> {
-  let lastEquipment: readonly number[] | undefined = current?.equipment;
-  let lastSkills: RaidPlanSkills | undefined = current ? { ex: current.ex, normal: current.normal, passive: current.passive, sub: current.sub } : undefined;
-  let lastEquipmentGoal: PlanTargetGoal | undefined;
-  let lastSkillsGoal: PlanTargetGoal | undefined;
-  const skillKeys = ['ex', 'normal', 'passive', 'sub'] as const;
-  const result: Record<string, { equipment?: [number, number, number]; skills?: RaidPlanSkills }> = {};
+export function changedGearOf(goals: readonly PlanTargetGoal[], current: GearState | undefined): Record<string, ChangedGear> {
+  const result: Record<string, ChangedGear> = {};
   for (const goal of goals) result[goal.id] = {};
-  for (const goal of goals) {
-    const { targetEquipment, targetSkills } = goal;
-    if (targetEquipment) {
-      if (lastEquipment && targetEquipment.some((tier, i) => tier !== lastEquipment?.[i])) {
-        result[goal.id].equipment = targetEquipment;
-        if (lastEquipmentGoal) result[lastEquipmentGoal.id].equipment = lastEquipmentGoal.targetEquipment;
-      }
-      lastEquipment = targetEquipment;
-      lastEquipmentGoal = goal;
-    }
-    if (targetSkills) {
-      if (lastSkills && skillKeys.some((key) => targetSkills[key] !== lastSkills?.[key])) {
-        result[goal.id].skills = targetSkills;
-        if (lastSkillsGoal) result[lastSkillsGoal.id].skills = lastSkillsGoal.targetSkills;
-      }
-      lastSkills = targetSkills;
-      lastSkillsGoal = goal;
-    }
-  }
-  // When anything differs, every goal that has a value shows it so the rows can be compared
-  const equipmentDiffers = goals.some((goal) => result[goal.id].equipment);
-  const skillsDiffers = goals.some((goal) => result[goal.id].skills);
-  for (const goal of goals) {
-    if (equipmentDiffers && goal.targetEquipment) result[goal.id].equipment = goal.targetEquipment;
-    if (skillsDiffers && goal.targetSkills) result[goal.id].skills = goal.targetSkills;
-  }
+  const show = <K extends keyof ChangedGear>(
+    key: K,
+    start: ChangedGear[K],
+    valueOf: (goal: PlanTargetGoal) => ChangedGear[K],
+    differs: (a: NonNullable<ChangedGear[K]>, b: NonNullable<ChangedGear[K]>) => boolean,
+  ) => {
+    let last = start;
+    const changed = goals.some((goal) => {
+      const value = valueOf(goal);
+      if (value === undefined) return false;
+      const before = last;
+      last = value;
+      return before !== undefined && differs(value, before);
+    });
+    // When anything differs, every goal that has a value shows it so the rows can be compared
+    if (changed) for (const goal of goals) result[goal.id][key] = valueOf(goal);
+  };
+  const skillKeys = ['ex', 'normal', 'passive', 'sub'] as const;
+  show(
+    'equipment',
+    current && [...current.equipment],
+    (goal) => goal.targetEquipment,
+    (a, b) => a.some((tier, i) => tier !== b[i]),
+  );
+  // A plan without the field has not started it
+  show(
+    'gear',
+    current && (current.gear ?? 0),
+    (goal) => goal.targetGear,
+    (a, b) => a !== b,
+  );
+  show(
+    'skills',
+    current && { ex: current.ex, normal: current.normal, passive: current.passive, sub: current.sub },
+    (goal) => goal.targetSkills,
+    (a, b) => skillKeys.some((key) => a[key] !== b[key]),
+  );
+  show(
+    'engrave',
+    current && (current.engrave ?? 0),
+    (goal) => goal.targetEngrave,
+    (a, b) => a !== b,
+  );
   return result;
 }
 

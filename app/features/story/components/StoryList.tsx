@@ -4,8 +4,9 @@ import { mergeByDay } from '../logic/fes';
 import { timelineExtras } from '../logic/timelineExtras';
 import { STORY_SCHEDULES } from '../data/schedules';
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { SegmentedToggle } from '~/components/ui/SegmentedToggle';
+import { IconButton } from '~/components/ui/IconButton';
 import { SheetIcon } from '~/components/common/SheetIcon';
+import { HiOutlineBarsArrowDown, HiOutlineBarsArrowUp } from 'react-icons/hi2';
 import { LuFilterX, LuSlidersHorizontal, LuX } from 'react-icons/lu';
 import { useSearchParams } from 'react-router';
 import { useSearchMatcher } from '~/hooks/useSearchMatcher';
@@ -144,7 +145,7 @@ export function StoryList({ index, lang, langQuery, releases, character }: Story
     }, 400);
     return () => clearTimeout(timer);
   }, [draft]);
-  const reset = () => update({ q: null, category: null, year: null, character: null, order: null });
+  const reset = () => update({ q: null, category: null, year: null, character: null });
   const matches = useMemo(
     () => filterSeries(index, { category: categories, query, lang, character, sort, descending, splitParts: true, releases, match }),
     [index, categories, query, lang, character, sort, descending, releases, match],
@@ -183,7 +184,7 @@ export function StoryList({ index, lang, langQuery, releases, character }: Story
     return counts;
   }, [index]);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const filtered = filtering || year !== null || categories.length > 0 || descending;
+  const filtered = filtering || year !== null || categories.length > 0;
 
   const filters = (
     <div className="flex flex-col gap-4">
@@ -227,16 +228,6 @@ export function StoryList({ index, lang, langQuery, releases, character }: Story
           ))}
         </Select>
       </FilterGroup>
-      <FilterGroup label={t.order}>
-        <SegmentedToggle
-          options={[
-            { value: 'asc', label: t.oldest },
-            { value: 'desc', label: t.newest },
-          ]}
-          value={descending ? 'desc' : 'asc'}
-          onChange={(value) => update({ order: value === 'desc' ? 'desc' : null })}
-        />
-      </FilterGroup>
       {character && (
         <FilterGroup label={t.characters}>
           <button
@@ -279,6 +270,9 @@ export function StoryList({ index, lang, langQuery, releases, character }: Story
             placeholder={t.search}
             className={`w-full ${storyInputClass} pr-8`}
           />
+          <IconButton label={`${t.order}: ${descending ? t.newest : t.oldest}`} variant="outline" size="md" onClick={() => update({ order: descending ? null : 'desc' })}>
+            {descending ? <HiOutlineBarsArrowDown aria-hidden size={16} /> : <HiOutlineBarsArrowUp aria-hidden size={16} />}
+          </IconButton>
           <button type="button" onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} className={`${storyButtonClass} lg:hidden`}>
             <LuSlidersHorizontal size={14} />
             {t.filters}

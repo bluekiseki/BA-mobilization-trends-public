@@ -291,14 +291,15 @@ export const EventInfo = ({ name, eventId, startTime, endTime, eventContentTypeS
                 // Check Active Status
                 const jpStart = formatInTimeZone(event.openTime);
                 const jpEnd = formatInTimeZone(event.closeTime);
-                const isJpActive = now >= jpStart && now <= jpEnd;
+                // Only once the list is open: the page is rendered at build time, when other events were running
+                const isJpActive = showListIcons && now >= jpStart && now <= jpEnd;
 
                 let isGlActive = false;
                 let glStart: Date | null = null;
                 if (glInfo && glInfo.start && glInfo.end) {
                   glStart = formatInTimeZone(glInfo.start);
                   const glEnd = formatInTimeZone(glInfo.end);
-                  isGlActive = now >= glStart && now <= glEnd;
+                  isGlActive = showListIcons && now >= glStart && now <= glEnd;
                 }
 
                 return (

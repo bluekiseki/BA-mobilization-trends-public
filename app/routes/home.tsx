@@ -28,6 +28,7 @@ import { LoginAvailableBanner } from '~/features/home/LoginAvailableBanner';
 import { Changelog } from '~/features/notices/Changelog';
 
 import { BirthdayWidget } from '~/features/home/BirthdayWidget';
+import { HomeSearch } from '~/features/home/HomeSearch';
 import { HomeIntro } from '~/features/home/HomeIntro';
 import { HiChevronRight } from 'react-icons/hi2';
 
@@ -103,7 +104,7 @@ function RaidCard({ raid, server, locale }: { raid: StatusRaid | null; server: '
       </div>
 
       {/* Boss name */}
-      <p className="text-sm font-semibold text-neutral-800 dark:text-neutral-100 leading-snug grow">
+      <p className="text-base md:text-lg font-bold text-neutral-800 dark:text-neutral-100 leading-snug grow">
         <span className="text-xs font-normal text-neutral-400 dark:text-neutral-500 mr-1">S{seasonNum}</span>
         {raid.bossName}
       </p>
@@ -355,6 +356,7 @@ export default function HomeV2() {
       <div className="m-auto max-w-7xl px-4 pb-20 space-y-12">
         <div className="space-y-8 md:space-y-10">
           <HomeIntro locale={locale} />
+          <HomeSearch locale={locale} />
 
           {/* Status cards and birthdays side by side from md; the birthday widget hides itself when none is near */}
           <div className="flex flex-col md:flex-row gap-12 md:gap-2.5">

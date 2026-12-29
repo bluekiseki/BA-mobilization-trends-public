@@ -1,17 +1,13 @@
 {
   "blueArchive": {
     "label": "Blue Archive",
-    "aliases": [
-      "BlueArchive"
-    ]
+    "aliases": ["BlueArchive"]
   },
   "blueArchiveShort": {
     "label": "BA"
   },
   "totalAssault": {
-    "aliases": [
-      "T. Assault"
-    ]
+    "aliases": ["T. Assault"]
   },
   "grandAssault": {},
   "mockTotalAssault": {
@@ -24,19 +20,13 @@
     "label": "Final Restriction Release"
   },
   "street": {
-    "aliases": [
-      "Urban"
-    ]
+    "aliases": ["Urban"]
   },
   "outdoor": {
-    "aliases": [
-      "Outdoors"
-    ]
+    "aliases": ["Outdoors"]
   },
   "indoor": {
-    "aliases": [
-      "Indoors"
-    ]
+    "aliases": ["Indoors"]
   },
   "lightArmor": {
     "label": "Light Armor"
@@ -66,50 +56,36 @@
   },
   "veryhard": {
     "label": "Very Hard",
-    "aliases": [
-      "Very Hard"
-    ]
+    "aliases": ["Very Hard"]
   },
   "hardcore": {
     "label": "Hardcore",
-    "aliases": [
-      "HC"
-    ]
+    "aliases": ["HC"]
   },
   "extreme": {
     "label": "Extreme"
   },
   "insane": {
     "label": "Insane",
-    "aliases": [
-      "INS"
-    ]
+    "aliases": ["INS"]
   },
   "torment": {
     "label": "Torment",
-    "aliases": [
-      "TMT"
-    ]
+    "aliases": ["TMT"]
   },
   "lunatic": {
     "label": "Lunatic"
   },
   "drumbarka": {},
   "shiroKuro": {
-    "aliases": [
-      "Shirokuro"
-    ]
+    "aliases": ["Shirokuro"]
   },
   "kaitenger": {
-    "aliases": [
-      "Kaitenger"
-    ]
+    "aliases": ["Kaitenger"]
   },
   "hieronymus": {},
   "perorozilla": {
-    "aliases": [
-      "Perorodzilla"
-    ]
+    "aliases": ["Perorodzilla"]
   },
   "attempt": {
     "label": "Tentativa"
@@ -122,9 +98,7 @@
   },
   "assist": {
     "label": "Empréstimo",
-    "aliases": [
-      "Borrow"
-    ]
+    "aliases": ["Borrow"]
   },
   "subtitledGuide": {
     "label": "Guia legendado"

@@ -31,7 +31,6 @@ export function StudentPlanViews({
   raidOptions,
   today,
   locale,
-  listSearch,
 }: {
   view: PlanView;
   shownIds: ReadonlySet<number>;
@@ -41,7 +40,6 @@ export function StudentPlanViews({
   raidOptions: RaidOption[];
   today: string;
   locale: Locale;
-  listSearch: string;
 }) {
   const studentLink = useStudentLink(locale);
   const { t, i18n } = useTranslation('students');
@@ -78,7 +76,7 @@ export function StudentPlanViews({
           growthPlans={growthPlans}
           allStudents={assets.allStudents}
           matchesStudent={matchesStudent}
-          detailLinks={{ studentLink, listSearch }}
+          detailLinks={{ studentLink }}
           planContentIds={planLayout.planContentIds}
           renderPlans={planLayout.renderPlans}
           raidPlanOrder={{ descending: planLayout.overviewDescending, standalonePlans: planLayout.standalonePlans }}
@@ -94,7 +92,7 @@ export function StudentPlanViews({
               growthPlans={growthPlans}
               allStudents={assets.allStudents}
               matchesStudent={matchesStudent}
-              detailLinks={{ studentLink, listSearch }}
+              detailLinks={{ studentLink }}
               iconData={assets.iconData}
               iconInfo={assets.iconInfo}
             />

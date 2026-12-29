@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import DOMPurify from 'dompurify';
-import { archiveImageUrl, isArchivable } from '~/utils/archiveImage';
+import { archiveImageUrls, isArchivable } from '~/utils/archiveImage';
 
 interface SafeHtmlContentProps {
   html: string;
@@ -18,16 +18,18 @@ export function SafeHtmlContent({ html, className }: SafeHtmlContentProps) {
     container.innerHTML = DOMPurify.sanitize(html);
 
     // Image errors do not bubble, so listen in the capture phase. Sanitizing strips inline onerror.
-    // Each image falls back to its archived copy once; a second failure leaves it alone.
+    // Each image tries its archived copies in turn, then is left alone.
     const handleError = (event: Event) => {
       const img = event.target;
-      if (!(img instanceof HTMLImageElement) || img.dataset.archiveTried) return;
-      const original = img.getAttribute('src') ?? '';
+      if (!(img instanceof HTMLImageElement)) return;
+      const original = img.dataset.archiveSrc ?? img.getAttribute('src') ?? '';
       if (!isArchivable(original)) return;
-      img.dataset.archiveTried = '1';
-      archiveImageUrl(original)
-        .then((url) => {
-          img.src = url;
+      const tried = Number(img.dataset.archiveTried ?? 0);
+      img.dataset.archiveSrc = original;
+      img.dataset.archiveTried = String(tried + 1);
+      archiveImageUrls(original)
+        .then((urls) => {
+          if (tried < urls.length) img.src = urls[tried];
         })
         // Hashing can fail outside secure contexts; the image then stays broken.
         .catch(() => undefined);

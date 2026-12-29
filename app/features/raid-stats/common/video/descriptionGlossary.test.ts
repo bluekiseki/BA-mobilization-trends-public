@@ -19,7 +19,7 @@ describe('description glossary', () => {
     expect(render('使用生徒詳細\n攻撃力8292 防御力120 治癒力14997\n会心要求はかなりきつめ\nグロッキーゲージがギリギリ', 'ko')).toBe(
       '사용 학생 상세\n공격력 8292 방어력 120 치유력 14997\n치명타 조건이 상당히 빡빡함\n그로기ゲージがギリギリ',
     );
-    expect(render('EXスキル育成優先度\nギミック完全解説', 'en')).toBe('EX Skill育成優先度\nMechanic完全Guide');
+    expect(render('EXスキル育成優先度\nギミック完全解説', 'en')).toBe('EX Skill build優先度\nMechanic完全Guide');
   });
 
   it('translates terms from each locale while retaining URLs verbatim', () => {

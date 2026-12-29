@@ -15,10 +15,10 @@ cp "$MOCK_DIR/birthdays.json" "$DATA_DIR/birthdays.json"
 cp "$MOCK_DIR/engraveStudents.json" "$DATA_DIR/engraveStudents.json"
 cp "$MOCK_DIR/story/notice_images.json" "$DATA_DIR/story/notice_images.json"
 
-# Wrangler config — copy only if not already present
-[ -f "$ROOT/wrangler.jsonc" ] || cp "$ROOT/wrangler.example.jsonc" "$ROOT/wrangler.jsonc"
-[ -f "$ROOT/wrangler.auth.jsonc" ] || cp "$ROOT/wrangler.auth.example.jsonc" "$ROOT/wrangler.auth.jsonc"
+# Worker configs — copy only if not already present
+[ -f "$ROOT/cloudflare.config.ts" ] || cp "$ROOT/cloudflare.config.example.ts" "$ROOT/cloudflare.config.ts"
+[ -f "$ROOT/auth.config.ts" ] || cp "$ROOT/auth.config.example.ts" "$ROOT/auth.config.ts"
 
 echo "Mock data copied. The app will run with minimal placeholder data."
 echo "Edit app/data/livedataServer.json to set your real domain/CDN values."
-echo "Edit wrangler.jsonc and wrangler.auth.jsonc to set your Cloudflare resource IDs."
+echo "Edit cloudflare.config.ts and auth.config.ts to set your Cloudflare resource IDs."

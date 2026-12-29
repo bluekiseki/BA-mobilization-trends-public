@@ -17,7 +17,7 @@ import { gradeTooltipClassName } from './heatmap/GradeTooltipRows';
 import { useCoarsePointer } from './heatmap/heatmapLayout';
 
 // three.js comes from the CDN at runtime so it stays out of both the server and the client bundle.
-const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js';
+const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js';
 let threePromise: Promise<typeof THREE> | null = null;
 function loadThree() {
   threePromise ??= import(/* @vite-ignore */ THREE_URL) as Promise<typeof THREE>;

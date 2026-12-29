@@ -41,7 +41,7 @@
       "heatmap": "동향",
       "students": "학생",
       "home": "홈",
-      "dashboard": "대시보드",
+      "dashboard": "총·대결전",
       "planner": "플래너",
       "help": "도움말",
       "reportBug": "의견 보내기",
@@ -130,7 +130,7 @@
     "startsInHMS": "{{hour}}시간 {{min}}분 {{sec}}초 후 시작",
     "startsInMS": "{{min}}분 {{sec}}초 후 시작",
     "status": {
-      "live": "LIVE",
+      "live": "진행 중",
       "recent": "최근",
       "upcoming": "예정"
     },

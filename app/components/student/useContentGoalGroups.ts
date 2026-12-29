@@ -13,9 +13,11 @@ export interface GroupEntry {
   goalTargetUw: number;
   goalTargetLevel: number | undefined;
   goalTargetEquipment: [number, number, number] | undefined;
+  goalTargetGear: number | undefined;
   goalTargetSkills: PlanTargetGoal['targetSkills'];
   goalTargetAffection: number | undefined;
   goalTargetPotential: PlanTargetGoal['targetPotential'];
+  goalTargetEngrave: number | undefined;
   currentStar: number;
   currentUw: number;
 }
@@ -64,7 +66,7 @@ export function useContentGoalGroups({ contentItems, growthPlans, allStudents, m
     const groupMap: Record<string, ContentGoalGroup> = {};
 
     const addEntry = (studentId: number, goal: PlanTargetGoal, contentRef: ContentRef | undefined, date: string | undefined) => {
-      const { targetStar, targetUw, targetLevel, targetEquipment, targetSkills, targetAffection, targetPotential } = goal;
+      const { targetStar, targetUw, targetLevel, targetEquipment, targetGear, targetSkills, targetAffection, targetPotential, targetEngrave } = goal;
       const plan = planByStudentId[getCombatStylePlanGroupId(studentId)];
       const currentStar = plan?.current.star ?? 1;
       const currentUw = plan?.current.uw ?? 0;
@@ -102,6 +104,7 @@ export function useContentGoalGroups({ contentItems, growthPlans, allStudents, m
           const base = existing.goalTargetEquipment ?? [0, 0, 0];
           existing.goalTargetEquipment = [Math.max(base[0], targetEquipment[0]), Math.max(base[1], targetEquipment[1]), Math.max(base[2], targetEquipment[2])];
         }
+        if (targetGear !== undefined) existing.goalTargetGear = Math.max(existing.goalTargetGear ?? 0, targetGear);
         if (targetSkills) {
           const base = existing.goalTargetSkills ?? { ex: 0, normal: 0, passive: 0, sub: 0 };
           existing.goalTargetSkills = {
@@ -112,6 +115,7 @@ export function useContentGoalGroups({ contentItems, growthPlans, allStudents, m
           };
         }
         if (targetAffection !== undefined) existing.goalTargetAffection = Math.max(existing.goalTargetAffection ?? 0, targetAffection);
+        if (targetEngrave !== undefined) existing.goalTargetEngrave = Math.max(existing.goalTargetEngrave ?? 0, targetEngrave);
         if (targetPotential) {
           const base = existing.goalTargetPotential ?? { hp: 0, atk: 0, heal: 0 };
           existing.goalTargetPotential = { hp: Math.max(base.hp, targetPotential.hp), atk: Math.max(base.atk, targetPotential.atk), heal: Math.max(base.heal, targetPotential.heal) };
@@ -124,9 +128,11 @@ export function useContentGoalGroups({ contentItems, growthPlans, allStudents, m
         goalTargetUw: targetUw,
         goalTargetLevel: targetLevel,
         goalTargetEquipment: targetEquipment,
+        goalTargetGear: targetGear,
         goalTargetSkills: targetSkills,
         goalTargetAffection: targetAffection,
         goalTargetPotential: targetPotential,
+        goalTargetEngrave: targetEngrave,
         currentStar,
         currentUw,
       });

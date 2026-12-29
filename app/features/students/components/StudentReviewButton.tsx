@@ -5,6 +5,7 @@ import Tooltip from 'rc-tooltip';
 import 'rc-tooltip/assets/bootstrap.css';
 import { SheetIcon } from '~/components/common/SheetIcon';
 import type { StudentUsagePreview } from './StudentUsageSummary';
+import { fetchUsagePreview } from '../data/usagePreview';
 import type { Locale } from '~/utils/i18n/config';
 import { localeLink } from '~/utils/localeLink';
 
@@ -28,16 +29,11 @@ function StudentReview({ student, locale }: { student: ReviewStudent; locale: Lo
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(`${studentPath}/usage-preview`, { signal: controller.signal, headers: { Accept: 'application/json' } })
-      .then((response) => (response.ok ? response.json<StudentUsagePreview>() : null))
-      .then((result) => {
-        if (!controller.signal.aborted) setReview(result);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setReview(null);
-      });
+    void fetchUsagePreview(locale, student.id, controller.signal).then((result) => {
+      if (!controller.signal.aborted) setReview(result);
+    });
     return () => controller.abort();
-  }, [studentPath]);
+  }, [locale, student.id]);
 
   const loading = <p role="status">{ui('loading')}</p>;
   return (

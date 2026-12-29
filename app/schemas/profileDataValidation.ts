@@ -28,9 +28,11 @@ const raidHistoryStudentSchema = z.object({
   mulliganIndex: z.number().int().min(0).max(9).optional(),
   level: z.number().int().min(1).max(90).optional(),
   equipment: z.tuple([z.number().int().min(0).max(10), z.number().int().min(0).max(10), z.number().int().min(0).max(10)]).optional(),
+  gear: z.number().int().min(0).max(2).optional(),
   skills: z.object({ ex: z.number().int().min(1).max(6), normal: z.number().int().min(0).max(10), passive: z.number().int().min(0).max(10), sub: z.number().int().min(0).max(10) }).optional(),
   affection: z.number().int().min(1).max(100).optional(),
   potential: z.object({ hp: z.number().int().min(0).max(25), atk: z.number().int().min(0).max(25), heal: z.number().int().min(0).max(25) }).optional(),
+  engrave: z.number().int().min(0).max(46).optional(),
   notes: z.string().max(200).optional(),
 });
 

@@ -1,4 +1,5 @@
-import { exMaxLevelOf } from '~/utils/student/engrave';
+import { engraveMaxOf, exMaxLevelOf } from '~/utils/student/engrave';
+import { ENGRAVE_MAX_LEVEL } from '~/data/engraveData';
 import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PlainNumberInput } from '~/components/ui/PlainNumberInput';
@@ -31,10 +32,15 @@ function toMulliganMode(s: RaidHistoryStudent): MulliganMode {
 const STAR_BTN_ACTIVE = 'p-0.5 rounded transition-colors bg-neutral-200 dark:bg-neutral-700 ring-1 ring-amber-400 dark:ring-amber-500';
 const STAR_BTN_IDLE = 'p-0.5 rounded transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800';
 const FIELD_CLS = 'w-12 rounded border border-neutral-300 px-1.5 py-1 text-center text-xs dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100';
-const LABEL_CLS = 'w-10 shrink-0 text-xs text-neutral-500 dark:text-neutral-400';
+// Wide enough for the longest label in one line (ko) or two (en)
+const TIER_CLS = `${FIELD_CLS} w-15!`;
+// The values of a row wrap below its label together when they do not fit beside it
+const VALUES_CLS = 'flex min-w-0 flex-1 basis-64 gap-1.5';
+const LABEL_CLS = 'w-20 shrink-0 text-xs text-neutral-500 dark:text-neutral-400';
 
 const DEFAULT_LEVEL = 90;
 const DEFAULT_EQUIPMENT: [number, number, number] = [10, 10, 10];
+const DEFAULT_GEAR = 2;
 const DEFAULT_SKILLS = { ex: 5, normal: 10, passive: 10, sub: 10 };
 const DEFAULT_AFFECTION = 50;
 const DEFAULT_POTENTIAL = { hp: 25, atk: 25, heal: 25 };
@@ -96,12 +102,16 @@ export const SlotPicker = forwardRef<
   const [isAssist, setIsAssist] = useState(initialValue?.isAssist ?? false);
   const [level, setLevel] = useState(initialValue?.level ?? DEFAULT_LEVEL);
   const [equipment, setEquipment] = useState<[number, number, number]>(initialValue?.equipment ?? DEFAULT_EQUIPMENT);
+  const [gear, setGear] = useState(initialValue?.gear ?? DEFAULT_GEAR);
   const [skills, setSkills] = useState(initialValue?.skills ?? DEFAULT_SKILLS);
   // Each is stored only while its checkbox is checked; the expand toggle only changes what is shown
   const [includeEquipment, setIncludeEquipment] = useState(initialValue?.equipment !== undefined);
+  const [includeGear, setIncludeGear] = useState(initialValue?.gear !== undefined);
   const [includeSkills, setIncludeSkills] = useState(initialValue?.skills !== undefined);
   const [affection, setAffection] = useState(initialValue?.affection ?? DEFAULT_AFFECTION);
   const [potential, setPotential] = useState(initialValue?.potential ?? DEFAULT_POTENTIAL);
+  const [engrave, setEngrave] = useState(initialValue?.engrave ?? ENGRAVE_MAX_LEVEL);
+  const [includeEngrave, setIncludeEngrave] = useState(initialValue?.engrave !== undefined);
   const [includeAffection, setIncludeAffection] = useState(initialValue?.affection !== undefined);
   const [includePotential, setIncludePotential] = useState(initialValue?.potential !== undefined);
   const [notes, setNotes] = useState(initialValue?.notes ?? '');
@@ -110,6 +120,9 @@ export const SlotPicker = forwardRef<
 
   const pendingStudent = pendingId !== null ? students[String(pendingId)] : null;
   const assistConflict = isAssist && pendingId !== null && (usedAssistIds?.has(pendingId) ?? false);
+
+  // Only some students have bond gear: it is neither shown nor stored for the others
+  const hasGear = (id: number | null) => id !== null && 'TierUpMaterial' in (students[String(id)]?.Gear ?? {});
 
   const save = (
     overrides: {
@@ -120,14 +133,18 @@ export const SlotPicker = forwardRef<
       mode?: MulliganMode;
       order?: number;
       eq?: [number, number, number];
+      ge?: number;
       sk?: typeof skills;
       nt?: string;
       ie?: boolean;
+      ig?: boolean;
       is?: boolean;
       af?: number;
       po?: typeof potential;
+      en?: number;
       ia?: boolean;
       ip?: boolean;
+      ien?: boolean;
     } = {},
   ) => {
     const id = overrides.id ?? pendingId;
@@ -139,12 +156,16 @@ export const SlotPicker = forwardRef<
     const assist = overrides.assist ?? isAssist;
     const lv = overrides.lv ?? level;
     const eq = overrides.eq ?? equipment;
+    const ge = overrides.ge ?? gear;
     const sk = overrides.sk ?? skills;
     const nt = overrides.nt ?? notes;
     const ie = overrides.ie ?? includeEquipment;
+    const ig = overrides.ig ?? includeGear;
     const is = overrides.is ?? includeSkills;
     const af = overrides.af ?? affection;
     const po = overrides.po ?? potential;
+    const en = overrides.en ?? engrave;
+    const ien = overrides.ien ?? includeEngrave;
     const ia = overrides.ia ?? includeAffection;
     const ip = overrides.ip ?? includePotential;
     onSelect({
@@ -157,9 +178,12 @@ export const SlotPicker = forwardRef<
       mulliganIndex: mode === 'order' ? ord - 1 : undefined,
       level: lv,
       equipment: ie ? eq : undefined,
+      gear: ig && hasGear(id) ? ge : undefined,
       skills: is ? sk : undefined,
       affection: ia ? af : undefined,
       potential: ip ? po : undefined,
+      // The previously picked student may have had a raised cap
+      engrave: ien ? Math.min(en, engraveMaxOf(id)) : undefined,
       notes: nt.trim() ? nt.trim() : undefined,
     });
   };
@@ -177,9 +201,11 @@ export const SlotPicker = forwardRef<
       mulliganIndex: mulliganMode === 'order' ? mulliganOrder - 1 : undefined,
       level,
       equipment: includeEquipment ? equipment : undefined,
+      gear: includeGear && hasGear(pendingId) ? gear : undefined,
       skills: includeSkills ? skills : undefined,
       affection: includeAffection ? affection : undefined,
       potential: includePotential ? potential : undefined,
+      engrave: includeEngrave ? Math.min(engrave, engraveMaxOf(pendingId)) : undefined,
       notes: notes.trim() ? notes.trim() : undefined,
     };
   };
@@ -192,11 +218,15 @@ export const SlotPicker = forwardRef<
     setMulliganMode('none');
     setMulliganOrder(1);
     setEquipment(DEFAULT_EQUIPMENT);
+    setGear(DEFAULT_GEAR);
+    setIncludeGear(false);
     setSkills(DEFAULT_SKILLS);
     setAffection(DEFAULT_AFFECTION);
     setPotential(DEFAULT_POTENTIAL);
     setIncludeAffection(false);
     setIncludePotential(false);
+    setEngrave(ENGRAVE_MAX_LEVEL);
+    setIncludeEngrave(false);
     setNotes('');
   };
 
@@ -218,22 +248,28 @@ export const SlotPicker = forwardRef<
       const star = suggested.star === undefined ? (student.StarGrade as StarValue) : toStarValue(suggested);
       const lv = suggested.level ?? DEFAULT_LEVEL;
       const eq = suggested.equipment ?? DEFAULT_EQUIPMENT;
+      const ge = suggested.gear ?? DEFAULT_GEAR;
       const suggestedSkills = suggested.skills ?? DEFAULT_SKILLS;
       const sk = { ...suggestedSkills, ex: Math.min(suggestedSkills.ex, exMaxLevelOf(id)) };
       const af = suggested.affection ?? DEFAULT_AFFECTION;
+      const en = suggested.engrave ?? ENGRAVE_MAX_LEVEL;
       const po = suggested.potential ?? DEFAULT_POTENTIAL;
       setPendingId(id);
       setStarValue(star);
       setLevel(lv);
       setEquipment(eq);
+      setGear(ge);
       setSkills(sk);
       setAffection(af);
       setPotential(po);
       setIncludeEquipment(include.equipment);
+      setIncludeGear(include.gear);
       setIncludeSkills(include.skills);
       setIncludeAffection(include.affection);
       setIncludePotential(include.potential);
-      save({ id, star, lv, eq, sk, af, po, ie: include.equipment, is: include.skills, ia: include.affection, ip: include.potential });
+      setEngrave(en);
+      setIncludeEngrave(include.engrave);
+      save({ id, star, lv, eq, ge, sk, af, po, ie: include.equipment, ig: include.gear, is: include.skills, ia: include.affection, ip: include.potential, en, ien: include.engrave });
       return;
     }
     const nextStarValue = suggested ? toStarValue(suggested) : starValue === null || starValue < student.StarGrade ? (student.StarGrade as StarValue) : starValue;
@@ -269,8 +305,9 @@ export const SlotPicker = forwardRef<
               <StarRating n={n} />
             </button>
           ))}
-          <label className="ml-3 flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
-            {td('assist')}
+          {/* On a phone this wraps to its own row and lines up with the labels above */}
+          <label className="flex items-center gap-2 text-xs text-neutral-500 sm:ml-3 dark:text-neutral-400">
+            <span className="w-20 shrink-0 sm:w-auto">{td('assist')}</span>
             <input
               type="checkbox"
               checked={isAssist}
@@ -365,7 +402,7 @@ export const SlotPicker = forwardRef<
                     setEquipment(eq);
                     save({ eq });
                   }}
-                  className={FIELD_CLS}
+                  className={TIER_CLS}
                 >
                   {Array.from({ length: 11 }, (_, tier) => (
                     <option key={tier} value={tier}>
@@ -376,8 +413,39 @@ export const SlotPicker = forwardRef<
               ))}
             </div>
 
+            {/* bond gear */}
+            {hasGear(pendingId) && (
+              <div className="flex items-center gap-2">
+                <span className={LABEL_CLS}>{tp('game:gear')}</span>
+                <input
+                  type="checkbox"
+                  checked={includeGear}
+                  onChange={(e) => {
+                    setIncludeGear(e.target.checked);
+                    save({ ig: e.target.checked });
+                  }}
+                  className="h-4 w-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-800"
+                />
+                <select
+                  value={gear}
+                  onChange={(e) => {
+                    const ge = Number(e.target.value);
+                    setGear(ge);
+                    save({ ge });
+                  }}
+                  className={TIER_CLS}
+                >
+                  {[0, 1, 2].map((tier) => (
+                    <option key={tier} value={tier}>
+                      {tierBaseLabel(tier) ?? t_ui('none')}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             {/* skills */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className={LABEL_CLS}>{tp('game:skills')}</span>
               <input
                 type="checkbox"
@@ -388,38 +456,40 @@ export const SlotPicker = forwardRef<
                 }}
                 className="h-4 w-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-800"
               />
-              {(['ex', 'normal', 'passive', 'sub'] as const).map((key) => {
-                const isEx = key === 'ex';
-                const min = isEx ? 1 : 0;
-                const max = isEx ? exMaxLevelOf(pendingId) : 10;
-                return (
-                  <div key={key} className="flex min-w-0 flex-1 flex-col items-center gap-0.5">
-                    <span className="text-[10px] text-neutral-400 dark:text-neutral-500">{t_g(`skill.${key}`)}</span>
-                    <select
-                      value={skills[key]}
-                      onChange={(e) => {
-                        const sk = { ...skills, [key]: Number(e.target.value) };
-                        setSkills(sk);
-                        save({ sk });
-                      }}
-                      className={`${FIELD_CLS} w-full! px-0.5!`}
-                    >
-                      {Array.from({ length: max - min + 1 }, (_, i) => {
-                        const val = min + i;
-                        return (
-                          <option key={val} value={val}>
-                            {val === max ? `${val} Max` : String(val)}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </div>
-                );
-              })}
+              <div className={VALUES_CLS}>
+                {(['ex', 'normal', 'passive', 'sub'] as const).map((key) => {
+                  const isEx = key === 'ex';
+                  const min = isEx ? 1 : 0;
+                  const max = isEx ? exMaxLevelOf(pendingId) : 10;
+                  return (
+                    <div key={key} className="flex min-w-0 flex-1 flex-col items-center gap-0.5">
+                      <span className="text-[10px] text-neutral-400 dark:text-neutral-500">{t_g(`skill.${key}`)}</span>
+                      <select
+                        value={skills[key]}
+                        onChange={(e) => {
+                          const sk = { ...skills, [key]: Number(e.target.value) };
+                          setSkills(sk);
+                          save({ sk });
+                        }}
+                        className={`${FIELD_CLS} w-full! px-0.5!`}
+                      >
+                        {Array.from({ length: max - min + 1 }, (_, i) => {
+                          const val = min + i;
+                          return (
+                            <option key={val} value={val}>
+                              {val === max ? `${val} Max` : String(val)}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
             {/* potential */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className={LABEL_CLS}>{tp('planner:potentialTab.title')}</span>
               <input
                 type="checkbox"
@@ -430,26 +500,53 @@ export const SlotPicker = forwardRef<
                 }}
                 className="h-4 w-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-800"
               />
-              {(['hp', 'atk', 'heal'] as const).map((key) => (
-                <div key={key} className="flex min-w-0 flex-1 flex-col items-center gap-0.5">
-                  <span className="text-[10px] uppercase text-neutral-400 dark:text-neutral-500">{key}</span>
-                  <select
-                    value={potential[key]}
-                    onChange={(e) => {
-                      const po = { ...potential, [key]: Number(e.target.value) };
-                      setPotential(po);
-                      save({ po });
-                    }}
-                    className={`${FIELD_CLS} w-full! px-0.5!`}
-                  >
-                    {Array.from({ length: 26 }, (_, val) => (
-                      <option key={val} value={val}>
-                        {val === 25 ? `${val} Max` : String(val)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ))}
+              <div className={VALUES_CLS}>
+                {(['hp', 'atk', 'heal'] as const).map((key) => (
+                  <div key={key} className="flex min-w-0 flex-1 flex-col items-center gap-0.5">
+                    <span className="text-[10px] uppercase text-neutral-400 dark:text-neutral-500">{key}</span>
+                    <select
+                      value={potential[key]}
+                      onChange={(e) => {
+                        const po = { ...potential, [key]: Number(e.target.value) };
+                        setPotential(po);
+                        save({ po });
+                      }}
+                      className={`${FIELD_CLS} w-full! px-0.5!`}
+                    >
+                      {Array.from({ length: 26 }, (_, val) => (
+                        <option key={val} value={val}>
+                          {val === 25 ? `${val} Max` : String(val)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* deep consultation */}
+            <div className="flex items-center gap-2">
+              <span className={LABEL_CLS}>{tp('game:engrave')}</span>
+              <input
+                type="checkbox"
+                checked={includeEngrave}
+                onChange={(e) => {
+                  setIncludeEngrave(e.target.checked);
+                  save({ ien: e.target.checked });
+                }}
+                className="h-4 w-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-800"
+              />
+              <PlainNumberInput
+                value={Math.min(engrave, engraveMaxOf(pendingId))}
+                onChange={(en) => {
+                  if (en === null) return;
+                  setEngrave(en);
+                  save({ en });
+                }}
+                min={0}
+                max={engraveMaxOf(pendingId)}
+                className={FIELD_CLS}
+              />
             </div>
 
             {/* affection: the bond rank counts the student's other outfits too */}
@@ -484,8 +581,9 @@ export const SlotPicker = forwardRef<
                 type="text"
                 value={notes}
                 onChange={(e) => {
-                  setNotes(e.target.value);
-                  save({ nt: e.target.value });
+                  const next = e.target.value.slice(0, 200);
+                  setNotes(next);
+                  save({ nt: next });
                 }}
                 placeholder={t('raids.slotPicker.notesPlaceholder')}
                 className="flex-1 rounded border border-neutral-300 px-2 py-1 text-xs dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"

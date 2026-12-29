@@ -557,11 +557,11 @@ studentId,name,startTime,endTime,rerun,limited,fest,bannerType,prediction,freePu
 20046,Niya,2026-11-24 11:00:00,2026-12-08 10:59:00,true,false,false,
 10149,Kokoro,2026-12-08 16:00:00,2026-12-22 10:59:00,false,false,false,,,
 10150,Kotone,2026-12-08 16:00:00,2026-12-22 10:59:00,false,false,false,,,
-20061,Kasumi (Swimsuit),2026-12-22 11:00:00,2027-01-05 10:59:00,false,false,false,,true
-10123,Seia (Swimsuit),2026-12-22 11:00:00,2027-01-05 10:59:00,true,true,false,,true
-10124,Hasumi (Swimsuit),2026-12-22 11:00:00,2027-01-05 10:59:00,true,true,false,,true
-10097,Moe (Swimsuit),2026-12-22 11:00:00,2027-01-05 10:59:00,true,false,false,,true
-20037,Fubuki (Swimsuit),2026-12-22 11:00:00,2027-01-05 10:59:00,true,false,false,,true
+20061,Kasumi (Swimsuit),2026-12-22 11:00:00,2027-01-05 10:59:00,false,false,false,
+10123,Seia (Swimsuit),2026-12-22 11:00:00,2027-01-05 10:59:00,true,true,false,
+10124,Hasumi (Swimsuit),2026-12-22 11:00:00,2027-01-05 10:59:00,true,true,false,
+10097,Moe (Swimsuit),2026-12-22 11:00:00,2027-01-05 10:59:00,true,false,false,
+20037,Fubuki (Swimsuit),2026-12-22 11:00:00,2027-01-05 10:59:00,true,false,false,
 10151,Anna,2027-01-05 11:00:00,2027-01-19 10:59:00,false,false,false,,true
 20062,Erina,2027-01-05 11:00:00,2027-01-19 10:59:00,false,false,false,,true
 10152,Tsumugi,2027-01-19 11:00:00,2027-02-02 10:59:00,false,false,false,,true

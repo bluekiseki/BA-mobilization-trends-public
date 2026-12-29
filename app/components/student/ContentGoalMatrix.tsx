@@ -28,7 +28,7 @@ interface Props {
   contentItems: ContentItem[];
   growthPlans: GrowthPlan[];
   allStudents: StudentData;
-  detailLinks?: { studentLink: (id: number) => string; listSearch: string };
+  detailLinks?: { studentLink: (id: number) => string };
   matchesStudent?: (student: Student | undefined) => boolean;
   // For the materials each student still needs to reach the final goal
   iconData: IconData;
@@ -50,8 +50,12 @@ interface GearState {
   /** Level of the unique weapon, for a student that has one */
   uwLevel: number | undefined;
   equipment: Equipment | undefined;
+  /** Bond gear tier; 0 is a real state (not made yet) */
+  gear: number | undefined;
   skills: Skills | undefined;
   potential: Potential | undefined;
+  /** Deep consultation level; 0 is a real state (not started) */
+  engrave: number | undefined;
   affection: number | undefined;
 }
 
@@ -60,16 +64,16 @@ export const uwLevelToShow = (uw: number, level: number | undefined): number | u
 
 /** Finds the cells whose level, weapon level, equipment or skills differ from the nearest earlier cell that has them. Each of them is shown on every cell of a student that has any difference, and on none of a student that has none. */
 function markGearChanges(cells: GearState[]) {
-  const shown: Record<keyof GearState, boolean[]> = { level: [], uwLevel: [], equipment: [], skills: [], potential: [], affection: [] };
+  const shown: Record<keyof GearState, boolean[]> = { level: [], uwLevel: [], equipment: [], gear: [], skills: [], potential: [], engrave: [], affection: [] };
   const changed = cells.map(() => false);
   const track = <K extends keyof GearState>(key: K, differs: (a: NonNullable<GearState[K]>, b: NonNullable<GearState[K]>) => boolean) => {
     const flags = cells.map(() => false);
     let last = -1;
     cells.forEach((cell, i) => {
       const value = cell[key];
-      if (!value) return;
+      if (value === undefined) return;
       const before = last >= 0 ? cells[last][key] : undefined;
-      if (before && differs(value, before)) {
+      if (before !== undefined && differs(value, before)) {
         flags[last] = true;
         flags[i] = true;
         changed[i] = true;
@@ -77,14 +81,16 @@ function markGearChanges(cells: GearState[]) {
       last = i;
     });
     // When anything differs, every cell that has a value shows it so the whole row can be compared
-    if (flags.some(Boolean)) cells.forEach((cell, i) => (flags[i] = flags[i] || Boolean(cell[key])));
+    if (flags.some(Boolean)) cells.forEach((cell, i) => (flags[i] = flags[i] || cell[key] !== undefined));
     shown[key] = flags;
   };
   track('level', (a, b) => a !== b);
   track('uwLevel', (a, b) => a !== b);
   track('equipment', (a, b) => a.some((tier, k) => tier !== b[k]));
+  track('gear', (a, b) => a !== b);
   track('skills', (a, b) => SKILL_KEYS.some((key) => a[key] !== b[key]));
   track('potential', (a, b) => a.hp !== b.hp || a.atk !== b.atk || a.heal !== b.heal);
+  track('engrave', (a, b) => a !== b);
   track('affection', (a, b) => a !== b);
   return {
     changed,
@@ -92,8 +98,10 @@ function markGearChanges(cells: GearState[]) {
       level: shown.level[i] ? cells[i].level : undefined,
       uwLevel: shown.uwLevel[i] ? cells[i].uwLevel : undefined,
       equipment: shown.equipment[i] ? cells[i].equipment : undefined,
+      gear: shown.gear[i] ? cells[i].gear : undefined,
       skills: shown.skills[i] ? cells[i].skills : undefined,
       potential: shown.potential[i] ? cells[i].potential : undefined,
+      engrave: shown.engrave[i] ? cells[i].engrave : undefined,
       affection: shown.affection[i] ? cells[i].affection : undefined,
     }),
   };
@@ -105,8 +113,10 @@ export function GoalCell({
   level,
   uwLevel,
   equipment,
+  gear,
   skills,
   potential,
+  engrave,
   affection,
   hideStar,
   dim,
@@ -116,20 +126,25 @@ export function GoalCell({
   level?: number;
   uwLevel?: number;
   equipment?: Equipment;
+  gear?: number;
   skills?: Skills;
   potential?: Potential;
+  engrave?: number;
   affection?: number;
   hideStar?: boolean;
   dim?: boolean;
 }) {
+  const { t: t_g } = useTranslation('game');
   return (
     <span className={`inline-flex flex-col items-center gap-0.5 ${dim ? 'opacity-25' : ''}`}>
       {hideStar ? null : <StarRating n={getStarValue(star, uw)} size={18} />}
       {level ? <span className={SUB_CLS}>Lv.{level}</span> : null}
       {uwLevel ? <span className={SUB_CLS}>UW Lv.{uwLevel}</span> : null}
       {equipment ? <span className={SUB_CLS}>{equipment.map((tier) => (tier ? `T${tier}` : '-')).join(' ')}</span> : null}
+      {gear !== undefined ? <span className={SUB_CLS}>{`${t_g('gear')} ${gear ? `T${gear}` : '-'}`}</span> : null}
       {skills ? <span className={SUB_CLS}>{`${skills.ex}/${skills.normal}/${skills.passive}/${skills.sub}`}</span> : null}
       {potential ? <span className={SUB_CLS}>{`${potential.hp}/${potential.atk}/${potential.heal}`}</span> : null}
+      {engrave !== undefined ? <span className={SUB_CLS}>{`${t_g('engrave')} ${engrave}`}</span> : null}
       {affection ? (
         <span className={`${SUB_CLS} inline-flex items-center gap-0.5`}>
           <FaHeart aria-hidden size={8} className="text-pink-400" />
@@ -239,24 +254,30 @@ export default function ContentGoalMatrix({ contentItems, growthPlans, allStuden
         level: plan?.current.level,
         uwLevel: plan && plan.current.uw > 0 ? plan.current.uwLevel : undefined,
         equipment: plan?.current.equipment,
+        gear: plan?.current.gear,
         skills: curSkills,
         potential: plan?.current.potential,
+        engrave: plan ? (plan.current.engrave ?? 0) : undefined,
         affection: plan?.current.affection,
       },
       ...entries.map((entry) => ({
         level: entry?.goalTargetLevel,
         uwLevel: entry && entry.goalTargetUw > 0 ? uwMaxLevelMap[entry.goalTargetUw] : undefined,
         equipment: entry?.goalTargetEquipment,
+        gear: entry?.goalTargetGear,
         skills: entry?.goalTargetSkills,
         potential: entry?.goalTargetPotential,
+        engrave: entry?.goalTargetEngrave,
         affection: entry?.goalTargetAffection,
       })),
       {
         level: plan?.target.level,
         uwLevel: plan && plan.target.uw > 0 ? plan.target.uwLevel : undefined,
         equipment: plan?.target.equipment,
+        gear: plan?.target.gear,
         skills: plan?.target,
         potential: plan?.target.potential,
+        engrave: plan ? (plan.target.engrave ?? 0) : undefined,
         affection: plan?.target.affection,
       },
     ]);
@@ -267,8 +288,11 @@ export default function ContentGoalMatrix({ contentItems, growthPlans, allStuden
         level: factors.has('level') ? all.level : undefined,
         uwLevel: factors.has('uwLevel') ? all.uwLevel : undefined,
         equipment: factors.has('equipment') ? all.equipment : undefined,
+        // Bond gear goes with the equipment, as in the spreadsheet
+        gear: factors.has('equipment') ? all.gear : undefined,
         skills: factors.has('skills') ? all.skills : undefined,
         potential: factors.has('potential') ? all.potential : undefined,
+        engrave: factors.has('engrave') ? all.engrave : undefined,
         affection: factors.has('affection') ? all.affection : undefined,
       };
     };
@@ -302,7 +326,7 @@ export default function ContentGoalMatrix({ contentItems, growthPlans, allStuden
     );
     const linkedOf = (withName: boolean) =>
       detailLinks ? (
-        <Link to={detailLinks.studentLink(getCombatStylePlanGroupId(studentId))} aria-label={student?.Name} title={student?.Name} prefetch="intent" state={{ listSearch: detailLinks.listSearch }}>
+        <Link to={detailLinks.studentLink(getCombatStylePlanGroupId(studentId))} aria-label={student?.Name} title={student?.Name} prefetch="intent">
           {identityOf(withName)}
         </Link>
       ) : (
@@ -330,8 +354,10 @@ export default function ContentGoalMatrix({ contentItems, growthPlans, allStuden
           level={cell.level}
           uwLevel={uwShown(index + 1, cell.entry.goalTargetUw)}
           equipment={cell.equipment}
+          gear={cell.gear}
           skills={cell.skills}
           potential={cell.potential}
+          engrave={cell.engrave}
           affection={cell.affection}
           hideStar={hideStar}
           dim={cell.dim}
@@ -345,8 +371,10 @@ export default function ContentGoalMatrix({ contentItems, growthPlans, allStuden
         level={final?.level}
         uwLevel={uwShown(finalIndex, plan.target.uw)}
         equipment={final?.equipment}
+        gear={final?.gear}
         skills={final?.skills}
         potential={final?.potential}
+        engrave={final?.engrave}
         affection={final?.affection}
         hideStar={hideStar}
         dim={final?.dim}
@@ -541,8 +569,12 @@ function maskPlan(plan: GrowthPlan, factors: ReadonlySet<GoalFactor>): GrowthPla
   if (factors.has('uwLevel')) masked.uwLevel = target.uwLevel;
   if (factors.has('level')) masked.level = target.level;
   if (factors.has('skills')) Object.assign(masked, { ex: target.ex, normal: target.normal, passive: target.passive, sub: target.sub });
-  if (factors.has('equipment')) masked.equipment = target.equipment;
+  if (factors.has('equipment')) {
+    masked.equipment = target.equipment;
+    masked.gear = target.gear;
+  }
   if (factors.has('potential')) masked.potential = target.potential;
+  if (factors.has('engrave')) masked.engrave = target.engrave;
   if (factors.has('affection')) masked.affection = target.affection;
   return { ...plan, target: masked };
 }
@@ -562,9 +594,11 @@ function goalsOf(
       goalTargetUw: number;
       goalTargetLevel?: number;
       goalTargetEquipment?: Equipment;
+      goalTargetGear?: number;
       goalTargetSkills?: Skills;
       goalTargetAffection?: number;
       goalTargetPotential?: Potential;
+      goalTargetEngrave?: number;
     }[];
   },
   studentId: number,
@@ -577,9 +611,11 @@ function goalsOf(
       targetUw: entry.goalTargetUw,
       targetLevel: entry.goalTargetLevel,
       targetEquipment: entry.goalTargetEquipment,
+      targetGear: entry.goalTargetGear,
       targetSkills: entry.goalTargetSkills,
       targetAffection: entry.goalTargetAffection,
       targetPotential: entry.goalTargetPotential,
+      targetEngrave: entry.goalTargetEngrave,
     }));
 }
 

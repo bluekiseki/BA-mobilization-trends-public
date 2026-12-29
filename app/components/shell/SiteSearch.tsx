@@ -1,3 +1,4 @@
+import { ShortcutPills, ShortcutStar } from './ShortcutPills';
 import { StudentIcon } from '~/components/student/studentIcon';
 import { usePlanLookup } from '~/hooks/usePlanLookup';
 import { isUnrecruited } from '~/utils/student/recruitState';
@@ -126,21 +127,25 @@ function SearchDialog({ locale, onClose }: { locale: Locale; onClose: () => void
   const [index, setIndex] = useState<{ locale: Locale; attempt: number; entries: SearchEntry[] | null } | null>(null);
   const currentIndex = index?.locale === locale && index.attempt === attempt ? index : null;
   const entries = currentIndex?.entries;
+  const raid = game('raid');
+  const eraid = game('eraid');
 
   useEffect(() => {
     let cancelled = false;
-    void loadSearchIndex(locale).then(
-      (items) => {
-        if (!cancelled) setIndex({ locale, attempt, entries: items });
-      },
-      () => {
-        if (!cancelled) setIndex({ locale, attempt, entries: null });
-      },
-    );
+    void Promise.all([loadSearchIndex(locale), import('~/utils/currentRaidSearch')])
+      .then(([items, { currentRaidSearch }]) => currentRaidSearch(items, selectedGameLocale(locale), { raid, eraid }))
+      .then(
+        (items) => {
+          if (!cancelled) setIndex({ locale, attempt, entries: items });
+        },
+        () => {
+          if (!cancelled) setIndex({ locale, attempt, entries: null });
+        },
+      );
     return () => {
       cancelled = true;
     };
-  }, [locale, attempt]);
+  }, [locale, attempt, raid, eraid]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -196,11 +201,12 @@ function SearchDialog({ locale, onClose }: { locale: Locale; onClose: () => void
         inputId="site-search-input"
         listboxId="site-search-results"
         resultsPresentation="inline"
-        itemClassName="flex min-h-12 w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm text-neutral-900 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ba-btn-blue-dark dark:text-neutral-100 dark:hover:bg-neutral-800"
+        itemClassName="flex min-h-12 min-w-0 w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm text-neutral-900 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ba-btn-blue-dark dark:text-neutral-100 dark:hover:bg-neutral-800"
         noResultsText={entries && !isRaidScore ? t('noResults') : undefined}
         infiniteScroll
         beforeResults={
           <>
+            {!query.trim() && <ShortcutPills locale={locale} onNavigate={onClose} />}
             {!currentIndex ? (
               <p role="status" className="flex min-h-11 items-center px-2 text-sm text-neutral-600 dark:text-neutral-400">
                 {t('loading')}
@@ -254,6 +260,7 @@ function SearchDialog({ locale, onClose }: { locale: Locale; onClose: () => void
           const current = plan && !isUnrecruited(plan) ? plan.current : undefined;
           return {
             id: entry.path,
+            trailing: <ShortcutStar locale={locale} to={localeLink(locale, entry.path)} label={entry.name} />,
             to: localeLink(locale, entry.path),
             reloadDocument: needsDocumentLoad(entry.path),
             content: (
@@ -332,7 +339,7 @@ function SearchDialog({ locale, onClose }: { locale: Locale; onClose: () => void
   );
 }
 
-/** Search dialog; Ctrl/Cmd+K toggles it from anywhere, and a bare "/" opens it unless a field has focus. The opener lives in the mobile menu (Navigation), not the header bar. */
+/** Search dialog; Ctrl/Cmd+K toggles it from anywhere, and a bare "/" opens it unless a field has focus. */
 export function SiteSearch({ locale, isOpen, onOpenChange }: { locale: Locale; isOpen: boolean; onOpenChange: (open: boolean) => void }) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
